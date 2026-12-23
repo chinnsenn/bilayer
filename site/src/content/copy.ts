@@ -148,6 +148,7 @@ export interface SiteCopy {
   footer: {
     license: string;
     github: string;
+    discussions: string;
     changelog: string;
     privacy: string;
     security: string;
@@ -454,6 +455,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     footer: {
       license: "MIT License",
       github: "GitHub",
+      discussions: "Discussions",
       changelog: "Changelog",
       privacy: "Privacy",
       security: "Security",
@@ -758,6 +760,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     footer: {
       license: "MIT 许可",
       github: "GitHub",
+      discussions: "讨论区",
       changelog: "更新日志",
       privacy: "隐私政策",
       security: "安全政策",
@@ -1062,6 +1065,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     footer: {
       license: "MIT ライセンス",
       github: "GitHub",
+      discussions: "ディスカッション",
       changelog: "変更履歴",
       privacy: "プライバシー",
       security: "セキュリティ",

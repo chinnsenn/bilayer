@@ -43,6 +43,29 @@ const playbackScript = "content-scripts/bilayer.js";
 const playbackStylesheet = "content-scripts/bilayer.css";
 const warResources = new Set(["settings.html", ...pageBridges, "icons/icon-128.png", "assets/*.woff2"]);
 const warFields = new Set(["resources", "matches", "extension_ids", "use_dynamic_url"]);
+const forbiddenTelemetryHosts = [
+  "vibefriends.com",
+  "vibecafe.ai",
+  "vibecafe.cn",
+  "google-analytics.com",
+  "googletagmanager.com",
+  "analytics.google.com",
+  "plausible.io",
+  "umami.is",
+  "posthog.com",
+  "mixpanel.com",
+  "segment.com",
+  "sentry.io",
+  "cloudflareinsights.com",
+  "clarity.ms",
+  "hm.baidu.com",
+];
+const forbiddenTelemetryPattern = new RegExp(
+  `(?:^|[^a-z0-9-])(${forbiddenTelemetryHosts.map((host) => host.replace(/\./g, "\\.")).join("|")})(?=$|[^a-z0-9-])`,
+  "i",
+);
+const telemetryScanExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".vue", ".html", ".json", ".css"]);
+const telemetrySkipDirs = new Set(["node_modules", "dist"]);
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
@@ -56,6 +79,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 function main() {
   checkLocales();
   assertChangelogVersion(readFileSync(join(root, "CHANGELOG.md"), "utf8"), pkg.version);
+  auditNoExtensionTelemetry([join(root, "extension"), join(root, "ui")], { label: "extension-source", baseDir: root });
   for (const target of targets) {
     if (!statSync(target.dir, { throwIfNoEntry: false })?.isDirectory()) {
       throw new Error(`.output/${target.browser}-mv3 is missing; run "wxt build -b ${target.browser}" before npm run check`);
@@ -176,6 +200,7 @@ function auditBuildOutput({ browser, dir }) {
   }
 
   auditPlaybackAccess(manifest, { browser, dir });
+  auditNoExtensionTelemetry([dir], { label: browser, baseDir: dir });
   auditPackagedFonts(root, dir, listFiles(dir).map((file) => relative(dir, file).split(sep).join("/")));
   auditPackagedThirdPartyAssets(root, dir);
 
@@ -371,6 +396,30 @@ function assertFile(dir, resource, fail, label) {
   if (!statSync(join(dir, resource), { throwIfNoEntry: false })?.isFile()) {
     fail(`${label} points at a missing file: ${resource}`);
   }
+}
+
+export function auditNoExtensionTelemetry(directories, { label = "extension-source", baseDir = root } = {}) {
+  for (const directory of directories) {
+    if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) continue;
+    for (const file of listTextFiles(directory)) {
+      const content = readFileSync(file, "utf8");
+      const match = forbiddenTelemetryPattern.exec(content);
+      if (match) {
+        const relPath = relative(baseDir, file).split(sep).join("/");
+        throw new Error(`${label}: forbidden telemetry host ${match[1]} referenced in ${relPath}`);
+      }
+    }
+  }
+}
+
+function listTextFiles(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return telemetrySkipDirs.has(entry.name) ? [] : listTextFiles(path);
+    const dot = entry.name.lastIndexOf(".");
+    const ext = dot === -1 ? "" : entry.name.slice(dot).toLowerCase();
+    return telemetryScanExtensions.has(ext) ? [path] : [];
+  });
 }
 
 function listFiles(directory) {

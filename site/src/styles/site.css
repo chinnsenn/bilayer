@@ -517,10 +517,14 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
 .site-footer { padding-block: 36px 48px; border-top: 1px solid var(--bl2-rule); font-size: 13px; color: var(--bl2-muted); }
 .footer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .footer-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--bl2-fg); }
-.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .footer-links a { text-decoration: none; color: var(--bl2-fg-2); font-weight: 500; }
+.footer-links-sep { width: 1px; height: 12px; background: var(--bl2-rule); }
+.footer-ext-link { display: inline-flex; align-items: center; gap: 3px; }
+.footer-ext-link svg { transition: transform 160ms var(--bl2-ease); }
 @media (hover: hover) {
   .footer-links a:hover { color: var(--bl2-action-fg); }
+  .footer-ext-link:hover svg { transform: translate(1px, -1px); }
 }
 .footer-legal { margin-top: 14px; max-width: 78ch; line-height: 1.55; display: grid; gap: 4px; }
 .footer-legal p { margin: 0; }
@@ -556,6 +560,9 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   .mobile-nav-toggle { display: inline-flex; }
 }
 @media (max-width: 720px) { .site-shell { padding-inline: 16px; } }
+@media (max-width: 640px) {
+  .footer-links-sep { display: none; }
+}
 @media (max-width: 520px) {
   .header-github-btn { display: none; }
   .mobile-nav-github { display: flex; }
@@ -583,6 +590,9 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   }
   .segmented.is-indicator-ready .segmented-indicator {
     transition: none !important;
+  }
+  .footer-ext-link:hover svg {
+    transform: none !important;
   }
 }
 @supports (corner-shape: superellipse(1.25)) {

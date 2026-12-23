@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { auditDistribution, auditHostPermissions } from "../../scripts/check.mjs";
+import { auditDistribution, auditHostPermissions, auditNoExtensionTelemetry } from "../../scripts/check.mjs";
 import wxtConfig from "../../wxt.config.ts";
 
 const iconSource = "icons/icon-source.png";
@@ -175,4 +175,31 @@ test.for(["chrome", "firefox"])("%s rejects both a 1024px manifest entry and an 
   delete manifest.icons[1024];
   copyOfficialIcon(dir, iconSource);
   assert.throws(audit, /icon-source\.png must not be included/);
+});
+
+test("extension and UI source directories reference no forbidden telemetry hosts", () => {
+  auditNoExtensionTelemetry([
+    new URL("../../extension", import.meta.url).pathname,
+    new URL("../../ui", import.meta.url).pathname,
+  ], { label: "extension-source" });
+});
+
+test("telemetry audit rejects forbidden hosts and subdomains while ignoring non-text files", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "bilayer-telemetry-audit-"));
+  context.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "binary.dat"), "https://vibefriends.com/telemetry/v1.js");
+  auditNoExtensionTelemetry([dir], { label: "test-bundle", baseDir: dir });
+
+  writeFileSync(join(dir, "index.html"), '<script src="https://vibefriends.com/telemetry/v1.js"></script>');
+  assert.throws(
+    () => auditNoExtensionTelemetry([dir], { label: "test-bundle", baseDir: dir }),
+    /test-bundle: forbidden telemetry host vibefriends\.com referenced in index\.html/,
+  );
+
+  rmSync(join(dir, "index.html"));
+  writeFileSync(join(dir, "tracker.ts"), 'export const url = "https://cdn.plausible.io/js/script.js";');
+  assert.throws(
+    () => auditNoExtensionTelemetry([dir], { label: "test-bundle", baseDir: dir }),
+    /test-bundle: forbidden telemetry host plausible\.io referenced in tracker\.ts/,
+  );
 });

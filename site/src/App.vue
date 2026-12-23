@@ -24,6 +24,7 @@ import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
 import { COPY, type Locale } from "./content/copy";
 
 const REPO_URL = "https://github.com/chinnsenn/bilayer";
+const DISCUSSIONS_URL = "https://github.com/chinnsenn/bilayer/discussions";
 const RELEASES_PAGE = "https://github.com/chinnsenn/bilayer/releases";
 const LATEST_RELEASE_API = "https://api.github.com/repos/chinnsenn/bilayer/releases/latest";
 
@@ -549,11 +550,19 @@ onBeforeUnmount(() => {
           </div>
           <div class="footer-links">
             <a :href="docHref('license')" @click.prevent="openDoc('license')">{{ t.footer.license }}</a>
-            <a :href="REPO_URL" target="_blank" rel="noopener noreferrer">{{ t.footer.github }}</a>
             <a :href="docHref('changelog')" @click.prevent="openDoc('changelog')">{{ t.footer.changelog }}</a>
             <a :href="docHref('privacy')" @click.prevent="openDoc('privacy')">{{ t.footer.privacy }}</a>
             <a :href="docHref('security')" @click.prevent="openDoc('security')">{{ t.footer.security }}</a>
             <a :href="docHref('notices')" @click.prevent="openDoc('notices')">{{ t.footer.notices }}</a>
+            <span class="footer-links-sep" aria-hidden="true" />
+            <a class="footer-ext-link" :href="REPO_URL" target="_blank" rel="noopener noreferrer">
+              <span>{{ t.footer.github }}</span>
+              <ArrowUpRight :size="12" :stroke-width="2.2" aria-hidden="true" />
+            </a>
+            <a class="footer-ext-link" :href="DISCUSSIONS_URL" target="_blank" rel="noopener noreferrer">
+              <span>{{ t.footer.discussions }}</span>
+              <ArrowUpRight :size="12" :stroke-width="2.2" aria-hidden="true" />
+            </a>
           </div>
         </div>
 
