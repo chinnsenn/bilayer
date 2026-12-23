@@ -20,6 +20,7 @@ jobs:
   release:
     if: github.event_name != 'push' || !github.event.deleted
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,6 +95,7 @@ jobs:
         with:
           name: bilayer-dmg-adhoc-${{ github.sha }}
           path: dist/Bilayer-*.dmg
+          retention-days: 3
           if-no-files-found: error
 
       - name: Create or update the GitHub Release
