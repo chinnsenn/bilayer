@@ -294,7 +294,8 @@ test("service cards keep long identities readable at the 520px boundary", async 
     return promise;
   }, { name, endpoint });
   const card = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name, exact: true }) });
-  await expect(card.getByText(endpoint, { exact: true })).toBeVisible();
+  await expect(card.locator(".service-endpoint")).toContainText(endpoint);
+  await expect(card.locator(".service-endpoint")).toBeVisible();
   await page.evaluate(async () => { await document.fonts.ready; });
 
   for (const width of [519, 520, 1100]) {

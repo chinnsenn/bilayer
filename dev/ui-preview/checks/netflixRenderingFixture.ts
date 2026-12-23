@@ -26,6 +26,8 @@ export interface RenderingFixture {
 
 export async function createRenderingFixture(): Promise<RenderingFixture> {
   // 与既有原生菜单夹具相同的关闭方式：面板留在 DOM 中，display:none。
+  document.getElementById("bilayer-host")?.remove();
+  document.getElementById("bilayer-native-hide-style")?.remove();
   document.body.replaceChildren();
   const player = document.createElement("div");
   player.className = "watch-video";
@@ -70,18 +72,27 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
   state.disposal.permissionGranted = true;
   // 只捕获这次生产构造创建的 closed root，随后恢复浏览器原方法。
   const capturedRoots = new WeakMap<Element, ShadowRoot>();
+  let capturedHost: HTMLElement | null = null;
   const attachShadow = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (options) {
     const shadow = attachShadow.call(this, options);
+    capturedHost = this as HTMLElement;
     capturedRoots.set(this, shadow);
     return shadow;
   };
   let overlay;
-  try { overlay = createSubtitleOverlay(); }
+  let activeView: ReturnType<typeof createPlaybackView> | null = null;
+  try {
+    overlay = createSubtitleOverlay({
+      coordinateSpace: adapter.geometry.coordinateSpace,
+      getMountTarget: () => adapter.geometry.getMountTarget(),
+      getMountFrame: () => adapter.geometry.getFrame().frame,
+      onCueVisibilityChange: (visible) => activeView?.setOverlayCueVisible(visible),
+    });
+  }
   finally { Element.prototype.attachShadow = attachShadow; }
   overlay.applySettings(state.settings);
-  overlay.mount();
-  const host = document.getElementById("bilayer-host")!;
+  const host = capturedHost!;
   // 测试读取真实 closed root：装置在 attachShadow 时捕获引用，仍保持生产 closed 模式。
   const root = capturedRoots.get(host)!;
   const translation = {
@@ -95,6 +106,7 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
     getColumn: () => ({ status: "unavailable", update() {}, dispose() {} }),
     getButton: () => ({ update() {}, refresh() {}, dispose() {} }), refreshTranslator() {}, openSettings() {},
     openReason: async () => { throw new Error("rendering fixture has no diagnostic navigation"); } });
+  activeView = view;
   const store = createSubtitleStore(adapter);
   const sessionPort: SubtitleLoadingSessionPort = { dispatch() {}, action: async () => true, syncContext() {}, readSelection() {}, evaluateMissing() {} };
   const loading = createSubtitleLoading({ state, adapter, store, view,
@@ -110,6 +122,7 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
   await loading.refresh();
   view.controls();
   const stopGeometry = adapter.geometry.observe(() => { view.controls(); overlay.refreshLayout(); });
+  overlay.mount();
 
   return {
     snapshot() {
@@ -121,7 +134,7 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
           centerY: (rect.top + rect.height / 2) / innerHeight * 100, visibility: style.visibility };
       });
       return { rows, native: { visibility: getComputedStyle(native).visibility, opacity: getComputedStyle(native).opacity },
-        hostVisibility: getComputedStyle(host).visibility, downloads, firstTrack: state.session!.nativeSelection.trackKey,
+        hostVisibility: host.isConnected ? getComputedStyle(host).visibility : "hidden", downloads, firstTrack: state.session!.nativeSelection.trackKey,
         secondSource: view.resolution().second.source.kind, closed: host.shadowRoot === null };
     },
     menu(open: boolean) { panel.style.display = open ? "block" : "none"; },

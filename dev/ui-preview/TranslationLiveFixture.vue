@@ -71,7 +71,7 @@ document.documentElement.lang = language.replace("_", "-");
 </template>
 
 <style scoped>
-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100dvh; }
+main { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: hidden; }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 10px;
   padding: 12px 16px; background: var(--bl2-surface); color: var(--bl2-fg);
@@ -82,5 +82,16 @@ select, button {
   min-height: 34px; padding: 0 9px; border: 1px solid var(--bl2-rule-2);
   border-radius: 8px; color: inherit; background: var(--bl2-raised);
 }
-iframe { display: block; width: 100%; height: 100%; min-height: 490px; border: 0; }
+iframe { display: block; width: 100%; height: 100%; min-height: 0; border: 0; }
+@media (max-width: 520px) {
+  .toolbar {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .control { flex: 0 0 auto; }
+  button { flex: 0 0 auto; white-space: nowrap; }
+}
 </style>

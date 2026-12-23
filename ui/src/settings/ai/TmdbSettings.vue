@@ -80,7 +80,10 @@ async function authorize() {
     await readStatus();
     if (active.value) void focusControl('[data-tmdb-manage]');
     else void focusControl('[data-tmdb-primary]');
-  } else error.value = 'aiTmdbPermissionDenied';
+  } else {
+    error.value = 'aiTmdbPermissionDenied';
+    void focusControl('[data-tmdb-primary]');
+  }
 }
 
 async function run(operation: TmdbCredentialOperation) {

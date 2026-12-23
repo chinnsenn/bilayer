@@ -305,6 +305,7 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
   const store: Record<string, unknown> = {
     ...defaults,
     ...CACHE_DEFAULTS,
+    ...(previewGlossaryEnabled || previewGlossarySaved ? { aiTargetLanguage: "zh-Hans" } : {}),
     uiLanguage: options.language,
     aiGlossaryEnabled: previewGlossaryEnabled,
     aiGlossaryInferenceEnabled: previewGlossaryEnabled || previewGlossarySaved,
