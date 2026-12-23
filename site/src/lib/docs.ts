@@ -1,4 +1,14 @@
 import type { Locale } from "../content/copy";
+import licenseRaw from "../../../LICENSE?raw";
+import changelogRaw from "../../../CHANGELOG.md?raw";
+import privacyRaw from "../../../PRIVACY.md?raw";
+import securityRaw from "../../../SECURITY.md?raw";
+import noticesRaw from "../../../docs/third-party-licenses.md?raw";
+import noticesZhRaw from "../../../docs/third-party-licenses_cn.md?raw";
+import betaRaw from "../../../BETA.md?raw";
+import betaZhRaw from "../../../BETA_cn.md?raw";
+import readmeRaw from "../../../README.md?raw";
+import readmeZhRaw from "../../../README_cn.md?raw";
 
 export type DocKey = "license" | "changelog" | "privacy" | "security" | "notices" | "beta" | "readme" | "readme-zh";
 
@@ -13,20 +23,20 @@ export interface DocMeta {
 
 const REPO_BLOB_BASE = "https://github.com/chinnsenn/bilayer/blob/main";
 
-const DOC_LOADERS: Record<DocKey, () => Promise<{ default: string }>> = {
-  license: () => import("../../../LICENSE?raw"),
-  changelog: () => import("../../../CHANGELOG.md?raw"),
-  privacy: () => import("../../../PRIVACY.md?raw"),
-  security: () => import("../../../SECURITY.md?raw"),
-  notices: () => import("../../../docs/third-party-licenses.md?raw"),
-  beta: () => import("../../../BETA.md?raw"),
-  readme: () => import("../../../README.md?raw"),
-  "readme-zh": () => import("../../../README_cn.md?raw"),
+const DOC_CONTENT: Record<DocKey, string> = {
+  license: licenseRaw,
+  changelog: changelogRaw,
+  privacy: privacyRaw,
+  security: securityRaw,
+  notices: noticesRaw,
+  beta: betaRaw,
+  readme: readmeRaw,
+  "readme-zh": readmeZhRaw,
 };
 
-const DOC_LOADERS_ZH: Partial<Record<DocKey, () => Promise<{ default: string }>>> = {
-  notices: () => import("../../../docs/third-party-licenses_cn.md?raw"),
-  beta: () => import("../../../BETA_cn.md?raw"),
+const DOC_CONTENT_ZH: Partial<Record<DocKey, string>> = {
+  notices: noticesZhRaw,
+  beta: betaZhRaw,
 };
 
 const BUNDLED_FILENAME_TO_KEY: Record<string, DocKey> = {
@@ -68,14 +78,14 @@ export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
     filePath = "README_cn.md";
   }
 
-  const loader = (locale === "zh" ? DOC_LOADERS_ZH[key] : undefined) ?? DOC_LOADERS[key];
+  const content = (locale === "zh" ? DOC_CONTENT_ZH[key] : undefined) ?? DOC_CONTENT[key];
   return {
     key,
     filePath,
     githubUrl: `${REPO_BLOB_BASE}/${filePath}`,
     isPlainText: key === "license",
     isReadme: key === "readme" || key === "readme-zh",
-    load: async () => (await loader()).default,
+    load: async () => content,
   };
 }
 
