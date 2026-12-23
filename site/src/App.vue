@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   Activity,
   ArrowUpRight,
@@ -7,9 +7,11 @@ import {
   Check,
   Copy,
   Languages,
+  Menu,
   Moon,
   SlidersHorizontal,
   Sun,
+  X,
 } from "@lucide/vue";
 import BlBrandMark from "@ui/components/soft/BlBrandMark.vue";
 import SubtitleTheater from "./components/SubtitleTheater.vue";
@@ -17,6 +19,8 @@ import FeatureDemos from "./components/FeatureDemos.vue";
 import PlatformShowcase from "./components/PlatformShowcase.vue";
 import DocReaderModal from "./components/DocReaderModal.vue";
 import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
+import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
+import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
 import { COPY, type Locale } from "./content/copy";
 
 const REPO_URL = "https://github.com/chinnsenn/bilayer";
@@ -32,6 +36,18 @@ const copiedKey = ref<"" | "chrome" | "firefox">("");
 const isSafariMac = ref(false);
 const activeDoc = ref<DocKey | null>(null);
 const activeDocAnchor = ref<string | undefined>(undefined);
+const mobileNavOpen = ref(false);
+const langGroupRef = ref<HTMLElement | null>(null);
+const chromeCodeRef = ref<HTMLElement | null>(null);
+const firefoxCodeRef = ref<HTMLElement | null>(null);
+const fadeCleanups: Array<() => void> = [];
+let desktopNavQuery: MediaQueryList | null = null;
+
+const {
+  indicatorStyle: langIndicatorStyle,
+  indicatorReady: langIndicatorReady,
+  hasIndicator: langHasIndicator,
+} = useSegmentedIndicator(langGroupRef, [locale]);
 
 const t = computed(() => COPY[locale.value]);
 const activeDocTitle = computed(() => {
@@ -52,6 +68,7 @@ function docHref(key: DocKey): string {
 }
 
 function openDoc(key: DocKey, anchor?: string) {
+  mobileNavOpen.value = false;
   activeDoc.value = key;
   activeDocAnchor.value = anchor;
   if (window.location.hash !== `#doc=${key}`) {
@@ -87,6 +104,7 @@ function applyTheme(next: "light" | "dark") {
   theme.value = next;
   document.documentElement.dataset.theme = next;
   document.documentElement.dataset.bl2Theme = next;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", next === "dark" ? "#0a0e14" : "#e8eef3");
   try {
     localStorage.setItem("bilayer-site-theme", next);
   } catch {
@@ -120,6 +138,18 @@ async function copyCommand(key: "chrome" | "firefox", value: string) {
   }
 }
 
+const noopTouchStart = () => {};
+
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape" && mobileNavOpen.value && !activeDoc.value) {
+    mobileNavOpen.value = false;
+  }
+}
+
+function handleDesktopNavChange(event: MediaQueryListEvent) {
+  if (event.matches) mobileNavOpen.value = false;
+}
+
 function handleScroll() {
   scrolled.value = window.scrollY > 12;
 }
@@ -146,8 +176,14 @@ onMounted(async () => {
 
   window.addEventListener("scroll", handleScroll, { passive: true });
   window.addEventListener("hashchange", syncDocFromHash);
+  window.addEventListener("keydown", handleGlobalKeydown);
+  document.addEventListener("touchstart", noopTouchStart, { passive: true });
+  desktopNavQuery = window.matchMedia("(min-width: 821px)");
+  desktopNavQuery.addEventListener("change", handleDesktopNavChange);
   handleScroll();
   syncDocFromHash();
+  if (chromeCodeRef.value) fadeCleanups.push(observeScrollFade(chromeCodeRef.value));
+  if (firefoxCodeRef.value) fadeCleanups.push(observeScrollFade(firefoxCodeRef.value));
 
   try {
     const response = await fetch(LATEST_RELEASE_API, {
@@ -177,9 +213,20 @@ onMounted(async () => {
   }
 });
 
+watch(locale, () => {
+  void nextTick(() => {
+    if (chromeCodeRef.value) syncScrollFade(chromeCodeRef.value);
+    if (firefoxCodeRef.value) syncScrollFade(firefoxCodeRef.value);
+  });
+});
+
 onBeforeUnmount(() => {
   window.removeEventListener("scroll", handleScroll);
   window.removeEventListener("hashchange", syncDocFromHash);
+  window.removeEventListener("keydown", handleGlobalKeydown);
+  document.removeEventListener("touchstart", noopTouchStart);
+  desktopNavQuery?.removeEventListener("change", handleDesktopNavChange);
+  while (fadeCleanups.length > 0) fadeCleanups.pop()?.();
 });
 </script>
 
@@ -191,6 +238,7 @@ onBeforeUnmount(() => {
     :data-bl2-theme="theme"
     :lang="htmlLang"
   >
+    <div class="site-page-content" :inert="Boolean(activeDoc)">
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="site-shell site-header-inner">
         <a href="#top" class="site-brand">
@@ -207,10 +255,17 @@ onBeforeUnmount(() => {
         </nav>
 
         <div class="site-header-actions">
-          <div class="segmented" role="group" aria-label="Language">
-            <button type="button" class="segmented-item" :aria-pressed="locale === 'en'" @click="setLocale('en')">EN</button>
-            <button type="button" class="segmented-item" :aria-pressed="locale === 'zh'" @click="setLocale('zh')">中文</button>
-            <button type="button" class="segmented-item" aria-label="日本語" :aria-pressed="locale === 'ja'" @click="setLocale('ja')">JP</button>
+          <div
+            ref="langGroupRef"
+            class="segmented"
+            :class="{ 'has-indicator': langHasIndicator, 'is-indicator-ready': langIndicatorReady }"
+            role="group"
+            aria-label="Language"
+          >
+            <span class="segmented-indicator" aria-hidden="true" :style="langIndicatorStyle" />
+            <button type="button" class="segmented-item" data-label="EN" :aria-pressed="locale === 'en'" @click="setLocale('en')">EN</button>
+            <button type="button" class="segmented-item" data-label="中文" :aria-pressed="locale === 'zh'" @click="setLocale('zh')">中文</button>
+            <button type="button" class="segmented-item" data-label="JP" aria-label="日本語" :aria-pressed="locale === 'ja'" @click="setLocale('ja')">JP</button>
           </div>
 
           <button
@@ -227,8 +282,41 @@ onBeforeUnmount(() => {
             <span>{{ t.nav.github }}</span>
             <ArrowUpRight :size="13" :stroke-width="2.2" aria-hidden="true" />
           </a>
+
+          <button
+            type="button"
+            class="keycap-btn icon-btn mobile-nav-toggle"
+            :aria-expanded="mobileNavOpen"
+            aria-controls="mobile-nav-drawer"
+            :aria-label="mobileNavOpen ? t.nav.menuClose : t.nav.menuOpen"
+            @click="mobileNavOpen = !mobileNavOpen"
+          >
+            <X v-if="mobileNavOpen" :size="15" :stroke-width="2.2" aria-hidden="true" />
+            <Menu v-else :size="15" :stroke-width="2" aria-hidden="true" />
+          </button>
         </div>
       </div>
+
+      <Transition name="mobile-nav">
+        <nav
+          v-if="mobileNavOpen"
+          id="mobile-nav-drawer"
+          class="site-shell mobile-nav-wrap"
+          aria-label="Mobile navigation"
+        >
+          <div class="panel-card mobile-nav-panel">
+            <a href="#how-it-works" @click="mobileNavOpen = false">{{ t.nav.how }}</a>
+            <a href="#demos" @click="mobileNavOpen = false">{{ t.nav.demos }}</a>
+            <a href="#platforms" @click="mobileNavOpen = false">{{ t.nav.platforms }}</a>
+            <a href="#privacy" @click="mobileNavOpen = false">{{ t.nav.privacy }}</a>
+            <a href="#install" @click="mobileNavOpen = false">{{ t.nav.install }}</a>
+            <a class="mobile-nav-github" :href="REPO_URL" target="_blank" rel="noopener noreferrer" @click="mobileNavOpen = false">
+              <span>{{ t.nav.github }}</span>
+              <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+            </a>
+          </div>
+        </nav>
+      </Transition>
     </header>
 
     <main id="top">
@@ -379,19 +467,20 @@ onBeforeUnmount(() => {
                 <span class="panel-tag" data-variant="accent">DMG</span>
               </div>
               <p>{{ t.install.safari.summary }}</p>
-              <a
-                class="btn-primary"
-                :href="latestDmgUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                style="align-self: flex-start;"
-              >
-                {{ t.install.safari.downloadPrefix }} v{{ latestVersion }}
-              </a>
-              <a class="text-link" :href="RELEASES_PAGE" target="_blank" rel="noopener noreferrer">
-                <span>{{ t.install.safari.releasesLink }}</span>
-                <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
-              </a>
+              <div class="install-card-action">
+                <a
+                  class="btn-primary"
+                  :href="latestDmgUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ t.install.safari.downloadPrefix }} v{{ latestVersion }}
+                </a>
+                <a class="text-link" :href="RELEASES_PAGE" target="_blank" rel="noopener noreferrer">
+                  <span>{{ t.install.safari.releasesLink }}</span>
+                  <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                </a>
+              </div>
               <p class="install-note">{{ t.install.safari.note }}</p>
             </article>
 
@@ -401,17 +490,22 @@ onBeforeUnmount(() => {
                 <span class="panel-tag" data-variant="mono">MV3</span>
               </div>
               <p>{{ t.install.chrome.summary }}</p>
-              <div class="panel-well code-box">
-                <div class="code-scroll"><code>{{ t.install.chrome.command }}</code></div>
-                <button
-                  type="button"
-                  class="keycap-btn code-copy-btn"
-                  @click="copyCommand('chrome', t.install.chrome.command)"
-                >
-                  <Check v-if="copiedKey === 'chrome'" :size="13" :stroke-width="2.4" aria-hidden="true" />
-                  <Copy v-else :size="13" :stroke-width="2" aria-hidden="true" />
-                  <span>{{ copiedKey === "chrome" ? t.install.copied : t.install.copy }}</span>
-                </button>
+              <div class="install-card-action">
+                <div class="panel-well code-box">
+                  <div ref="chromeCodeRef" class="code-scroll"><code>{{ t.install.chrome.command }}</code></div>
+                  <button
+                    type="button"
+                    class="keycap-btn code-copy-btn"
+                    @click="copyCommand('chrome', t.install.chrome.command)"
+                  >
+                    <Check v-if="copiedKey === 'chrome'" :size="13" :stroke-width="2.4" aria-hidden="true" />
+                    <Copy v-else :size="13" :stroke-width="2" aria-hidden="true" />
+                    <span class="copy-btn-label">
+                      <span :class="{ 'is-hidden': copiedKey === 'chrome' }">{{ t.install.copy }}</span>
+                      <span :class="{ 'is-hidden': copiedKey !== 'chrome' }">{{ t.install.copied }}</span>
+                    </span>
+                  </button>
+                </div>
               </div>
               <p class="install-note">{{ t.install.chrome.note }}</p>
             </article>
@@ -422,17 +516,22 @@ onBeforeUnmount(() => {
                 <span class="panel-tag" data-variant="mono">XPI</span>
               </div>
               <p>{{ t.install.firefox.summary }}</p>
-              <div class="panel-well code-box">
-                <div class="code-scroll"><code>{{ t.install.firefox.command }}</code></div>
-                <button
-                  type="button"
-                  class="keycap-btn code-copy-btn"
-                  @click="copyCommand('firefox', t.install.firefox.command)"
-                >
-                  <Check v-if="copiedKey === 'firefox'" :size="13" :stroke-width="2.4" aria-hidden="true" />
-                  <Copy v-else :size="13" :stroke-width="2" aria-hidden="true" />
-                  <span>{{ copiedKey === "firefox" ? t.install.copied : t.install.copy }}</span>
-                </button>
+              <div class="install-card-action">
+                <div class="panel-well code-box">
+                  <div ref="firefoxCodeRef" class="code-scroll"><code>{{ t.install.firefox.command }}</code></div>
+                  <button
+                    type="button"
+                    class="keycap-btn code-copy-btn"
+                    @click="copyCommand('firefox', t.install.firefox.command)"
+                  >
+                    <Check v-if="copiedKey === 'firefox'" :size="13" :stroke-width="2.4" aria-hidden="true" />
+                    <Copy v-else :size="13" :stroke-width="2" aria-hidden="true" />
+                    <span class="copy-btn-label">
+                      <span :class="{ 'is-hidden': copiedKey === 'firefox' }">{{ t.install.copy }}</span>
+                      <span :class="{ 'is-hidden': copiedKey !== 'firefox' }">{{ t.install.copied }}</span>
+                    </span>
+                  </button>
+                </div>
               </div>
               <p class="install-note">{{ t.install.firefox.note }}</p>
             </article>
@@ -464,6 +563,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </footer>
+    </div>
 
     <DocReaderModal
       :doc-key="activeDoc"

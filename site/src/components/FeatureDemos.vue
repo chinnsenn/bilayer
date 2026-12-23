@@ -6,26 +6,22 @@ import type { DemoId, SiteCopy } from "../content/copy";
 const props = defineProps<{ copy: SiteCopy["demos"] }>();
 
 const ids: DemoId[] = ["playerMenu", "appearance", "glossary", "liveStatus"];
-const DEMO_ASSETS: Record<DemoId, { webp: string; png: string; aspect: string }> = {
+const DEMO_ASSETS: Record<DemoId, { webp: string; png: string }> = {
   playerMenu: {
     webp: "./demos/demo-player-menu.webp",
     png: "./demos/demo-player-menu.png",
-    aspect: "1100 / 650",
   },
   appearance: {
     webp: "./demos/demo-appearance-drawer.webp",
     png: "./demos/demo-appearance-drawer.png",
-    aspect: "1200 / 669",
   },
   glossary: {
     webp: "./demos/demo-glossary.webp",
     png: "./demos/demo-glossary.png",
-    aspect: "1120 / 680",
   },
   liveStatus: {
     webp: "./demos/demo-live-translation.webp",
     png: "./demos/demo-live-translation.png",
-    aspect: "960 / 540",
   },
 };
 
@@ -35,7 +31,6 @@ const mediaQuery = ref<MediaQueryList | null>(null);
 
 const current = computed(() => props.copy.items[active.value]);
 const asset = computed(() => DEMO_ASSETS[active.value]);
-const imageSrc = computed(() => (playing.value ? asset.value.webp : asset.value.png));
 
 function selectTab(id: DemoId) {
   active.value = id;
@@ -89,7 +84,7 @@ onBeforeUnmount(() => {
           @click="playing = !playing"
         >
           <Pause v-if="playing" :size="14" :stroke-width="2.2" aria-hidden="true" />
-          <Play v-else :size="14" :stroke-width="2.2" aria-hidden="true" />
+          <Play v-else :size="14" :stroke-width="2.2" class="play-icon-optical" aria-hidden="true" />
           <span>{{ playing ? copy.pauseLabel : copy.playLabel }}</span>
         </button>
       </div>
@@ -123,14 +118,24 @@ onBeforeUnmount(() => {
           class="demo-stage-grid"
         >
           <figure class="panel-video-surface demo-bezel">
-            <div class="demo-viewport" :style="{ aspectRatio: asset.aspect }">
+            <div class="demo-viewport">
               <img
-                :key="`${active}-${playing ? 'anim' : 'still'}`"
-                :src="imageSrc"
-                :alt="current.alt"
+                :src="asset.png"
+                :alt="playing ? '' : current.alt"
+                :aria-hidden="playing ? 'true' : undefined"
                 width="960"
+                height="540"
                 decoding="async"
                 class="demo-media"
+              />
+              <img
+                v-if="playing"
+                :src="asset.webp"
+                :alt="current.alt"
+                width="960"
+                height="540"
+                decoding="async"
+                class="demo-media demo-media-overlay"
               />
             </div>
             <figcaption class="demo-caption">

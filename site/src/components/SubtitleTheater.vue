@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useSegmentedIndicator } from "../lib/useSegmentedIndicator";
 import type { SiteCopy } from "../content/copy";
 
 const props = defineProps<{ copy: SiteCopy["theater"] }>();
@@ -15,6 +16,20 @@ const bottomPct = ref(11);
 const glossaryOpen = ref(false);
 const dragging = ref(false);
 const stageRef = ref<HTMLElement | null>(null);
+const modeGroupRef = ref<HTMLElement | null>(null);
+const contextGroupRef = ref<HTMLElement | null>(null);
+
+const {
+  indicatorStyle: modeIndicatorStyle,
+  indicatorReady: modeIndicatorReady,
+  hasIndicator: modeHasIndicator,
+} = useSegmentedIndicator(modeGroupRef, [mode, () => props.copy]);
+
+const {
+  indicatorStyle: contextIndicatorStyle,
+  indicatorReady: contextIndicatorReady,
+  hasIndicator: contextHasIndicator,
+} = useSegmentedIndicator(contextGroupRef, [mode, jaContext, () => props.copy]);
 
 let dragPointerId: number | null = null;
 let dragStartY = 0;
@@ -83,11 +98,19 @@ function onKeyDown(event: KeyboardEvent) {
 <template>
   <div class="panel-card theater-card">
     <div class="theater-card-head">
-      <div class="segmented" role="tablist" :aria-label="copy.ariaLabel">
+      <div
+        ref="modeGroupRef"
+        class="segmented"
+        :class="{ 'has-indicator': modeHasIndicator, 'is-indicator-ready': modeIndicatorReady }"
+        role="tablist"
+        :aria-label="copy.ariaLabel"
+      >
+        <span class="segmented-indicator" aria-hidden="true" :style="modeIndicatorStyle" />
         <button
           class="segmented-item"
           type="button"
           role="tab"
+          :data-label="copy.modeBilingual"
           :aria-selected="mode === 'bilingual'"
           @click="setMode('bilingual')"
         >
@@ -97,6 +120,7 @@ function onKeyDown(event: KeyboardEvent) {
           class="segmented-item"
           type="button"
           role="tab"
+          :data-label="copy.modeFurigana"
           :aria-selected="mode === 'furigana'"
           @click="setMode('furigana')"
         >
@@ -106,6 +130,7 @@ function onKeyDown(event: KeyboardEvent) {
           class="segmented-item"
           type="button"
           role="tab"
+          :data-label="copy.modeGlossary"
           :aria-selected="mode === 'glossary'"
           @click="setMode('glossary')"
         >
@@ -113,7 +138,7 @@ function onKeyDown(event: KeyboardEvent) {
         </button>
       </div>
 
-      <span class="theater-telemetry">1280×720 · POS {{ bottomPct }}% · SIZE {{ fontSize }}PX</span>
+      <span class="theater-telemetry">1280×720 · POS <span class="theater-pos-num">{{ bottomPct }}</span>% · SIZE {{ fontSize }}PX</span>
     </div>
 
     <div class="theater-stage-pad">
@@ -171,25 +196,28 @@ function onKeyDown(event: KeyboardEvent) {
 
         <div class="theater-vignette" />
 
-        <div
-          v-if="mode === 'glossary' && glossaryOpen"
-          class="panel-video-surface theater-glossary-card theater-glossary-card-desktop"
-          role="dialog"
-          aria-label="Glossary term preview"
-        >
-          <div class="theater-glossary-card-title">
-            <span>{{ copy.glossaryCardTitle }}</span>
-            <button type="button" class="theater-glossary-close" @click="glossaryOpen = false">
-              {{ copy.glossaryClose }}
-            </button>
+        <Transition name="glossary-pop">
+          <div
+            v-if="mode === 'glossary' && glossaryOpen"
+            class="panel-video-surface theater-glossary-card theater-glossary-card-desktop"
+            :class="{ 'is-dimmed': bottomPct >= 38 }"
+            role="region"
+            aria-label="Glossary term preview"
+          >
+            <div class="theater-glossary-card-title">
+              <span>{{ copy.glossaryCardTitle }}</span>
+              <button type="button" class="theater-glossary-close" @click="glossaryOpen = false">
+                {{ copy.glossaryClose }}
+              </button>
+            </div>
+            <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
+            <div class="theater-glossary-pair">
+              <span>{{ copy.glossaryTerm }}</span>
+              <span>佐藤葵</span>
+            </div>
+            <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
           </div>
-          <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
-          <div class="theater-glossary-pair">
-            <span>{{ copy.glossaryTerm }}</span>
-            <span>佐藤葵</span>
-          </div>
-          <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
-        </div>
+        </Transition>
 
         <div
           class="theater-subtitles"
@@ -243,25 +271,27 @@ function onKeyDown(event: KeyboardEvent) {
       </div>
     </div>
 
-    <div
-      v-if="mode === 'glossary' && glossaryOpen"
-      class="panel-video-surface theater-glossary-card theater-glossary-card-mobile"
-      role="dialog"
-      aria-label="Glossary term preview"
-    >
-      <div class="theater-glossary-card-title">
-        <span>{{ copy.glossaryCardTitle }}</span>
-        <button type="button" class="theater-glossary-close" @click="glossaryOpen = false">
-          {{ copy.glossaryClose }}
-        </button>
+    <Transition name="glossary-pop">
+      <div
+        v-if="mode === 'glossary' && glossaryOpen"
+        class="panel-video-surface theater-glossary-card theater-glossary-card-mobile"
+        role="region"
+        aria-label="Glossary term preview"
+      >
+        <div class="theater-glossary-card-title">
+          <span>{{ copy.glossaryCardTitle }}</span>
+          <button type="button" class="theater-glossary-close" @click="glossaryOpen = false">
+            {{ copy.glossaryClose }}
+          </button>
+        </div>
+        <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
+        <div class="theater-glossary-pair">
+          <span>{{ copy.glossaryTerm }}</span>
+          <span>佐藤葵</span>
+        </div>
+        <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
       </div>
-      <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
-      <div class="theater-glossary-pair">
-        <span>{{ copy.glossaryTerm }}</span>
-        <span>佐藤葵</span>
-      </div>
-      <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
-    </div>
+    </Transition>
 
     <div class="theater-card-foot">
       <span class="theater-hint">{{ mode === "glossary" ? copy.glossaryHint : copy.dragHint }}</span>
@@ -277,10 +307,19 @@ function onKeyDown(event: KeyboardEvent) {
           {{ copy.swapLines }}
         </button>
 
-        <div v-if="mode === 'furigana'" class="segmented" role="group" aria-label="Context">
+        <div
+          v-if="mode === 'furigana'"
+          ref="contextGroupRef"
+          class="segmented"
+          :class="{ 'has-indicator': contextHasIndicator, 'is-indicator-ready': contextIndicatorReady }"
+          role="group"
+          aria-label="Context"
+        >
+          <span class="segmented-indicator" aria-hidden="true" :style="contextIndicatorStyle" />
           <button
             type="button"
             class="segmented-item"
+            :data-label="copy.contextCasual"
             :aria-pressed="jaContext === 'casual'"
             @click="jaContext = 'casual'"
           >
@@ -289,6 +328,7 @@ function onKeyDown(event: KeyboardEvent) {
           <button
             type="button"
             class="segmented-item"
+            :data-label="copy.contextFormal"
             :aria-pressed="jaContext === 'formal'"
             @click="jaContext = 'formal'"
           >

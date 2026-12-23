@@ -12,6 +12,8 @@ export interface SiteCopy {
     github: string;
     themeToDark: string;
     themeToLight: string;
+    menuOpen: string;
+    menuClose: string;
   };
   hero: {
     title: string;
@@ -166,6 +168,8 @@ export const COPY: Record<Locale, SiteCopy> = {
       github: "GitHub",
       themeToDark: "Switch to dark theme",
       themeToLight: "Switch to light theme",
+      menuOpen: "Open navigation menu",
+      menuClose: "Close navigation menu",
     },
     hero: {
       title: "Two subtitle lines in the player you already use.",
@@ -468,6 +472,8 @@ export const COPY: Record<Locale, SiteCopy> = {
       github: "GitHub",
       themeToDark: "切换到深色主题",
       themeToLight: "切换到浅色主题",
+      menuOpen: "打开导航菜单",
+      menuClose: "关闭导航菜单",
     },
     hero: {
       title: "在你原本的播放器里，多一行字幕。",
@@ -770,6 +776,8 @@ export const COPY: Record<Locale, SiteCopy> = {
       github: "GitHub",
       themeToDark: "ダークテーマに切り替え",
       themeToLight: "ライトテーマに切り替え",
+      menuOpen: "ナビゲーションメニューを開く",
+      menuClose: "ナビゲーションメニューを閉じる",
     },
     hero: {
       title: "いつものプレイヤーに、もう一行の字幕を。",

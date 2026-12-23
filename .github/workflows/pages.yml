@@ -7,6 +7,17 @@ on:
       - "site/**"
       - "ui/src/assets/fonts/**"
       - "ui/src/components/soft/BlBrandMark.vue"
+      - "ui/src/styles/soft-theme.css"
+      - "README.md"
+      - "README_cn.md"
+      - "PRIVACY.md"
+      - "SECURITY.md"
+      - "CHANGELOG.md"
+      - "BETA.md"
+      - "BETA_cn.md"
+      - "LICENSE"
+      - "docs/third-party-licenses.md"
+      - "docs/third-party-licenses_cn.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

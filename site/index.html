@@ -14,8 +14,7 @@
       content="Watch foreign-language videos with two subtitle lines inside your native player. Free, MIT-licensed, zero telemetry."
     />
     <meta property="og:type" content="website" />
-    <meta name="theme-color" content="#e8eef3" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0e14" media="(prefers-color-scheme: dark)" />
+    <meta id="site-theme-color" name="theme-color" content="#e8eef3" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -29,6 +28,8 @@
           const next = dark ? "dark" : "light";
           document.documentElement.dataset.theme = next;
           document.documentElement.dataset.bl2Theme = next;
+          const themeMeta = document.getElementById("site-theme-color");
+          if (themeMeta) themeMeta.setAttribute("content", dark ? "#0a0e14" : "#e8eef3");
         } catch {
           document.documentElement.dataset.theme = "light";
           document.documentElement.dataset.bl2Theme = "light";
