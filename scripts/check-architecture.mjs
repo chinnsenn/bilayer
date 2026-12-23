@@ -657,6 +657,30 @@ export function checkArchitecture(root = defaultRoot) {
     }
   }
 
+  // 11. Site manifest single source of truth across build, entry, audit, and runtime registry.
+  const siteManifestPath = join(root, "extension/src/siteManifest.json");
+  if (existsSync(siteManifestPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(siteManifestPath, "utf8"));
+      if (!Array.isArray(parsed?.staticSites) || parsed.staticSites.length === 0) {
+        push("site-manifest-single-source", "extension/src/siteManifest.json must declare a non-empty staticSites array");
+      }
+    } catch {
+      push("site-manifest-single-source", "extension/src/siteManifest.json must contain valid JSON");
+    }
+    for (const consumer of [
+      "wxt.config.ts",
+      "entrypoints/bilayer.content.ts",
+      "scripts/check.mjs",
+      "extension/src/siteRegistry.ts",
+    ]) {
+      const full = join(root, consumer);
+      if (existsSync(full) && !readFileSync(full, "utf8").includes("siteManifest.json")) {
+        push("site-manifest-single-source", `${consumer} must read site metadata from siteManifest.json`);
+      }
+    }
+  }
+
   return [...errors];
 }
 

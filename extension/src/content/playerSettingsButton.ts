@@ -3,7 +3,16 @@ import { t } from "../i18n";
 import { createPlayerQuickMenu } from "../../../ui/src/player-menu/controller";
 import type { PanelGuideStep } from "../../../ui/src/player-menu/promptView";
 import type { PlayerMenuAction, PlayerMenuController, PlayerMenuState } from "../../../ui/src/contracts/playerMenu";
-import type { SiteAdapter } from "./siteAdapter";
+import type { SiteAdapter, AdapterControlsBehavior } from "./siteAdapter";
+
+const STANDARD_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({});
+const LEGACY_YOUTUBE_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({
+  displayToggleWithNativeMenu: true,
+  keepButtonWithNativeMenu: true,
+  pinBeforeAnchor: true,
+  omitSlotMargin: true,
+  hideNativeStyle: "ytd-player .ytp-subtitles-button,#movie_player .ytp-subtitles-button{display:none!important}",
+});
 
 const instances = new WeakMap<Document, PlayerSettingsButton>();
 const BUTTON_ID = "bilayer-player-settings-button";
@@ -102,9 +111,11 @@ function createPlayerSettingsButton({
   let applied: ButtonMetrics = { width: null, glyph: null, color: null };
   let hovered = false;
   let focused = false;
+  const controlsBehavior = adapter.controlsBehavior
+    ?? (adapter.siteId === "youtube" ? LEGACY_YOUTUBE_CONTROLS_BEHAVIOR : STANDARD_CONTROLS_BEHAVIOR);
 
-  function isYouTubeDisplayToggle(): boolean {
-    return adapter.siteId === "youtube"
+  function isDisplayToggleWithNativeMenu(): boolean {
+    return Boolean(controlsBehavior.displayToggleWithNativeMenu)
       && Boolean(adapter.nativeMenu)
       && !glyphFallback
       && getNativeMenuStatus?.() === "mounted";
@@ -112,10 +123,10 @@ function createPlayerSettingsButton({
 
   function refreshLabels(): void {
     if (!button) return;
-    const displayToggle = isYouTubeDisplayToggle();
+    const displayToggle = isDisplayToggleWithNativeMenu();
     const visible = getState().session.subtitlesVisible !== false;
     let labelKey: keyof typeof BUTTON_LABELS = "playerQuickMenuButton";
-    if (adapter.siteId === "youtube") {
+    if (controlsBehavior.displayToggleWithNativeMenu) {
       labelKey = displayToggle
         ? (visible ? "youtubeSubtitleToggleHide" : "youtubeSubtitleToggleShow")
         : "youtubeSubtitleSettingsOpen";
@@ -142,7 +153,7 @@ function createPlayerSettingsButton({
   // L2 站点的配置入口在原生菜单列：Netflix 在列挂载成功时隐藏 glyph，未注入或显式兜底时恢复；
   // YouTube 在有效接管期间始终保留 CC 位按钮（原生菜单已挂载时为显示开关，回退时为快捷面板入口）。
   function glyphWanted(): boolean {
-    if (adapter.siteId === "youtube") return isTakeoverActive();
+    if (controlsBehavior.keepButtonWithNativeMenu) return isTakeoverActive();
     if (!adapter.nativeMenu) return true;
     return glyphFallback || getNativeMenuStatus?.() !== "mounted";
   }
@@ -174,21 +185,21 @@ function createPlayerSettingsButton({
     // 挂载事实只来自 adapter.controls：控制栏被站点重建/收起时返回 null
     const target = playback && glyphWanted() ? adapter.controls.getMount() : null;
     if (!target?.host.isConnected) {
-      if (adapter.siteId === "youtube") quickMenu?.close();
+      if (controlsBehavior.pinBeforeAnchor) quickMenu?.close();
       removeSlot();
       quickMenu?.refresh();
       return;
     }
     if (!slot) createButton();
     const before = target.before?.parentElement === target.host ? target.before : null;
-    const ccMoved = adapter.siteId === "youtube" && slot?.nextElementSibling !== before;
-    if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || ccMoved) {
+    const anchorMoved = Boolean(controlsBehavior.pinBeforeAnchor) && slot?.nextElementSibling !== before;
+    if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || anchorMoved) {
       quickMenu?.close();
       removeFromParent(slot);
       target.host.insertBefore(requireSlot(), before);
       mountedHost = target.host;
       mountedBefore = before;
-      if (adapter.siteId === "youtube" && pageDocument.activeElement === before) requireButton().focus();
+      if (controlsBehavior.pinBeforeAnchor && pageDocument.activeElement === before) requireButton().focus();
     }
     refreshLabels();
     applyMetrics(target.host, before);
@@ -254,7 +265,7 @@ function createPlayerSettingsButton({
     createdSlot.id = SLOT_ID;
     createdSlot.setAttribute("data-bilayer-player-settings", "");
     createdSlot.style.cssText =
-      (adapter.siteId === "youtube" ? "display:inline-flex;" : "display:inline-flex;margin-inline:2px;") +
+      (controlsBehavior.omitSlotMargin ? "display:inline-flex;" : "display:inline-flex;margin-inline:2px;") +
       "align-items:stretch;flex:0 0 auto;height:100%;min-height:36px;vertical-align:middle";
     slot = createdSlot;
 
@@ -292,11 +303,10 @@ function createPlayerSettingsButton({
     createdButton.addEventListener("focus", onFocus);
     createdButton.addEventListener("blur", onBlur);
     createdSlot.append(createdButton);
-    if (adapter.siteId === "youtube") {
-      // 样式随入口一起挂卸，宿主节点、ARIA、tabindex 与更新始终由 YouTube 持有。
+    if (controlsBehavior.hideNativeStyle) {
+      // 样式随入口一起挂卸，宿主节点、ARIA、tabindex 与更新始终由播放器宿主持有。
       const nativeHideStyle = pageDocument.createElement("style");
-      nativeHideStyle.textContent =
-        "ytd-player .ytp-subtitles-button,#movie_player .ytp-subtitles-button{display:none!important}";
+      nativeHideStyle.textContent = controlsBehavior.hideNativeStyle;
       createdSlot.append(nativeHideStyle);
     }
   }
@@ -307,7 +317,7 @@ function createPlayerSettingsButton({
     const target = requireButton();
     if (target.dataset.state === "opening") return;
     target.dataset.state = "ready";
-    if (isYouTubeDisplayToggle()) {
+    if (isDisplayToggleWithNativeMenu()) {
       const currentlyVisible = getState().session.subtitlesVisible !== false;
       void onAction({ type: "visibility", value: !currentlyVisible });
       return;
@@ -359,7 +369,7 @@ function createPlayerSettingsButton({
 
   function syncEmphasis(): void {
     if (button) {
-      const toggleOn = isYouTubeDisplayToggle() && getState().session.subtitlesVisible !== false;
+      const toggleOn = isDisplayToggleWithNativeMenu() && getState().session.subtitlesVisible !== false;
       button.style.opacity = hovered || focused || toggleOn ? "1" : REST_OPACITY;
     }
   }
@@ -395,7 +405,7 @@ function createPlayerSettingsButton({
 
   function removeSlot(): void {
     if (!slot) return;
-    const restoreFocus = adapter.siteId === "youtube" && pageDocument.activeElement === button;
+    const restoreFocus = Boolean(controlsBehavior.pinBeforeAnchor) && pageDocument.activeElement === button;
     const nativeButton = mountedBefore as HTMLElement | null;
     removeFromParent(slot);
     if (restoreFocus && nativeButton?.isConnected) nativeButton.focus();
@@ -428,7 +438,7 @@ function createPlayerSettingsButton({
   // getAnchor 是弹出几何锚点——有 glyph 用 glyph，否则用 adapter 的原生控件锚点
   quickMenu = createPlayerQuickMenu({
     adapter, pageWindow, pageDocument, getState, onAction,
-    getButton: () => (button?.isConnected && !isYouTubeDisplayToggle() ? button : null),
+    getButton: () => (button?.isConnected && !isDisplayToggleWithNativeMenu() ? button : null),
     getAnchor: () => (button?.isConnected ? button : adapter.controls.getAnchor()),
     onOpenSettings: openDetailedSettings,
     onCoachTargets: onPanelCoach,

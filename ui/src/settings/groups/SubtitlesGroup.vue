@@ -11,6 +11,7 @@ import BlTag from "@/components/soft/BlTag.vue";
 import GroupHeader from "../GroupHeader.vue";
 import { AI_GROUP } from "../groups";
 import type { TargetLanguage } from "../../../../extension/src/settingsTypes";
+import { listSites } from "../../../../extension/src/siteRegistry";
 import { useSettingsContext } from "../context";
 import { languageLabelKey, targetLanguages } from "../ai/languages";
 import {
@@ -72,11 +73,9 @@ const previewLines = computed(() => {
 /* ---- 真实站点许可：逐站状态机，读取中 / 未知 / 已授权 / 未授权 / 读取失败 ---- */
 type SiteStatus = "loading" | "unknown" | "allowed" | "denied" | "read-failure";
 
-const sites = [
-  { id: "netflix", label: "Netflix" },
-  { id: "youtube", label: "YouTube" },
-  { id: "bilibili", label: "Bilibili" },
-] as const;
+const sites = listSites({ registration: "static" }).map((site) => ({ id: site.id, label: site.name }));
+const initialSiteStatus = (): Record<string, SiteStatus> =>
+  Object.fromEntries(sites.map((site) => [site.id, "loading" as SiteStatus]));
 
 const SITE_STATUS: Record<SiteStatus, { key: string; fallback: string; variant: "success" | "warning" | "error" }> = {
   allowed: { key: "subtitlesSiteAllowed", fallback: "已授权", variant: "success" },
@@ -86,7 +85,7 @@ const SITE_STATUS: Record<SiteStatus, { key: string; fallback: string; variant: 
   "read-failure": { key: "subtitlesSiteReadFailure", fallback: "读取失败", variant: "error" },
 };
 
-const status = ref<Record<string, SiteStatus>>({ netflix: "loading", youtube: "loading", bilibili: "loading" });
+const status = ref<Record<string, SiteStatus>>(initialSiteStatus());
 const statusOf = (id: string): SiteStatus => status.value[id] ?? "unknown";
 const granted = (id: string): boolean => statusOf(id) === "allowed";
 
@@ -101,7 +100,7 @@ function statusFrom(result: SiteAccessResult): Record<string, SiteStatus> {
 }
 
 async function readAccess(): Promise<void> {
-  status.value = { netflix: "loading", youtube: "loading", bilibili: "loading" };
+  status.value = initialSiteStatus();
   status.value = statusFrom(await readSiteAccess());
 }
 

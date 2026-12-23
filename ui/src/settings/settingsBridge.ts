@@ -1,4 +1,4 @@
-import { activeMatchPatterns, siteForUrl } from "../../../extension/src/siteRegistry";
+import { siteMatchPatterns } from "../../../extension/src/siteRegistry";
 import type { GuidanceMark } from "../../../extension/src/onboardingPolicy";
 import { getSettingsSource, getTabState, reloadTab } from "../lib/runtime";
 import { deriveFirstSubtitleStatus, type FirstSubtitleStatus } from "./firstSubtitle";
@@ -33,7 +33,7 @@ function lastErrorMessage(rt: RuntimeApi): string | null {
 
 /** 逐站 origin 匹配模式；与 onboarding/environment 同一来源，不另写站点表 */
 export function siteOrigins(id: string): string[] {
-  return activeMatchPatterns().filter((pattern) => siteForUrl(pattern.replace("*", ""))?.siteId === id);
+  return siteMatchPatterns(id);
 }
 
 /* 保持 Chrome 111 / Safari 18 支持，不用 Promise.withResolvers。 */

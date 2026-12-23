@@ -708,6 +708,13 @@ function createYouTubeAdapter({
     },
     geometry: adapterGeometry,
     controls: adapterControls,
+    controlsBehavior: Object.freeze({
+      displayToggleWithNativeMenu: true,
+      keepButtonWithNativeMenu: true,
+      pinBeforeAnchor: true,
+      omitSlotMargin: true,
+      hideNativeStyle: "ytd-player .ytp-subtitles-button,#movie_player .ytp-subtitles-button{display:none!important}",
+    }),
     observeVideos,
     bindPlayback,
     setNativeSubtitlesHidden,

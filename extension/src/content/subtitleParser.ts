@@ -1,5 +1,6 @@
 
 import type { Cue, SubtitleJsonObject, SubtitleTiming } from "./types";
+import { isAssSubtitle, parseAssSubtitle } from "./assParser";
 
 /** 解析中间态：时间可能读不到，校验前允许 null。 */
 interface ParsedCue {
@@ -52,6 +53,16 @@ export function normalizeAsrCues(cues: Cue[]): Cue[] {
 
 function parseSubtitle(text: string, contentType = ""): Cue[] {
   const trimmed = text.trim();
+
+  if (isAssSubtitle(trimmed, contentType)) {
+    return dedupeCues(
+      parseAssSubtitle(trimmed).map((cue) => ({
+        startMs: cue.startMs,
+        endMs: cue.endMs,
+        text: cleanCueText(cue.text),
+      })),
+    );
+  }
 
   if (contentType.includes("json") || trimmed.startsWith("{") || trimmed.startsWith("[")) {
     return dedupeCues(parseJsonSubtitle(trimmed));

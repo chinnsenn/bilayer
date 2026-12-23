@@ -1,19 +1,13 @@
-import { activeMatchPatterns, siteForUrl } from "../../../extension/src/siteRegistry";
+import { activeMatchPatterns, listSites, siteMatchPatterns } from "../../../extension/src/siteRegistry";
 import { TARGET_LANGUAGE_CODES } from "../../../extension/src/settingsDefaults";
 import type { TargetLanguage } from "../../../extension/src/settingsTypes";
 import { welcomeLanguage } from "./completion";
 import { callExtension } from "../lib/runtime";
 import { readStoredSettings } from "../lib/storage";
-export const SITES = [
-  { id: "netflix", name: "Netflix" },
-  { id: "youtube", name: "YouTube" },
-  { id: "bilibili", name: "Bilibili" },
-] as const;
+export const SITES = listSites({ registration: "static" }).map((site) => ({ id: site.id, name: site.name }));
 const api = () => globalThis.browser ?? globalThis.chrome;
 export function siteOrigins(id: string): string[] {
-  return activeMatchPatterns().filter(
-    (pattern) => siteForUrl(pattern.replace("*", ""))?.siteId === id,
-  );
+  return siteMatchPatterns(id);
 }
 export function needsAuthorization(): boolean {
   const manifest = api().runtime.getManifest();

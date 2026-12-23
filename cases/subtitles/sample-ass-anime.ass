@@ -1,0 +1,13 @@
+[Script Info]
+Title: Synthetic Anime Fixture
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.20,0:00:04.55,Default,Hero,0,0,0,,{\an2\pos(960,960)}Hello, world!\NWait for me.
+Dialogue: 0,0:00:05.00,0:00:07.80,Sign,,0,0,0,,{\p1}m 0 0 l 100 0 100 100 0 100{\p0}
+Dialogue: 0,0:00:08.10,0:00:10.35,Default,Hero,0,0,0,,{\i1}This line{\i0} keeps, commas and\hspaces.
+Dialogue: 0,0:00:11.00,0:00:13.00,Sign,,0,0,0,,{\p1}m 0 0 l 50 50{\p0}Actual sign text
+Dialogue: 0,0:00:14.00,0:00:14.00,Default,Hero,0,0,0,,Zero duration skipped

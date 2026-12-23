@@ -50,3 +50,58 @@ test("static three sites and unapproved declarations never register; page author
   assert.equal(env.scripts.size, 0);
   assert.equal((await service.handle({}, { id: "foreign" })).errorCode, "configuration");
 });
+
+test("matchPatternCoveredBy allows strict HTTPS hosts under https://*/* and rejects unsafe patterns", () => {
+  const wildcard = new Set(["https://*/*"]);
+  assert.equal(access.matchPatternCoveredBy("https://www.disneyplus.com/*", wildcard), true);
+  assert.equal(access.matchPatternCoveredBy("https://www.coursera.org/*", wildcard), true);
+  assert.equal(access.matchPatternCoveredBy("http://www.coursera.org/*", wildcard), false);
+  assert.equal(access.matchPatternCoveredBy("<all_urls>", wildcard), false);
+  assert.equal(access.matchPatternCoveredBy("https://*/*", wildcard), true);
+  assert.equal(access.matchPatternCoveredBy("https://*.example.com/*", wildcard), false);
+  assert.equal(access.matchPatternCoveredBy("https://user@example.com/*", wildcard), false);
+  assert.equal(access.matchPatternCoveredBy("https://example.com:8443/*", wildcard), false);
+  assert.equal(access.matchPatternCoveredBy("https://www.coursera.org/*", new Set(["http://*/*"])), false);
+});
+
+test("optional HTTPS site registers dynamically when manifest declares https://*/* optional permission", async () => {
+  const scripts = new Map();
+  let granted = false;
+  const matches = ["https://www.coursera.org/*"];
+  const runtime = {
+    runtime: {
+      getManifest: () => ({
+        optional_host_permissions: ["https://*/*"],
+        content_scripts: [{ matches: ["https://www.youtube.com/*"], js: ["content-scripts/generated.js"], run_at: "document_start" }],
+      }),
+    },
+    permissions: {
+      contains: ({ origins }, callback) => callback(origins.includes(matches[0]) ? granted : true),
+      onAdded: { addListener: () => {} },
+      onRemoved: { addListener: () => {} },
+    },
+    scripting: {
+      getRegisteredContentScripts: async () => [...scripts.values()],
+      registerContentScripts: async (values) => {
+        for (const value of values) scripts.set(value.id, value);
+      },
+      unregisterContentScripts: async ({ ids }) => {
+        for (const id of ids) scripts.delete(id);
+      },
+    },
+  };
+  const service = access.createSiteAccess({
+    runtime,
+    optionalSites: [{ id: "coursera", matches }],
+    currentTabUrl: async () => "",
+    isAllowedSender: (sender) => sender.id === "own",
+  });
+  assert.equal((await service.refresh()).sites.find((s) => s.siteId === "coursera").granted, false);
+  assert.equal(scripts.size, 0);
+  granted = true;
+  const state = await service.refresh();
+  const coursera = state.sites.find((s) => s.siteId === "coursera");
+  assert.equal(coursera.granted, true);
+  assert.equal(coursera.registration, "dynamic");
+  assert.equal(scripts.has("bilayer-site-coursera"), true);
+});

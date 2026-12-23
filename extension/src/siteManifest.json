@@ -1,0 +1,33 @@
+{
+  "staticSites": [
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "homeUrl": "https://www.netflix.com",
+      "hosts": ["netflix.com", "www.netflix.com"],
+      "subtitleHostPermissions": ["https://*.nflxvideo.net/*"],
+      "pageBridge": "netflix-page-bridge.js"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "homeUrl": "https://www.youtube.com",
+      "hosts": ["www.youtube.com"],
+      "subtitleHostPermissions": [],
+      "pageBridge": null
+    },
+    {
+      "id": "bilibili",
+      "name": "Bilibili",
+      "homeUrl": "https://www.bilibili.com",
+      "hosts": ["bilibili.com", "www.bilibili.com"],
+      "subtitleHostPermissions": [
+        "https://api.bilibili.com/*",
+        "https://aisubtitle.hdslb.com/*"
+      ],
+      "pageBridge": "bilibili-page-bridge.js"
+    }
+  ],
+  "defaultAiHostPermissions": ["https://api.openai.com/*"],
+  "optionalHostPermissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+}

@@ -91,6 +91,13 @@ export interface AdapterGeometry {
   getFrame(): AdapterGeometrySnapshot;
   observe(listener: (snapshot: AdapterGeometrySnapshot) => void): Disposer;
 }
+export interface AdapterControlsBehavior {
+  readonly displayToggleWithNativeMenu?: boolean;
+  readonly keepButtonWithNativeMenu?: boolean;
+  readonly pinBeforeAnchor?: boolean;
+  readonly omitSlotMargin?: boolean;
+  readonly hideNativeStyle?: string;
+}
 export interface AdapterControls {
   getMount(): { host: Element; before: Element | null } | null;
   getAnchor(): Element | null;
@@ -132,6 +139,7 @@ interface SiteAdapterBase {
   setNativeSubtitlesHidden(hidden: boolean): void;
   geometry: AdapterGeometry;
   controls: AdapterControls;
+  controlsBehavior?: AdapterControlsBehavior;
   subtitleToggle?: SubtitleToggle;
   getSubtitleCues?(track: Track, options?: { signal?: AbortSignal }): Promise<Cue[]>;
   loadTrack?(track: Track, options?: { signal?: AbortSignal }): Promise<SubtitleResponse>;

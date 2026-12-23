@@ -2,6 +2,16 @@ import * as siteRegistry from "../siteRegistry";
 import { type JsonObject } from "./types";
 import type { Sender } from "./sender_context";
 export interface OptionalSiteAccess { id: string; matches: readonly string[] }
+
+const STRICT_HTTPS_SINGLE_HOST_PATTERN = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\/\*$/i;
+
+export function matchPatternCoveredBy(matchPattern: string, approvedPermissions: ReadonlySet<string>): boolean {
+  if (typeof matchPattern !== "string" || !matchPattern) return false;
+  if (approvedPermissions.has(matchPattern)) return true;
+  if (approvedPermissions.has("https://*/*") && STRICT_HTTPS_SINGLE_HOST_PATTERN.test(matchPattern)) return true;
+  return false;
+}
+
 export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, optionalSites = [] }: {
   runtime: typeof chrome;
   isAllowedSender: (sender: Sender) => boolean;
@@ -18,12 +28,18 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
   });
   async function reconcile() {
     const manifest = runtime.runtime.getManifest();
-    const approved = new Set(manifest.optional_host_permissions ?? []);
-    const sites = optionalSites.filter((site) => /^[a-z][a-z0-9-]*$/.test(site.id) && !siteRegistry.getSite(site.id) &&
-      site.matches.length > 0 && site.matches.every((match) => approved.has(match) && !staticMatches.includes(match)));
+    const approved = new Set<string>(
+      (manifest.optional_host_permissions ?? []).filter((value: unknown): value is string => typeof value === "string"),
+    );
+    const sites = optionalSites.filter((site) =>
+      /^[a-z][a-z0-9-]*$/.test(site.id)
+      && siteRegistry.getSite(site.id)?.registration !== "static"
+      && site.matches.length > 0
+      && site.matches.every((match) => matchPatternCoveredBy(match, approved) && !staticMatches.includes(match)),
+    );
     const states: Array<{ siteId: string; granted: boolean; registration: string }> = [];
-    for (const siteId of ["netflix", "youtube", "bilibili"]) {
-      const matches = staticMatches.filter((match) => siteRegistry.siteForUrl(match.replace(/\*$/, ""))?.siteId === siteId);
+    for (const siteId of siteRegistry.staticSiteIds()) {
+      const matches = siteRegistry.siteMatchPatterns(siteId);
       states.push({ siteId, granted: await contains(matches), registration: "static" });
     }
     const scripting = runtime.scripting;

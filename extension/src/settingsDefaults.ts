@@ -5,6 +5,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { GLOSSARY_DEFAULT_SOURCES } from "./glossary";
+import { staticSiteIds } from "./siteRegistry";
 import { STYLE_SUFFIXES, type StoredSettings, type ContentSettings, type TargetLanguage, type AiTargetLanguage, type SecondSubtitle } from "./settingsTypes";
 
 export const DEFAULT_TRANSLATION_PROMPT = "你是一位专业的影视字幕翻译员，也是目标语言的母语使用者。保留人名、专有名词和既有译名；结合上下文处理代词、时态、人物关系和语气。使用自然、简洁、适合屏幕阅读的字幕表达，不添加解释、注释或额外说明。";
@@ -50,7 +51,7 @@ export function createDefaultSettings(browserLanguage: string): StoredSettings {
     aiTargetLanguage: "inherit",
     aiSource: { kind: "first" }, secondSubtitle: { kind: "auto" },
     firstSubtitleOnTop: true, translationOnly: false,
-    aiJapaneseRuby: false, sites: { netflix: true, youtube: true, bilibili: true }, advancedDiagnostics: false,
+    aiJapaneseRuby: false, sites: Object.fromEntries(staticSiteIds().map((id) => [id, true])), advancedDiagnostics: false,
     aiProviderId: "",
     providers: [],
     aiContextCount: 2, aiStyleGuide: "", aiGlossaryEnabled: false, aiWaitForFirstSubtitle: true,

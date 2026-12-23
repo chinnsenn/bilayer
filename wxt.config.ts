@@ -11,14 +11,31 @@ const extensionDir = fileURLToPath(new URL("./extension", import.meta.url));
 const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime()), resolveGitSha());
 
-/** 现有 manifest 的站点范围：content 与 WAR 共用，新增站点必须同时改三处白名单与站点注册表 */
-const SITE_MATCHES = [
-  "https://netflix.com/*",
-  "https://www.netflix.com/*",
-  "https://www.youtube.com/*",
-  "https://bilibili.com/*",
-  "https://www.bilibili.com/*",
+/** 现有 manifest 的站点范围：全部源自 extension/src/siteManifest.json，避免多处硬编码漂移 */
+const siteManifest = JSON.parse(readFileSync(join(extensionDir, "src/siteManifest.json"), "utf8")) as {
+  staticSites: Array<{
+    id: string;
+    name: string;
+    homeUrl: string;
+    hosts: string[];
+    subtitleHostPermissions: string[];
+    pageBridge: string | null;
+  }>;
+  defaultAiHostPermissions: string[];
+  optionalHostPermissions: string[];
+};
+const SITE_MATCHES = siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`));
+const HOST_PERMISSIONS = [
+  ...siteManifest.staticSites.flatMap((site) => [
+    ...site.hosts.map((host) => `https://${host}/*`),
+    ...site.subtitleHostPermissions,
+  ]),
+  ...siteManifest.defaultAiHostPermissions,
 ];
+const OPTIONAL_HOST_PERMISSIONS = [...siteManifest.optionalHostPermissions];
+const PAGE_BRIDGES = siteManifest.staticSites
+  .map((site) => site.pageBridge)
+  .filter((bridge): bridge is string => typeof bridge === "string" && bridge.length > 0);
 
 /** 运行时经 runtime.getURL 读取的包内路径：词典清单与分片、许可页 */
 const LEXICON_DIR = "src/background/japanese_lexicon";
@@ -90,18 +107,8 @@ export default defineConfig({
       ...(browser === "chrome" ? ["declarativeNetRequestWithHostAccess"] : []),
       ...(browser === "safari" ? ["nativeMessaging"] : []),
     ],
-    host_permissions: [
-      "https://netflix.com/*",
-      "https://www.netflix.com/*",
-      "https://*.nflxvideo.net/*",
-      "https://www.youtube.com/*",
-      "https://bilibili.com/*",
-      "https://www.bilibili.com/*",
-      "https://api.bilibili.com/*",
-      "https://aisubtitle.hdslb.com/*",
-      "https://api.openai.com/*",
-    ],
-    optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+    host_permissions: HOST_PERMISSIONS,
+    optional_host_permissions: OPTIONAL_HOST_PERMISSIONS,
     // 工具栏打开四项 popup；不再用 action.onClicked 直接开设置页。
     action: { default_title: "__MSG_extActionTitle__", default_popup: "popup.html" },
     // Firefox MV3 需要固定扩展 ID 与安装同意类别；与 scripts/package-firefox.mjs 的原值一致，打包不再另行补写。
@@ -120,8 +127,7 @@ export default defineConfig({
       {
         resources: [
           "settings.html",
-          "netflix-page-bridge.js",
-          "bilibili-page-bridge.js",
+          ...PAGE_BRIDGES,
           "icons/icon-128.png",
           "assets/*.woff2",
         ],

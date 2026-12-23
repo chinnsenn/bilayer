@@ -20,25 +20,24 @@ const targets = [
   { browser: "firefox", dir: join(outputRoot, "firefox-mv3") },
   { browser: "safari", dir: join(outputRoot, "safari-mv3") },
 ];
+const siteManifest = JSON.parse(readFileSync(join(root, "extension/src/siteManifest.json"), "utf8"));
 // Netflix/Bilibili 从页面 DOM 加载，YouTube 由后台 executeScript 直接执行独立 IIFE。
-const pageBridges = ["netflix-page-bridge.js", "bilibili-page-bridge.js"];
+const pageBridges = siteManifest.staticSites
+  .map((site) => site.pageBridge)
+  .filter((bridge) => typeof bridge === "string" && bridge.length > 0);
 const youtubeBridge = "youtube-page-bridge.js";
 const youtubeMatch = "https://www.youtube.com/*";
-const playbackMatches = new Set([
-  "https://netflix.com/*",
-  "https://www.netflix.com/*",
-  youtubeMatch,
-  "https://bilibili.com/*",
-  "https://www.bilibili.com/*",
-]);
+const playbackMatches = new Set(
+  siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`)),
+);
 const requiredHostPermissions = new Set([
-  ...playbackMatches,
-  "https://*.nflxvideo.net/*",
-  "https://api.bilibili.com/*",
-  "https://aisubtitle.hdslb.com/*",
-  "https://api.openai.com/*",
+  ...siteManifest.staticSites.flatMap((site) => [
+    ...site.hosts.map((host) => `https://${host}/*`),
+    ...site.subtitleHostPermissions,
+  ]),
+  ...siteManifest.defaultAiHostPermissions,
 ]);
-const optionalHostPermissions = new Set(["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]);
+const optionalHostPermissions = new Set(siteManifest.optionalHostPermissions);
 const playbackScript = "content-scripts/bilayer.js";
 const playbackStylesheet = "content-scripts/bilayer.css";
 const warResources = new Set(["settings.html", ...pageBridges, "icons/icon-128.png", "assets/*.woff2"]);

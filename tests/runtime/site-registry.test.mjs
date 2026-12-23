@@ -120,3 +120,14 @@ test("YouTube timedtext is confined to the exact current desktop watch video", (
     "https://www.youtube.com/watch?v=abcdefgh&v=ijklmnop", "https://www.youtube.com/api/timedtext?v=abcdefgh"
   ), false);
 });
+
+test("single-source registry helpers expose descriptors, static IDs, match patterns, and optional specs", () => {
+  assert.deepEqual([...registry.staticSiteIds()], ["netflix", "youtube", "bilibili"]);
+  assert.deepEqual([...registry.optionalSiteSpecs()], []);
+  assert.deepEqual([...registry.siteMatchPatterns("youtube")], ["https://www.youtube.com/*"]);
+  assert.deepEqual([...registry.siteMatchPatterns("missing")], []);
+  const sites = registry.listSites({ registration: "static" });
+  assert.deepEqual([...sites.map((site) => site.id)], ["netflix", "youtube", "bilibili"]);
+  assert.equal(sites.every((site) => site.registration === "static" && site.matches.length > 0), true);
+  assert.equal(registry.getSite("netflix").registration, "static");
+});

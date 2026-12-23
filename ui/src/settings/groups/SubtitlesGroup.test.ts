@@ -85,6 +85,13 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
     if (id === "../ai/languages") return languages;
     if (id === "../groups") return groups;
     if (id === "./subtitlePreview") return preview;
+    if (id === "../../../../extension/src/siteRegistry") return {
+      listSites: () => [
+        { id: "netflix", name: "Netflix", active: true, registration: "static", homeUrl: "https://www.netflix.com", matches: [] },
+        { id: "youtube", name: "YouTube", active: true, registration: "static", homeUrl: "https://www.youtube.com", matches: [] },
+        { id: "bilibili", name: "Bilibili", active: true, registration: "static", homeUrl: "https://www.bilibili.com", matches: [] },
+      ],
+    };
     if (id === "../settingsBridge") return {
       readSiteAccess: async () => { link.reads += 1; return link.access; },
       requestSiteAccess: async (siteId: string) => { link.requests.push(siteId); return link.outcome; },

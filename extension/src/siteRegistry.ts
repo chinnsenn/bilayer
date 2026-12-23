@@ -1,15 +1,48 @@
+// [INPUT]: 依赖 ./siteManifest.json 的静态站点域名与清单配置。
+// [OUTPUT]: 导出站点路由解析、媒体身份校验、匹配模式、字幕域名白名单及清单枚举方法。
+// [POS]: 全仓库唯一的站点元数据与路由事实源，供后台、内容脚本与 UI 共用。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import siteManifest from "./siteManifest.json";
+
+export type SiteRegistration = "static" | "optional";
+
+export interface SiteDescriptor {
+  readonly id: string;
+  readonly name: string;
+  readonly active: boolean;
+  readonly registration: SiteRegistration;
+  readonly homeUrl: string;
+  readonly matches: readonly string[];
+}
+
+interface ManifestSiteEntry {
+  id: string;
+  name: string;
+  homeUrl: string;
+  hosts: readonly string[];
+  subtitleHostPermissions: readonly string[];
+  pageBridge: string | null;
+}
+
+interface ResolvedPlaybackRoute {
+  mediaId: string;
+  watchId: string;
+  contextKey: string;
+  playbackUrl: string;
+}
+
 interface SiteDefinition {
   id: string;
   name: string;
   active: boolean;
+  registration: SiteRegistration;
   hosts: Set<string>;
-  playbackPath: RegExp;
-  mediaPattern: RegExp;
   homeUrl: string;
+  mediaPattern: RegExp;
   mediaId(primary: string, secondary?: string | number): string;
   watchUrl(id: string, page?: number): string;
-  videoId?(url: URL): string;
-  page?(url: URL): number;
+  resolveRoute(url: URL): ResolvedPlaybackRoute | null;
+  resolveNonPlaybackRoute?(url: URL): SiteRoute | null;
   allowsSubtitleUrl?(pageUrl: string, subtitleUrl: string): boolean;
 }
 
@@ -29,72 +62,130 @@ interface SiteRoute {
 /** Bilibili 普通投稿路径的唯一规则：可选语言前缀只参与路径匹配，不进入任何规范身份。 */
 const bilibiliPlaybackPath = /^\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?video\/(BV[0-9A-Za-z]{10}|av[1-9][0-9]{0,15})(?:\/|$)/;
 const bilibiliEpisodePath = /^\/bangumi\/play\//;
+const netflixPlaybackPath = /^\/watch\/([A-Za-z0-9_-]{1,128})(?:\/|$)/;
+const youtubePlaybackPath = /^\/watch\/?$/;
+
+const manifestSitesById = new Map<string, ManifestSiteEntry>(
+  (siteManifest.staticSites as readonly ManifestSiteEntry[]).map((entry) => [entry.id, entry]),
+);
+
+function requireManifestSite(id: string): ManifestSiteEntry {
+  const entry = manifestSitesById.get(id);
+  if (!entry) throw new Error(`site_manifest_missing_entry:${id}`);
+  return entry;
+}
+
+function bilibiliPage(url: URL): number {
+  const values = url.searchParams.getAll("p");
+  if (values.length > 1 || (values.length === 1 && !/^[1-9][0-9]{0,5}$/.test(values[0]))) return 0;
+  const page = values.length ? Number(values[0]) : 1;
+  return Number.isSafeInteger(page) && page > 0 ? page : 0;
+}
+
+function youtubeVideoId(url: URL): string {
+  const values = url.searchParams.getAll("v");
+  return values.length === 1 ? values[0] : "";
+}
+
+function makeStaticDefinition(
+  id: string,
+  spec: Omit<SiteDefinition, "id" | "name" | "homeUrl" | "hosts" | "registration"> & ThisType<SiteDefinition>,
+): SiteDefinition {
+  const entry = requireManifestSite(id);
+  return {
+    id: entry.id,
+    name: entry.name,
+    homeUrl: entry.homeUrl,
+    hosts: new Set(entry.hosts),
+    registration: "static",
+    ...spec,
+  };
+}
+
 const definitions: SiteDefinition[] = [
-  {
-    id: "netflix",
-    name: "Netflix",
+  makeStaticDefinition("netflix", {
     active: true,
-    hosts: new Set(["netflix.com", "www.netflix.com"]),
-    playbackPath: /^\/watch\/([A-Za-z0-9_-]{1,128})(?:\/|$)/,
     mediaPattern: /^netflix:[A-Za-z0-9_-]{1,128}$/,
-    homeUrl: "https://www.netflix.com",
     mediaId(watchId) { return `netflix:${watchId}`; },
     watchUrl(watchId) { return `https://www.netflix.com/watch/${encodeURIComponent(watchId)}`; },
-    allowsSubtitleUrl(pageUrl, subtitleUrl) {
-      const page = parseUrl(pageUrl);
-      const subtitle = parseUrl(subtitleUrl, page?.origin);
-      if (!page || !subtitle || !isPlaybackPath(page) || page.username || page.password || page.port) return false;
-      return subtitle.protocol === "https:" && !subtitle.username && !subtitle.password && !subtitle.port &&
-        (this.hosts.has(subtitle.hostname) || subtitle.hostname === "nflxvideo.net" || subtitle.hostname.endsWith(".nflxvideo.net"));
-    }
-  },
-  {
-    id: "youtube",
-    name: "YouTube",
-    active: true,
-    // 首期只启用桌面 /watch；其它 YouTube 主机尚无已验证的适配范围。
-    hosts: new Set(["www.youtube.com"]),
-    playbackPath: /^\/watch\/?$/,
-    mediaPattern: /^youtube:[A-Za-z0-9_-]{6,64}$/,
-    homeUrl: "https://www.youtube.com",
-    mediaId(videoId) { return `youtube:${videoId}`; },
-    watchUrl(videoId) { return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`; },
-    videoId(url) {
-      const values = url.searchParams.getAll("v");
-      return values.length === 1 ? values[0] : "";
+    resolveRoute(url) {
+      const match = url.pathname.match(netflixPlaybackPath);
+      const watchId = match?.[1] ?? "";
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      if (!this.mediaPattern.test(mediaId)) return null;
+      return { mediaId, watchId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
     },
     allowsSubtitleUrl(pageUrl, subtitleUrl) {
       const page = parseUrl(pageUrl);
       const subtitle = parseUrl(subtitleUrl, page?.origin);
-      const pageVideoId = page ? this.videoId?.(page) ?? "" : "";
-      if (!page || !subtitle || !this.playbackPath.test(page.pathname) || page.username || page.password || page.port ||
+      if (!page || !subtitle || !netflixPlaybackPath.test(page.pathname) || page.username || page.password || page.port) return false;
+      return subtitle.protocol === "https:" && !subtitle.username && !subtitle.password && !subtitle.port &&
+        (this.hosts.has(subtitle.hostname) || subtitle.hostname === "nflxvideo.net" || subtitle.hostname.endsWith(".nflxvideo.net"));
+    },
+  }),
+  makeStaticDefinition("youtube", {
+    active: true,
+    mediaPattern: /^youtube:[A-Za-z0-9_-]{6,64}$/,
+    mediaId(videoId) { return `youtube:${videoId}`; },
+    watchUrl(videoId) { return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`; },
+    resolveRoute(url) {
+      if (!youtubePlaybackPath.test(url.pathname)) return null;
+      const watchId = youtubeVideoId(url);
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      if (!this.mediaPattern.test(mediaId)) return null;
+      return { mediaId, watchId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
+    },
+    allowsSubtitleUrl(pageUrl, subtitleUrl) {
+      const page = parseUrl(pageUrl);
+      const subtitle = parseUrl(subtitleUrl, page?.origin);
+      const pageVideoId = page ? youtubeVideoId(page) : "";
+      if (!page || !subtitle || !youtubePlaybackPath.test(page.pathname) || page.username || page.password || page.port ||
           !this.mediaPattern.test(this.mediaId(pageVideoId))) return false;
       const subtitleVideoIds = subtitle.searchParams.getAll("v");
       return subtitle.protocol === "https:" && !subtitle.username && !subtitle.password && !subtitle.port &&
         subtitle.hostname === "www.youtube.com" && subtitle.pathname === "/api/timedtext" &&
         subtitleVideoIds.length === 1 && subtitleVideoIds[0] === pageVideoId;
-    }
-  },
-  {
-    id: "bilibili",
-    name: "Bilibili",
+    },
+  }),
+  makeStaticDefinition("bilibili", {
     active: true,
-    hosts: new Set(["bilibili.com", "www.bilibili.com"]),
-    playbackPath: bilibiliPlaybackPath,
     mediaPattern: /^bilibili:BV[0-9A-Za-z]{10}:[1-9][0-9]*$/,
-    homeUrl: "https://www.bilibili.com",
     mediaId(bvid, cid) { return "bilibili:" + bvid + ":" + cid; },
     watchUrl(videoId, page = 1) {
       return "https://www.bilibili.com/video/" + encodeURIComponent(videoId) + (page > 1 ? "?p=" + page : "");
     },
-    page(url) {
-      const values = url.searchParams.getAll("p");
-      if (values.length > 1 || (values.length === 1 && !/^[1-9][0-9]{0,5}$/.test(values[0]))) return 0;
-      const page = values.length ? Number(values[0]) : 1;
-      return Number.isSafeInteger(page) && page > 0 ? page : 0;
-    }
-  }
+    resolveRoute(url) {
+      const match = url.pathname.match(bilibiliPlaybackPath);
+      const page = bilibiliPage(url);
+      if (!match || !page) return null;
+      const watchId = match[1];
+      return {
+        mediaId: "",
+        watchId,
+        contextKey: `bilibili:${watchId}:p:${page}`,
+        playbackUrl: this.watchUrl(watchId, page),
+      };
+    },
+    resolveNonPlaybackRoute(url) {
+      if (url.hostname !== "www.bilibili.com" || !bilibiliEpisodePath.test(url.pathname)) return null;
+      return Object.freeze({
+        siteId: this.id,
+        siteName: this.name,
+        active: this.active,
+        isPlaybackPage: false,
+        mediaId: "",
+        watchId: "",
+        contextKey: "",
+        playbackUrl: url.href,
+        url: url.href,
+        episodePage: true,
+      });
+    },
+  }),
 ];
+
 const byId = new Map(definitions.map((site) => [site.id, site]));
 
 function parseUrl(value: unknown, base?: string): URL | null {
@@ -105,48 +196,46 @@ function hostMatches(site: SiteDefinition, url: URL): boolean {
   return url.protocol === "https:" && !url.username && !url.password && !url.port && site.hosts.has(url.hostname);
 }
 
-function isPlaybackPath(url: URL): boolean {
-  return Boolean(definitions[0].playbackPath.test(url.pathname));
+function matchesForDefinition(site: SiteDefinition): string[] {
+  return [...site.hosts].map((host) => `https://${host}/*`);
 }
 
 function siteForUrl(value: unknown, { includePlanned = false }: { includePlanned?: boolean } = {}): SiteRoute | null {
   const url = parseUrl(value);
   if (!url) return null;
-  if (url.hostname === "www.bilibili.com" && bilibiliEpisodePath.test(url.pathname)) {
-    const site = byId.get("bilibili")!;
-    return Object.freeze({ siteId: site.id, siteName: site.name, active: site.active, isPlaybackPage: false,
-      mediaId: "", watchId: "", contextKey: "", playbackUrl: url.href, url: url.href, episodePage: true });
+  for (const site of definitions) {
+    if (!includePlanned && !site.active) continue;
+    const special = site.resolveNonPlaybackRoute?.(url);
+    if (special) return special;
   }
   for (const site of definitions) {
-    if ((!includePlanned && !site.active) || !hostMatches(site, url) || !site.playbackPath.test(url.pathname)) continue;
-    const match = url.pathname.match(site.playbackPath);
-    let candidateWatchId = "";
-    if (site.id === "netflix") candidateWatchId = match?.[1] ?? "";
-    else if (site.id === "youtube") candidateWatchId = site.videoId?.(url) ?? "";
-    else if (site.id === "bilibili" && site.page?.(url)) candidateWatchId = match?.[1] ?? "";
-    if (!candidateWatchId) continue;
-    const candidateMediaId = site.id === "bilibili" ? "" : site.mediaId(candidateWatchId);
-    const siteMedia = site.mediaPattern.test(candidateMediaId) ? candidateMediaId : "";
-    const watchId = site.id === "bilibili" ? candidateWatchId : siteMedia ? candidateWatchId : "";
-    const contextKey = site.id === "bilibili"
-      ? "bilibili:" + candidateWatchId + ":p:" + (site.page?.(url) ?? 0) : siteMedia;
+    if ((!includePlanned && !site.active) || !hostMatches(site, url)) continue;
+    const resolved = site.resolveRoute(url);
+    if (!resolved) continue;
     return Object.freeze({
       siteId: site.id,
       siteName: site.name,
       active: site.active,
-      isPlaybackPage: Boolean(siteMedia || site.id === "bilibili"),
-      mediaId: siteMedia,
-      watchId,
-      contextKey,
-      playbackUrl: site.id === "bilibili"
-        ? site.watchUrl(candidateWatchId, site.page?.(url) ?? 0)
-        : siteMedia ? site.watchUrl(watchId || site.videoId?.(url) || "") : url.origin + url.pathname + url.search,
-      url: url.href
+      isPlaybackPage: true,
+      mediaId: resolved.mediaId,
+      watchId: resolved.watchId,
+      contextKey: resolved.contextKey,
+      playbackUrl: resolved.playbackUrl,
+      url: url.href,
     });
   }
   const site = definitions.find((candidate) => (includePlanned || candidate.active) && hostMatches(candidate, url));
-  return site ? Object.freeze({ siteId: site.id, siteName: site.name, active: site.active,
-    isPlaybackPage: false, mediaId: "", watchId: "", contextKey: "", playbackUrl: site.homeUrl, url: url.href }) : null;
+  return site ? Object.freeze({
+    siteId: site.id,
+    siteName: site.name,
+    active: site.active,
+    isPlaybackPage: false,
+    mediaId: "",
+    watchId: "",
+    contextKey: "",
+    playbackUrl: site.homeUrl,
+    url: url.href,
+  }) : null;
 }
 
 function isValidMediaId(mediaId: unknown, { includePlanned = true }: { includePlanned?: boolean } = {}): boolean {
@@ -166,8 +255,41 @@ function mediaIdFromUrl(value: unknown, options?: { includePlanned?: boolean }):
   return siteForUrl(value, options)?.mediaId ?? "";
 }
 
-function activeMatchPatterns() {
-  return definitions.filter((site) => site.active).flatMap((site) => [...site.hosts].map((host) => `https://${host}/*`));
+function activeMatchPatterns(): string[] {
+  return definitions.filter((site) => site.active).flatMap(matchesForDefinition);
+}
+
+function siteMatchPatterns(siteId: string): string[] {
+  const site = byId.get(siteId);
+  return site ? matchesForDefinition(site) : [];
+}
+
+function listSites({
+  includePlanned = false,
+  registration,
+}: { includePlanned?: boolean; registration?: SiteRegistration } = {}): readonly SiteDescriptor[] {
+  return Object.freeze(
+    definitions
+      .filter((site) => (includePlanned || site.active) && (!registration || site.registration === registration))
+      .map((site) => Object.freeze({
+        id: site.id,
+        name: site.name,
+        active: site.active,
+        registration: site.registration,
+        homeUrl: site.homeUrl,
+        matches: Object.freeze(matchesForDefinition(site)),
+      })),
+  );
+}
+
+function staticSiteIds(): string[] {
+  return definitions.filter((site) => site.active && site.registration === "static").map((site) => site.id);
+}
+
+function optionalSiteSpecs(): Array<{ id: string; matches: readonly string[] }> {
+  return definitions
+    .filter((site) => site.active && site.registration === "optional")
+    .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)) }));
 }
 
 function allowsSubtitleUrl(pageUrl: string, subtitleUrl: string): boolean {
@@ -176,9 +298,11 @@ function allowsSubtitleUrl(pageUrl: string, subtitleUrl: string): boolean {
   return byId.get(context.siteId)?.allowsSubtitleUrl?.(pageUrl, subtitleUrl) === true;
 }
 
-function getSite(siteId: string): { id: string; name: string; active: boolean; homeUrl: string } | null {
+function getSite(siteId: string): { id: string; name: string; active: boolean; registration: SiteRegistration; homeUrl: string } | null {
   const site = byId.get(siteId);
-  return site ? Object.freeze({ id: site.id, name: site.name, active: site.active, homeUrl: site.homeUrl }) : null;
+  return site
+    ? Object.freeze({ id: site.id, name: site.name, active: site.active, registration: site.registration, homeUrl: site.homeUrl })
+    : null;
 }
 
 export {
@@ -188,6 +312,10 @@ export {
   canonicalMediaId,
   isValidMediaId,
   activeMatchPatterns,
+  siteMatchPatterns,
+  listSites,
+  staticSiteIds,
+  optionalSiteSpecs,
   allowsSubtitleUrl,
-  getSite
+  getSite,
 };

@@ -1,14 +1,9 @@
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { startContent } from "../extension/src/content/content";
+import siteManifest from "../extension/src/siteManifest.json";
 
 export default defineContentScript({
-  matches: [
-    "https://netflix.com/*",
-    "https://www.netflix.com/*",
-    "https://www.youtube.com/*",
-    "https://bilibili.com/*",
-    "https://www.bilibili.com/*"
-  ],
+  matches: siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`)),
   runAt: "document_start",
   main() {
     startContent();

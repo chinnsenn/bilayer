@@ -9,9 +9,7 @@ import { englishFallback } from "../englishFallback";
 import chineseSource from "../../locales/zh_CN.json?raw";
 import * as registry from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
-import { createNetflixAdapter } from "./netflixAdapter";
-import { createYouTubeAdapter } from "./youtubeAdapter";
-import { createBilibiliAdapter } from "./bilibiliAdapter";
+import { createSiteAdapter } from "./siteAdapterRegistry";
 import { createPlayerSettingsButton } from "./playerSettingsButton";
 import { createSecondarySubtitleColumn } from "./secondarySubtitleColumn";
 import { createPlayerPrompts } from "./playerPrompts";
@@ -60,12 +58,9 @@ export function startContent() {
   });
   const site = registry.siteForUrl(location.href);
   const options = { runtime: contentRuntime, registry };
-  // 三站工厂都返回满足 SiteAdapter v2 的具体类型；分支结果直接收窄到唯一合同，不做断言。
-  const adapter: SiteAdapter = site?.siteId === "netflix"
-    ? createNetflixAdapter(options)
-    : site?.siteId === "youtube"
-      ? createYouTubeAdapter(options)
-      : createBilibiliAdapter(options);
+  const resolvedAdapter = createSiteAdapter(site?.siteId ?? "", options);
+  if (!resolvedAdapter) return { dispose() {} };
+  const adapter: SiteAdapter = resolvedAdapter;
   // 桥与 CC 早期门卫先安装，存储 / 本地化初始化不阻塞页面数据观察。
   void adapter.injectBridge();
   const disposers: (() => void)[] = [];

@@ -72,6 +72,7 @@ export function installBackground() {
     runtime,
     currentTabUrl: senderContext.currentTabUrl,
     isAllowedSender: senderContext.isOwnUiSender,
+    optionalSites: siteRegistry.optionalSiteSpecs(),
   });
   siteAccess.install();
   void provider.initializeTransport().catch(() => { /* 请求仍须通过初始化屏障，失败在实际派发处返回。 */ });
