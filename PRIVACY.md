@@ -40,6 +40,9 @@ Bilayer sends data off your device only when required by features you use or exp
 ### Release update check
 - The **About** page and the project landing page (`site/`) query the public GitHub Releases API (`https://api.github.com/repos/chinnsenn/bilayer/releases/latest`) with `credentials: "omit"` to check whether a newer release is available and link the latest Safari DMG.
 
+### Project landing page (`bilayer.chinnsenn.com`)
+- Separate from the browser extension (which contains no analytics or telemetry), the public project website at `https://bilayer.chinnsenn.com/` loads the VibeFriends page-view script (`https://vibefriends.com/telemetry/v1.js`) for basic aggregate website visit statistics. The extension itself never loads or communicates with `vibefriends.com`.
+
 ### Video-site subtitle access
 - Bilayer reads subtitle tracks and cue bodies exposed by supported players on Netflix, YouTube desktop (`/watch`), and Bilibili. Bilibili pagelist and subtitle-CDN requests omit credentials and reject redirects. Bilayer does not read or save video-site cookies, account fields, or session request headers.
 

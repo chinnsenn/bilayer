@@ -390,7 +390,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     privacy: {
       kicker: "PRIVACY & SECURITY",
       heading: "Transparent by default.",
-      lead: "No Bilayer backend, no account signup, and no telemetry. Optional network features start turned off.",
+      lead: "No Bilayer backend, no account signup, and zero extension telemetry. Optional network features start turned off.",
       rows: [
         {
           key: "Credentials",
@@ -694,7 +694,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     privacy: {
       kicker: "隐私与安全",
       heading: "默认透明，可选外发。",
-      lead: "Bilayer 没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。",
+      lead: "Bilayer 扩展本体没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。",
       rows: [
         {
           key: "API 密钥与请求头",
@@ -998,7 +998,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     privacy: {
       kicker: "プライバシーと安全性",
       heading: "既定で透明、送信は必要な分だけ。",
-      lead: "Bilayer 独自のサーバー・アカウント・テレメトリはありません。外部送信や高コストな機能はすべて既定でオフです。",
+      lead: "Bilayer 拡張機能本体に独自サーバー・アカウント・テレメトリはありません。外部送信や高コストな機能はすべて既定でオフです。",
       rows: [
         {
           key: "API キーとヘッダー",

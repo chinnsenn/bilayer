@@ -21,7 +21,7 @@
 <p>
   <strong>English</strong> · <a href="README_cn.md">简体中文</a>
   &nbsp;|&nbsp;
-  <a href="https://chinnsenn.github.io/bilayer/">Website</a> ·
+  <a href="https://bilayer.chinnsenn.com/">Website</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">Releases</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -160,7 +160,7 @@ Open **Settings › Appearance**, or hover a subtitle line and click the pencil 
 
 ## Privacy
 
-Bilayer has no backend server, no account system, and no telemetry. Optional network features start turned off.
+The Bilayer browser extension has no backend server, no account system, and no telemetry. Optional network features start turned off.
 
 | Area | Default | What leaves your browser |
 | :--- | :--- | :--- |
@@ -183,6 +183,7 @@ Full privacy disclosures:
 - **Translation status** stores request summaries locally for up to seven days. Full request and response recording is off by default and starts only if you enable it under **Advanced diagnostics**. Raw records are stored without encryption and can contain subtitles, API keys, and custom headers. Use **Export a redacted troubleshooting report** to share diagnostics. Full exports require confirmation and are for local troubleshooting.
 - **AI translation** shows seven days of local activity counts by provider and model, including tokens reported by the service when available. These are usage statistics, not a bill.
 - **About** lets you back up settings without API keys, custom headers, or service configurations. Backups include the glossary toggle and source selection, not work bindings or glossary entries. Importing a backup does not grant host permissions.
+- **Project website:** Separate from the extension (which has zero telemetry), the landing page at https://bilayer.chinnsenn.com/ loads the VibeFriends script for basic website visit statistics; the extension itself never connects to it.
 
 See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), [docs/architecture.md](docs/architecture.md), and the [developer guide](docs/development.md#privacy-and-storage-details) for storage details, trust boundaries, and private vulnerability reporting.
 
@@ -240,6 +241,7 @@ Before opening a pull request, run `npm run typecheck && npm run check && npm te
 ## Help and contributing
 
 - **Questions and bug reports:** [open an issue](https://github.com/chinnsenn/bilayer/issues) with your browser and Bilayer versions and reproduction steps. Read [Known limits](#known-limits) first, and attach only a redacted troubleshooting report when sharing diagnostics.
+- **Discussions & Q&A:** [GitHub Discussions](https://github.com/chinnsenn/bilayer/discussions) for usage tips, provider presets, and feature ideas.
 - **Security problems:** report them privately as described in [SECURITY.md](SECURITY.md).
 - **Development docs:** [developer guide](docs/development.md), [architecture guide](docs/architecture.md), [CONTRIBUTING.md](CONTRIBUTING.md), [distribution guide](docs/distribution.md), and [CHANGELOG.md](CHANGELOG.md).
 - Project spaces follow the [Code of Conduct](CODE_OF_CONDUCT.md).

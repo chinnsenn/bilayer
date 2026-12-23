@@ -21,7 +21,7 @@
 <p>
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp;|&nbsp;
-  <a href="https://chinnsenn.github.io/bilayer/">官网</a> ·
+  <a href="https://bilayer.chinnsenn.com/">官网</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">发布页</a> ·
   <a href="PRIVACY.md">隐私政策</a> ·
   <a href="docs/architecture.md">架构文档</a> ·
@@ -160,7 +160,7 @@ Bilayer 没有付费方案，也没有自己的服务器。你使用的 AI 服�
 
 ## 隐私
 
-Bilayer 没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。
+Bilayer 扩展本体没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。
 
 | 项目 | 默认行为 | 外发边界 |
 | :--- | :--- | :--- |
@@ -183,6 +183,7 @@ Bilayer 没有自有后台、账户系统或遥测。高开销与外部数据源
 - **翻译状态**在本机保留最多七天的请求摘要。完整报文记录默认关闭，只有在**高级诊断**中主动开启后才会记录。原始记录未加密，可能包含字幕正文、API 密钥和自定义请求头。分享时请选择**导出脱敏排障报告**，导出完整记录需要确认，仅供本机排查。
 - **AI 翻译**按服务和模型保留近七天的本机活动统计。服务返回 token 用量时，统计中也会显示。这些是用量统计，不是账单。
 - 可以在**关于**备份设置。备份不含 API 密钥、自定义请求头和服务配置。术语表只备份开关和来源选择，不包含作品绑定和词条，导入备份不会授予域名权限。
+- **项目官网统计：** 独立于零遥测的扩展本体，项目官网（https://bilayer.chinnsenn.com/）加载 VibeFriends 脚本用于基础页面访问统计；浏览器扩展本身永不加载或连接该服务。
 
 存储细节、信任边界与私密漏洞报告方式见 [PRIVACY.md](PRIVACY.md)、[安全政策](SECURITY.md)、[架构文档](docs/architecture.md)和[开发者指南](docs/development_cn.md#隐私与存储细节)。
 
@@ -240,6 +241,7 @@ npm run site:build  # 产出构建包至 site/dist/
 ## 帮助与参与
 
 - **问题与缺陷反馈：** 在本仓库[提交 issue](https://github.com/chinnsenn/bilayer/issues)，附上浏览器与 Bilayer 版本和复现步骤。提交前请先看[已知限制](#已知限制)。如需分享诊断，请只附脱敏排障报告。
+- **讨论与交流：** 使用技巧、模型配置与功能建议欢迎前往 [GitHub Discussions](https://github.com/chinnsenn/bilayer/discussions)。
 - **安全问题：** 请按 [SECURITY.md](SECURITY.md) 的说明私下报告。
 - **开发文档：** [开发者指南](docs/development_cn.md)、[架构文档](docs/architecture.md)、[CONTRIBUTING.md](CONTRIBUTING.md)、[分发指南](docs/distribution.md)和[更新记录](CHANGELOG.md)。
 - 项目空间遵循[行为准则](CODE_OF_CONDUCT.md)。

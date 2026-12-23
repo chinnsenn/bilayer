@@ -15,3 +15,8 @@ contact_links:
     about: >
       Read BETA.md and PRIVACY.md for unverified items, support matrix, and data handling.
       查阅 BETA.md 与 PRIVACY.md 了解未验证项、支持矩阵与数据处理说明。
+  - name: Questions & Discussions / 讨论与交流
+    url: https://github.com/chinnsenn/bilayer/discussions
+    about: >
+      Ask usage questions, share AI provider setups, or propose ideas in GitHub Discussions.
+      使用咨询、AI 服务配置交流与功能想法请前往 GitHub Discussions。
