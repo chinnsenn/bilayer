@@ -1,0 +1,60 @@
+
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build Chrome, Firefox, and Safari MV3 outputs
+        run: |
+          npm run build:chrome
+          npm run build:firefox
+          npm run build:safari
+
+      - name: Static checks (manifests, resources, CSP)
+        run: npm run check
+
+      - name: Unified Vitest behavior regressions (runtime + ui + preview)
+        run: npm test
+
+      - name: Build Chrome extension package
+        run: npm run package:chrome
+
+      - name: Build Firefox extension package
+        run: npm run package:firefox
+
+      - name: Upload browser extension artifacts (Node 22)
+        if: matrix.node-version == 22
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bilayer-browser-packages-${{ github.sha }}
+          path: |
+            dist/*-chrome.zip
+            dist/*-firefox.xpi
+          if-no-files-found: error

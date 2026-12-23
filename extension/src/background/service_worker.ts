@@ -1,0 +1,119 @@
+// [INPUT]: 浏览器扩展 API、站点路由与后台服务。
+// [OUTPUT]: 安装后台消息监听器，绑定字幕正文授权、传输与作品术语表。
+// [POS]: 后台组合入口，向消息路由与翻译块注入各业务服务。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import * as siteRegistry from "../siteRegistry";
+import * as japaneseAnnotationContract from "./japanese_annotation_contract";
+import * as translationCacheStore from "./translation_cache_store";
+import * as dailyUsage from "./daily_usage_store";
+import * as bilibiliContext from "./bilibili_context";
+import { create as createJapaneseCandidates } from "./japanese_candidates";
+import { create as createJapaneseAnnotationService } from "./japanese_annotation_service";
+import { createInstaller as createYouTubeBridgeInstaller } from "./youtube_bridge";
+import { createSenderContext } from "./sender_context";
+import { createSettingsNavigation } from "./settings_navigation";
+import { createMessageRouter } from "./message_router";
+import { createBackgroundSettings } from "./background_settings";
+import { createTmdbCredentialHandler } from "./tmdb_credential_settings";
+import { createDiagnosticsService } from "./diagnostics_service";
+import { createTranslationCacheService } from "./translation_cache_service";
+import { createProviderService, fetchSubtitle } from "./provider_service";
+import { CACHE_POLICY_DEFAULTS, createCachePolicy, createTranslationCacheCommit } from "./translation_cache_commit";
+import { createJapaneseAnnotationDispatch } from "./japanese_annotation_dispatch";
+import { createTranslationBlockMessages } from "./translation_block_messages";
+import { createSiteAccess } from "./site_access";
+import { createGuidanceService } from "./guidance_service";
+import { createProviderMutations } from "./provider_mutations";
+import { createAppearanceService } from "./appearance_service";
+import { createGlossaryService } from "./glossary_service";
+import { createGlossaryMessages } from "./glossary_messages";
+import { createGlossaryTransport } from "./glossary_transport";
+import { work as readGlossaryWork } from "./glossary_store";
+import { createTranslationPlotContext } from "./translation_plot_context";
+export function installBackground() {
+  const scope = globalThis as { browser?: typeof chrome; chrome?: typeof chrome };
+  const runtime = (scope.browser ?? scope.chrome) as typeof chrome;
+  // 隐身/隐私窗口由扩展自身上下文判定；storage 不可作为探测依据（隐身窗口有独立的 storage.local）。
+  const privateWindow = runtime.extension?.inIncognitoContext === true;
+  const japaneseCandidateService = createJapaneseCandidates({ runtime });
+  const bilibiliService = bilibiliContext.createService();
+  const senderContext = createSenderContext({ runtime, bilibiliService });
+  const settings = createBackgroundSettings({ runtime });
+  const glossaryTransport = createGlossaryTransport({ runtime, settings });
+  const glossary = createGlossaryService({ runtime, settings, transport: glossaryTransport });
+  const plot = createTranslationPlotContext({ runtime, settings, transport: glossaryTransport, readWork: readGlossaryWork });
+  const glossaryMessages = createGlossaryMessages({ runtime, service: glossary,
+    isOwnUiSender: senderContext.isOwnUiSender, isContentSender: senderContext.isPotentialContentSender,
+    verifyPlaybackMediaId: senderContext.verifiedPlaybackMediaId });
+  const diagnostics = createDiagnosticsService({ runtime });
+  const cachePolicy = createCachePolicy({ read: () => settings.read(CACHE_POLICY_DEFAULTS) });
+  const cues = createTranslationCacheCommit({ policy: cachePolicy });
+  const cache = createTranslationCacheService({ runtime, context: senderContext, cues, policy: cachePolicy, usage: dailyUsage });
+  const provider = createProviderService({ runtime, settings, context: senderContext });
+  const providerMutations = createProviderMutations({ runtime, isAllowedSender: senderContext.isAllowedTestSender });
+  const appearance = createAppearanceService({ runtime });
+  const annotation = createJapaneseAnnotationDispatch({
+    runtime, settings, context: senderContext, provider, diagnostics,
+  });
+  const settingsNavigation = createSettingsNavigation({ runtime, senderContext, diagnostics });
+  const { verifyJapaneseAnnotationContext, getBilibiliContext, fetchBilibiliSubtitle,
+    isPotentialContentSender, isSettingsSender, isReadinessSender, subtitleAccess,
+    isOwnUiSender, verifiedPlaybackMediaId } = senderContext;
+  const guidance = createGuidanceService({ runtime });
+  const youtubeBridgeInstaller = createYouTubeBridgeInstaller({ runtime });
+  const japaneseAnnotationService = createJapaneseAnnotationService({ runtime,
+    candidateService: japaneseCandidateService, cacheStore: translationCacheStore,
+    contract: japaneseAnnotationContract, verifyContext: verifyJapaneseAnnotationContext,
+    readSettings: annotation.readJapaneseAnnotationSettings, dispatchBatch: annotation.dispatchJapaneseAnnotationBatch });
+  const translationBlock = createTranslationBlockMessages({ runtime, settings, provider, cache: cues, diagnostics, glossary, plot, usage: dailyUsage,
+    isContentSender: isPotentialContentSender, verifyPlaybackMediaId: senderContext.verifiedPlaybackMediaId });
+
+  const siteAccess = createSiteAccess({
+    runtime,
+    currentTabUrl: senderContext.currentTabUrl,
+    isAllowedSender: senderContext.isOwnUiSender,
+  });
+  siteAccess.install();
+  void provider.initializeTransport().catch(() => { /* 请求仍须通过初始化屏障，失败在实际派发处返回。 */ });
+  runtime.runtime.onInstalled.addListener(settings.onInstalled);
+  // 工具栏由 action.default_popup 打开四项 popup；不再注册 onClicked 直开设置页。
+  runtime.runtime.onStartup?.addListener(settingsNavigation.onStartup);
+
+  runtime.runtime.onMessage.addListener(createMessageRouter({
+    installYouTubeBridge: youtubeBridgeInstaller.install,
+    translationBlock: translationBlock.handle,
+    glossary: glossaryMessages.handle,
+    provider, providerMutations, diagnostics, cache, guidance, appearance,
+    tmdbCredential: createTmdbCredentialHandler({ settings, isSettingsSender, authorizeDrawer: settingsNavigation.authorizeDrawer,
+      retryTmdb: glossaryTransport.retryTmdb }),
+    dailyUsage: async (message) => {
+      if (message.type === "BILAYER_CLEAR_DAILY_USAGE") {
+        await dailyUsage.clearDailyUsage();
+        return { ok: true };
+      }
+      return { ok: true, rows: await dailyUsage.queryDailyUsage() };
+    },
+    siteAccess: siteAccess.handle,
+    openSettings: settingsNavigation.open, getSettingsSource: settingsNavigation.getSource,
+    settingsTabProxy: settingsNavigation.handleTabProxy,
+    openSettingsDrawer: settingsNavigation.openDrawer,
+    openCueDiagnostics: settingsNavigation.openCueDiagnostics,
+    openGlossary: settingsNavigation.openGlossary,
+    authorizeSettingsDrawer: settingsNavigation.authorizeDrawer,
+    revokeSettingsDrawer: settingsNavigation.revokeDrawer,
+    prepareAnnotation: japaneseAnnotationService.prepare,
+    dispatchAnnotation: japaneseAnnotationService.dispatch,
+    cancelAnnotation: japaneseAnnotationService.cancel,
+    getBilibiliContext, fetchBilibiliSubtitle,
+    fetchSubtitle: async (message, sender) => {
+      const access = subtitleAccess(sender);
+      const url = message.url;
+      if (!access || typeof url !== "string" || !siteRegistry.allowsSubtitleUrl(access.route.url, url) ||
+          !await access.isCurrent()) return { ok: false, status: 0, error: "configuration" };
+      const response = await fetchSubtitle(url);
+      return await access.isCurrent() ? response : { ok: false, status: 0, error: "context_changed" };
+    },
+    isSettingsSender, isPotentialContentSender, isReadinessSender, isOwnUiSender, verifiedPlaybackMediaId,
+  }, privateWindow));
+
+}

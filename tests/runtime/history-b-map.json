@@ -1,0 +1,439 @@
+{
+  "D037": {
+    "repairs": [
+      "33fc10619fe95b50d41ee9c96a229820e0001b81"
+    ],
+    "tests": [
+      "history-b-controls.test.mjs::D037 33fc1061 preserves one adjacent glyph across host reorder, nesting and replacement"
+    ]
+  },
+  "D038": {
+    "repairs": [
+      "cca362b9382a7e8ad7b892e74d7dbde9f13cbbd1"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D038 cca362b9 locale prefixes preserve canonical playback identity at both route boundaries",
+      "history-b-core.test.mjs::D038 cca362b9 passive page bridge agrees on route identity before any player data"
+    ],
+    "contract": "可选单语言前缀，随后为 /video/ 和合法 ID。额外前置路径段及伪 ID 拒绝。历史 patch 明确允许 ID 后的字面斜杠及其子路径。唯一合法的 p 参数确定分 P，省略时为 1。"
+  },
+  "D039": {
+    "repairs": [
+      "6960beac839f1d2d9fc8822df4f20b916c69ce7a",
+      "ea8ad461778caa8760caff986a38583bb1264ae3",
+      "23bb8ffd86ac4afa26fe466910e342e276c29a46",
+      "d18e18efdd23a164d86522e429beb362e1589158",
+      "c028191e1ae1241b52eb4dffd7c64052adae2f58"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D039 6960beac ea8ad461 23bb8ffd d18e18ef c028191e host APIs preserve receivers and settle once across channel schedules",
+      "history-b-background.test.mjs::D039 6960beac ea8ad461 23bb8ffd d18e18ef c028191e Firefox Promise storage retains the native receiver for reads and writes",
+      "history-b-playback.test.mjs::D039 6960beac ea8ad461 23bb8ffd d18e18ef c028191e Bilibili body reads preserve their native method receiver"
+    ]
+  },
+  "D040": {
+    "repairs": [
+      "3137d7e08ed0a382b115776817661de2a86f9f18",
+      "ca0343f1f4637f5c052576c9a9fca94049af92a8"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D040 3137d7e0 ca0343f1 retries stop only at matching complete success, disposal, or the deadline",
+      "history-b-playback.test.mjs::D040 3137d7e0 ca0343f1 cold YouTube caption selection needs a usable response and track evidence before Off"
+    ]
+  },
+  "D041": {
+    "repairs": [
+      "3b16f10c9b268db8740270fd6d0b6e4860f4cf15"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D041 3b16f10c in-flight playback fence follows video and part through tracking rewrites"
+    ]
+  },
+  "D042": {
+    "repairs": [
+      "8d842709e6681478050611840ba9e07ce6c413bd",
+      "ca0343f1f4637f5c052576c9a9fca94049af92a8",
+      "b9a007c3468357e1be702406d99163e2c8a91478"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D042 8d842709 ca0343f1 b9a007c3 queued native writes distinguish temporary Off, real choice, and deadline"
+    ]
+  },
+  "D043": {
+    "repairs": [
+      "0fb34afc9f51b65000ec8dd139b5dfcf12523d06",
+      "fe05adf7630b10a1fcab7c3cda0e3e9aaf57f622",
+      "adade451c38f2ff07583b6ace68fdb1bcd04516a",
+      "2b5039331c7fb7553405d264738b9b3e60c7565a",
+      "07f56752d5126dea1574fcf652fd581d1cfca7fc",
+      "59d5bd054dc6eb08ced1b37e69764da89e19cc48",
+      "d344beddddae5d4f01f5a2cf9abe0c6c120593d3",
+      "296f11b0d6bbd58ebd50de1b9e6b8d826fcc2131",
+      "bdb10f6cd87649cf34b89210d7579e3625c15f4e"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D043 0fb34afc fe05adf7 adade451 2b503933 07f56752 59d5bd05 d344bedd 296f11b0 bdb10f6c real compact panels retain subtitle controls and recovery bounds",
+      "history-b-browser.spec.mjs::D043 0fb34afc fe05adf7 adade451 2b503933 07f56752 59d5bd05 d344bedd 296f11b0 bdb10f6c long tracks and a rejected action keep compact retry reachable",
+      "history-b-core.test.mjs::D043 0fb34afc fe05adf7 adade451 2b503933 07f56752 59d5bd05 d344bedd 296f11b0 bdb10f6c measures only the prefix through the first fitting panel density"
+    ]
+  },
+  "D044": {
+    "repairs": [
+      "99c920370b535060b54a91233407c18d7843dd8e"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D044 99c92037 settings reuse requires tab activation and stale source capture cannot override a newer open"
+    ]
+  },
+  "D045": {
+    "repairs": [
+      "2799e122246c4fe4a93f9cd335c524411e983999"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D045 2799e122 sentence boundaries clip ASR alone, preserving text and real gaps"
+    ]
+  },
+  "D046": {
+    "repairs": [
+      "7a6e0580d2fc15b7a42d229d517e07aa8a0ad2b2",
+      "7b5fd43dc9d3a5eb644f5e6ee951f0996011342a",
+      "e63d220c19bd8946b6199cf23018ab99adc51fc6",
+      "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+      "7b0ebb1d1074f6350bc423608e3e84ece3bfef3a"
+    ],
+    "tests": [
+      "history-b-controls.test.mjs::D046 7a6e0580 7b5fd43d e63d220c 6e2f549d 7b0ebb1d drawer inset constrains the edit toolbar and restores its original bounds",
+      "history-b-core.test.mjs::D046 7a6e0580 7b5fd43d e63d220c 6e2f549d 7b0ebb1d measured boxes fit and temporary displacement clears on hide and resize",
+      "history-b-browser.spec.mjs::D046 7a6e0580 7b5fd43d e63d220c 6e2f549d 7b0ebb1d actual overlay boxes wrap and recover their stored centers"
+    ],
+    "contract": "实际相交才按实测高度、间距和边界避让或限高。历史 patch 明确保留未相交盒的位置，包括原间距小于避让间距时。隐藏或空间恢复时解除临时位移，中心值保持。"
+  },
+  "D047": {
+    "repairs": [
+      "b3476432351ae53f7446896d51e89784470d27c3",
+      "4cf2d2f270e4b28ed97454d568e7398248cb6bc2",
+      "5a31a111f43e1055c43acc3ac253b21ffdecbee6",
+      "5f375a99110df3fa30fe12fe05bcc0f874127c7c"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D047 b3476432 4cf2d2f2 5a31a111 5f375a99 closing missing second-caption guidance leaves choice and takeover intact",
+      "history-b-playback.test.mjs::D047 b3476432 4cf2d2f2 5a31a111 5f375a99 native Off ownership separates temporary events from external restore",
+      "history-b-playback.test.mjs::D047 b3476432 4cf2d2f2 5a31a111 5f375a99 Netflix track download hides temporary selection and respects real Off"
+    ]
+  },
+  "D048": {
+    "repairs": [
+      "bdb10f6cd87649cf34b89210d7579e3625c15f4e",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D048 bdb10f6c 4669feb3 confirm cancel, failed retry and focus return across responsive themes",
+      "history-b-browser.spec.mjs::D048 bdb10f6c 4669feb3 import, service deletion and cache clearing wait for confirmation and retry failed effects",
+      "history-b-browser.spec.mjs::D048 bdb10f6c 4669feb3 role reset awaits confirmation, rolls back failures and fences busy duplicate clicks"
+    ],
+    "contractAdditions": [
+      "5239046f8a31b736f26ab6c9d15e93c9a65fabd2",
+      "b1ab406e3e5af520275dc900dc29964aa814aa1a"
+    ]
+  },
+  "D049": {
+    "repairs": [
+      "59f5a21fbe5c73e269cc00809258d4684cab2b2f",
+      "5099fcd84bcba6c8b4fe61c34e558b5def1ad72e",
+      "bdb10f6cd87649cf34b89210d7579e3625c15f4e"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D049 59f5a21f 5099fcd8 bdb10f6c overlay projection is affine under root inset and scale",
+      "history-b-playback.test.mjs::D049 59f5a21f 5099fcd8 bdb10f6c prompt host follows adapter fullscreen roots and controls visibility"
+    ]
+  },
+  "D050": {
+    "repairs": [
+      "e2b0f449ba7792b0c4fd8e964c75990b15ab641d"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D050 e2b0f449 reads and saves legacy drafts through the UI and background mutation boundaries"
+    ]
+  },
+  "D051": {
+    "repairs": [
+      "16fe0ad4674129236a226f6503413fb8ac6477b0",
+      "bf4b0835e99e9d83865abb8fef9b651796293691",
+      "3bd06b8c6e14c26672ea13aef7aacde14b41c91c",
+      "f02150d6861207b69ca79ba1c480d2c244e3b806"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D051 16fe0ad4 bf4b0835 3bd06b8c f02150d6 custom service fields are operable while disclosure remains user-controlled"
+    ]
+  },
+  "D052": {
+    "repairs": [
+      "ac33a70685c71f7396dbc486c093c662992a2fa8",
+      "2eb7b20ccecba1eefe306a39cc7efdf19579047a"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D052 ac33a706 2eb7b20c subtitle CDN requests omit credentials and fail closed on redirect or body error",
+      "history-b-playback.test.mjs::D052 ac33a706 2eb7b20c Netflix fallback requires current non-aborted background failure",
+      "history-b-playback.test.mjs::D052 ac33a706 2eb7b20c Netflix page bridge fetch fails closed and cannot publish late cancelled bodies"
+    ]
+  },
+  "D053": {
+    "repairs": [
+      "17811fbb867a9fe23c0205a430b9147266a4bf6b",
+      "d2590052be6cad9dcf64fb8256bdf9e3f1d25ca0"
+    ],
+    "tests": [
+      "history-b-controls.test.mjs::D053 17811fbb d2590052 repeated glyph installs remove stale host nodes and runtime disposal detaches survivors",
+      "history-b-controls.test.mjs::D053 17811fbb d2590052 geometry retry preserves opener focus and keyboard close restores it",
+      "history-b-browser.spec.mjs::D053 17811fbb d2590052 real keyboard focus returns to the sole glyph after geometry recovery"
+    ],
+    "contract": "每轮开启均可等待 30 帧。连续两轮几何缺失时，第 29 帧保持隐藏且开启，第 30 帧关闭。真实键盘恢复几何后进入面板，Escape 归还焦点，超时保留用户主动移走的焦点。重装清理遗留 glyph。",
+    "replay": "BILAYER_HISTORY_B_CHROMIUM_CHANNEL=chrome node_modules/.bin/playwright test -c tests/runtime/history-b-playwright.config.mjs -g D053"
+  },
+  "D054": {
+    "repairs": [
+      "dfb61112348b21cbe840e128ae39155a3d38a824"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D054 dfb61112 read failures reach a terminal unread state even before resolved media identity",
+      "history-b-playback.test.mjs::D054 dfb61112 Bilibili adapter converts failed context transport into unread before identity and clears it on retry",
+      "history-b-playback.test.mjs::D054 dfb61112 a rejected cue body settles its own line without erasing the peer or leaking diagnostics",
+      "history-b-browser.spec.mjs::D054 dfb61112 bilibili tracks failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 bilibili body failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 youtube tracks failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 youtube body failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 youtube body-unreadable failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 youtube body-no-cues failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 youtube body-timeout failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix discovery failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-failed failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-timeout failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-empty failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-no-cues failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-resolve-http failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-resolve-failed failure settles through the content entry",
+      "history-b-browser.spec.mjs::D054 dfb61112 netflix body-resolve-untrusted failure settles through the content entry"
+    ],
+    "replay": "BILAYER_HISTORY_B_CHROMIUM_CHANNEL=chrome node_modules/.bin/playwright test -c tests/runtime/history-b-playwright.config.mjs -g D054",
+    "contract": "Bilibili 身份未知时保留完整 unread 报告的诊断。YouTube 轨道无法识别、正文失败及 Netflix 发现超时均公开白名单诊断。Netflix 正文保留地址解析、信任拦截、传输和零 cue 原因。常规浏览器断言只收到有限字段、恢复后清除、旧回包不能覆盖新状态。",
+    "hostBoundary": "隔离 Chrome 执行真实 content 与适配器。站点播放器消息与扩展传输输入由受控本地页面提供。"
+  },
+  "D055": {
+    "repairs": [
+      "e5c89c7d963657f84fe7303aa4c05f8430d02196",
+      "128022fa17f57931e571170404ba5839fd5a7e6a",
+      "19662448db30b695935347a436125d429a812c03"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D055 e5c89c7d 128022fa 19662448 narrow sliders retain nonzero pointer travel and precise visual fill"
+    ]
+  },
+  "D056": {
+    "repairs": [
+      "7b5fd43dc9d3a5eb644f5e6ee951f0996011342a",
+      "4d538b544933c9fc968d72ade4eb56ddfdfe5702",
+      "14942d1f87ae68d168073125f32254e1e3f6e801"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D056 7b5fd43d 4d538b54 14942d1f live context slider previews without persisting every pointer move",
+      "history-b-browser.spec.mjs::D056 7b5fd43d 4d538b54 14942d1f old settings acknowledgement cannot clear the newest position draft",
+      "history-b-controls.test.mjs::D056 7b5fd43d 4d538b54 14942d1f overlay emits one final drag write and cancels interrupted gestures"
+    ]
+  },
+  "D057": {
+    "repairs": [
+      "706e7f2016fd5509e4b593a2b07584fb7e8530b0",
+      "b0cee72135664556d6d7a575ff403159cfbdcb29"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D057 706e7f20 b0cee721 probe latency adds body time and excludes rejected attempts",
+      "history-b-background.test.mjs::D057 706e7f20 b0cee721 waiting for another probe on the same endpoint cannot increase measured latency"
+    ]
+  },
+  "D058": {
+    "repairs": [
+      "febb489dd44138c50094322391b4544dec64416e"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D058 febb489d persistent source registration uses the same bounded hash for an ordered Unicode corpus",
+      "history-b-core.test.mjs::D058 febb489d bounded source ID is canonical across Unicode, identity axes and timeline changes"
+    ]
+  },
+  "D059": {
+    "repairs": [
+      "d00a2ec1bd046c4b6a1f81fe0b0d9adc58d2407e"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D059 d00a2ec1 current cache fences pre-clear writes by media and actual source across clear scopes",
+      "history-b-playback.test.mjs::D059 d00a2ec1 late content cache reads cannot project old source text or start stale translation"
+    ],
+    "replacement": "旧内容调度器的 register-source ID 已退役。现用轨键 + sourceVersion、内容水合令牌和缓存清除代次。"
+  },
+  "D060": {
+    "repairs": [
+      "223258775f8b01ca08bd5c406137692151e39d81",
+      "23b8a7db64a67cde2c0bef1e604f0e631e512386",
+      "61c7a9878d87f2d7c96b0896103ff6b58b233945",
+      "48db22e6256dbd7358bc0fec1c55dda59122ec79",
+      "82246e22637dccf11d02ce9ec59b5dc04acde66c"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D060 22325877 23b8a7db 61c7a987 48db22e6 82246e22 real preview retains frame ratio and role styles across position and locale changes",
+      "history-b-core.test.mjs::D060 22325877 23b8a7db 61c7a987 48db22e6 82246e22 reference frame scales and position swaps retain role-specific box sizes"
+    ]
+  },
+  "D061": {
+    "repairs": [
+      "88dd5b0dff9f92977096d242aa6b14aec4a72a37",
+      "1f298f0443195d51cf8fabbad68181722e2c59d0",
+      "0a95d6fdebacce1df5a3e43c564ecc1f2e26fce5",
+      "165e584105c61b5babf3be978068f340eda0b82d"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D061 88dd5b0d 1f298f04 0a95d6fd 165e5841 popup only marks current-media AI waiting as pending-ready"
+    ],
+    "contractAdditions": [
+      "54020c163accabdbea07856d135b51484fa0b248"
+    ],
+    "contract": "回包页面 URL、标签页 URL、站点和媒体身份一致时才可显示可翻译的 waiting。Bilibili BV 与 av 使用规范 BV/CID 媒体身份，contextKey 保留实际路由。"
+  },
+  "D062": {
+    "repairs": [
+      "a0bd15474c064ec8bdbe2dbfeacb4c4bf1fad5f5",
+      "3ad9bbac348b0d6b8ff8cf80ee999600cfee91a1",
+      "19c3fea37cf504b8898db108ad70cb8cb1ca0c34"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D062 a0bd1547 3ad9bbac 19c3fea3 keyboard focus and disabled buttons have distinct computed states",
+      "history-b-browser.spec.mjs::D062 a0bd1547 3ad9bbac 19c3fea3 rendered text and control borders preserve contrast across composited surfaces"
+    ],
+    "contract": "对两主题和普通、开放及闭合影子根的生产控件计算实际渐变停点的文本对比及实际非文本边界，并检验键盘焦点和禁用状态。",
+    "hostBoundary": "视频底色覆盖黑、白、灰与彩色样本。真实播放帧与未挂载的生产页面或控件状态未枚举。"
+  },
+  "D063": {
+    "repairs": [
+      "4dd43f6550217dba19e60d79d0c424279e7cafdf",
+      "31fb7ce96da5e68cb7685cb75fc7669612de1e81",
+      "d618fdc7265c3e0afe78be4500969da39b876256",
+      "6b38b9a6e38adc6c06ed2cc509fdd85689ea4e85"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 About interpolation agrees with live Chrome and Firefox manifest minima",
+      "history-b-background.test.mjs::D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 Safari app audit enforces the advertised OS minimum for host and extension independently",
+      "history-b-browser.spec.mjs::D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 About renders localized browser minimums"
+    ],
+    "probe": "node tests/runtime/history-b-build-probe.mjs --native",
+    "hostBoundary": "实际构建 Chrome/Firefox 和 Safari，核对 Chrome/Firefox 归档与 macOS 无签名 .app/.appex。签名、安装和旧版宿主启动受任务限制。"
+  },
+  "D064": {
+    "repairs": [
+      "0aa8fe21c397e21b40156031d8f49ce92e698de2",
+      "2d42818958aaacb94a804a5b842adf8b46cca277"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D064 0aa8fe21 2d428189 onboarding keeps per-site grant state and browser authorization mode independent",
+      "history-b-browser.spec.mjs::D064 0aa8fe21 2d428189 granting the missing site turns welcome authorization into Continue"
+    ],
+    "contractAdditions": [
+      "f12dd35686b3b697f7610a8c5466366c755beacc"
+    ]
+  },
+  "D065": {
+    "repairs": [
+      "3d181e55473981c821b371b528e597e55e0b9e0b",
+      "634f526384296ddacda4451d27e798d9fa26ddab",
+      "094ca2a38dcae30fe9e3839033f9eb4a39ea0329"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D065 3d181e55 634f5263 094ca2a3 extension invalidation fences late bodies and later host events",
+      "history-b-playback.test.mjs::D065 3d181e55 634f5263 094ca2a3 invalid native replies remove mounted DOM and keep captured events inert"
+    ],
+    "contract": "菜单按实际挂载链路打开，装置只提供非零布局测量。runtime.id 消失、回调失效和 Promise 拒绝均整层卸载。卸载前抓获真实可见面板的设置动作与订阅，重放不发新消息、不重挂。"
+  },
+  "D066": {
+    "repairs": [
+      "f51c5e1499aadabc0c358bf67ed5f65220752b67"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D066 f51c5e14 missing and empty service catalogs stay unconfigured until an explicit first addition"
+    ]
+  },
+  "D067": {
+    "repairs": [
+      "d9247cb3a5d8c52752b591133806536dbfca15f5",
+      "b95bd0924c857eae8e692afd6c035b2660323be4",
+      "794a7ac644bc2a90d272b75bd0c184609dddf5f1"
+    ],
+    "tests": [
+      "history-b-playback.test.mjs::D067 d9247cb3 b95bd092 794a7ac6 notice lifetime is measured from exposure under mixed host events"
+    ]
+  },
+  "D068": {
+    "repairs": [
+      "086fc8a348eab5299f9a70edd4707e37feb42971",
+      "ff7ca292f2762b8794f96965a91c2bf5dbf80752"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D068 086fc8a3 ff7ca292 cost and entry marks commute with the persisted demand budget",
+      "history-b-background.test.mjs::D068 086fc8a3 ff7ca292 reservations serialize across tabs and survive worker restart until release or expiry",
+      "history-b-playback.test.mjs::D068 086fc8a3 ff7ca292 real demand grants obey the persisted cap and late replies cannot replace cost",
+      "history-b-playback.test.mjs::D068 086fc8a3 ff7ca292 a silent claim times out and its eventual reply cannot display or count",
+      "history-b-browser.spec.mjs::D068 086fc8a3 ff7ca292 a rendered demand prompt records once and a hidden preempted prompt releases"
+    ],
+    "replay": "node --import tsx tests/runtime/history-b-replay.mjs D068",
+    "contract": "持久预约占用名额，费用与入口标记独立。未展示时释放或过期回收，计数不变。可见需求卡确认后，计数与回执一并写入。展示截止后保留回执重试窗口，重复回执不扣额。",
+    "hostBoundary": "在任何回执写入成功前，如果页面消失且回执未抵达后台，或存储持续不可用直至预约回收，宿主无法持久保留已发生的曝光。"
+  },
+  "D069": {
+    "repairs": [
+      "1bd0764877f6452ced0172fa881d3c882a0c756e",
+      "3c3d1e3b1b3891388579a1f6750199b63b176ab8"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D069 1bd07648 3c3d1e3b first cue pause ownership under ordered host events and stale deadlines"
+    ],
+    "contractAdditions": [
+      "b2a3adc16659f6e69d8fadd5d56916730dadf91a"
+    ]
+  },
+  "D070": {
+    "repairs": [
+      "480f3d18d7688dc6eea797565a6081f4246d2c9f"
+    ],
+    "tests": [
+      "history-b-browser.spec.mjs::D070 480f3d18 welcome keeps the screen and language selection after a failed skip write",
+      "history-b-core.test.mjs::D070 480f3d18 skipped service commits selected language atomically and remains retryable on write failure"
+    ],
+    "contractAdditions": [
+      "ecbbe722d57c4a9031eace7c24a98e0ed77e4032"
+    ]
+  },
+  "D071": {
+    "repairs": [
+      "8444be634b6ca52056b7df4acaf9d069015c03e7",
+      "d5f52b5c3e51020f6e5a077658d48e72f60b1643",
+      "8ed614599d8d0c82abcf3283bd40c4fa4b2e0657",
+      "9c4a24a5f20aab997192e1a6977b18277095bb23",
+      "c3d0822aed45c438682330110940461c202fc751",
+      "48db22e6256dbd7358bc0fec1c55dda59122ec79"
+    ],
+    "tests": [
+      "history-b-background.test.mjs::D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switching preserves real UI resources and canonical style defaults",
+      "history-b-browser.spec.mjs::D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 actual preview consumes localized caption, help and long samples",
+      "history-b-browser.spec.mjs::D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 service test renders all latency tiers in English and Chinese"
+    ],
+    "contract": "穷举已发布 locale，覆盖历史涉及的延迟档位、画板操作和帮助、默认风格、诊断详情及需求键。浏览器在实际可见结果上核对中英文。未知键按 i18n 键返回。"
+  },
+  "D072": {
+    "repairs": [
+      "ef1ddafcad97e424b46ebbee2428c170fc0886a8"
+    ],
+    "tests": [
+      "history-b-core.test.mjs::D072 ef1ddafc preserves numeric dialogue and removes recognizable SRT metadata without changing cue times"
+    ],
+    "replay": "node --import tsx tests/runtime/history-b-replay.mjs D072",
+    "contract": "普通 JSON 和 YouTube JSON3 覆盖严格元数据、独立及分隔数字、非法时间戳、UTF-8 正文和幂等。历史 patch 明确将紧邻合法时码的纯 ASCII 数字匹配为序号，生产行为与其一致。",
+    "ambiguity": "输入无来源信息。需要把紧邻时码的同一段纯数字字节同时解释为对白时，现有合同和输入无法区分。"
+  }
+}

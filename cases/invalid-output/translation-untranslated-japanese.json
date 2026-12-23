@@ -1,0 +1,34 @@
+{
+  "description": "复现真实 provider 在日语到中文翻译中把某一条原样抄回的形状：message.content 已是合规的结构化对象，finish_reason 为 stop，同批其他条目正常；被抄回的条目只有破折号从 —— 变成了 ⸺，所以简单全等比较抓不到。内容为合成示例。该样本必须被判为 untranslated 并走修复式重试，不得显示为译文。",
+  "sourceLanguage": "ja",
+  "targetLanguage": "zh-Hans",
+  "items": [
+    { "id": "539", "text": "それが条件だ" },
+    { "id": "540", "text": "分かった" },
+    { "id": "541", "text": "まあ 本人は全然怪しくとも何ともない——" }
+  ],
+  "expectedUntranslatedIds": ["541"],
+  "response": {
+    "id": "case-untranslated-copy",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "gemini-3.5-flash-lite",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": {
+            "items": [
+              { "id": "539", "text": "那是条件" },
+              { "id": "540", "text": "我知道了" },
+              { "id": "541", "text": "まあ 本人は全然怪しくとも何ともない⸺" }
+            ]
+          }
+        }
+      }
+    ],
+    "usage": { "prompt_tokens": 531, "completion_tokens": 48, "total_tokens": 579 }
+  }
+}

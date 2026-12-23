@@ -1,0 +1,7 @@
+# Frosted Slate design system
+
+Bilayer’s settings and player controls should stay legible without competing with the video. Frosted Slate uses cool paper and deep slate surfaces, tactile keycaps, and restrained warm coral actions. Dark settings and the player use ice-white primary keycaps and cool rose for destructive actions. Supporting copy and metadata stay visually quiet. Native menu additions follow the host’s visual and navigation conventions.
+
+Compact controls still need generous hit areas. Focus, selection, and disabled states must be distinguishable on the actual painted surface. Over video, paired dark and light edges keep player controls visible as the frame changes. Motion helps locate a disclosure or floating panel. Keyboard actions update immediately, and reduced motion limits floating feedback to opacity and color. Subtitle text and direct editing respond immediately.
+
+The current-playback view answers whether the viewer’s subtitles are ready, where they came from, and what to do when something goes wrong. The live view makes concurrent work, streamed results, and cache reuse understandable at a glance. Request details and raw data stay behind deliberate navigation. The [translation live prototype](translation-live-prototype.html) is a historical design exploration. A separate v28 concept recorded on 2026-12-06 explored a single request lane and fixed cue sockets.

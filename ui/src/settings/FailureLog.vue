@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useTranslation } from "i18next-vue";
+import BlButton from "@/components/soft/BlButton.vue";
+import type { FailureTrace } from "./services/diagnostics";
+
+const props = defineProps<{ trace: FailureTrace }>();
+const { t } = useTranslation();
+const copyStatus = ref<"copied" | "failed" | null>(null);
+const copyText = computed(() => JSON.stringify(props.trace, null, 2));
+async function copyDetails(): Promise<void> {
+  const clipboard = globalThis.navigator?.clipboard;
+  if (!clipboard) {
+    copyStatus.value = "failed";
+    return;
+  }
+  try {
+    await clipboard.writeText(copyText.value);
+    copyStatus.value = "copied";
+  } catch {
+    copyStatus.value = "failed";
+  }
+}
+</script>
+
+<template>
+  <div class="service-failure-controls">
+    <details class="service-failure-log">
+      <summary>{{ t("serviceTestLog") }}</summary>
+      <dl class="service-failure-facts">
+        <div>
+          <dt>{{ t("serviceTestLogCode") }}</dt>
+          <dd><code>{{ trace.errorCode }}</code></dd>
+        </div>
+        <div v-if="trace.status !== undefined">
+          <dt>{{ t("serviceTestLogStatus") }}</dt>
+          <dd><code>{{ trace.status }}</code></dd>
+        </div>
+        <div v-if="trace.requestCount !== undefined">
+          <dt>{{ t("serviceTestLogRequests") }}</dt>
+          <dd><code>{{ trace.requestCount }}</code></dd>
+        </div>
+        <div v-if="trace.contentType">
+          <dt>{{ t("serviceTestLogContentType") }}</dt>
+          <dd><code>{{ trace.contentType }}</code></dd>
+        </div>
+        <div v-if="trace.text">
+          <dt>{{ t("serviceTestLogModelText") }}</dt>
+          <dd>{{ trace.text }}</dd>
+        </div>
+        <div v-if="trace.message">
+          <dt>{{ t("serviceTestLogMessage") }}</dt>
+          <dd>{{ trace.message }}</dd>
+        </div>
+        <div v-if="trace.events?.length">
+          <dt>{{ t("serviceTestLogEvents") }}</dt>
+          <dd><code>{{ trace.events.join(" → ") }}</code></dd>
+        </div>
+        <div v-if="trace.jsonKeys?.length">
+          <dt>{{ t("serviceTestLogJsonKeys") }}</dt>
+          <dd><code>{{ trace.jsonKeys.join(", ") }}</code></dd>
+        </div>
+      </dl>
+      <p v-if="trace.errorCode === 'invalid_response'" class="service-failure-hint">
+        {{ trace.text ? t("serviceTestLogTextNotAccepted") : t("serviceTestLogInvalidResponse") }}
+      </p>
+      <details v-if="trace.detail" class="service-failure-raw">
+        <summary>{{ t("serviceTestLogRaw") }}</summary>
+        <p v-if="trace.detailTotal && trace.detailTotal > (trace.detail?.length ?? 0)" class="service-failure-truncated">
+          {{ t("serviceTestLogTruncated", { p1: trace.detailTotal }) }}
+        </p>
+        <pre class="service-failure-response" :aria-label="t('serviceTestLogResponse')">{{ trace.detail }}</pre>
+      </details>
+    </details>
+    <BlButton variant="secondary" @click="copyDetails">
+      {{ t("serviceTestLogCopy", { defaultValue: "复制错误详情" }) }}
+    </BlButton>
+    <p v-if="copyStatus === 'copied'" class="service-failure-copy-status" role="status" aria-live="polite">
+      {{ t("serviceTestLogCopied", { defaultValue: "错误详情已复制。" }) }}
+    </p>
+    <p v-else-if="copyStatus === 'failed'" class="service-failure-copy-status" role="alert">
+      {{ t("serviceTestLogCopyFailed", { defaultValue: "无法复制错误详情。" }) }}
+    </p>
+  </div>
+</template>
+
+<style scoped>
+.service-failure-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.service-failure-log {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--bl2-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.service-failure-log summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  width: fit-content;
+  padding: 0 8px;
+  cursor: pointer;
+  color: var(--bl2-action-fg);
+  font-weight: 700;
+}
+.service-failure-copy-status {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.service-failure-facts {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0;
+}
+.service-failure-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.service-failure-facts dt {
+  min-width: 84px;
+}
+.service-failure-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--bl2-fg);
+  overflow-wrap: anywhere;
+}
+.service-failure-facts code {
+  font-family: var(--bl2-font-mono);
+}
+.service-failure-hint {
+  margin: 8px 0;
+  color: var(--bl2-fg);
+}
+.service-failure-raw {
+  margin-top: 6px;
+}
+.service-failure-raw summary {
+  color: var(--bl2-muted);
+  font-weight: 500;
+}
+.service-failure-truncated {
+  margin: 6px 0 0;
+  color: var(--bl2-muted);
+}
+.service-failure-response {
+  max-height: 240px;
+  margin: 6px 0 0;
+  padding: 8px;
+  border: 1px solid var(--bl2-rule);
+  border-radius: var(--bl2-ref-radius-sm);
+  background-color: var(--bl2-inset);
+  color: var(--bl2-fg);
+  font: 12px/1.45 var(--bl2-font-mono);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+</style>

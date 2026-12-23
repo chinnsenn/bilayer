@@ -1,0 +1,41 @@
+{
+  "description": "复现 Gemini 在数组与闭合大括号之间插入杂质字符 ]5} 的 JSON 损坏畸形；内容为合成示例",
+  "response": {
+    "id": "case-b",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "gemini-3.5-flash-lite",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "```json\n{\"items\":[{\"id\":\"1547\",\"text\":\"（店员）这是本店推荐的面包\",\"readings\":{\"店員\": \"てんいん\", \"推薦\": \"すいせん\"}},{\"id\":\"1548\",\"text\":\"（店长）今天早晨刚烤好的\",\"readings\":{\"店長\": \"てんちょう\", \"今朝\": \"けさ\"}},{\"id\":\"1549\",\"text\":\"我把它摆在了橱窗最里面\",\"readings\":{\"棚\": \"たな\", \"中\": \"なか\"}}]5}\n```",
+          "reasoning_content": "",
+          "tool_calls": null
+        },
+        "finish_reason": "stop",
+        "native_finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "completion_tokens": 127,
+      "total_tokens": 760,
+      "prompt_tokens": 633
+    }
+  },
+  "expectedItems": [
+    {
+      "id": "1547",
+      "text": "（店员）这是本店推荐的面包"
+    },
+    {
+      "id": "1548",
+      "text": "（店长）今天早晨刚烤好的"
+    },
+    {
+      "id": "1549",
+      "text": "我把它摆在了橱窗最里面"
+    }
+  ]
+}

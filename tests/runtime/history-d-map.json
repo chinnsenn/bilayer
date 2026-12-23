@@ -1,0 +1,788 @@
+{
+  "note": "covered 指已验证该历史组的主要行为。partial 列出剩余边界及当前证据。dependency_gate 表示供应链最低版本门禁。测试文件名区分普通 Vitest 与显式 Playwright；D142 独立执行。",
+  "repairs": {
+    "D109": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "4ea3565860a4d3378bf8de8da79ee042620b9727",
+        "f17ea245b4f7f208d6d29c412044aa2034220938",
+        "4669feb31c904f9b86dcff45875cd290c59a866b"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D109 4ea3565 f17ea24 4669feb subtitle roving follows visible rows and consumes handled keys"
+        },
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D109 4ea3565 f17ea24 4669feb context-menu Tab and arrows traverse only enabled actions in both directions"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D109 4ea3565 f17ea24 4669feb compact playback menu owns keyboard focus and isolates player shortcuts"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D109 compact pointer-open Escape never bubbles to the player"
+        }
+      ],
+      "scope": "覆盖字幕 roving、上下文菜单禁用项和双向遍历。真实 Chrome 验证紧凑菜单的键盘焦点循环，并验证鼠标打开后按 Escape 关闭菜单、保留入口焦点，且播放器未收到 Escape。"
+    },
+    "D110": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "4ea3565860a4d3378bf8de8da79ee042620b9727"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D110 4ea3565 host locale changes native copy while retaining UI language and loaded bundles"
+        },
+        {
+          "file": "history-d-native.test.mjs",
+          "title": "D110 4ea3565 native Netflix Back text uses host locale and does not change settings UI language"
+        }
+      ],
+      "scope": "真实译者和 Netflix 原生面板验证两次语言切换、未知宿主回退、bundle 去重及设置 UI 语言不变。"
+    },
+    "D111": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "0c1eec35b45241cb6d3e362994d624530fd7c13e"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D111 0c1eec3 one malformed annotation selection cannot change neighboring cue results"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D111 0c1eec3 generated oversized and dense rows leave independently valid neighboring cues dispatchable"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D111 0c1eec3 actual annotation wire accepts the exact byte cap and isolates an over-cap or unknown cue"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D111 0c1eec3 a span splitting a supplementary Han or variation selector rejects only its own row"
+        }
+      ],
+      "scope": "真实 worker 验证注音 wire 32767、32768 与 32769 字节，越界 cue 独立弃答。补充未知读音、坏候选、span 上限与切断增补汉字或表意变体选择符 UTF-16 代理对。"
+    },
+    "D112": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "ff7ca292f2762b8794f96965a91c2bf5dbf80752",
+        "0c1eec35b45241cb6d3e362994d624530fd7c13e"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D112 0c1eec3 ff7ca29 old nonces stay dead after re-enable and only zero-cost configuration failures renew"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D112 0c1eec3 ff7ca29 retry cooldown and cancellation fence background results by cue generation"
+        }
+      ],
+      "scope": "真实 worker + scheduler 验证失效 nonce、401/429/503 分类、冷却前一毫秒、一次重试预算及换片迟到成功的 fence。"
+    },
+    "D113": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+        "3c3d1e3b1b3891388579a1f6750199b63b176ab8"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D113 0c1eec3 3c3d1e3 paused frame scheduler tracks seeks without repainting clean frames"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D113 0c1eec3 3c3d1e3 multiplying distant cues preserves a bounded read window and its active long cue"
+        }
+      ]
+    },
+    "D114": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+        "284d665885d94199f7d947f20db269b50e372913"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D114 0c1eec3 284d665 private messages reject before network and absent senders reject safely"
+        },
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D114 0c1eec3 284d665 private window prompts once across media and lifecycle events"
+        }
+      ],
+      "scope": "覆盖私密标签的消息和块派发拒绝、缓存清除拒绝、缺失 sender，以及普通/私密窗口四次切片的提示基数。"
+    },
+    "D115": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+        "bdddb3fdd2d4e40f7de881b2ae1558c9874e4bb0"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 0c1eec3 bdddb3f Netflix fetch gates manifest bytes and leaves the host response intact"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 0c1eec3 bdddb3f manifest scans stop at the object budget without altering host serialization"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 0c1eec3 bdddb3f worker SSE accepts only an in-budget response and stops after a crossing chunk"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 D118 0c1eec3 bdddb3f XHR discovery preserves host events, bounded parsing and disposal"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 0c1eec3 bdddb3f over-cap split UTF-8 responses persist only a valid raw prefix without a cache write"
+        }
+      ],
+      "scope": "覆盖 fetch、XHR、JSON 对象预算与 SSE 上界。诊断经真实 worker 持久化并从设置消息读回，三种多字节截断保留预算内完整前缀，取消上游且无额外请求或缓存写入。"
+    },
+    "D116": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "957b04312771ede61f74f617ee93b705dbc5505f"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D116 957b043 dictionary page corruption is rejected independently of position and can recover"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D116 957b043 POS identity fails before shard IO and accepted snapshots survive reload and eviction"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D116 957b043 checks decompressed size even when compressed bytes and their fingerprint are valid"
+        }
+      ],
+      "scope": "覆盖压缩字节/大小、合法声明下的解压上限、POS 指纹、失败后重试、热/冷读取等价和 LRU 快照。"
+    },
+    "D117": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "978bed98a6b44794387cdc1a6199dbafe1948c52"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-playback.test.mjs",
+          "title": "D117 978bed9 model families and wire protocols select a single limit field"
+        }
+      ]
+    },
+    "D118": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "bdddb3fdd2d4e40f7de881b2ae1558c9874e4bb0"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D115 D118 0c1eec3 bdddb3f XHR discovery preserves host events, bounded parsing and disposal"
+        },
+        {
+          "file": "history-d-bridge.test.mjs",
+          "title": "D118 bdddb3f Netflix host fetch is transparent and hydration diagnostics deduplicate by stage"
+        }
+      ],
+      "scope": "覆盖 Netflix 冷启动、晚挂载成功、异常脱敏去重、非目标 fetch 不 clone 和 XHR 宿主事件保真。"
+    },
+    "D119": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "e91b38f277e7707c4a22afe0e2e96f375eca8b32",
+        "6b38b9a6e38adc6c06ed2cc509fdd85689ea4e85",
+        "f1c481868020eafc67948ac5fbc39232f57f10f0",
+        "00fe0acc4f835c89506d1cebe3ffe727279f815a",
+        "f17ea245b4f7f208d6d29c412044aa2034220938",
+        "986dd797fc396e375a2285c0fbce14622afd5b88"
+      ],
+      "contractAdditions": [
+        "65d535f63d8a2e0e20e0916367982d11fca0290f"
+      ],
+      "status": "partial",
+      "tests": [
+        {
+          "file": "history-d-native.test.mjs",
+          "title": "D119 00fe0ac 6b38b9a 986dd79 e91b38f f17ea24 f1c4818 YouTube keeps one entry and icon across refresh and panel replacement"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D119 00fe0ac 6b38b9a 986dd79 e91b38f f17ea24 f1c4818 YouTube keeps a pressed native menu row across actual layout refresh"
+        }
+      ],
+      "scope": "本地 YouTube 宿主使用真实 Chrome 与产品适配器，验证裁切滚入、按压、刷新中的节点/滚动/焦点、宽窄恢复和标记唯一。三种隐藏、日韩语言与零尺寸补齐于定向运行时测试。外部 YouTube 现行 DOM 未实测，任务禁止外部站点。"
+    },
+    "D120": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "c8c7aa8a20cfa252387eae24afc8cc6ac18023f2"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D120 c8c7aa8 routes determine title disclosure and activation independent of tab order"
+        },
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D120 c8c7aa8 delayed live route verification never discloses a stale or forged tab title"
+        },
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D120 c8c7aa8 concurrent settings opens persist only the latest verified playback source"
+        },
+        {
+          "file": "history-d-installed-chrome.mjs",
+          "title": "D120 installed settings discloses and activates only route-verified playback"
+        }
+      ],
+      "scope": "真实 worker 消息验证路由复核和持久写入两种竞争顺序、重启回读及失效清除。隔离 Chrome 实装验证播放页标题与激活、首页及无关来源，播放页离开后立即撤销。"
+    },
+    "D121": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "821998ee98b2f3197f6731916708647ea0ebc412"
+      ],
+      "status": "covered",
+      "scope": "独立 Playwright 验证 350–520 px 下长 Unicode/无断点名称与模型身份保持、换行及动作可见性。",
+      "tests": [
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D121 821998e long service identities wrap without clipping controls or mutating text"
+        }
+      ]
+    },
+    "D122": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "defb3a97c48674858f7c77c3f1e3621ee50ca5af",
+        "a049bdaffeaab66367bc73accc3a910f2467f485"
+      ],
+      "status": "partial",
+      "tests": [
+        {
+          "file": "history-d-native.test.mjs",
+          "title": "D122 a049bdaf defb3a97 Netflix menu maximum height depends on controls and player after host repositions"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D122 a049bdaf defb3a97 Netflix host repositioning preserves dimensions and a real wheel reaches the final item"
+        }
+      ],
+      "scope": "本地 Netflix 宿主使用真实 Chrome 及产品 DOM 和菜单入口，验证重复重定位、宽窄恢复、焦点、滚轮后末项命中并点击。实际 Netflix 播放器 DOM 需站点会话，任务禁止外部站点与用户会话。"
+    },
+    "D123": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "80aacde8bcc6d0a8b32ea2bb73f806efa4b1b35d"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D123 80aacde checkout aliases execute the Safari CLI and both bundles independently require build numbers"
+        }
+      ]
+    },
+    "D124": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "74f8a5162a28258c176ac1c9129d421c5abd7439",
+        "2d42818958aaacb94a804a5b842adf8b46cca277"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D124 74f8a51 2d42818 explicit settings navigation survives locale parameters and repeated navigation"
+        },
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D124 74f8a51 2d42818 actual guide targets existing controls and only closes after a successful save"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D124 74f8a51 2d42818 first-use guide respects direct routes and restores actual keyboard focus"
+        }
+      ],
+      "scope": "快速测试真实 guide 组件的锚、失败重试；独立 Playwright 验证 deep-link/drawer 路由及退出焦点恢复。"
+    },
+    "D125": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "4669feb31c904f9b86dcff45875cd290c59a866b",
+        "7b0ebb1d1074f6350bc423608e3e84ece3bfef3a"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D125 4669feb 7b0ebb1 editing owns Escape and fullscreen transitions preserve the existing host and frame"
+        },
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D125 4669feb 7b0ebb1 withdrawing and restoring drawer occlusion updates the same edit controls"
+        }
+      ],
+      "scope": "覆盖编辑 Escape、fullscreen 中 host/frame 恒等和遮挡宽度变化下编辑按钮/读数盒的非交叠及恢复。"
+    },
+    "D126": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "4b4ab5da617bda7e1054542c26fd80ec76f28174",
+        "4669feb31c904f9b86dcff45875cd290c59a866b",
+        "c3ede5cd3b9ce76fc475e5fcf3400bb68420d7d7"
+      ],
+      "contractAdditions": [
+        "2334a578ddfbc6a56360528ec3e9c00a2dfcc352",
+        "71a8b304fc8c5354665fca38234485e92b6ed81e"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D126 4669feb 4b4ab5d c3ede5c button preserves asChild semantics and blocks busy or disabled activation"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D126 4669feb 4b4ab5d c3ede5c shared controls preserve selection and focus through Escape and keyboard boundaries"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D126 4669feb 4b4ab5d c3ede5c mounted segmented indicator remeasures changed copy and zoom without reselecting"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D126 4669feb 4b4ab5d c3ede5c button links keep semantics and disabled or busy input cannot activate"
+        }
+      ],
+      "scope": "真实触发、键盘、语义与禁用动作测试。原位更换文案和 CSS zoom 后，当前选中项不变且指示器实测贴合，Select 与 Tooltip 消费 Escape，Tabs 跳过禁用项。"
+    },
+    "D127": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "f02150d6861207b69ca79ba1c480d2c244e3b806"
+      ],
+      "contractAdditions": [
+        "e70037058d282a2d78101d8b36e617baeaa30bc7",
+        "e58a2adf5a0a953861b5aca5e8ae5ec7b29616c5"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D127 f02150d usage write order preserves explicit counts and rejects late pre-clear usage"
+        },
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D127 f02150d actual block dispatches are counted and provider fields retain explicit zero"
+        }
+      ],
+      "scope": "真实 IndexedDB writer 的并发、clear fence 和饱和，加真实 worker 已派发块与显式零的计数。"
+    },
+    "D128": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "80c3aa7759ed2902e90ede7428e5bae2aa9d31c8",
+        "f02150d6861207b69ca79ba1c480d2c244e3b806"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D128 80c3aa7 f02150d media cache actions reject stale targets and late rows without changing the next media"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D128 80c3aa7 f02150d cache actions distinguish storage failure, missing playback ack and success"
+        }
+      ],
+      "scope": "覆盖内容端在途块、迟到结果、媒体隔离和重译绕过；Playwright 穷举持久化失败、播放 ack 缺失/错片、重试与成功。"
+    },
+    "D129": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "f02150d6861207b69ca79ba1c480d2c244e3b806"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D129 f02150d raw withdrawal invalidates earlier cursors across enable-disable sequences"
+        },
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D129 f02150d pending opt-in cannot resurrect capture or disclose old metadata-only records"
+        },
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D129 f02150d a raw snapshot started before disable cannot return after re-enable"
+        }
+      ],
+      "scope": "覆盖 opt-in 写入竞态、旧 metadata 记录、raw cursor 撤销、已排队 snapshot 在重新启用前后失效，以及 shareable 脱敏。"
+    },
+    "D132": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+        "f02150d6861207b69ca79ba1c480d2c244e3b806"
+      ],
+      "contractAdditions": [
+        "2a43213f8baf26d878a9f5a6361cb61c3274282f"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D132 6e2f549 f02150d cue resolution joins exact media, task, batch and cue and rejects ambiguity"
+        },
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D132 6e2f549 f02150d cue drawer acknowledges content and only the currently authorized tab reads the selection"
+        }
+      ],
+      "scope": "真实诊断表唯一键、缺 cue 与歧义。真实导航授权复核 frame/route/token/播放身份，导航后与 revoke 后拒绝，content 只拿 ack。"
+    },
+    "D133": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "7d51a40347deca2253c6b0dc4ecd742034bf44d3",
+        "09bcebcc6397e797e01057ebb9c3eda5110fa296"
+      ],
+      "contractAdditions": [
+        "01c28cf085afc0542090bc06d35f54cb6a2d8c59"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D133 7d51a40 01c28cf release dates and version agreement are checked on the first release heading"
+        },
+        {
+          "file": "history-d-workflow.test.mjs",
+          "title": "D133 09bcebc workflow preconditions evaluate real Git ancestry and distinguish manual tag dispatch"
+        },
+        {
+          "file": "history-d-workflow-conditions.mjs",
+          "title": "D133 09bcebc: six Actions condition cases passed using local markers",
+          "entry": "standalone"
+        }
+      ],
+      "scope": "运行真实发布守卫、Git 拓扑及变更后的 origin/main，另用 act 执行原工作流 job/step 条件和 checkout 深度表达式。只观察本地标记。未覆盖 GitHub 托管 checkout、事件投递、上传及发布副作用。"
+    },
+    "D134": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "29b2bb927ececddb24643676140b0f8351cd6f81"
+      ],
+      "contractAdditions": [
+        "ae9a0f6a5b8254215f42adc644187cf39216c0fd",
+        "a5e585d16dc20f43528a55b61d82d15c88de6894",
+        "2c4237bab65b49ab63d35927feb05d6e913d7ee4"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D134 29b2bb9 every resource and origin pair survives regrouping and is required individually"
+        },
+        {
+          "file": "playback-access-audit.test.mjs",
+          "title": "%s requires exactly the production stylesheet in every playback entry"
+        },
+        {
+          "file": "history-d-installed-chrome.mjs",
+          "title": "D134 and D136 installed Chrome serves only the allowed playback-origin resource pairs"
+        }
+      ],
+      "probes": [
+        { "file": "history-d-artifacts.mjs", "command": "node tests/runtime/history-d-artifacts.mjs .output artifacts" }
+      ],
+      "scope": "常规三端产物探针验证生产清单、权限与 WAR，并在各自产物副本中实测生产审计拒绝额外 CSS。Vitest 覆盖每个站点分组的额外、替换、重复或缺失 CSS，以及交叉授权、静态 MAIN 和预览泄漏。Chrome 另经隔离实装验证，Firefox/Safari 验证至产物边界。"
+    },
+    "D135": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "0645cbef1a2443b62fdb1d8ec0876562c72e4cff",
+        "c1f53d7bfad21bdd2d87c1e5faab7634619315f0",
+        "95c5c0e9792d0586087e633c9d6d4f04b0eb5ec4",
+        "f3fbbd3a28931a5015e00b2718d69e243d2dee9d",
+        "14d937e0c15b51fadf9e6a672b01f6c072a414e5"
+      ],
+      "contractAdditions": [
+        "391dccb143968378cac0707124219327b5a006a8"
+      ],
+      "status": "partial",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D135 0645cbe 14d937e 95c5c0e c1f53d7 f3fbbd3 signed app and installed registration reject single-sided mismatches"
+        }
+      ],
+      "probes": [
+        { "file": "history-d-artifacts.mjs", "command": "node tests/runtime/history-d-artifacts.mjs .output native" }
+      ],
+      "scope": "以真实 Safari WXT 字节运行原生 staging 审计 CLI，校验双侧身份、构建号、资源篡改及签名门禁。注册 CLI 拒绝空、外来及混合登记，签名读取替身覆盖双侧 Team/App Group。任务禁止签名身份与系统变更，实际安装、OS 注册、已签名 DMG staging 顺序未执行。"
+    },
+    "D136": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "957b04312771ede61f74f617ee93b705dbc5505f",
+        "29b2bb927ececddb24643676140b0f8351cd6f81"
+      ],
+      "contractAdditions": [
+        "3f299d8a9cb9cd46b37d90fee5bc8bdbe7ccc32f"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D136 29b2bb9 957b043 shipped font bytes and license survive rebundling under valid hashed names"
+        },
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D136 29b2bb9 957b043 source icon is accepted only for Safari and must match the maintained bytes"
+        },
+        {
+          "file": "notice-html.test.mjs",
+          "title": "collectNoticeEntries fails closed on missing license originals and versions"
+        },
+        {
+          "file": "history-d-installed-chrome.mjs",
+          "title": "D134 and D136 installed Chrome serves only the allowed playback-origin resource pairs"
+        }
+      ],
+      "probes": [
+        { "file": "history-d-artifacts.mjs", "command": "node tests/runtime/history-d-artifacts.mjs .output artifacts" }
+      ],
+      "scope": "三端实物校验字体、词典 328 个分片的白名单/压缩哈希/前后字节数、许可原文及 Safari 专用源图标。运行时词典拒绝损坏见 D116，许可版本及原文缺失在生成门禁单独验证。"
+    },
+    "D137": {
+      "kind": "supply_chain_gate",
+      "fixes": [
+        "61cfe9a44f8c4f9fab984da7b5e8aa05b7a72db9",
+        "e91b40c669922f58623ed3e6993ec452a99bcc76",
+        "a18659e6383394518adfee0d3dfb85f15714fd61"
+      ],
+      "status": "dependency_gate",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D137 61cfe9a a18659e e91b40c declared, installed and locked Vite versions respect the security floor"
+        }
+      ],
+      "scope": "检查声明、lockfile 与实际 Vite 各自的安全下限，允许声明范围内后续稳定补丁。历史外部漏洞没有在本地复现。"
+    },
+    "D138": {
+      "kind": "supply_chain_gate",
+      "fixes": [
+        "61cfe9a44f8c4f9fab984da7b5e8aa05b7a72db9",
+        "e91b40c669922f58623ed3e6993ec452a99bcc76",
+        "a18659e6383394518adfee0d3dfb85f15714fd61"
+      ],
+      "status": "dependency_gate",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D138 61cfe9a a18659e e91b40c update comparison dependency resolves the same patched version as its notice"
+        }
+      ],
+      "scope": "声明、lockfile 与实际 semver 各自检查下限，并核对生成许可条目及 SemVer 顺序。"
+    },
+    "D139": {
+      "kind": "supply_chain_gate",
+      "fixes": [
+        "61cfe9a44f8c4f9fab984da7b5e8aa05b7a72db9",
+        "e91b40c669922f58623ed3e6993ec452a99bcc76",
+        "a18659e6383394518adfee0d3dfb85f15714fd61"
+      ],
+      "status": "dependency_gate",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D139 61cfe9a a18659e e91b40c selector fixture has a direct patched parser and preserves group structure"
+        }
+      ],
+      "scope": "直接声明、锁定与实际 css-what 检查下限，生成 selector 验证分组行为；不推定生产可达性。"
+    },
+    "D140": {
+      "kind": "test_or_development_infrastructure",
+      "fixes": [],
+      "infrastructureFixes": [
+        "3b907b58ccc731251cb2b8e31678fada482d0cfe",
+        "b8d85895953d60d2f29a21d7171e57a0b2c0e27e"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-infrastructure.test.mjs",
+          "title": "D140 3b907b5 b8d8589 polling waits for task-queue facts and times out against an elapsed deadline"
+        }
+      ]
+    },
+    "D141": {
+      "kind": "test_or_development_infrastructure",
+      "fixes": [],
+      "infrastructureFixes": [
+        "6495e3fd79c5e3d302b1f9b33c9455e15366b415",
+        "e56cc89ffa015cc77c264cc1ad74ee212c1d59be",
+        "0dd278b60a6fcb38cf16b7864d26d62afbb354c5",
+        "d2dec566a9d9f584125d39e93a9129e7b56b4352",
+        "2f65b04ed5c846fe09f3471e765c648f725e3628"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D141 0dd278b 2f65b04 6495e3f d2dec56 e56cc89 consumer receives one completion under callback and Promise transports"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D141 0dd278b 2f65b04 6495e3f d2dec56 e56cc89 native CSS track geometry preserves fractional slider input after resize"
+        }
+      ],
+      "scope": "快速测试 Chrome callback、Firefox Promise、混合先完成；Playwright 使用真实 CSS 测量外观滑杆宽度及 resize 后的输入映射。诊断 / nonce 用例也走现有 worker crypto。"
+    },
+    "D142": {
+      "kind": "test_or_development_infrastructure",
+      "fixes": [],
+      "infrastructureFixes": [
+        "ba620c3a670f447a332ab00e5d14f2181ef9a639",
+        "44aef0cacdb2faa23eb1c71909be44f6b86e870d",
+        "75220f57cf47b222d479a2a8df13d07a67c304a7",
+        "580dd62d33b11a0be940977ddffeadd23b801d18"
+      ],
+      "contractAdditions": [
+        "8722542532a908bed6b71d7ea09c624baa134deb",
+        "14780ac67710959abb3c4d42168c80b065bc5b45"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-preview-check.mjs",
+          "title": "D142 44aef0c 580dd62 75220f5 ba620c3",
+          "entry": "standalone"
+        }
+      ],
+      "scope": "独立入口执行 Vitest preview project 收集、仓库 vue-tsc 命令与内存 Vite build，检查七个 HTML 入口引用实际输出。"
+    },
+    "D143": {
+      "kind": "build_release_gate",
+      "fixes": [
+        "5a2d2fcfdb5602ffd3a1aa29fc5e812a7649d5ef"
+      ],
+      "contractAdditions": [
+        "4d3d16dbf23c91d6617c5bc19c5113739141fe0b"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D143 5a2d2fc UTC-derived artifact identities are invariant across offset and epoch encodings"
+        },
+        {
+          "file": "history-d-release.test.mjs",
+          "title": "D143 5a2d2fc changing archive metadata inputs cannot rewrite source or staged build identities"
+        }
+      ],
+      "scope": "覆盖 UTC、时区、epoch 及非法输入。对实际 ZIP/XPI 归档比较源、staging 与归档的 manifest 和脚本字节，交替改变时间与 SHA。"
+    },
+    "D144": {
+      "kind": "runtime_or_ui",
+      "fixes": [
+        "e1424b8926f984a42dfd73ee780d0e62a39fcddb",
+        "4669feb31c904f9b86dcff45875cd290c59a866b"
+      ],
+      "contractAdditions": [
+        "eb693c550eb6150b561874860be178e1873ce970",
+        "7cc85e5121a79c7d3f2872bb6cdcf2bce429121d"
+      ],
+      "status": "covered",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D144 e1424b8 4669feb build labels, safe release URLs and explicit refresh obey separate contracts"
+        }
+      ]
+    }
+  },
+  "contractAdditions": {
+    "D130": {
+      "kind": "runtime_or_ui",
+      "fixes": [],
+      "contractAdditions": [
+        "6c4d046482e4553fd578a189633d23a82138dbf9",
+        "7965cdef128cc4f874adcfa06b6a08e220dcc6fd"
+      ],
+      "status": "partial",
+      "tests": [
+        {
+          "file": "history-d-settings.test.mjs",
+          "title": "D130 6c4d046 7965cde contract addition: cue text requires literal opt-in from the exact settings route"
+        },
+        {
+          "file": "history-d-data.test.mjs",
+          "title": "D130 6c4d046 7965cde contract addition: ordered preview rows stay transient and old producer events cannot cross a media change"
+        }
+      ],
+      "scope": "纯新增合同。覆盖字面 opt-in、严格 sender、四项 recency、内容存储写入和旧 producer 换片隔离。未贯通实际浏览器后台导出，不能把 contentHarness 的 storage 观察等同完整导出边界。"
+    },
+    "D131": {
+      "kind": "runtime_or_ui",
+      "fixes": [],
+      "contractAdditions": [
+        "7965cdef128cc4f874adcfa06b6a08e220dcc6fd"
+      ],
+      "status": "covered",
+      "scope": "纯新增合同。独立 Playwright 验证短视口 footer、cue 单独滚动、隐藏/非活跃/卸载停轮询、晚到 discovery 丢弃。",
+      "tests": [
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D131 7965cde contract addition: bottom controls stay clickable while the cue region scrolls"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D131 7965cde contract addition: hidden playback stops polling and fences a late discovery reply"
+        },
+        {
+          "file": "history-d-browser.spec.mjs",
+          "title": "D131 7965cde contract addition: advanced history and navigation stop a mounted playback poll"
+        }
+      ]
+    }
+  },
+  "verification": {
+    "runtime": "npm test -- --project runtime tests/runtime/history-d-*.test.mjs",
+    "browser": "npm exec -- playwright test --config tests/runtime/history-d-playwright.config.mjs",
+    "browserWithInstalledChrome": "BILAYER_HISTORY_D_CHROMIUM_CHANNEL=chrome npm exec -- playwright test --config tests/runtime/history-d-playwright.config.mjs",
+    "preview": "node tests/runtime/history-d-preview-check.mjs",
+    "releaseConditions": "node tests/runtime/history-d-workflow-conditions.mjs (requires act on PATH)"
+  }
+}

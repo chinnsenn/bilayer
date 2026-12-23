@@ -1,0 +1,87 @@
+{
+  "description": "复现网关直接将 content 作为已解析对象返回，并覆盖 readings 为空的边缘情况；内容为合成示例",
+  "response": {
+    "id": "case-c",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "gemini-3.1-flash-lite",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": {
+            "items": [
+              {
+                "id": "1585",
+                "text": "天还没亮",
+                "readings": {}
+              },
+              {
+                "id": "1586",
+                "text": "烤箱的灯却已经亮了",
+                "readings": {
+                  "灯": "ひ"
+                }
+              },
+              {
+                "id": "1587",
+                "text": "明明昨天还没有人在",
+                "readings": {
+                  "昨日": "きのう"
+                }
+              },
+              {
+                "id": "1588",
+                "text": "我本以为还需要再醒一会儿的面团却已经膨胀起来！",
+                "readings": {
+                  "生地": "きじ",
+                  "膨": "ふく"
+                }
+              },
+              {
+                "id": "1589",
+                "text": "而且香味比平时还要浓郁",
+                "readings": {
+                  "香": "かお",
+                  "濃": "こ"
+                }
+              }
+            ]
+          },
+          "reasoning_content": null,
+          "tool_calls": null
+        },
+        "finish_reason": "stop",
+        "native_finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "completion_tokens": 179,
+      "total_tokens": 753,
+      "prompt_tokens": 574
+    }
+  },
+  "expectedItems": [
+    {
+      "id": "1585",
+      "text": "天还没亮"
+    },
+    {
+      "id": "1586",
+      "text": "烤箱的灯却已经亮了"
+    },
+    {
+      "id": "1587",
+      "text": "明明昨天还没有人在"
+    },
+    {
+      "id": "1588",
+      "text": "我本以为还需要再醒一会儿的面团却已经膨胀起来！"
+    },
+    {
+      "id": "1589",
+      "text": "而且香味比平时还要浓郁"
+    }
+  ]
+}

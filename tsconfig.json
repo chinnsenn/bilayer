@@ -1,0 +1,21 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": false,
+    "types": ["node", "chrome", "vite/client"]
+  },
+  "include": [
+    "entrypoints/**/*.ts",
+    "extension/src/page/**/*.ts",
+    "wxt.config.ts",
+    "vitest.config.ts",
+    "ui/src/contracts/globals.d.ts",
+    "vue.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    ".output"
+  ]
+}

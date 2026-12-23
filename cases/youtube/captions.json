@@ -1,0 +1,27 @@
+{
+  "fixtureKind": "synthetic",
+  "note": "Synthetic YouTube-shaped data for adapter regression; not captured from a live page and contains no account data or real signature.",
+  "videoId": "abcdefgh",
+  "captionTracks": [
+    {
+      "languageCode": "en",
+      "name": { "simpleText": "English" },
+      "vssId": ".en",
+      "baseUrl": "https://www.youtube.com/api/timedtext?v=abcdefgh&lang=en&fmt=json3&sig=synthetic",
+      "credential": "must-not-cross"
+    },
+    {
+      "languageCode": "en",
+      "name": { "simpleText": "English (automatic)" },
+      "vssId": ".a.en",
+      "kind": "asr",
+      "baseUrl": "https://www.youtube.com/api/timedtext?v=abcdefgh&lang=en&kind=asr&sig=synthetic",
+      "accountState": { "email": "must-not-cross@example.test" }
+    }
+  ],
+  "subtitleBodies": {
+    "json3": "{\"events\":[{\"tStartMs\":1250,\"dDurationMs\":2400,\"segs\":[{\"utf8\":\"Synthetic JSON3 cue.\"}]}]}",
+    "vtt": "WEBVTT\n\n00:00:02.500 --> 00:00:04.000\nSynthetic VTT cue.\n",
+    "xml": "<transcript><text start=\"1.5\" dur=\"1.3\">Synthetic XML cue &amp; safe text.</text></transcript>"
+  }
+}

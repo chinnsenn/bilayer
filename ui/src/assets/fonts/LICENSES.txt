@@ -1,0 +1,46 @@
+Bilayer local font assets — retrieved 2026-10-20
+
+Geist Mono 400 / 500
+Official source: https://github.com/vercel/geist-font/releases/tag/v1.8.1
+Archive: https://github.com/vercel/geist-font/releases/download/v1.8.1/geist-font-v1.8.1.zip
+Archive SHA256: 70f42c1452fb6df12ea183e20a65999157354f91d11dac18b4c713e383808ec2
+Original members:
+  geist-font/GeistMono/webfonts/GeistMono-Regular.woff2 -> geist-mono-400.woff2
+  geist-font/GeistMono/webfonts/GeistMono-Medium.woff2 -> geist-mono-500.woff2
+  geist-font/OFL.txt -> OFL-Geist.txt
+Only filesystem names changed; all file bytes are preserved.
+SHA256:
+  geist-mono-400.woff2 5f2a11b1416fbdf66b8c9d0f7e081a9622cc0f4807928e02cc46064ab1d62726
+  geist-mono-500.woff2 b3b6f66a1cb2beb71debcb56da3272330036d9cd1f44045a0e3218f42d78bc64
+  OFL-Geist.txt c683bfbcc7e087f5d37a54ef628f10387c451a83ddc459b151403a164ac46c90
+License: SIL Open Font License 1.1. Copyright 2024 The Geist Project Authors.
+Section 2: "Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license."
+See OFL-Geist.txt for the complete, unmodified original license.
+These font files load in all three production builds (player menu web-accessible assets and
+extension pages); the complete OFL texts ship in extension/src/settings/third-party-notices.html.
+
+Plus Jakarta Sans 500 / 700
+Official source: https://github.com/tokotype/PlusJakartaSans/releases/tag/2.6
+Version: release 2.6 (v2.600), published 2021-11-12.
+Archive: https://github.com/tokotype/PlusJakartaSans/releases/download/2.6/PlusJakartaSans-2.6.zip
+Archive SHA256: f1d21a6c99a5e7744574162dafc56e5c0895507fd9250ae04acbb1027733bee3
+Original members:
+  PlusJakartaSans-2.6/webfonts/PlusJakartaSans-Medium.woff2 -> plus-jakarta-sans-500.woff2
+  PlusJakartaSans-2.6/webfonts/PlusJakartaSans-Bold.woff2 -> plus-jakarta-sans-700.woff2
+  PlusJakartaSans-2.6/OFL.txt -> OFL-PlusJakartaSans.txt
+Only filesystem names changed; all file bytes are preserved. No format conversion or subsetting.
+Release 2.7.1 contains TTF only; 2.6 provides the author's original static WOFF2.
+DESIGN uses sans 500 for body and 700 for headings/labels; sans 400 and italics are not bundled.
+SHA256:
+  plus-jakarta-sans-500.woff2 465eea6f8006c63dc9856d7bf08c4184b616bd38ef776be35bc110eb890f950e
+  plus-jakarta-sans-700.woff2 6a9e77302d2269936710aff68a87f14384d24232cf2e05fb12719a32473d263a
+  OFL-PlusJakartaSans.txt 578bfe73675edc639f6aaa6e2e9ac598936bf696f95f034fb7682dca2edc53c7
+License: SIL Open Font License 1.1. Copyright 2020 Plus Jakarta Sans Project Authors.
+Section 2 permits bundling/redistribution with any software when each copy contains the
+copyright notice and license. See OFL-PlusJakartaSans.txt for the unmodified original.
+Font sizes: 500 = 41368 bytes; 700 = 41360 bytes; total = 82728 bytes.
+The complete local WOFF2 set, including Geist Mono 400/500, totals 184592 bytes.
+
+CJK: no bundled fonts; system sans-serif fonts supply Chinese and Japanese.

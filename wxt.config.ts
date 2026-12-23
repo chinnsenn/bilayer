@@ -1,0 +1,153 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "wxt";
+import { generateLocales } from "./scripts/generate-locales.mjs";
+import { previewSourceGuard } from "./scripts/check-preview.mjs";
+import { formatBuildStamp, resolveBuildTime, resolveGitSha, versionName } from "./scripts/build-metadata.mjs";
+
+const extensionDir = fileURLToPath(new URL("./extension", import.meta.url));
+const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime()), resolveGitSha());
+
+/** 现有 manifest 的站点范围：content 与 WAR 共用，新增站点必须同时改三处白名单与站点注册表 */
+const SITE_MATCHES = [
+  "https://netflix.com/*",
+  "https://www.netflix.com/*",
+  "https://www.youtube.com/*",
+  "https://bilibili.com/*",
+  "https://www.bilibili.com/*",
+];
+
+/** 运行时经 runtime.getURL 读取的包内路径：词典清单与分片、许可页 */
+const LEXICON_DIR = "src/background/japanese_lexicon";
+const NOTICES_PATH = "src/settings/third-party-notices.html";
+
+/** 目录下按后缀列出文件名（不递归），用于静态资源白名单 */
+function filesIn(directory: string, extension: string): string[] {
+  return readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(extension))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/** 静态资源清单：只有这些文件进入产物，目录内的 AGENTS.md 与源码不复制 */
+function publicAssets(browser: string): Array<{ absoluteSrc: string; relativeDest: string }> {
+  generateLocales();
+  const assets: Array<{ absoluteSrc: string; relativeDest: string }> = [];
+  const add = (source: string, dest: string) => assets.push({ absoluteSrc: join(extensionDir, source), relativeDest: dest });
+
+  for (const name of filesIn(join(extensionDir, "icons"), ".png")) {
+    if (browser !== "safari" && name === "icon-source.png") continue;
+    add(`icons/${name}`, `icons/${name}`);
+  }
+  for (const name of filesIn(join(extensionDir, LEXICON_DIR), ".json")) add(`${LEXICON_DIR}/${name}`, `${LEXICON_DIR}/${name}`);
+  for (const name of filesIn(join(extensionDir, LEXICON_DIR), ".json.gz")) add(`${LEXICON_DIR}/${name}`, `${LEXICON_DIR}/${name}`);
+  add(NOTICES_PATH, NOTICES_PATH);
+
+  // manifest 只消费派生的三键；业务文案按语言读取独立 locales JSON
+  for (const locale of readdirSync(join(extensionDir, "_locales"), { withFileTypes: true })) {
+    if (!locale.isDirectory()) continue;
+    add(`_locales/${locale.name}/messages.json`, `_locales/${locale.name}/messages.json`);
+    add(`locales/${locale.name}.json`, `locales/${locale.name}.json`);
+  }
+  return assets;
+}
+
+export default defineConfig({
+  manifestVersion: 3,
+  modules: ["@wxt-dev/module-vue"],
+  // 运行时与 ui 全部使用显式 import；关闭 WXT 自动导入，避免隐式全局与生成类型漂移
+  imports: false,
+  srcDir: "ui/src",
+  entrypointsDir: "../../entrypoints",
+  // 权限按浏览器分支：Chrome 的 UA 头依赖 declarativeNetRequestWithHostAccess，
+  // Firefox 与 Safari 既不支持也不应声明该权限。
+  manifest: ({ browser }) => ({
+    name: "__MSG_extName__",
+    description: "__MSG_extDescription__",
+    default_locale: "en",
+    version,
+    ...(browser === "chrome" ? { version_name: buildVersionName } : {}),
+    minimum_chrome_version: "111",
+    icons: {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png",
+      "128": "icons/icon-128.png",
+      "256": "icons/icon-256.png",
+      "512": "icons/icon-512.png",
+      ...(browser === "safari" ? { "1024": "icons/icon-source.png" } : {}),
+    },
+    // Chrome 的 UA 自定义头经 session DNR 精确到单个 URL；Firefox / Safari 不走该权限。
+    // Safari 的诊断保存面板由宿主 App 呈现，扩展侧只需 nativeMessaging 把正文交给 .appex。
+    permissions: [
+      "storage",
+      "activeTab",
+      "scripting",
+      ...(browser === "chrome" ? ["declarativeNetRequestWithHostAccess"] : []),
+      ...(browser === "safari" ? ["nativeMessaging"] : []),
+    ],
+    host_permissions: [
+      "https://netflix.com/*",
+      "https://www.netflix.com/*",
+      "https://*.nflxvideo.net/*",
+      "https://www.youtube.com/*",
+      "https://bilibili.com/*",
+      "https://www.bilibili.com/*",
+      "https://api.bilibili.com/*",
+      "https://aisubtitle.hdslb.com/*",
+      "https://api.openai.com/*",
+    ],
+    optional_host_permissions: ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+    // 工具栏打开四项 popup；不再用 action.onClicked 直接开设置页。
+    action: { default_title: "__MSG_extActionTitle__", default_popup: "popup.html" },
+    // Firefox MV3 需要固定扩展 ID 与安装同意类别；与 scripts/package-firefox.mjs 的原值一致，打包不再另行补写。
+    // 只写进 Firefox 清单：Chrome / Safari 不认识 gecko 键，而欢迎页用它判断是否需要先授权（W003）。
+    ...(browser === "firefox" ? {
+      browser_specific_settings: {
+        gecko: {
+          id: "bilayer@senns-team.github.io",
+          strict_min_version: "140.0",
+          data_collection_permissions: { required: ["authenticationInfo", "websiteContent"] },
+        },
+      },
+    } : {}),
+    web_accessible_resources: [
+      // YouTube 的强制 CSP/Trusted Types 阻止 DOM 注入；后台 executeScript 加载其包内 IIFE，无需 WAR。
+      {
+        resources: [
+          "settings.html",
+          "netflix-page-bridge.js",
+          "bilibili-page-bridge.js",
+          "icons/icon-128.png",
+          "assets/*.woff2",
+        ],
+        matches: SITE_MATCHES,
+      },
+    ],
+  }),
+  vite: () => ({
+    resolve: { dedupe: ["vue"] },
+    define: { "import.meta.env.BILAYER_VERSION_NAME": JSON.stringify(buildVersionName) },
+    plugins: [tailwindcss(), previewSourceGuard(fileURLToPath(new URL(".", import.meta.url)))],
+    build: {
+      target: ["safari18", "chrome111", "firefox140"],
+      // 扩展页无需 modulepreload polyfill
+      modulePreload: { polyfill: false },
+    },
+  }),
+  hooks: {
+    "build:publicAssets": (wxt, files) => {
+      files.push(...publicAssets(wxt.config.browser));
+    },
+    "prepare:publicPaths": (_wxt, paths) => {
+      paths.push({ type: "string", path: NOTICES_PATH });
+      paths.push({ type: "templateLiteral", path: `${LEXICON_DIR}/*.json.gz` });
+      paths.push({ type: "templateLiteral", path: `${LEXICON_DIR}/*.json` });
+      paths.push({ type: "templateLiteral", path: "locales/*.json" });
+    },
+  },
+});

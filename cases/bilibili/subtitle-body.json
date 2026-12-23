@@ -1,0 +1,6 @@
+{
+  "body": [
+    { "from": 1.25, "to": 2.5, "content": "Synthetic line one" },
+    { "from": 3, "to": 4.125, "content": "Synthetic line two" }
+  ]
+}

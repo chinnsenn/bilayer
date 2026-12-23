@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerabilities / 安全漏洞
+    url: https://github.com/chinnsenn/bilayer/security
+    about: >
+      Do not report security issues in public issues. Please follow SECURITY.md.
+      安全问题请勿在公开 issue 提交,按 SECURITY.md 的私密渠道报告。
+  - name: Support matrix & known issues / 支持范围与已知问题
+    url: https://github.com/chinnsenn/bilayer#readme
+    about: >
+      Check the README first — your case may be a known beta limitation or an
+      unsupported browser version. 提交前先查 README,可能属于已知 beta 限制或不支持的浏览器版本。
+  - name: Known beta limits & privacy policy / 已知限制与隐私政策
+    url: https://github.com/chinnsenn/bilayer/blob/main/BETA.md
+    about: >
+      Read BETA.md and PRIVACY.md for unverified items, support matrix, and data handling.
+      查阅 BETA.md 与 PRIVACY.md 了解未验证项、支持矩阵与数据处理说明。

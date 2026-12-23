@@ -1,0 +1,1065 @@
+export type Locale = "en" | "zh" | "ja";
+export type PlatformId = "netflix" | "youtube" | "bilibili";
+export type DemoId = "playerMenu" | "appearance" | "glossary" | "liveStatus";
+
+export interface SiteCopy {
+  nav: {
+    demos: string;
+    how: string;
+    platforms: string;
+    privacy: string;
+    install: string;
+    github: string;
+    themeToDark: string;
+    themeToLight: string;
+  };
+  hero: {
+    title: string;
+    copy: string;
+    primaryCtaSafari: string;
+    primaryCtaDefault: string;
+    secondaryLink: string;
+    meta: string;
+  };
+  theater: {
+    ariaLabel: string;
+    modeBilingual: string;
+    modeFurigana: string;
+    modeGlossary: string;
+    swapLines: string;
+    contextCasual: string;
+    contextFormal: string;
+    sizeLabel: string;
+    reset: string;
+    dragHint: string;
+    positionLabel: string;
+    glossaryCardTitle: string;
+    glossaryCardSource: string;
+    glossaryCardFold: string;
+    glossaryClose: string;
+    glossaryHint: string;
+    primaryEn: string;
+    secondaryZh: string;
+    jaCasualPrefix: string;
+    jaCasualSuffix: string;
+    jaCasualZh: string;
+    jaFormalPrefix: string;
+    jaFormalSuffix: string;
+    jaFormalZh: string;
+    glossaryLineBefore: string;
+    glossaryTerm: string;
+    glossaryLineAfter: string;
+    glossaryTranslated: string;
+  };
+  fallback: {
+    kicker: string;
+    heading: string;
+    lead: string;
+    steps: Array<{ index: string; title: string; detail: string; cost: string; free: boolean }>;
+    providers: string;
+    providerList: string[];
+  };
+  demos: {
+    kicker: string;
+    heading: string;
+    lead: string;
+    playLabel: string;
+    pauseLabel: string;
+    playingBadge: string;
+    pausedBadge: string;
+    recordedNote: string;
+    items: Record<DemoId, {
+      label: string;
+      tag: string;
+      title: string;
+      detail: string;
+      alt: string;
+      points: string[];
+      chips: string[];
+    }>;
+  };
+  platforms: {
+    kicker: string;
+    heading: string;
+    lead: string;
+    items: Record<PlatformId, {
+      label: string;
+      title: string;
+      summary: string;
+      points: string[];
+      panelTitleLeft: string;
+      panelTitleRight: string;
+      leftRows: string[];
+      rightRows: string[];
+      activeRight: number;
+      footerNote: string;
+    }>;
+  };
+  capabilities: {
+    kicker: string;
+    heading: string;
+    items: Array<{ title: string; detail: string }>;
+  };
+  privacy: {
+    kicker: string;
+    heading: string;
+    lead: string;
+    rows: Array<{ key: string; value: string }>;
+    links: {
+      policy: string;
+      security: string;
+      beta: string;
+    };
+  };
+  install: {
+    kicker: string;
+    heading: string;
+    lead: string;
+    copy: string;
+    copied: string;
+    safari: {
+      title: string;
+      summary: string;
+      downloadPrefix: string;
+      releasesLink: string;
+      note: string;
+    };
+    chrome: {
+      title: string;
+      summary: string;
+      command: string;
+      note: string;
+    };
+    firefox: {
+      title: string;
+      summary: string;
+      command: string;
+      note: string;
+    };
+  };
+  docModal: {
+    close: string;
+    viewOnGithub: string;
+    loading: string;
+    failed: string;
+  };
+  footer: {
+    license: string;
+    github: string;
+    changelog: string;
+    privacy: string;
+    security: string;
+    notices: string;
+    affiliation: string;
+    tmdb: string;
+  };
+}
+
+export const COPY: Record<Locale, SiteCopy> = {
+  en: {
+    nav: {
+      demos: "Live demos",
+      how: "How it works",
+      platforms: "Platforms",
+      privacy: "Privacy",
+      install: "Install",
+      github: "GitHub",
+      themeToDark: "Switch to dark theme",
+      themeToLight: "Switch to light theme",
+    },
+    hero: {
+      title: "Two subtitle lines in the player you already use.",
+      copy: "Site subtitles first, your own AI service only when a translation is missing. Free, MIT-licensed, and built without telemetry.",
+      primaryCtaSafari: "Download for Safari",
+      primaryCtaDefault: "Install Bilayer",
+      secondaryLink: "View source on GitHub",
+      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+    },
+    theater: {
+      ariaLabel: "Interactive dual-subtitle preview stage",
+      modeBilingual: "Bilingual",
+      modeFurigana: "Japanese readings",
+      modeGlossary: "Glossary hit",
+      swapLines: "Swap order",
+      contextCasual: "Casual cue",
+      contextFormal: "Formal cue",
+      sizeLabel: "Size",
+      reset: "Reset",
+      dragHint: "Drag subtitles vertically or focus them and use arrow keys.",
+      positionLabel: "Bottom",
+      glossaryCardTitle: "Matched term",
+      glossaryCardSource: "Wikidata · User edit takes priority",
+      glossaryCardFold: "14 unseen names stay folded to avoid spoilers.",
+      glossaryClose: "Close",
+      glossaryHint: "Click the highlighted name inside the frame.",
+      primaryEn: "The last train leaves before the rain clears.",
+      secondaryZh: "末班车在雨停之前发车。",
+      jaCasualPrefix: "",
+      jaCasualSuffix: "の会議はこれで終わり。",
+      jaCasualZh: "今天的会议就到这里。",
+      jaFormalPrefix: "",
+      jaFormalSuffix: "のご来店、ありがとうございます。",
+      jaFormalZh: "感谢您今日的光临。",
+      glossaryLineBefore: "Tell ",
+      glossaryTerm: "Aoi Sato",
+      glossaryLineAfter: " we reached the east platform.",
+      glossaryTranslated: "告诉佐藤葵我们已经到东站台了。",
+    },
+    fallback: {
+      kicker: "AUTO FALLBACK",
+      heading: "Site subtitles first, AI only when needed.",
+      lead: "In Auto mode, Bilayer checks free site tracks before spending a single token. You decide whether to connect a cloud provider or run Ollama locally.",
+      steps: [
+        {
+          index: "1",
+          title: "Human captions",
+          detail: "Uses the site's matching human-authored subtitle track directly.",
+          cost: "0 tokens",
+          free: true,
+        },
+        {
+          index: "2",
+          title: "Auto captions",
+          detail: "Falls back to the platform's own speech-generated track when available.",
+          cost: "0 tokens",
+          free: true,
+        },
+        {
+          index: "3",
+          title: "Site translation",
+          detail: "Uses native translated tracks provided by the player before calling AI.",
+          cost: "0 tokens",
+          free: true,
+        },
+        {
+          index: "4",
+          title: "Your AI service",
+          detail: "Translates existing text cues via Chat Completions or Responses API.",
+          cost: "Bring your own key",
+          free: false,
+        },
+      ],
+      providers: "Built-in presets for cloud APIs and local models, plus any OpenAI-compatible endpoint.",
+      providerList: ["OpenAI", "DeepSeek", "OpenRouter", "Groq", "SiliconFlow", "Ollama", "Custom endpoint"],
+    },
+    demos: {
+      kicker: "LIVE DEMOS",
+      heading: "Real UI, captured in motion.",
+      lead: "Every clip below is recorded directly from Bilayer's production components using synthetic playback data.",
+      playLabel: "Play animations",
+      pauseLabel: "Pause animations",
+      playingBadge: "Animated WebP",
+      pausedBadge: "Static frame",
+      recordedNote: "Recorded from v0.4.0 UI",
+      items: {
+        playerMenu: {
+          label: "Player menu",
+          tag: "In-video control",
+          title: "Adjust tracks, order, and timing without leaving the video",
+          detail: "Bilayer embeds its menu right next to native player controls, adapting density automatically on wide and narrow viewports.",
+          alt: "Animated recording of Bilayer's player menu swapping subtitle lines, nudging timing offset, and opening track choices.",
+          points: [
+            "Swap upper and lower subtitle order in a single click.",
+            "Nudge timing offset in 0.1s steps with one-click reset.",
+            "Per-video choices stay scoped to the current video.",
+          ],
+          chips: ["Netflix · YouTube · Bilibili", "Keyboard friendly", "Auto density"],
+        },
+        appearance: {
+          label: "Style drawer",
+          tag: "Live styling",
+          title: "Slide open the Frosted Slate drawer over the paused video",
+          detail: "Fine-tune upper and lower line position, size, width, color, and outline independently while previewing directly against the frame.",
+          alt: "Animated recording of Bilayer's in-video appearance drawer adjusting line styles and exact settings.",
+          points: [
+            "Separate position, size, and max width for upper and lower lines.",
+            "Shared pause/resume ownership respects manual playback.",
+            "Same settings surface in both the drawer and standalone tab.",
+          ],
+          chips: ["Independent lines", "Drag & keyboard", "Light & dark"],
+        },
+        glossary: {
+          label: "Work glossary",
+          tag: "Consistent names",
+          title: "Keep character and cast names consistent across episodes",
+          detail: "Optional per-work glossaries align names from public sources, keep unseen automatic terms folded to avoid spoilers, and put your edits first.",
+          alt: "Animated recording of Bilayer's work glossary showing The Glass Harbor entries, spoiler-folded unseen terms, and inference review.",
+          points: [
+            "User edits always override automatic and model translations.",
+            "Unseen automatic entries stay folded until matched in accepted cues.",
+            "Optional subtitle inference sends candidates for manual review only.",
+          ],
+          chips: ["Wikidata · TVmaze · AniList", "User-keyed TMDB", "Spoiler-safe"],
+        },
+        liveStatus: {
+          label: "Live translation",
+          tag: "Buffer & cache",
+          title: "See streaming progress, cache reuse, and automatic repair",
+          detail: "Follow active translation blocks against a clear lookahead timeline so you always know whether lines came from cache or your AI service.",
+          alt: "Animated recording of Bilayer's live translation card advancing cues, reusing cached lines, and repairing a missing cue.",
+          points: [
+            "Visualizes the 60s refill threshold and +120s lookahead buffer.",
+            "Separates newly translated lines from reused cached lines.",
+            "Repairs missing lines without retransmitting already accepted cues.",
+          ],
+          chips: ["Streaming SSE", "SHA-256 cache key", "Bounded repair"],
+        },
+      },
+    },
+    platforms: {
+      kicker: "INTEGRATIONS",
+      heading: "Lives inside each site's own controls.",
+      lead: "Per-video choices stay on the current video. Shared defaults stay in Settings.",
+      items: {
+        netflix: {
+          label: "Netflix",
+          title: "Added directly inside Audio & Subtitles",
+          summary: "On Netflix, second subtitle choices sit next to the native track list without floating toolbars covering the picture.",
+          points: [
+            "Series episodes share one per-work glossary binding automatically.",
+            "Optional plot context uses overview or previous-episode summaries only.",
+            "Hides cleanly while the native subtitle panel is open.",
+          ],
+          panelTitleLeft: "Subtitles",
+          panelTitleRight: "Bilayer second line",
+          leftRows: ["English [CC]", "Japanese", "Off"],
+          rightRows: ["Auto (Site first)", "Simplified Chinese", "Traditional Chinese", "More settings"],
+          activeRight: 1,
+          footerNote: "Applies to this title only",
+        },
+        youtube: {
+          label: "YouTube",
+          title: "Side-by-side on wide players, compact submenu when narrow",
+          summary: "On desktop /watch pages, Bilayer adapts to player width and links visibility directly to YouTube's CC control.",
+          points: [
+            "Press CC or c to toggle Bilayer subtitles alongside the native track.",
+            "Manual, ASR, and site-translated captions are resolved before AI.",
+            "Bindings stay scoped to each individual video.",
+          ],
+          panelTitleLeft: "Subtitles/CC",
+          panelTitleRight: "Second subtitle",
+          leftRows: ["English", "English (auto-generated)", "Off"],
+          rightRows: ["Auto (Site first)", "Native only", "AI translation"],
+          activeRight: 0,
+          footerNote: "CC or c toggles visibility",
+        },
+        bilibili: {
+          label: "Bilibili",
+          title: "Compact player button for BV and av videos",
+          summary: "Bilayer adds a quiet button in the regular Bilibili player bar and verifies the current video and multipart page identity.",
+          points: [
+            "Reads native subtitle snapshots without issuing unauthorized player requests.",
+            "Bilibili pagelist and subtitle-CDN fetches omit cookies and reject redirects.",
+            "Right-click any cue to copy lines or add a term to the glossary.",
+          ],
+          panelTitleLeft: "Player menu",
+          panelTitleRight: "Options",
+          leftRows: ["Second subtitle: Auto", "Target: Simplified Chinese", "Japanese readings"],
+          rightRows: ["Swap line order", "Timing offset: 0.0s", "Check translation status"],
+          activeRight: 0,
+          footerNote: "Regular BV/av videos",
+        },
+      },
+    },
+    capabilities: {
+      kicker: "CAPABILITIES",
+      heading: "Built for real viewing sessions.",
+      items: [
+        {
+          title: "Consistent work names",
+          detail: "Optional per-work glossaries align character and cast names from Wikidata, TVmaze, AniList, and user-keyed TMDB. Unseen automatic names stay folded to avoid spoilers.",
+        },
+        {
+          title: "Context-aware Japanese readings",
+          detail: "Pairs a local IPADIC candidate lexicon with your AI service to pick readings per cue occurrence, separating kanji stems from trailing kana.",
+        },
+        {
+          title: "Direct on-video adjustment",
+          detail: "Hover a subtitle line and click the pencil to drag position, resize corners, or widen edges. Keyboard nudges and undoable resets work the same way.",
+        },
+        {
+          title: "Clear status and safe diagnostics",
+          detail: "Follow active translation blocks, see cache hits, and export a whitelisted redacted report by default without API keys, headers, or subtitle text.",
+        },
+      ],
+    },
+    privacy: {
+      kicker: "PRIVACY & SECURITY",
+      heading: "Transparent by default.",
+      lead: "No Bilayer backend, no account signup, and no telemetry. Optional network features start turned off.",
+      rows: [
+        {
+          key: "Credentials",
+          value: "Stored in browser.storage.local (unencrypted) and isolated to the extension background. Content scripts and video pages never receive API keys.",
+        },
+        {
+          key: "Translation cache",
+          value: "Session memory by default (cleared when the background restarts). Optional local IndexedDB caching binds to a SHA-256 digest of the source timeline.",
+        },
+        {
+          key: "Glossary & context",
+          value: "Off by default. Requires optional host permissions. Public metadata sources receive work identifiers and language codes, never subtitles or AI keys.",
+        },
+        {
+          key: "Diagnostics",
+          value: "Raw request/response recording is off by default. Default exports contain only whitelisted redacted metadata; raw exports require confirmation.",
+        },
+        {
+          key: "Private windows",
+          value: "Unsupported and fail closed: Bilayer shows one notice and performs no storage reads, upstream requests, or cache writes.",
+        },
+      ],
+      links: {
+        policy: "Read Privacy Policy",
+        security: "Read Security Policy",
+        beta: "Known Beta Limits",
+      },
+    },
+    install: {
+      kicker: "INSTALLATION",
+      heading: "Install on your browser.",
+      lead: "Bilayer is currently a 0.4.0 beta. Safari has the most complete real-site checks; Chrome and Firefox are available from source.",
+      copy: "Copy",
+      copied: "Copied",
+      safari: {
+        title: "Safari (macOS 13.3+)",
+        summary: "Requires Safari 18 or later. Open the DMG, drag Bilayer to Applications, and enable it in Safari Settings.",
+        downloadPrefix: "Download DMG",
+        releasesLink: "All releases & SHA-256",
+        note: "Ad-hoc signed, not notarized. On first launch, confirm via System Settings > Privacy & Security > Open Anyway.",
+      },
+      chrome: {
+        title: "Chrome 111+",
+        summary: "Build locally and load .output/chrome-mv3/ as an unpacked extension in chrome://extensions.",
+        command: "npm ci && npm run package:chrome",
+        note: "Requires Node.js 22.12+, 24, or 26+ and system zip.",
+      },
+      firefox: {
+        title: "Firefox 140+",
+        summary: "Load the packaged .xpi as a temporary add-on in about:debugging#/runtime/this-firefox.",
+        command: "npm ci && npm run package:firefox",
+        note: "Signed persistent .xpi builds are available from the maintainer.",
+      },
+    },
+    docModal: {
+      close: "Close",
+      viewOnGithub: "View on GitHub",
+      loading: "Loading document…",
+      failed: "Could not load document.",
+    },
+    footer: {
+      license: "MIT License",
+      github: "GitHub",
+      changelog: "Changelog",
+      privacy: "Privacy",
+      security: "Security",
+      notices: "Third-party notices",
+      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, Apple, Mozilla, or any AI or metadata provider.",
+      tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    },
+  },
+  zh: {
+    nav: {
+      demos: "实机演示",
+      how: "工作原理",
+      platforms: "支持站点",
+      privacy: "隐私",
+      install: "安装",
+      github: "GitHub",
+      themeToDark: "切换到深色主题",
+      themeToLight: "切换到浅色主题",
+    },
+    hero: {
+      title: "在你原本的播放器里，多一行字幕。",
+      copy: "优先使用站点自带字幕，缺少译文时才接入你的 AI 服务或本地 Ollama。免费、MIT 开源、零遥测。",
+      primaryCtaSafari: "下载 Safari 版",
+      primaryCtaDefault: "安装 Bilayer",
+      secondaryLink: "前往 GitHub 查看源码",
+      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+    },
+    theater: {
+      ariaLabel: "双行字幕交互演示舞台",
+      modeBilingual: "双语字幕",
+      modeFurigana: "日语注音",
+      modeGlossary: "术语表命中",
+      swapLines: "交换上下行",
+      contextCasual: "日常语境",
+      contextFormal: "正式语境",
+      sizeLabel: "字号",
+      reset: "重置",
+      dragHint: "可上下拖动字幕，或聚焦后用方向键微调位置。",
+      positionLabel: "距底部",
+      glossaryCardTitle: "已命中词条",
+      glossaryCardSource: "Wikidata · 用户修改优先",
+      glossaryCardFold: "14 个未出场词条已默认折叠，避免剧透。",
+      glossaryClose: "关闭",
+      glossaryHint: "点击画面中高亮的人名查看术语卡片。",
+      primaryEn: "The last train leaves before the rain clears.",
+      secondaryZh: "末班车在雨停之前发车。",
+      jaCasualPrefix: "",
+      jaCasualSuffix: "の会議はこれで終わり。",
+      jaCasualZh: "今天的会议就到这里。",
+      jaFormalPrefix: "",
+      jaFormalSuffix: "のご来店、ありがとうございます。",
+      jaFormalZh: "感谢您今日的光临。",
+      glossaryLineBefore: "Tell ",
+      glossaryTerm: "Aoi Sato",
+      glossaryLineAfter: " we reached the east platform.",
+      glossaryTranslated: "告诉佐藤葵我们已经到东站台了。",
+    },
+    fallback: {
+      kicker: "自动回退",
+      heading: "优先用站点字幕，必要时才用 AI。",
+      lead: "在自动模式下，Bilayer 会先匹配免费的原站字幕，确实缺失时才调用你配置的 AI 服务，避免无效的 token 消耗。",
+      steps: [
+        {
+          index: "1",
+          title: "站点人工字幕",
+          detail: "优先显示匹配目标语言的原站人工字幕轨。",
+          cost: "0 token",
+          free: true,
+        },
+        {
+          index: "2",
+          title: "自动生成字幕",
+          detail: "没有人工轨时，回退到平台提供的自动识别字幕。",
+          cost: "0 token",
+          free: true,
+        },
+        {
+          index: "3",
+          title: "站点自带翻译",
+          detail: "继续尝试播放器自带的翻译轨，仍不调用外部 AI。",
+          cost: "0 token",
+          free: true,
+        },
+        {
+          index: "4",
+          title: "你的 AI 服务",
+          detail: "通过 Chat Completions 或 Responses API 翻译现有文本字幕。",
+          cost: "自备密钥",
+          free: false,
+        },
+      ],
+      providers: "内置云端与本地模型预设，同时支持任意 OpenAI 兼容端点。",
+      providerList: ["OpenAI", "DeepSeek", "OpenRouter", "Groq", "SiliconFlow", "Ollama", "自定义端点"],
+    },
+    demos: {
+      kicker: "实机演示",
+      heading: "真实界面，动态实录。",
+      lead: "以下 4 段动图均直接从 Bilayer 生产组件配合合成数据录制，展示真实的交互与状态变化。",
+      playLabel: "播放动图",
+      pauseLabel: "暂停动图",
+      playingBadge: "动态 WebP",
+      pausedBadge: "静态帧",
+      recordedNote: "录制自 v0.4.0 真实界面",
+      items: {
+        playerMenu: {
+          label: "播放器菜单",
+          tag: "观影内调节",
+          title: "不离开视频，直接切换音轨、上下行顺序与时间偏移",
+          detail: "Bilayer 菜单贴合原生控制栏布局，在宽屏与窄屏播放器中自动切换显示密度。",
+          alt: "Bilayer 播放器菜单实录动图：演示互换上下行字幕、微调时间偏移与打开字幕轨选择。",
+          points: [
+            "一键互换上下两行字幕的显示顺序。",
+            "支持 0.1 秒步进微调时间偏移并一键归零。",
+            "单集调整仅作用于当前视频，不污染全局默认。",
+          ],
+          chips: ["Netflix · YouTube · Bilibili", "键盘友好", "自适应密度"],
+        },
+        appearance: {
+          label: "外观抽屉",
+          tag: "实时样式",
+          title: "在视频上方滑出 Frosted Slate 抽屉，边看边调",
+          detail: "上下行位置、字号、最大宽度、颜色与描边独立可调，改动即时反映在画面上。",
+          alt: "Bilayer 视频内外观设置抽屉实录动图：演示切换上下行与展开精确数值调整。",
+          points: [
+            "上下行位置、字号与最大宽度完全独立配置。",
+            "与术语编辑共享暂停恢复权，尊重用户手动播放。",
+            "抽屉与独立设置页复用同一套生产组件。",
+          ],
+          chips: ["双行独立样式", "拖拽与键盘", "浅色与深色"],
+        },
+        glossary: {
+          label: "作品术语表",
+          tag: "译名统一",
+          title: "跨集统一角色与专有名词译名，默认防剧透",
+          detail: "可选术语表从公开数据源对齐词条，未出场自动项默认折叠，且用户修改拥有最高优先级。",
+          alt: "Bilayer 作品术语表实录动图：展示 The Glass Harbor 词条、未出场折叠项与候选审核。",
+          points: [
+            "用户修改永远覆盖自动源与模型补译结果。",
+            "未在已接受字幕中出现过的自动词条默认折叠。",
+            "可选字幕推断仅产生待审核建议，不自动改写词表。",
+          ],
+          chips: ["Wikidata · TVmaze · AniList", "自备密钥 TMDB", "防剧透折叠"],
+        },
+        liveStatus: {
+          label: "翻译实况",
+          tag: "缓冲与缓存",
+          title: "直观呈现流式进度、缓存复用与漏句补译",
+          detail: "沿着前方预译时间轴实时展示翻译块状态，让你随时分清哪些行来自缓存、哪些行消耗 AI。",
+          alt: "Bilayer 翻译实况卡片实录动图：演示推进字幕行、复用缓存与自动漏句补译。",
+          points: [
+            "清晰标注 60s 补译阈值与 +120s 前方缓冲窗口。",
+            "独立统计新增 AI 翻译行数与缓存复用行数。",
+            "仅针对缺失行发起有界补译，不重复翻译已接收行。",
+          ],
+          chips: ["SSE 流式输出", "SHA-256 缓存键", "有界补译"],
+        },
+      },
+    },
+    platforms: {
+      kicker: "平台集成",
+      heading: "嵌入你原本选字幕的地方。",
+      lead: "单集调整只影响当前视频，共用默认值留在设置页。",
+      items: {
+        netflix: {
+          label: "Netflix",
+          title: "融入原生的「音频与字幕」面板",
+          summary: "第二字幕选项直接出现在原生字幕列表旁，不额外叠加遮挡画面的悬浮工具栏。",
+          points: [
+            "剧集自动按整部剧共享同一份术语表绑定。",
+            "可选剧情背景仅采用作品总简介或上一集简介。",
+            "打开原生字幕面板时自动避让隐藏。",
+          ],
+          panelTitleLeft: "字幕",
+          panelTitleRight: "Bilayer 第二字幕",
+          leftRows: ["English [CC]", "日本語", "关闭"],
+          rightRows: ["自动（站点优先）", "简体中文", "繁体中文", "更多设置"],
+          activeRight: 1,
+          footerNote: "仅对当前影片生效",
+        },
+        youtube: {
+          label: "YouTube",
+          title: "宽屏并列显示，窄屏收进子菜单",
+          summary: "面向桌面端 /watch 页面，自动适配播放器宽度，并与原生 CC 开关联动。",
+          points: [
+            "按 CC 按钮或 c 键同步显示或隐藏 Bilayer 字幕。",
+            "依次检查人工、自动生成与平台翻译字幕后再走 AI。",
+            "作品绑定精确到单个视频。",
+          ],
+          panelTitleLeft: "字幕/CC",
+          panelTitleRight: "第二字幕",
+          leftRows: ["英语", "英语（自动生成）", "关闭"],
+          rightRows: ["自动（站点优先）", "仅原生字幕", "AI 翻译"],
+          activeRight: 0,
+          footerNote: "支持 CC 与 c 键切换",
+        },
+        bilibili: {
+          label: "Bilibili",
+          title: "普通投稿播放器轻量入口",
+          summary: "在普通 BV/av 播放器栏提供克制的 Bilayer 按钮，并严格校验当前视频与分 P 身份。",
+          points: [
+            "读取原生字幕快照，不伪造未授权的播放器请求。",
+            "请求分 P 列表与字幕 CDN 时省略凭证并拒绝重定向。",
+            "右键任意字幕行即可复制原文/译文或加入术语表。",
+          ],
+          panelTitleLeft: "播放器菜单",
+          panelTitleRight: "快捷选项",
+          leftRows: ["第二字幕：自动", "目标语言：简体中文", "日语注音"],
+          rightRows: ["交换上下行", "时间偏移：0.0s", "查看翻译状态"],
+          activeRight: 0,
+          footerNote: "仅限普通 BV/av 投稿",
+        },
+      },
+    },
+    capabilities: {
+      kicker: "核心能力",
+      heading: "面向真实的观影细节。",
+      items: [
+        {
+          title: "按作品统一专有名词译名",
+          detail: "可选术语表从 Wikidata、TVmaze、AniList 及自备密钥的 TMDB 对齐角色与演员名。未出场词条默认折叠防剧透。",
+        },
+        {
+          title: "结合语境的日语注音",
+          detail: "内置 IPADIC 候选词典并由 AI 按单句上下文消歧读音，假名只落在汉字词干上方。",
+        },
+        {
+          title: "直接在画面上调位置与字号",
+          detail: "悬停字幕点铅笔即可拖动位置、拉动四角改字号与侧边改宽度，同时支持键盘微调。",
+        },
+        {
+          title: "透明状态与默认脱敏排障",
+          detail: "查看当前翻译块与缓存命中；排障报告默认走白名单脱敏，不含密钥、请求头与字幕正文。",
+        },
+      ],
+    },
+    privacy: {
+      kicker: "隐私与安全",
+      heading: "默认透明，可选外发。",
+      lead: "Bilayer 没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。",
+      rows: [
+        {
+          key: "API 密钥与请求头",
+          value: "仅保存在 browser.storage.local（未加密）并由扩展后台独占读取，内容脚本与视频页面无法访问。",
+        },
+        {
+          key: "译文缓存策略",
+          value: "默认仅存后台内存（后台重启即清）；切换为本地 IndexedDB 缓存后，每条译文绑定来源字幕时间线的 SHA-256 摘要。",
+        },
+        {
+          key: "术语表与剧情背景",
+          value: "默认关闭，需单独授予域名权限。公共数据源仅接收作品标识与语言代码，不接收字幕正文或 AI 密钥。",
+        },
+        {
+          key: "诊断与排障导出",
+          value: "完整报文记录默认关闭；默认导出的排障报告仅含脱敏元数据，原始导出需二次确认且仅供本地排查。",
+        },
+        {
+          key: "隐私与无痕窗口",
+          value: "不支持且 fail-closed：仅展示一次提示，不读取存储、不发请求、不写缓存或诊断。",
+        },
+      ],
+      links: {
+        policy: "阅读隐私政策",
+        security: "查看安全政策",
+        beta: "已知 Beta 限制",
+      },
+    },
+    install: {
+      kicker: "安装方式",
+      heading: "在你的浏览器上安装。",
+      lead: "当前为 0.4.0 beta。Safari 实站验证最完整；Chrome 与 Firefox 可从源码构建。",
+      copy: "复制",
+      copied: "已复制",
+      safari: {
+        title: "Safari（macOS 13.3+）",
+        summary: "需要 Safari 18 及以上。打开 DMG 将 Bilayer 拖入应用程序，并在 Safari 设置中启用。",
+        downloadPrefix: "下载 DMG",
+        releasesLink: "全部版本与 SHA-256",
+        note: "使用 ad-hoc 签名且未公证，首次打开请在「系统设置 > 隐私与安全性 > 仍要打开」确认。",
+      },
+      chrome: {
+        title: "Chrome 111+",
+        summary: "本地构建后在 chrome://extensions 选择加载已解压的 .output/chrome-mv3/。",
+        command: "npm ci && npm run package:chrome",
+        note: "需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
+      },
+      firefox: {
+        title: "Firefox 140+",
+        summary: "在 about:debugging#/runtime/this-firefox 临时载入生成的 .xpi 包。",
+        command: "npm ci && npm run package:firefox",
+        note: "长期保留的签名 .xpi 可联系维护者获取。",
+      },
+    },
+    docModal: {
+      close: "关闭",
+      viewOnGithub: "在 GitHub 查看",
+      loading: "正在加载文档…",
+      failed: "文档加载失败。",
+    },
+    footer: {
+      license: "MIT 许可",
+      github: "GitHub",
+      changelog: "更新日志",
+      privacy: "隐私政策",
+      security: "安全政策",
+      notices: "第三方许可",
+      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、Apple、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
+      tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    },
+  },
+  ja: {
+    nav: {
+      demos: "実機デモ",
+      how: "仕組み",
+      platforms: "対応サイト",
+      privacy: "プライバシー",
+      install: "インストール",
+      github: "GitHub",
+      themeToDark: "ダークテーマに切り替え",
+      themeToLight: "ライトテーマに切り替え",
+    },
+    hero: {
+      title: "いつものプレイヤーに、もう一行の字幕を。",
+      copy: "Netflix・YouTube・Bilibili でサイトの字幕を優先表示。翻訳がないときだけ、自分の AI やローカル Ollama を使えます。無料・MIT ライセンス・テレメトリなし。",
+      primaryCtaSafari: "Safari 版をダウンロード",
+      primaryCtaDefault: "Bilayer をインストール",
+      secondaryLink: "GitHub でソースを見る",
+      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+    },
+    theater: {
+      ariaLabel: "2行字幕のインタラクティブプレビュー",
+      modeBilingual: "2行字幕",
+      modeFurigana: "ふりがな",
+      modeGlossary: "用語集ヒット",
+      swapLines: "上下を入替",
+      contextCasual: "日常のセリフ",
+      contextFormal: "丁寧なセリフ",
+      sizeLabel: "サイズ",
+      reset: "リセット",
+      dragHint: "字幕を上下にドラッグするか、フォーカスして矢印キーで微調整できます。",
+      positionLabel: "下端から",
+      glossaryCardTitle: "一致した用語",
+      glossaryCardSource: "Wikidata · ユーザー編集を優先",
+      glossaryCardFold: "未登場の14件はネタバレ防止のため折りたたんでいます。",
+      glossaryClose: "閉じる",
+      glossaryHint: "映像内のハイライトされた名前をクリックして詳細を表示。",
+      primaryEn: "The last train leaves before the rain clears.",
+      secondaryZh: "雨が上がる前に終電が出てしまう。",
+      jaCasualPrefix: "",
+      jaCasualSuffix: "の会議はこれで終わり。",
+      jaCasualZh: "That wraps up today's meeting.",
+      jaFormalPrefix: "",
+      jaFormalSuffix: "のご来店、ありがとうございます。",
+      jaFormalZh: "Thank you for visiting us today.",
+      glossaryLineBefore: "Tell ",
+      glossaryTerm: "Aoi Sato",
+      glossaryLineAfter: " we reached the east platform.",
+      glossaryTranslated: "東ホームに着いたと佐藤葵に伝えて。",
+    },
+    fallback: {
+      kicker: "自動フォールバック",
+      heading: "サイト字幕を優先、必要なときだけ AI。",
+      lead: "自動モードでは、トークンを使う前にまず無料のサイト字幕を確認します。クラウド AI を使うかローカルの Ollama で動かすかは自由に選べます。",
+      steps: [
+        {
+          index: "1",
+          title: "手動字幕",
+          detail: "言語が一致するサイト公式の手動字幕をそのまま表示します。",
+          cost: "0 トークン",
+          free: true,
+        },
+        {
+          index: "2",
+          title: "自動生成字幕",
+          detail: "手動字幕がない場合、プラットフォームの自動認識字幕を使います。",
+          cost: "0 トークン",
+          free: true,
+        },
+        {
+          index: "3",
+          title: "サイト翻訳字幕",
+          detail: "外部 AI を呼ぶ前に、プレイヤー標準の翻訳字幕を試します。",
+          cost: "0 トークン",
+          free: true,
+        },
+        {
+          index: "4",
+          title: "自分の AI サービス",
+          detail: "Chat Completions または Responses API でテキスト字幕を翻訳します。",
+          cost: "自分のキーを使用",
+          free: false,
+        },
+      ],
+      providers: "クラウド API とローカルモデルのプリセットに加え、任意の OpenAI 互換エンドポイントに対応。",
+      providerList: ["OpenAI", "DeepSeek", "OpenRouter", "Groq", "SiliconFlow", "Ollama", "カスタム"],
+    },
+    demos: {
+      kicker: "実機デモ",
+      heading: "実際の UI をそのまま録画。",
+      lead: "以下の4つのアニメーションは、Bilayer の本番コンポーネントと合成データから直接キャプチャしています。",
+      playLabel: "アニメを再生",
+      pauseLabel: "アニメを停止",
+      playingBadge: "アニメ WebP",
+      pausedBadge: "静止フレーム",
+      recordedNote: "v0.4.0 実機 UI より録画",
+      items: {
+        playerMenu: {
+          label: "プレイヤーメニュー",
+          tag: "再生中に操作",
+          title: "動画から離れずに字幕・順序・タイミングを調整",
+          detail: "標準コントロールの横に自然に配置され、プレイヤー幅に応じて表示密度を自動で切り替えます。",
+          alt: "Bilayer プレイヤーメニューの実機デモ：上下字幕の入替、タイミング補正、字幕選択を操作。",
+          points: [
+            "上下2行の字幕順序をワンクリックで入れ替え。",
+            "0.1秒刻みのタイミング補正とリセットに対応。",
+            "動画ごとの調整は現在の動画だけに保存。",
+          ],
+          chips: ["Netflix · YouTube · Bilibili", "キーボード対応", "自動密度"],
+        },
+        appearance: {
+          label: "外観ドロワー",
+          tag: "リアルタイム調整",
+          title: "映像の上に Frosted Slate ドロワーを重ねて調整",
+          detail: "上下行それぞれの位置・サイズ・幅・色・縁取りを、実際のフレームを見ながら個別に調整できます。",
+          alt: "Bilayer 動画内外観ドロワーの実機デモ：スタイルタブで行設定と詳細調整を操作。",
+          points: [
+            "上行と下行の位置・サイズ・最大幅を独立設定。",
+            "手動再生を尊重する共有の一時停止制御。",
+            "ドロワーと設定タブで同一の UI コンポーネントを共有。",
+          ],
+          chips: ["上下独立スタイル", "ドラッグ＆キー操作", "ライト＆ダーク"],
+        },
+        glossary: {
+          label: "作品用語集",
+          tag: "訳名を統一",
+          title: "エピソードをまたいで役名と固有名詞を統一",
+          detail: "公開データソースから役名を照合し、未登場の自動用語はネタバレ防止のため折りたたみます。",
+          alt: "Bilayer 作品用語集の実機デモ：The Glass Harbor の登録用語と未登場の折りたたみ項目、候補レビュー。",
+          points: [
+            "ユーザー編集は常に自動取得やモデル補完より優先。",
+            "受け入れ済み字幕に出現するまで未登場用語を折りたたみ。",
+            "任意の字幕推論は確認待ち候補として保存。",
+          ],
+          chips: ["Wikidata · TVmaze · AniList", "自前キー TMDB", "ネタバレ防止"],
+        },
+        liveStatus: {
+          label: "翻訳ステータス",
+          tag: "バッファとキャッシュ",
+          title: "ストリーミング進捗・キャッシュ再利用・欠落修復を可視化",
+          detail: "先読みタイムライン上で翻訳ブロックを確認でき、キャッシュ再利用と AI 翻訳の内訳が一目で分かります。",
+          alt: "Bilayer 翻訳ステータスカードの実機デモ：字幕進行、キャッシュ再利用、欠落行の修復を実演。",
+          points: [
+            "60秒の再取得しきい値と +120秒の先読みバッファを表示。",
+            "新規 AI 翻訳行とキャッシュ再利用行を分けて集計。",
+            "欠落した行だけを上限付きで修復し、再送信を防止。",
+          ],
+          chips: ["SSE ストリーミング", "SHA-256 キャッシュ", "上限付き修復"],
+        },
+      },
+    },
+    platforms: {
+      kicker: "サイト統合",
+      heading: "いつもの字幕メニューに自然に統合。",
+      lead: "動画ごとの調整はこの動画だけ、共通設定は設定画面に保存されます。",
+      items: {
+        netflix: {
+          label: "Netflix",
+          title: "標準の「音声と字幕」パネルに直接追加",
+          summary: "映像を遮るフローティングツールバーを増やさず、標準の字幕一覧の横に第2字幕の選択肢を並べます。",
+          points: [
+            "シリーズ作品は全エピソードで同じ用語集を自動共有。",
+            "任意のあらすじ補助は作品概要か前話の要約のみを使用。",
+            "標準の字幕パネルが開いている間は自動で非表示。",
+          ],
+          panelTitleLeft: "字幕",
+          panelTitleRight: "Bilayer 第2字幕",
+          leftRows: ["English [CC]", "日本語", "オフ"],
+          rightRows: ["自動（サイト優先）", "日本語", "簡体字中国語", "詳細設定"],
+          activeRight: 1,
+          footerNote: "この作品にのみ適用",
+        },
+        youtube: {
+          label: "YouTube",
+          title: "広いプレイヤーは並置、狭い画面はサブメニューに",
+          summary: "デスクトップ版 /watch ページでプレイヤー幅に自動対応し、標準の CC ボタンと連動して表示を切り替えます。",
+          points: [
+            "CC ボタンまたは c キーで Bilayer 字幕をまとめて切替。",
+            "手動・自動生成・サイト翻訳を確認したうえで AI に回します。",
+            "作品への紐付けは動画ごとに独立して管理。",
+          ],
+          panelTitleLeft: "字幕/CC",
+          panelTitleRight: "第2字幕",
+          leftRows: ["英語", "英語（自動生成）", "オフ"],
+          rightRows: ["自動（サイト優先）", "サイト字幕のみ", "AI 翻訳"],
+          activeRight: 0,
+          footerNote: "CC と c キーで表示切替",
+        },
+        bilibili: {
+          label: "Bilibili",
+          title: "通常動画（BV/av）向けの軽量ボタン",
+          summary: "通常のプレイヤーバーに控えめなボタンを配置し、現在の動画と分 P の識別子をバックグラウンドで検証します。",
+          points: [
+            "無断のプレイヤーリクエストを送らず標準スナップショットを読み取り。",
+            "一覧と字幕 CDN 取得時は Cookie を省きリダイレクトを拒否。",
+            "字幕行を右クリックしてコピーや用語集への追加が可能。",
+          ],
+          panelTitleLeft: "プレイヤーメニュー",
+          panelTitleRight: "オプション",
+          leftRows: ["第2字幕：自動", "翻訳先：日本語", "ふりがな表示"],
+          rightRows: ["上下を入替", "タイミング補正：0.0s", "翻訳状況を確認"],
+          activeRight: 0,
+          footerNote: "通常の BV/av 動画に対応",
+        },
+      },
+    },
+    capabilities: {
+      kicker: "主な機能",
+      heading: "毎日の視聴を支える細やかな設計。",
+      items: [
+        {
+          title: "作品ごとに固有名詞の訳名を統一",
+          detail: "任意の用語集で Wikidata・TVmaze・AniList・自前キーの TMDB から役名と出演者を照合。未登場の自動用語は折りたたんでネタバレを防ぎます。",
+        },
+        {
+          title: "文脈を読む日本語ふりがな",
+          detail: "同梱の IPADIC 候補辞書と AI を組み合わせ、セリフごとに適切な読みを選択。送り仮名を除いた漢字部分だけにルビを振ります。",
+        },
+        {
+          title: "映像の上で直接調整",
+          detail: "字幕にカーソルを合わせて鉛筆アイコンをクリックすると、ドラッグで位置、四隅でサイズ、左右で幅を調整できます。キーボード操作にも対応。",
+        },
+        {
+          title: "透明な状態表示と安全な診断",
+          detail: "進行中の翻訳やキャッシュヒットをひと目で確認。診断レポートは既定でホワイトリスト匿名化され、キー・ヘッダー・字幕本文を含めません。",
+        },
+      ],
+    },
+    privacy: {
+      kicker: "プライバシーと安全性",
+      heading: "既定で透明、送信は必要な分だけ。",
+      lead: "Bilayer 独自のサーバー・アカウント・テレメトリはありません。外部送信や高コストな機能はすべて既定でオフです。",
+      rows: [
+        {
+          key: "API キーとヘッダー",
+          value: "browser.storage.local に非暗号化で保存し、拡張機能のバックグラウンドのみで読み取ります。コンテンツスクリプトや動画ページからは参照できません。",
+        },
+        {
+          key: "翻訳キャッシュ",
+          value: "既定はセッションメモリのみ（バックグラウンド再起動で消去）。ローカル IndexedDB キャッシュを選んだ場合も元字幕タイムラインの SHA-256 に紐付けます。",
+        },
+        {
+          key: "用語集とあらすじ補助",
+          value: "既定でオフ。任意のホスト権限が必要です。公開データソースに送るのは作品 ID と言語コードのみで、字幕本文や AI キーは送りません。",
+        },
+        {
+          key: "診断ログと書き出し",
+          value: "生のリクエスト記録は既定でオフ。通常のエクスポートは匿名化されたメタデータのみを含み、生データの書き出しは確認ダイアログを必須にしています。",
+        },
+        {
+          key: "プライベートウィンドウ",
+          value: "非対応かつ fail-closed 設計。通知を一度だけ表示し、ストレージ読み取り・外部送信・キャッシュ書き込みは行いません。",
+        },
+      ],
+      links: {
+        policy: "プライバシーポリシー",
+        security: "セキュリティポリシー",
+        beta: "既知のベータ制限",
+      },
+    },
+    install: {
+      kicker: "インストール",
+      heading: "お使いのブラウザにインストール。",
+      lead: "現在は 0.4.0 beta です。実サイト確認が最も進んでいるのは Safari で、Chrome・Firefox はソースからビルドできます。",
+      copy: "コピー",
+      copied: "コピー済",
+      safari: {
+        title: "Safari（macOS 13.3+）",
+        summary: "Safari 18 以降が必要です。DMG を開いてアプリケーションへドラッグし、Safari 設定で有効化してください。",
+        downloadPrefix: "DMG をダウンロード",
+        releasesLink: "全リリースと SHA-256",
+        note: "ad-hoc 署名（未公証）のため、初回起動時は「システム設定 > プライバシーとセキュリティ > このまま開く」から許可してください。",
+      },
+      chrome: {
+        title: "Chrome 111+",
+        summary: "ローカルでビルドし、chrome://extensions から .output/chrome-mv3/ を読み込んでください。",
+        command: "npm ci && npm run package:chrome",
+        note: "Node.js 22.12+ / 24 / 26+ と zip が必要です。",
+      },
+      firefox: {
+        title: "Firefox 140+",
+        summary: "about:debugging#/runtime/this-firefox から生成した .xpi を一時アドオンとして読み込みます。",
+        command: "npm ci && npm run package:firefox",
+        note: "継続利用できる署名済み .xpi はメンテナーへお問い合わせください。",
+      },
+    },
+    docModal: {
+      close: "閉じる",
+      viewOnGithub: "GitHub で見る",
+      loading: "ドキュメントを読み込み中…",
+      failed: "ドキュメントを読み込めませんでした。",
+    },
+    footer: {
+      license: "MIT ライセンス",
+      github: "GitHub",
+      changelog: "変更履歴",
+      privacy: "プライバシー",
+      security: "セキュリティ",
+      notices: "サードパーティ表記",
+      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・Apple・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
+      tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    },
+  },
+};

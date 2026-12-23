@@ -1,0 +1,484 @@
+{
+  "D001": {
+    "repairs": [
+      "6b132349f091458b8bc8978c88c2aa83090fd0ce"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D001 6b132349 full-screen event permutations keep a single host in the visible root",
+      "history-a-sites.test.mjs::D001 6b132349 D016 fd3c2b5f eae1dc7f real adapter moves fullscreen and playback notifications to the replacement video"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D001 D015 D016 D035 container fullscreen, navigation and CSS fit use real Chrome layout"],
+    "open": "Chrome 实际 document 容器全屏进退和唯一挂载已观测。Safari 系统 video 全屏的合成与可见性需要隔离 Safari 扩展宿主，当前未启动。WebKit 事件序列和绑定释放由默认测试覆盖。"
+  },
+  "D002": {
+    "repairs": [
+      "dade080c8b10289a50f8ce53896c84a866529305",
+      "46850d48fed4f3bd418f528fa4172be4692566d1",
+      "61720f210263de105387d647ae943651bf6faba1"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D002 dade080c 46850d48 61720f21 provider changes never evaluate private payloads alongside public settings"
+    ]
+  },
+  "D003": {
+    "repairs": [
+      "dade080c8b10289a50f8ce53896c84a866529305"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D003 dade080c either role publishes independently of failure or superseded loading"
+    ]
+  },
+  "D004": {
+    "repairs": [
+      "c28cea9e947a16c80c8a3635efb9cfb49ffff3ae"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D004 c28cea9e cleared generations cannot resurrect tracks across load settlement permutations"
+    ]
+  },
+  "D005": {
+    "repairs": [
+      "858ae8c7a1f3822c71e4f8c7bb359384a86a9971"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D005 858ae8c7 rerender preserves exactly the unchanged visible row nodes"
+    ]
+  },
+  "D006": {
+    "repairs": [
+      "1b133a76670c873c7293761922080ede8a7086c1",
+      "fae32760d201ae8b73cb58675d73a7b735cae741",
+      "b4e57ca5a56464bf9e17a7fe6644bb27bcac74d3",
+      "3786af717a0836096f0645a80c6d68c0fbe4376e",
+      "e10466fa713742038140c3daa50b88f5ecb7ae2e"
+    ],
+    "replacement": "兼容模型整包转为 wire 归一加逐行接收。",
+    "tests": [
+      "history-a-worker.test.mjs::D006 1b133a76 fae32760 b4e57ca5 3786af71 e10466fa current wire normalizer preserves one valid result per requested ID across envelope variants"
+    ],
+    "open": "未知和重复项按当前协议丢弃，缺项留给块修复。未复跑旧兼容模型运行时。"
+  },
+  "D007": {
+    "repairs": [
+      "efc96efdf975c73e9e2288b17240509818c93b7b",
+      "2aaf48caa68495775bd27b9bbc155595a2586fdd",
+      "d0ea91c478a48473f1f98f9569f6db902abd48f3",
+      "d6f12503a9ddb5bb0901e243742b9fd6e0e1e8cc"
+    ],
+    "replacement": "内联大括号 ruby 改为正文版本与候选 ID 校验。",
+    "tests": [
+      "history-a-worker.test.mjs::D007 efc96efd 2aaf48ca d0ea91c4 d6f12503 rejected candidate edits cannot corrupt the translated body or neighboring ruby"
+    ],
+    "open": "覆盖候选拒绝、兄弟行隔离与正文 DOM；旧 ruby 标记不再解释。"
+  },
+  "D008": {
+    "repairs": [
+      "f79cf09ffdf8c2e31fd84190d704e4ad7eea7e66"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D008 f79cf09f inserting directional format marks preserves mixed-script cue text and timing"
+    ]
+  },
+  "D009": {
+    "repairs": [
+      "b4e57ca5a56464bf9e17a7fe6644bb27bcac74d3",
+      "9000bc4d723e30326ab266aced7a6909fbe10782",
+      "e10466fa713742038140c3daa50b88f5ecb7ae2e",
+      "efdf66e6f8262f97fae00e8a12f2bcd13150cefe"
+    ],
+    "tests": [
+      "history-a-worker.test.mjs::D009 b4e57ca5 9000bc4d e10466fa efdf66e6 cold diagnostics honor the persisted capture preference before reading raw"
+    ]
+  },
+  "D010": {
+    "repairs": [
+      "309d3df3235543971586e7509f94c0f3cea11499"
+    ],
+    "replacement": "jsonMode 协商已移除；当前验证逐行连通性探测。",
+    "tests": [
+      "history-a-worker.test.mjs::D010 309d3df3 current connectivity probe classifies upstream denial without spending translation cache"
+    ],
+    "open": "覆盖 401/403/429、一次派发和不落翻译缓存。没有可复跑的旧 JSON 模式协商入口。"
+  },
+  "D011": {
+    "repairs": [
+      "4ee78af1f16025297aa0d09f7280f66046cab385",
+      "b684ff6c3c1d96d1659112d22b32cf414ad8519f",
+      "53cf2aa3097a4ac44598c33714e7ad65f3a5b489",
+      "a214ce7856255c0e203ef51cc222b042d21da244",
+      "0e805e966fa6c72b22ba12d4fb218e3100cea8dd",
+      "252d95e8ad885d436694f9f5afdb27f89bcff18a",
+      "96c767c4cdb51c3fc72aa7b2fb36089971c847c2"
+    ],
+    "contractAdditions": [
+      "a083ff0541c6e739b1b38a3703c26f7326edfaad"
+    ],
+    "tests": [
+      "history-a-contracts.test.mjs::D011 4ee78af1 b684ff6c 53cf2aa3 a214ce78 0e805e96 252d95e8 96c767c4 locale resources interpolate hostile-looking literals once and survive resource failure",
+      "history-a-contracts.test.mjs::D011 4ee78af1 b684ff6c 53cf2aa3 a214ce78 0e805e96 252d95e8 96c767c4 bundled locales win initialization races without making resource requests"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D011 D022 production MAIN crosses site CSP and YouTube bridge is not a web-accessible resource"]
+  },
+  "D012": {
+    "repairs": [
+      "4ee78af1f16025297aa0d09f7280f66046cab385",
+      "b684ff6c3c1d96d1659112d22b32cf414ad8519f"
+    ],
+    "tests": [
+      "history-a-contracts.test.mjs::D012 4ee78af1 b684ff6c export commits only nonempty coherent snapshot pages across split points",
+      "history-a-contracts.test.mjs::D012 4ee78af1 b684ff6c Safari reports delivery only after every acknowledged host step",
+      "history-a-contracts.test.mjs::D012 4ee78af1 b684ff6c browser delivery clicks a complete Blob and cleans up the ephemeral URL",
+      "history-a-diagnostics-ui.test.mjs::D012 4ee78af1 b684ff6c export failure unlocks a retry while concurrent actions stay fenced"
+    ],
+    "hostProbes": [
+      "history-a-chrome-probe.mjs::D012 settings exports a real Chrome download after an incomplete database fails and unlocks retry",
+      "history-a-safari-probe.mjs::D012 actual Safari native request handler rejects invalid handoff messages before opening storage"
+    ],
+    "open": "Chrome 真下载、内容完整性和失败后重试已测。Safari 真 Swift handler 拒绝非法请求，JS 测分片 ACK。合法的 App Group 写入、LaunchServices 与保存面板需要注册并授权 Safari 宿主，当前未执行。"
+  },
+  "D013": {
+    "repairs": [
+      "e2910ecef982bb26c6f43470442da66b3659762c"
+    ],
+    "replacement": "旧仅缓存翻译策略已退役；现行覆盖缓存状态投影与注音准备。",
+    "tests": [
+      "history-a-contracts.test.mjs::D013 e2910ece cache miss never projects as a storage failure across mixed role states",
+      "history-a-worker.test.mjs::D013 e2910ece annotation prepare distinguishes absent cache from unavailable storage without dispatch"
+    ],
+    "open": "覆盖缓存状态、注音准备的缺失/代际存储失败。当前单行 cache lookup 失败与缺失同走待派发；prepare 本身不调用上游。"
+  },
+  "D014": {
+    "repairs": [
+      "e2910ecef982bb26c6f43470442da66b3659762c"
+    ],
+    "contractAdditions": [
+      "1913ded15973eab7cf4de62d28a57e893b98c6ad"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D014 e2910ece failed independent annotation preserves cue text and never creates a translation row",
+      "history-a-worker.test.mjs::D014 e2910ece annotation wire preserves only candidate requests across provider envelope types"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D014 D029 D036 real runtime separates annotation, installed defaults and permission from intent"],
+    "verification": "Chrome 实际消息总线验证合法关闭回包、拒绝翻译专属字段。provider 信封及成败投影由默认测试覆盖。"
+  },
+  "D015": {
+    "repairs": [
+      "0e7389e4a6ec8f1d93f6e88e628547f4b5a3fe0b",
+      "fd3c2b5f949e895d217b55f9f75ebf6138f79804",
+      "e286df483d31928a905be4c749c22fefb1da704f",
+      "8fcbcfc8d9fc84ea5b5ca0e5cca92ec0ea92bc54"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D015 0e7389e4 fd3c2b5f e286df48 8fcbcfc8 A B A routes reject old readiness across query rewrites"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D001 D015 D016 D035 container fullscreen, navigation and CSS fit use real Chrome layout"],
+    "verification": "Chrome pushState 与站点导航事件触发实际 content 状态。三站迟到 readiness 的组合由默认测试覆盖。"
+  },
+  "D016": {
+    "repairs": [
+      "fd3c2b5f949e895d217b55f9f75ebf6138f79804",
+      "eae1dc7f347752b743f47b179dba0ac4d2f3b562"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D016 fd3c2b5f eae1dc7f retired video generations cannot trigger rendering or remounts",
+      "history-a-sites.test.mjs::D016 eae1dc7f Bilibili root replacement disconnects retired player observers and emits one new video"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D001 D015 D016 D035 container fullscreen, navigation and CSS fit use real Chrome layout"],
+    "verification": "真实 Chrome 媒体节点替换、控件唯一性和盒测量，默认测试覆盖监听计数与 Bilibili 根解绑。"
+  },
+  "D017": {
+    "repairs": [
+      "fd3c2b5f949e895d217b55f9f75ebf6138f79804",
+      "0c1eec35b45241cb6d3e362994d624530fd7c13e"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D017 fd3c2b5f 0c1eec35 BFCache holds ownership until the first final pagehide"
+    ]
+  },
+  "D018": {
+    "repairs": [
+      "cd6fc1b68a5ce4e25df7f97f4b227bf0d0f9a4ef"
+    ],
+    "contractAdditions": [
+      "7028af96c7cb420d027dbe79921368c91c8b8dc6",
+      "d14b11c812e69f20888ebbf672ec691a91ced842"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D018 cd6fc1b6 body dispatch requires the current site and track identity before opening the CDN port",
+      "history-a-counterexamples.test.mjs::D018 cd6fc1b6 top-frame controls fetch and every child-frame case rejects before body IO"
+    ],
+    "hostProbes": [
+      "history-a-chrome-probe.mjs::D018 real Chrome top frame, child frame and redirect use independent body IO",
+      "history-a-chrome-probe.mjs::D018 D020 D021 Bilibili production XHR follows P1 P2 P1 and restricts CDNs to current top frame tracks"
+    ],
+    "verification": "更新的 Chrome 产物通过。实际 YouTube 与 Bilibili 顶帧各有一次正文 IO，子帧与跨媒体或伪轨无正文 IO；YouTube redirect 不追随。",
+    "independentChecks": [
+      {
+        "path": "tests/runtime/history-a-baseline-replay.mjs",
+        "command": "node tests/runtime/history-a-baseline-replay.mjs",
+        "result": "旧源码 violated:true。并行修复后源码复测 violated:false，顶帧正控有一次正文 IO，frameId 1 和 7 均无正文 IO。"
+      },
+      {
+        "path": "tests/runtime/history-a-chrome-probe.mjs",
+        "command": "node --test --test-name-pattern=D018 tests/runtime/history-a-chrome-probe.mjs",
+        "result": "旧产物的 YouTube 子帧误读可重放。更新产物的两站实机探针均通过，正文仅返回给当前顶帧。"
+      }
+    ]
+  },
+  "D019": {
+    "repairs": [
+      "901c39ddd943c05ef491c3149c82f47e3851caf0"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D019 901c39dd subtitle presence is projected only from the verified part and complete player response"
+    ]
+  },
+  "D020": {
+    "repairs": [
+      "cd6fc1b68a5ce4e25df7f97f4b227bf0d0f9a4ef",
+      "4306756074cf776e3167876aaf15e39a95276ec8",
+      "bff8ac21e20e077ebabea04fa4df89f6edbb92b8"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D020 cd6fc1b6 43067560 bff8ac21 native part prefetch crosses the route tick without crossing video identity",
+      "history-a-sites.test.mjs::D020 cd6fc1b6 43067560 bff8ac21 background verifies bridged part observations before publishing each context"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D018 D020 D021 Bilibili production XHR follows P1 P2 P1 and restricts CDNs to current top frame tracks"],
+    "verification": "Chrome 的 MAIN 原生 XHR 和后台消息贯通受控网络，验证预取先于 URL 改写和 P1→P2→P1。跨 video/epoch 的迟到组合由默认测试覆盖。"
+  },
+  "D021": {
+    "repairs": [
+      "cd6fc1b68a5ce4e25df7f97f4b227bf0d0f9a4ef",
+      "5fb1c5e642d51bdcef3cef06cfa4f30cb2066abe"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D021 cd6fc1b6 5fb1c5e6 Bilibili injection shares the in-flight gate and reopens after host failure",
+      "history-a-sites.test.mjs::D021 cd6fc1b6 5fb1c5e6 a timed-out root observer cannot mount after a successful retry"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D018 D020 D021 Bilibili production XHR follows P1 P2 P1 and restricts CDNs to current top frame tracks"],
+    "verification": "Chrome 观察实际 WXT script 插入一次。同步异常、无根、加载失败、超时与重试由默认测试确定性触发。"
+  },
+  "D022": {
+    "repairs": [
+      "ffa28d5d7c32ba6434dded3c54e0cb11e4a51e0e",
+      "a76a3b6f5b098ae83b4cd584fdaedf90d3c2371e",
+      "34dec4f616f0436da175ba52ce9ed7d752b681c2",
+      "485728dfda92c0ecd7b1dfa0782cb15d1e1445b2"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D022 ffa28d5d a76a3b6f 34dec4f6 485728df MAIN injection gates frames and rejects stale navigation acknowledgements",
+      "history-a-sites.test.mjs::D022 ffa28d5d a76a3b6f 34dec4f6 485728df content waits for the current caption handshake after MAIN acknowledgement"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D011 D022 production MAIN crosses site CSP and YouTube bridge is not a web-accessible resource"],
+    "verification": "Chrome 真 MAIN 查询读到页面私有播放器，允许站的 Bilibili WAR 能执行，YouTube MAIN 文件与站外 Bilibili WAR 的页面加载被拒。默认测试覆盖 ack 与实例握手、导航 fence 和单飞。"
+  },
+  "D023": {
+    "repairs": [
+      "30fc061940064e3a8605d27453b3e608320dbe1a"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D023 30fc0619 saved target reaches the site adapter before its first snapshot subscription",
+      "history-a-contracts.test.mjs::D023 30fc0619 virtual YouTube identity cannot fall back to an equal-language native or previous target"
+    ]
+  },
+  "D024": {
+    "repairs": [
+      "30fc061940064e3a8605d27453b3e608320dbe1a",
+      "260ee4ecd6276f8add4e4628598b6a5dc56f2cca"
+    ],
+    "tests": [
+      "history-a-contracts.test.mjs::D024 30fc0619 260ee4ec native renderer follows takeover, explicit hide and native Off independently",
+      "history-a-content.test.mjs::D024 30fc0619 current cue, native Off and display toggle update the live renderer together",
+      "history-a-sites.test.mjs::D024 260ee4ec runtime Netflix hide style targets renderers and leaves the subtitle toggle operable",
+      "history-a-counterexamples.test.mjs::D024 30fc0619 native renderer remains available until an active replacement cue"
+    ],
+    "hostProbes": [
+      "history-a-chrome-probe.mjs::D024 Chrome hands off the caption renderer and restores the native CC control after takeover",
+      "history-a-chrome-probe.mjs::D033 D034 Netflix native transaction fences Off and menu dismisses before the quick panel opens"
+    ],
+    "currentContract": {
+      "commits": ["513a0aa4537040bfa92fa4b63e633ed039227c39", "65d535f63d8a2e0e20e0916367982d11fca0290f"],
+      "docs": ["docs/ia.md", "docs/live-site-acceptance.md"]
+    },
+    "verification": "私有 Chrome 构建通过。YouTube 等待和正文空档保留原生 renderer，当前正文显示时 Bilayer 接管。接管期唯一 Bilayer CC 可点击并打开回退菜单，原生 CC 隐藏、零点击。停用后 Bilayer CC 卸载，原生 CC 恢复并收到一次真实点击。Netflix 原生字幕菜单保持可用。默认测试覆盖 16 个门控组合、正文时序和 Off。",
+    "independentChecks": [
+      {
+        "path": "tests/runtime/history-a-baseline-replay.mjs",
+        "command": "node tests/runtime/history-a-baseline-replay.mjs",
+        "result": "旧源码 violated:true。并行修复后源码复测 violated:false，待定、空、失败和未来 cue 都保留渲染，当前 cue 接管。"
+      },
+      {
+        "path": "tests/runtime/history-a-chrome-probe.mjs",
+        "command": "BILAYER_HISTORY_A_CHROME_BUILD=\"$PRIVATE_BUILD\" node --test --test-name-pattern=D024 tests/runtime/history-a-chrome-probe.mjs",
+        "result": "私有构建 0.3.0+20261217.1057.adfd30c：等待、当前正文、 cue 空档及停用恢复全部通过。接管期原生 CC 零点击，停用后原生 CC 一次点击。"
+      }
+    ]
+  },
+  "D025": {
+    "repairs": [
+      "c1ebf88d2b7debbf37d32b18634841649b9bed67",
+      "53cf2aa3097a4ac44598c33714e7ad65f3a5b489"
+    ],
+    "contractAdditions": [
+      "2ce64d47a274625c2303d2997df4d5d94e93fda8"
+    ],
+    "replacement": "旧持久菜单 source triple 改为本片选择，不写设置存储。",
+    "tests": [
+      "history-a-content.test.mjs::D025 c1ebf88d 53cf2aa3 stale selection revisions cannot displace the active menu choice"
+    ],
+    "open": "覆盖当前 session revision/上下文围栏及菜单持久设置隔离。没有旧持久写入入口。"
+  },
+  "D026": {
+    "repairs": [
+      "53cf2aa3097a4ac44598c33714e7ad65f3a5b489",
+      "b4aff1c9ae4f3285d18234d91ea838a307b913af",
+      "f93684e9b1a9898e82d780bfe5a0a61507ef051c"
+    ],
+    "replacement": "旧 track preference 改为本片精确 key 和显式 AI source。",
+    "tests": [
+      "history-a-contracts.test.mjs::D026 53cf2aa3 b4aff1c9 f93684e9 missing explicit tracks fail closed and source language filters virtual tracks"
+    ],
+    "open": "覆盖显式 key 失配和 AI 语言源排除虚拟轨。当前 native 目标允许虚拟译轨与稳定首候选。"
+  },
+  "D027": {
+    "repairs": [
+      "38a29094005e6811514efa555aeef8f36cf63faa"
+    ],
+    "replacement": "旧持久 swapTracks 改为会话显示顺序交换。",
+    "tests": [
+      "history-a-contracts.test.mjs::D027 38a29094 current presentation swap is an involution that preserves logical subtitle choices"
+    ],
+    "open": "覆盖换序的对合、逻辑来源/Off 与外观隔离。没有旧持久 swap 入口。"
+  },
+  "D028": {
+    "repairs": [
+      "5a2d2fcfdb5602ffd3a1aa29fc5e812a7649d5ef"
+    ],
+    "tests": [
+      "history-a-worker.test.mjs::D028 5a2d2fcf repair sends only unresolved original items within the dispatch budget",
+      "history-a-worker.test.mjs::D028 5a2d2fcf an abort before the first line distinguishes user cancellation from the dispatch deadline"
+    ]
+  },
+  "D029": {
+    "repairs": [
+      "0092016658085aa9601368d0615859aace96c99b",
+      "c27e5207a6fa63cc726fac07bf4b0dd3ce13b2ff"
+    ],
+    "infrastructureFixes": [
+      "05f37addc9d77680f26a59661d053b7dcaba26f2"
+    ],
+    "contractAdditions": [
+      "59b2ea07c44241c5c3f5e57bb492e2a21a30bdae"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D029 05f37add every settings language is accepted by the live menu, with no effect for obsolete codes",
+      "history-a-contracts.test.mjs::D029 05f37add 00920166 c27e5207 default trees stay independent and empty style guides follow the live prompt",
+      "history-a-worker.test.mjs::D029 05f37add 00920166 c27e5207 installation seeds missing settings without rewriting existing intent"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D014 D029 D036 real runtime separates annotation, installed defaults and permission from intent"],
+    "verification": "Chrome 真实 onInstalled 持久化空 style guide 和默认站点。保留已有值、默认表冻结和当前提示词继承由默认测试覆盖。"
+  },
+  "D030": {
+    "repairs": [
+      "82712a32c3978e309885ba2029ac7d0d065dccd4"
+    ],
+    "contractAdditions": [
+      "48cb976dbc3a7e34c889bcb432780a4f68914384"
+    ],
+    "replacement": "旧首次盒位置迁移已退役；现行位置持久化为数值中心。",
+    "tests": [
+      "history-a-contracts.test.mjs::D030 82712a32 measured interior boxes round-trip within quantization and position commits affect one row"
+    ],
+    "open": "覆盖现有几何往返、无效盒测量与单行提交。无限 stageHeight 不在当前指针守卫内。"
+  },
+  "D031": {
+    "repairs": [
+      "5ada767c823e88ed62a93621d6178040e98b9a52"
+    ],
+    "tests": [
+      "history-a-contracts.test.mjs::D031 5ada767c extension page authorization ignores suffix state but requires exact origin and path"
+    ]
+  },
+  "D032": {
+    "repairs": [
+      "031c764a02e0e1481148e6332e67bbada74d9669"
+    ],
+    "contractAdditions": [
+      "3959f2bb349308a8c08a450c47ffb3017adc5dc0"
+    ],
+    "tests": [
+      "history-a-release.test.mjs::D032 031c764a an existing Safari project cannot bypass regeneration after the build step",
+      "history-a-release.test.mjs::D032 031c764a Safari staging gate rejects stale project metadata and nonidentical extension resources"
+    ],
+    "hostProbes": ["history-a-safari-probe.mjs::D032 regenerates the stale converter project and audits actual unsigned Safari output"],
+    "open": "更新的 Safari WXT 产物通过真实 converter 重新生成、无签名 Xcode 构建和生产 staging 审计。源副本与原始产物哈希不变，输出路径互不包含。DMG 成品交付、签名及系统安装未执行。"
+  },
+  "D033": {
+    "repairs": [
+      "25eccac4f97ff8bbe96dbc51ff65643683868c25"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D033 25eccac4 complete snapshots retract missing tracks despite manifest arrival order"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D033 D034 Netflix native transaction fences Off and menu dismisses before the quick panel opens"],
+    "verification": "Chrome 实际 MAIN 与 content 验证用户 Off 夺回、成功事务恢复 Off、轨列表替换和新 movie 拒绝旧快照。"
+  },
+  "D034": {
+    "repairs": [
+      "3ae49b37e38441635443c1ac724c792b76524340",
+      "0b9d0fbb45e52bcf2f46e047d93e1e706de4509f",
+      "d2178faa4d8d46006e1b2532a6f9637c465ac376"
+    ],
+    "tests": [
+      "history-a-sites.test.mjs::D034 3ae49b37 0b9d0fbb d2178faa replacement panes synchronize one entry and defer More until after native close",
+      "history-a-sites.test.mjs::D034 3ae49b37 0b9d0fbb d2178faa native menu dismissal is scoped to the live visible panel"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D033 D034 Netflix native transaction fences Off and menu dismisses before the quick panel opens"],
+    "verification": "Chrome 的受控私有 DOM 结构出现唯一入口，原生 Escape 关闭后才显示 More。单次 fallback 和恢复由默认测试覆盖。"
+  },
+  "D035": {
+    "repairs": [
+      "0b9d0fbb45e52bcf2f46e047d93e1e706de4509f",
+      "04ed50e0674481e64a7c4ecd82deb1e6724c034a",
+      "2b5039331c7fb7553405d264738b9b3e60c7565a"
+    ],
+    "contractAdditions": [
+      "cf2f95865355da468fe32837de4179f7c97200e0"
+    ],
+    "tests": [
+      "history-a-contracts.test.mjs::D035 0b9d0fbb 04ed50e0 2b503933 panel anchoring is translation-equivariant with or without room",
+      "history-a-contracts.test.mjs::D035 04ed50e0 2b503933 real menu portal projects the viewport anchor exactly once into its transformed player"
+    ],
+    "hostProbes": [
+      "history-a-chrome-probe.mjs::D001 D015 D016 D035 container fullscreen, navigation and CSS fit use real Chrome layout",
+      "history-a-chrome-probe.mjs::D035 Chrome does not show an out-of-player menu when the real anchor has negative space above it"
+    ],
+    "verification": "私有 Chrome 构建通过正常空间、非等比变换与字幕消失前后的锚点测试。真实锚点贴在播放器上沿时关闭面板，入口回到 aria-expanded=false。",
+    "independentChecks": [
+      {
+        "path": "tests/runtime/history-a-chrome-probe.mjs",
+        "command": "node --test --test-name-pattern='negative space' tests/runtime/history-a-chrome-probe.mjs",
+        "result": "修复前构建：播放器 y=64，锚点 y=64，菜单 top=11、bottom=56，完全越界。"
+      },
+      {
+        "path": "tests/runtime/history-a-chrome-probe.mjs",
+        "command": "BILAYER_HISTORY_A_CHROME_BUILD=\"$PRIVATE_BUILD\" node --test --test-name-pattern=D035 tests/runtime/history-a-chrome-probe.mjs",
+        "result": "私有构建 0.3.0+20261217.1057.adfd30c：播放器 y=64，锚点 y=64，面板关闭，普通位置与变换后的面板均在播放器边界内。"
+      }
+    ]
+  },
+  "D036": {
+    "repairs": [
+      "d8005ddc28de8ac6db8acdcf877e4887d84d776d",
+      "a0c60e3b331fb26acce7a0bed868532e0d062e32",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-a-content.test.mjs::D036 d8005ddc a0c60e3b 4669feb3 content takeover follows effective permission across enable and intent changes",
+      "history-a-contracts.test.mjs::D036 d8005ddc a0c60e3b 4669feb3 popup keeps site intent independent of the global switch and permission",
+      "history-a-sites.test.mjs::D036 d8005ddc a0c60e3b 4669feb3 permission reads cannot authorize an origin that changed during the browser check"
+    ],
+    "hostProbes": ["history-a-chrome-probe.mjs::D014 D029 D036 real runtime separates annotation, installed defaults and permission from intent"],
+    "open": "Chrome permissions.contains 和 content 真实消息覆盖静态已授权、可选未授权、总开关与独立站点意愿。原生授权弹窗、撤权后的真实宿主通知需改变权限，当前由默认测试覆盖状态和迟到回包。"
+  }
+}

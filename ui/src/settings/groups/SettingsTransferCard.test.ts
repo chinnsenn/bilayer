@@ -1,0 +1,345 @@
+import { Host, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
+import * as Vue from "vue";
+import { describe, expect, it, vi } from "vitest";
+import { createDefaultSettings } from "../../../../extension/src/settingsDefaults";
+import * as settingsTransfer from "../../../../extension/src/settingsTransfer";
+import type { ContentSettings, Provider } from "../../../../extension/src/settingsTypes";
+import type { SettingsImportOutcome } from "../../composables/useSettingsStore";
+import { ExportError, type DownloadOutcome } from "../usage/exportAll";
+
+
+const renderer = Vue.createRenderer<Host, Host>({
+  createElement: (tag) => new Host(tag),
+  createText: (text) => Object.assign(new Host("#text"), { text }),
+  createComment: () => new Host("#comment"),
+  setText(node, text) { node.text = text; },
+  setElementText(node, text) { node.text = text; node.children = []; },
+  parentNode: (node) => node.parent,
+  nextSibling: (node) => node.parent?.children[node.parent.children.indexOf(node) + 1] ?? null,
+  patchProp(node, key, _prev, value) { node.props[key] = value; },
+  insert(node, parent, anchor) {
+    node.parent = parent;
+    const index = anchor ? parent.children.indexOf(anchor) : -1;
+    if (index >= 0) parent.children.splice(index, 0, node);
+    else parent.children.push(node);
+  },
+  remove(node) {
+    const parent = node.parent;
+    if (!parent) return;
+    const index = parent.children.indexOf(node);
+    if (index >= 0) parent.children.splice(index, 1);
+    node.parent = null;
+  },
+});
+
+const cardStub = Vue.defineComponent({
+  setup(_props, { slots }) { return () => Vue.h("div", { class: "card" }, slots.default?.() ?? []); },
+});
+const buttonStub = Vue.defineComponent({
+  props: ["variant", "disabled"],
+  emits: ["click"],
+  setup(props, { slots, emit }) {
+    return () => Vue.h("button", { disabled: props.disabled, onClick: () => emit("click") }, slots.default?.() ?? []);
+  },
+});
+const noticeStub = Vue.defineComponent({
+  props: ["state", "message"],
+  setup(props) { return () => Vue.h("notice", { state: props.state, message: props.message }); },
+});
+const confirmStub = Vue.defineComponent({
+  props: ["open", "title", "description", "confirmLabel", "confirmVariant", "cancelLabel", "busy", "error", "trigger"],
+  emits: ["confirm", "update:open"],
+  setup(props, { emit }) {
+    return () => Vue.h("confirm", {
+      ...props,
+      onConfirm: () => emit("confirm"),
+      onCancel: () => emit("update:open", false),
+    });
+  },
+});
+
+function sampleProvider(id = "local-provider"): Provider {
+  return {
+    id,
+    name: "OpenAI",
+    templateId: "openai",
+    endpoint: "https://api.openai.com/v1/chat/completions",
+    apiKind: "chat_completions",
+    streamMode: "auto",
+    credential: "sk-secret-keep-local",
+    model: "gpt-4.1-mini",
+    headers: [{ name: "X-Auth", value: "header-secret-keep-local" }],
+    modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+  };
+}
+
+function mount(options: { providers?: Provider[]; lang?: Vue.Ref<string> } = {}) {
+  const providers = Vue.ref<Provider[]>(options.providers ?? [sampleProvider()]);
+  const lang = options.lang ?? Vue.ref("zh");
+  const settings = Vue.ref({
+    ...createDefaultSettings("en"),
+    aiProviderId: providers.value[0]?.id ?? "",
+    providers: providers.value,
+    primaryFontSize: 28,
+  });
+  const importSettings = vi.fn(async (imported: Partial<ContentSettings>): Promise<SettingsImportOutcome> => {
+    const { update, skippedProviderId } = settingsTransfer.prepareImportedSettingsUpdate(imported, providers.value);
+    settings.value = { ...settings.value, ...update };
+    return { ok: true, update, skippedProviderId };
+  });
+  const downloadJson = vi.fn<(filename: string, text: string) => Promise<DownloadOutcome>>()
+    .mockResolvedValue("downloaded");
+  const downloadBlob = vi.fn<(filename: string, text: string) => void>();
+  const store = { settings, providers, importSettings };
+  const filename = new URL("./SettingsTransferCard.vue", import.meta.url).pathname;
+  const code = compileSfc(filename);
+  const output = { exports: {} as { default: Vue.Component } };
+  const load = (id: string): unknown => {
+    if (id === "vue") return Vue;
+    if (id === "i18next-vue") return { useTranslation: () => ({
+      t: (key: string, options?: Record<string, unknown>) => {
+        const prefix = lang.value === "en" ? "en:" : "";
+        const template = options?.p1 === undefined ? `${prefix}${key}` : String(options.defaultValue ?? key);
+        return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name: string) =>
+          options && name in options ? String(options[name]) : match);
+      },
+    }) };
+    if (id === "../context") return { useSettingsContext: () => ({ store }) };
+    if (id === "../usage/exportAll") return { downloadJson, downloadBlob, ExportError };
+    if (id.endsWith("settingsTransfer")) return settingsTransfer;
+    if (id.endsWith("BlCard.vue")) return { __esModule: true, default: cardStub };
+    if (id.endsWith("BlButton.vue")) return { __esModule: true, default: buttonStub };
+    if (id.endsWith("BlNotice.vue")) return { __esModule: true, default: noticeStub };
+    if (id.endsWith("BlConfirmDialog.vue")) return { __esModule: true, default: confirmStub };
+    throw new Error(`Unexpected SFC dependency: ${id}`);
+  };
+  new Function("require", "module", "exports", code)(load, output, output.exports);
+  const app = renderer.createApp(output.exports.default);
+  const root = new Host("root");
+  const vm = app.mount(root) as unknown as {
+    exportSettings: () => Promise<void>;
+    importText: (raw: string) => Promise<void>;
+    confirmImport: () => Promise<void>;
+  };
+  const all = (node: Host = root): Host[] => node.children.flatMap((child) => [child, ...all(child)]);
+  const notices = () => all().filter((node) => node.tag === "notice");
+  const confirmation = () => all().find((node) => node.tag === "confirm");
+  return { vm, store, downloadJson, downloadBlob, notices, confirmation, dispose: () => app.unmount() };
+}
+
+describe("SettingsTransferCard", () => {
+  it("exports non-secret settings without leaking API keys, custom headers, or providers", async () => {
+    const view = mount();
+    try {
+      await view.vm.exportSettings();
+      expect(view.downloadJson).toHaveBeenCalledTimes(1);
+      const [filename, payload] = view.downloadJson.mock.calls[0];
+      expect(filename).toMatch(/^bilayer-settings-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/);
+      expect(payload).not.toContain("sk-secret-keep-local");
+      expect(payload).not.toContain("header-secret-keep-local");
+      expect(payload).not.toContain("\"providers\"");
+      const parsed = JSON.parse(payload);
+      expect(parsed.schemaVersion).toBe(1);
+      expect(parsed.settings.primaryFontSize).toBe(28);
+      expect(view.notices()[0]?.props).toMatchObject({
+        state: "success",
+        message: "settingsTransferExportDone",
+      });
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("downloads the same backup once when the Safari save panel is unavailable", async () => {
+    const view = mount();
+    try {
+      view.downloadJson.mockRejectedValueOnce(new ExportError("handoff", "no app group", "app_group"));
+      await view.vm.exportSettings();
+      const [filename, payload] = view.downloadJson.mock.calls[0];
+      expect(view.downloadBlob).toHaveBeenCalledExactlyOnceWith(filename, payload);
+      expect(settingsTransfer.parseAndValidateSettingsImport(payload)).toMatchObject({ ok: true });
+      expect(view.notices()[0]?.props).toEqual({ state: "warning", message: "settingsTransferExportFallback" });
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("reports export failure when the fallback download fails", async () => {
+    const view = mount();
+    try {
+      view.downloadJson.mockRejectedValueOnce(new ExportError("handoff", "timeout", "timeout"));
+      view.downloadBlob.mockImplementationOnce(() => { throw new Error("Download unavailable"); });
+      await view.vm.exportSettings();
+      expect(view.notices()[0]?.props).toMatchObject({ state: "error", message: "settingsTransferExportFailed" });
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("imports valid non-secret settings, skips missing local aiProviderId, and leaves providers untouched", async () => {
+    const view = mount({ providers: [sampleProvider("local-only")] });
+    try {
+      const backup = settingsTransfer.serializeNonSecretSettings({
+        ...createDefaultSettings("en"),
+        aiProviderId: "exported-missing-provider",
+        primaryFontSize: 34,
+        translationOnly: true,
+        providers: [],
+      });
+      await view.vm.importText(backup);
+      expect(view.store.importSettings).not.toHaveBeenCalled();
+      expect(view.confirmation()?.props.open).toBe(true);
+      expect(view.confirmation()?.props.confirmVariant).toBe("primary");
+      const description = String(view.confirmation()?.props.description);
+      expect(description).toContain("字幕与语言");
+      expect(description).toContain("外观样式");
+      expect(description).not.toContain("primaryFontSize");
+      expect(description).not.toContain("translationOnly");
+      expect(description).not.toContain("34");
+      await view.vm.confirmImport();
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        primaryFontSize: 34, translationOnly: true, aiProviderId: "exported-missing-provider",
+      }));
+      expect(view.store.settings.value).toMatchObject({ primaryFontSize: 34, translationOnly: true, aiProviderId: "local-only" });
+      expect(view.store.providers.value[0].credential).toBe("sk-secret-keep-local");
+      expect(view.notices()[0]?.props).toMatchObject({
+        state: "success",
+        message: "settingsTransferImportDoneSkippedProvider",
+      });
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("confirms a matching local provider and ordinary settings together", async () => {
+    const view = mount({ providers: [sampleProvider("current"), sampleProvider("matching")] });
+    try {
+      await view.vm.importText(JSON.stringify({
+        format: "bilayer-settings",
+        schemaVersion: 1,
+        settings: { aiProviderId: "matching", primaryFontSize: 34 },
+      }));
+      await view.vm.confirmImport();
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith({ aiProviderId: "matching", primaryFontSize: 34 });
+      expect(view.store.settings.value).toMatchObject({ aiProviderId: "matching", primaryFontSize: 34 });
+      expect(view.notices()[0]?.props.message).toBe("settingsTransferImportDone");
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it.each(["retry", "cancel"])("a failed confirmation can %s without a partial update", async (action) => {
+    const view = mount({ providers: [sampleProvider("current"), sampleProvider("matching")] });
+    try {
+      const imported = { primaryFontSize: 34, aiProviderId: "matching" };
+      view.store.importSettings.mockResolvedValueOnce({ ok: false, errorCode: "storage_unavailable" });
+      await view.vm.importText(JSON.stringify({ format: "bilayer-settings", schemaVersion: 1, settings: imported }));
+      expect(view.confirmation()?.props.open).toBe(true);
+      await view.vm.confirmImport();
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported);
+      expect(view.store.settings.value).toMatchObject({ primaryFontSize: 28, aiProviderId: "current" });
+      expect(view.confirmation()?.props.open).toBe(true);
+      expect(view.confirmation()?.props.confirmLabel).toBe("settingsRetry");
+      expect(view.confirmation()?.props.error).toBe("settingsTransferSaveFailed");
+      if (action === "retry") {
+        await view.vm.confirmImport();
+        expect(view.store.importSettings).toHaveBeenNthCalledWith(2, imported);
+        expect(view.store.settings.value).toMatchObject(imported);
+        expect(view.notices()[0]?.props.message).toBe("settingsTransferImportDone");
+      } else {
+        (view.confirmation()?.props.onCancel as () => void)();
+        await view.vm.confirmImport();
+        expect(view.store.importSettings).toHaveBeenCalledTimes(1);
+        expect(view.store.settings.value).toMatchObject({ primaryFontSize: 28, aiProviderId: "current" });
+      }
+      expect(view.confirmation()?.props.open).toBe(false);
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it.each([
+    { result: { ok: true, verified: true }, state: "success", message: "settingsTransferImportVerified" },
+    { result: { ok: false, unconfirmed: true }, state: "warning", message: "settingsTransferImportUnconfirmed" },
+  ] as const)("shows $message and discards the old confirmation after a lost reply", async ({ result, state, message }) => {
+    const view = mount();
+    try {
+      const imported = { enabled: false, aiProviderId: "local-provider" };
+      view.store.importSettings.mockResolvedValueOnce(result);
+      await view.vm.importText(JSON.stringify({ format: "bilayer-settings", schemaVersion: 1, settings: imported }));
+      await view.vm.confirmImport();
+      expect(view.notices()[0]?.props).toEqual({ state, message });
+      expect(view.confirmation()?.props.open).toBe(false);
+      await view.vm.confirmImport();
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported);
+    } finally { view.dispose(); }
+  });
+
+  it("canceling a valid import confirmation leaves local settings untouched", async () => {
+    const view = mount();
+    try {
+      const backup = settingsTransfer.serializeNonSecretSettings({
+        ...createDefaultSettings("en"),
+        primaryFontSize: 34,
+      });
+      await view.vm.importText(backup);
+      expect(view.confirmation()?.props.open).toBe(true);
+      (view.confirmation()?.props.onCancel as () => void)();
+      await view.vm.confirmImport();
+      expect(view.confirmation()?.props.open).toBe(false);
+      expect(view.store.importSettings).not.toHaveBeenCalled();
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("rejects unsupported schema versions, secrets, and unknown keys with zero store writes", async () => {
+    const view = mount();
+    try {
+      await view.vm.importText(JSON.stringify({
+        format: "bilayer-settings",
+        schemaVersion: 99,
+        settings: { primaryFontSize: 30 },
+      }));
+      expect(view.store.importSettings).not.toHaveBeenCalled();
+      expect(view.notices()[0]?.props).toMatchObject({
+        state: "error",
+        message: expect.stringContaining("99"),
+      });
+
+      await view.vm.importText(JSON.stringify({
+        format: "bilayer-settings",
+        schemaVersion: 1,
+        settings: { primaryFontSize: 30, bogusKey: true },
+      }));
+      expect(view.store.importSettings).not.toHaveBeenCalled();
+      expect(view.notices()[0]?.props).toMatchObject({
+        state: "error",
+        message: expect.stringContaining("bogusKey"),
+      });
+
+      await view.vm.importText("not valid json");
+      expect(view.store.importSettings).not.toHaveBeenCalled();
+      expect(view.notices()[0]?.props).toMatchObject({
+        state: "error",
+        message: "settingsTransferErrJson",
+      });
+    } finally {
+      view.dispose();
+    }
+  });
+
+  it("re-translates the active confirmation notice when UI language switches", async () => {
+    const lang = Vue.ref("zh");
+    const view = mount({ lang });
+    try {
+      await view.vm.exportSettings();
+      expect(view.notices()[0]?.props.message).toBe("settingsTransferExportDone");
+      lang.value = "en";
+      await Vue.nextTick();
+      expect(view.notices()[0]?.props.message).toBe("en:settingsTransferExportDone");
+    } finally {
+      view.dispose();
+    }
+  });
+});

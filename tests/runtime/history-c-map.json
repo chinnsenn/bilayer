@@ -1,0 +1,1118 @@
+{
+  "range": "D073–D108",
+  "branch": "perf/sol-audit-61cfe9a",
+  "model": "magpie/remote-magpie/anyrouter/gpt-6.1-sol",
+  "method": "deterministic enumeration, independent order/hash/whitelist oracle, metamorphic partitions; production entrypoints with repository IO fixtures",
+  "contractAdditions": [
+    {
+      "id": "D098",
+      "test": "D098 contract 9bbec9dd eb693c55 diagnostics cache and usage clear only their own rows in every order"
+    },
+    {
+      "id": "D101",
+      "test": "D101 contract b25a22da frozen export remains byte-identical across live finish/add/clear orders and TTL never reopens live data"
+    }
+  ],
+  "validation": {
+    "command": "npm test -- --project runtime 'tests/runtime/history-c-' --reporter=dot",
+    "result": "9 files passed; 66 tests passed",
+    "discovery": "vitest list --project runtime 'tests/runtime/history-c-' --json",
+    "mappedCases": 66,
+    "browser": {
+      "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+      "result": "6 tests passed with Chrome, using a temporary extension build and profile"
+    },
+    "native": {
+      "command": "cat scripts/safari-native/DiagnosticsSaveContract.swift tests/runtime/history-c-native.swift.inc scripts/safari-native/SafariWebExtensionHandler.swift tests/runtime/history-c-native-handler.swift.inc | swift -",
+      "result": "162 个文件名和 16 个 NSExtension 请求入口用例通过"
+    }
+  },
+  "entries": [
+    {
+      "id": "D073",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "084a07f8043a3a09856393feb0b643016f1bb060",
+          "role": "repair"
+        },
+        {
+          "sha": "011c8b58952aa226626d56ab83b6216ed276ca64",
+          "role": "repair"
+        },
+        {
+          "sha": "e9fdd790f62299045ed4136e7492b4dddc6ee0d3",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:21",
+          "name": "D073 084a07f8 011c8b58 e9fdd790 repeated source/error/recovery cycles clear stale prompts but allow a new failure"
+        },
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:36",
+          "name": "D073 D084 media and provider changes withdraw user-action failures before the next block settles"
+        }
+      ]
+    },
+    {
+      "id": "D074",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "49fd1914728eff03bbecc48230c7b77d5130ee84",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:70",
+          "name": "D074 49fd1914 the registry and Popup distinguish episodes from authorized uploads and ordinary browsing"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D075",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "aebc6583f90c8911f63e380258458488406bd3f9",
+          "role": "repair"
+        },
+        {
+          "sha": "ff7ca292f2762b8794f96965a91c2bf5dbf80752",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:102",
+          "name": "D075 aebc6583 ff7ca292 source loss/return permutations preserve exact per-media pin and global defaults"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D076",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "a983f29fbb4b200b12409c3dcf07c263855274c1",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:12",
+          "name": "D076 a983f29f finite transient retry budget and independent 15s/60s deadlines"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:37",
+          "name": "D076 D107 settings worker applies request deadlines, retry classifications and fresh endpoint permission"
+        }
+      ]
+    },
+    {
+      "id": "D077",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "fbc5e61a8b7d95277f89e0e5ca269a7cb2a98c7f",
+          "role": "repair"
+        },
+        {
+          "sha": "ab10a2ccf3012d2bc64d522b199dfe2cf9bc1e92",
+          "role": "repair"
+        },
+        {
+          "sha": "052e6cc746f3e113c275b955c77f181211e7aac4",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:66",
+          "name": "D077 fbc5e61a ab10a2cc 052e6cc7 overlapping credentials and header values leave final delivery and persisted cues unchanged"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D078",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "124e1edeeddc1d18ca5f1a974e933c97e025dc3f",
+          "role": "repair"
+        },
+        {
+          "sha": "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+          "role": "repair"
+        },
+        {
+          "sha": "931f342a349b54d60a647fb40538d8d1c06d4a7f",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:102",
+          "name": "D078 124e1ede 0c1eec35 931f342a every queued private/configuration change fences the physical request"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D079",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "fee839c2c46682825193881f09c3b86e43f59893",
+          "role": "repair"
+        },
+        {
+          "sha": "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:129",
+          "name": "D079 fee839c2 0c1eec35 sender/frame/media/private gates reject before network or cache"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:94",
+          "name": "D079 D095 worker acknowledges open before live lookup and binds replies to the original top frame"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:128",
+          "name": "D079 navigation after the first lookup fences physical dispatch, late cues and repair without blocking the new episode"
+        }
+      ],
+      "unclosed": "隔离 Chrome 实测同文档切片：派发前切片旧块零派发，新片正常，子帧拒绝。确定性 worker 重放覆盖迟到回复、修复请求、关闭、URL 不可读与 pendingUrl。Safari / Firefox 生命周期、实际隐私窗口、真实 Bilibili 路由以及实时 tab 读取与 IDB 事务之间的宿主竞态未实测。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-navigation-replay.mjs",
+          "command": "node --import tsx tests/runtime/history-c-navigation-replay.mjs",
+          "result": "7 个时序场景通过；阻止切片后的初始/修复请求与迟到行写入，保留已提交行，新片正常"
+        },
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:160",
+          "name": "D079 D095 Chrome routes real runtime open and rejects a subframe and a stale media identity",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "真实 Chrome tabs.get 观察同文档切片，旧块零派发，新块派发一次"
+        }
+      ]
+    },
+    {
+      "id": "D080",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "73c3fa5af2046360dc06c01a607cbadeeb9689a4",
+          "role": "repair"
+        },
+        {
+          "sha": "eb693c550eb6150b561874860be178e1873ce970",
+          "role": "contract_addition_or_policy"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:22",
+          "name": "D080 73c3fa5a installer waits for schema and fills only absent values"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D081",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "8c239277ac84a2782e186aa8d494a404aca1c8f7",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "94275919a285187c8a9ddadb96b5dca4810bd8ec",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "15d96d7f7b29266c6e4fb1635bc123b3756adc91",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostic-ui.test.mjs:77",
+          "name": "D081 15d96d7f stale cursor recovers at most once while transport failures preserve loaded rows"
+        },
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:25",
+          "name": "D081 15d96d7f pagination is an ordered snapshot and any intervening commit invalidates its cursor"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D082",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "df3de33dea8c62368a50cf37f5c6f3acccf2e004",
+          "role": "repair"
+        },
+        {
+          "sha": "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+          "role": "repair"
+        },
+        {
+          "sha": "a049bdaffeaab66367bc73accc3a910f2467f485",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:138",
+          "name": "D082 df3de33d 6e2f549d a049bdaf geometry/summary permutations keep native widths and pointer target identity"
+        }
+      ],
+      "unclosed": "隔离 Chrome 的受控菜单验证实测列宽、节点身份、滚动、焦点及跨 resize 的指针选择。真实 Netflix 宿主布局需要外部服务与会话，本轮未访问。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:22",
+          "name": "D082 real Chrome pointer keeps the injected choice, scroll and both native columns through resize",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    },
+    {
+      "id": "D083",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "6347e1b8ccdb18454b77fc554c240b345c975276",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:151",
+          "name": "D083 6347e1b8 explicit Off flags dominate id/language/label variations; empty id alone is not Off"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D084",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "e9fdd790f62299045ed4136e7492b4dddc6ee0d3",
+          "role": "repair"
+        },
+        {
+          "sha": "19a353ac4f571c5f63d06d487d27e134fa294c61",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+          "role": "repair"
+        },
+        {
+          "sha": "b0cee72135664556d6d7a575ff403159cfbdcb29",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:160",
+          "name": "D084 e9fdd790 0c1eec35 b0cee721 transient cooldown and retry budget survive repeated ticks; rate limits stop only until expiry"
+        },
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:36",
+          "name": "D073 D084 media and provider changes withdraw user-action failures before the next block settles"
+        },
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:197",
+          "name": "D084 a rate-limited tab opens no new lane through a seek and resumes at the exact deadline"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:134",
+          "name": "D084 worker classifies Retry-After against the dispatch clock and leaves a second tab independent"
+        }
+      ]
+    },
+    {
+      "id": "D085",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "c3487f3f7e85c64c3a7617d1e7c36987cbe6ee3b",
+          "role": "repair"
+        },
+        {
+          "sha": "ed4bfec86b1b9cde4182520d10f34791814f0215",
+          "role": "repair"
+        },
+        {
+          "sha": "63b8e3381b2f56a853e8551fe7ecc6b1b24a42a8",
+          "role": "repair"
+        },
+        {
+          "sha": "2f979cd3ce95a06416b2b1675c6089250905f172",
+          "role": "repair"
+        },
+        {
+          "sha": "04c0d5fcf9fc64f74a384213d04172d62a1bc06d",
+          "role": "repair"
+        },
+        {
+          "sha": "ab24b56df9ebc3fb5f9872b6257afc8a39a5c153",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-export.test.mjs:39",
+          "name": "D085 c3487f3f ed4bfec8 63b8e338 2f979cd3 04c0d5fc ab24b56d fallback sends exact UTF-8 bytes and name before its one delayed revocation"
+        }
+      ],
+      "unclosed": "JS Blob 降级路径验证 Unicode、文件名、URL 生成和 60s 单次回收；Safari 下载落盘需宿主。"
+    },
+    {
+      "id": "D086",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "b0e9ec2d63eba995ecd872f9cd33de5dd93d05dd",
+          "role": "repair"
+        },
+        {
+          "sha": "db6a57970e487c3d5c9fc650eb85c62a30523a7f",
+          "role": "repair"
+        },
+        {
+          "sha": "2ad220158244d0b89f42e49a9b1c4e1831df0e59",
+          "role": "repair"
+        },
+        {
+          "sha": "f02150d6861207b69ca79ba1c480d2c244e3b806",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:37",
+          "name": "D086 b0e9ec2d db6a5797 2ad22015 f02150d6 raw preserves synthetic secrets while shareable projects only safe fields"
+        }
+      ],
+      "unclosed": "Chrome 已核对 shareable/raw 下载、取消与明确确认；实际复制按钮调用的文本由隔离内存 clipboard fixture 验证。当前未提供独立系统剪贴板虚拟环境，未触碰真实剪贴板。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:331",
+          "name": "D086 Chrome export consent and raw payload copy through a private clipboard fixture",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    },
+    {
+      "id": "D087",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "95c6609fe03327a97abef337ead56344041115b0",
+          "role": "repair"
+        },
+        {
+          "sha": "8feb2970a7af20c5f45e6fdc8742023a9a7c1373",
+          "role": "repair"
+        },
+        {
+          "sha": "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:152",
+          "name": "D087 95c6609f 8feb2970 0c1eec35 envelope validity and Unicode source boundaries precede transport"
+        },
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:217",
+          "name": "D087 production playback opens a whitelisted envelope with whole Unicode cues"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:161",
+          "name": "D087 worker rejects malformed context and projects only provider input fields"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:185",
+          "name": "D087 original and repair requests project nested context to the contract at each configured limit"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:189",
+          "name": "D087 malformed context and serialized Unicode limits are enforced before provider or cache use"
+        }
+      ],
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-context-replay.mjs",
+          "command": "node --import tsx tests/runtime/history-c-context-replay.mjs",
+          "result": "生产 worker 首轮与修复请求在 0/2/4 配额下通过，额外上下文字段不进上游，合法译文持久化"
+        }
+      ]
+    },
+    {
+      "id": "D088",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "7bcc08f9180dc65f8f1865ad67a5cc1e8e561ca2",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "9f04b922f3b8e14ba6ae49590dfdc8a1e9ea6ba8",
+          "role": "repair"
+        },
+        {
+          "sha": "b1cc8754710e96bbefaf5d6c193f107001ccdf83",
+          "role": "repair"
+        },
+        {
+          "sha": "0dab6f8ecf52f2ad0d7c9687f2a9e4dc5c4d1d22",
+          "role": "repair"
+        },
+        {
+          "sha": "931f342a349b54d60a647fb40538d8d1c06d4a7f",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:22",
+          "name": "D088 9f04b922 b1cc8754 0dab6f8e 931f342a all two-cut string partitions preserve first valid row and reject isolation"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:256",
+          "name": "D088 real worker joins byte and SSE delta partitions and repairs only missing IDs"
+        }
+      ]
+    },
+    {
+      "id": "D089",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "622dd8ed2310bd77bf7214779cf9338ac80583d2",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:40",
+          "name": "D089 6e2f549d every UTF8 byte cut preserves API terminal order; EOF and early return release readers"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D090",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "267132b0c400adb7fb7503f90b132a65b499bd3e",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "8feb2970a7af20c5f45e6fdc8742023a9a7c1373",
+          "role": "repair"
+        },
+        {
+          "sha": "54cfb8bebe2264ad0f952eadf7e7c740750fe82b",
+          "role": "repair"
+        },
+        {
+          "sha": "3c3d1e3b1b3891388579a1f6750199b63b176ab8",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:69",
+          "name": "D090 54cfb8be persisted diagnostics honor the exact byte budget and maximal Unicode prefix"
+        },
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:74",
+          "name": "D090 8feb2970 54cfb8be 3c3d1e3b all commit/duplicate/conflict/clear permutations obey first-wins and generation fence"
+        },
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:92",
+          "name": "D090 8feb2970 54cfb8be an identical recommit keeps the first persisted provenance and creation time"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D091",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "b2a3adc16659f6e69d8fadd5d56916730dadf91a",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "e29a01321777e5801cfac80c37bc990840811728",
+          "role": "repair"
+        },
+        {
+          "sha": "b0cee72135664556d6d7a575ff403159cfbdcb29",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:113",
+          "name": "D091 e29a0132 b0cee721 lease release is idempotent and annotation cannot cross translation demand"
+        },
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:131",
+          "name": "D091 e29a0132 b0cee721 two live lanes own disjoint cues through either completion order and seek fences old ports"
+        },
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:172",
+          "name": "D091 e29a0132 b0cee721 synchronous port failures release live leases and retry the same cue"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D092",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "508932dd61a75f0f1baf15a53f7bb469d354e1ea",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "76f5b6d1f67f80ee2cd3363cfea0447d1002c425",
+          "role": "repair"
+        },
+        {
+          "sha": "f3166514cb5dcd83366daee79efaff1d1be01cde",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:183",
+          "name": "D092 76f5b6d1 f3166514 API and stream mode matrix has a single capability fallback"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D093",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "bf5b594853c467a62b5343014b59bd02726e82ba",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "d69a7c7a16e84acfa4f5435aea0b6bef40edf480",
+          "role": "repair"
+        },
+        {
+          "sha": "8895a2afb208729d28d6efb8cf6511355fd5c148",
+          "role": "repair"
+        },
+        {
+          "sha": "f3fbbd3a28931a5015e00b2718d69e243d2dee9d",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-export.test.mjs:62",
+          "name": "D093 d69a7c7a 8895a2af f3fbbd3a handoff preserves UTF-8 across chunk boundaries and requires the correct staged acknowledgements"
+        }
+      ],
+      "unclosed": "Swift 真实请求入口核对非法消息和文件名，JS 核对 UTF-8、交接 ACK 和失败分支。签名 App Group、保存面板写盘失败保留、watcher 去重与过期回收依赖已注册 Safari 宿主，本轮没有该隔离宿主。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-native.swift.inc",
+          "command": "cat scripts/safari-native/DiagnosticsSaveContract.swift tests/runtime/history-c-native.swift.inc scripts/safari-native/SafariWebExtensionHandler.swift tests/runtime/history-c-native-handler.swift.inc | swift -",
+          "result": "162 个文件名和 16 个 NSExtension 请求入口用例通过"
+        }
+      ]
+    },
+    {
+      "id": "D094",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "c0549bd92a37622357388bb96d63dc41a70fa8a8",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:94",
+          "name": "D094 c0549bd9 persisted first-line timing uses actual dispatch instead of time spent preparing"
+        },
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:199",
+          "name": "D094 c0549bd9 each reachable preparation suspension obeys the deadline from port creation and cancels before dispatch"
+        },
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:251",
+          "name": "D094 c0549bd9 queued transport aborts settle before either occupied lane is released"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D095",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "dea76820a523407cd68e5db056a7bca346443c92",
+          "role": "repair"
+        },
+        {
+          "sha": "3c3d1e3b1b3891388579a1f6750199b63b176ab8",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:272",
+          "name": "D095 dea76820 3c3d1e3b event identities and terminal ordering bound silent worker watchdogs"
+        },
+        {
+          "path": "tests/runtime/history-c-playback.test.mjs:237",
+          "name": "D095 accepted rows survive silence and a renewed watchdog resumes only missing rows"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:94",
+          "name": "D079 D095 worker acknowledges open before live lookup and binds replies to the original top frame"
+        }
+      ],
+      "unclosed": "真实 Chrome runtime 验证顶帧事件路由；内容侧对静默、心跳、transport 错误和只补缺项有确定性重放。Safari 自身回收、重启和 native 生命周期需隔离 Safari 扩展宿主。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:160",
+          "name": "D079 D095 Chrome routes real runtime open and rejects a subframe and a stale media identity",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    },
+    {
+      "id": "D096",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "f3166514cb5dcd83366daee79efaff1d1be01cde",
+          "role": "repair"
+        },
+        {
+          "sha": "0c1eec35b45241cb6d3e362994d624530fd7c13e",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-stream-cache.test.mjs:207",
+          "name": "D096 f3166514 0c1eec35 complete timeline identity matches independent SHA and isolates every semantic mutation"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D097",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "931f342a349b54d60a647fb40538d8d1c06d4a7f",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:284",
+          "name": "D097 931f342a initial and repair context share one 0..4 quota and only gaps are repaired"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D098",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "9bbec9dd14385db74002eab6ce459b186c263e95",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "eb693c550eb6150b561874860be178e1873ce970",
+          "role": "contract_addition_or_policy"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:109",
+          "name": "D098 contract 9bbec9dd eb693c55 diagnostics cache and usage clear only their own rows in every order"
+        },
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:53",
+          "name": "D098 contract 9bbec9dd eb693c55 migration failure retains its previous version and replays safely"
+        }
+      ],
+      "unclosed": "纯新增合同。迁移失败重试及诊断/缓存/用量互隔离已测；真实浏览器 IndexedDB blocked 升级未测。"
+    },
+    {
+      "id": "D099",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "9bbec9dd14385db74002eab6ce459b186c263e95",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "e30ab77271e5cda16092957694979fb73b668e8b",
+          "role": "repair"
+        },
+        {
+          "sha": "40c1d6994298a88da9516fbf837c1fbba5f849eb",
+          "role": "repair"
+        },
+        {
+          "sha": "f02150d6861207b69ca79ba1c480d2c244e3b806",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:130",
+          "name": "D099 e30ab772 40c1d699 f02150d6 clear/terminal permutations never resurrect a generation and cutoff is inclusive"
+        },
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:143",
+          "name": "D099 e30ab772 startup keeps elapsed duration for pending diagnostics and leaves completed rows intact"
+        },
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:164",
+          "name": "D099 e30ab772 pending cap B-1/B/B+1 evicts stable oldest id in a single seeded transaction"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D100",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "edf2b5251b9742685b9b5464a78df27bb2ecebaa",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "6a45ff4a511fdfb5d3f965dd91106d566dbdf567",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:186",
+          "name": "D100 6e2f549d immutable batch/media/attempt metadata survives all terminal overwrites"
+        },
+        {
+          "path": "tests/runtime/history-c-pipeline.test.mjs:305",
+          "name": "D100 6e2f549d diagnostic attempts track real fetches and never credit a fenced dispatch"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D101",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "b25a22da6987704ff9cf902424af1c36a707da89",
+          "role": "contract_addition_or_policy"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:196",
+          "name": "D101 contract b25a22da frozen export remains byte-identical across live finish/add/clear orders and TTL never reopens live data"
+        },
+        {
+          "path": "tests/runtime/history-c-export.test.mjs:110",
+          "name": "D101 contract b25a22da export client assembles Unicode snapshots and rejects mismatched continuations"
+        }
+      ],
+      "unclosed": "纯新增合同。冻结导出、续传校验、TTL 与本地服务重建都已验证；真实浏览器进程重启未运行。"
+    },
+    {
+      "id": "D102",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "d04227e336b6e45ff14b89c39b1f14d33e73c795",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "5598de44fe3e6a16593dbd01924176769218b4fe",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "40c1d6994298a88da9516fbf837c1fbba5f849eb",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostic-ui.test.mjs:101",
+          "name": "D102 40c1d699 loaded diagnostics reconcile only on a committed event or one expiry and retain reading range"
+        },
+        {
+          "path": "tests/runtime/history-c-diagnostics.test.mjs:223",
+          "name": "D102 40c1d699 committed notifications expose monotone versions and queries/late finish produce no phantom updates"
+        }
+      ],
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:228",
+          "name": "D102 Chrome commits update existing rows without moving scroll, focus or loaded order",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    },
+    {
+      "id": "D103",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "b4f0a9a6f0ece08f9ead24feefd065c7f42816f6",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "47aa1cf376b753c460e9556c71c1a43ba79fbccb",
+          "role": "repair"
+        },
+        {
+          "sha": "3c3d1e3b1b3891388579a1f6750199b63b176ab8",
+          "role": "repair"
+        },
+        {
+          "sha": "cbf89a964f9fa5baeda20888a5b2f11b10f75e5e",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:87",
+          "name": "D103 47aa1cf3 3c3d1e3b cbf89a96 queued patches honor external ownership and failed reads and writes remain recoverable"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D104",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "e3cc6f203cd08d1ea33a88c8ebcf13d5b4ab6338",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "9f2c6ba5cc559aa7d0b13fced95dc66a27ab1f98",
+          "role": "repair"
+        },
+        {
+          "sha": "bdb10f6cd87649cf34b89210d7579e3625c15f4e",
+          "role": "repair"
+        },
+        {
+          "sha": "61720f210263de105387d647ae943651bf6faba1",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:122",
+          "name": "D104 9f2c6ba5 bdb10f6c 61720f21 transfer rejects invalid files as a whole and routes local provider selection separately"
+        },
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:158",
+          "name": "D104 9f2c6ba5 bdb10f6c 61720f21 the import card reaches real storage only after validation and confirmation"
+        },
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:214",
+          "name": "D104 a failed mixed import preserves both persistent fields and retries as a single worker write"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:209",
+          "name": "D104 background revalidates imports and serializes selection against provider removal"
+        }
+      ],
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-import-replay.mjs",
+          "command": "node tests/runtime/history-c-import-replay.mjs",
+          "result": "命中单次原子写故障，持久化与界面双字段维持原值；重试单次提交通过"
+        }
+      ]
+    },
+    {
+      "id": "D105",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "187096800b81dee2059839c98d7ee3574dc7809a",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "70bdea8a5d0528c2e475c5e3aeaf75d2b29e429f",
+          "role": "repair"
+        },
+        {
+          "sha": "61720f210263de105387d647ae943651bf6faba1",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:218",
+          "name": "D105 70bdea8a 61720f21 service edits match a serial model through all operation orders and a failed first write"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D106",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "187096800b81dee2059839c98d7ee3574dc7809a",
+          "role": "contract_addition_or_policy"
+        },
+        {
+          "sha": "065bb714f4c2d14cff62db7d135da2eda7a5c19a",
+          "role": "repair"
+        },
+        {
+          "sha": "47aa1cf376b753c460e9556c71c1a43ba79fbccb",
+          "role": "repair"
+        },
+        {
+          "sha": "d798cb99d5f76278c31c18c2ddcca66ecccf7340",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:256",
+          "name": "D106 065bb714 47aa1cf3 d798cb99 discovery is single flight and only the current draft can settle"
+        },
+        {
+          "path": "tests/runtime/history-c-ui.test.mjs:65",
+          "name": "D106 d798cb99 D107 d18e18ef c028191e Fetch keeps permission on the click stack and never reopens an invalidated model menu"
+        }
+      ],
+      "unclosed": null
+    },
+    {
+      "id": "D107",
+      "status": "partial",
+      "history": [
+        {
+          "sha": "d18e18efdd23a164d86522e429beb362e1589158",
+          "role": "repair"
+        },
+        {
+          "sha": "d798cb99d5f76278c31c18c2ddcca66ecccf7340",
+          "role": "repair"
+        },
+        {
+          "sha": "c028191e1ae1241b52eb4dffd7c64052adae2f58",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-settings.test.mjs:280",
+          "name": "D107 d18e18ef d798cb99 c028191e endpoint permission starts synchronously and gates Promise and callback runtimes"
+        },
+        {
+          "path": "tests/runtime/history-c-ui.test.mjs:65",
+          "name": "D106 d798cb99 D107 d18e18ef c028191e Fetch keeps permission on the click stack and never reopens an invalidated model menu"
+        },
+        {
+          "path": "tests/runtime/history-c-worker.test.mjs:37",
+          "name": "D076 D107 settings worker applies request deadlines, retry classifications and fresh endpoint permission"
+        }
+      ],
+      "unclosed": "真实 Chrome 点击栈和 userActivation 已核对，权限 API 由拒绝 fixture 观测。Promise/callback 分支和撤销后的请求阻断有定向测试；当前禁止更改浏览器权限，原生授权弹窗和 Firefox 宿主未实测。",
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:301",
+          "name": "D107 trusted Chrome model-fetch click reaches the exact permission boundary before a microtask",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    },
+    {
+      "id": "D108",
+      "status": "covered",
+      "history": [
+        {
+          "sha": "39841c3b9c7e20d6992c5a8c31acba0ab001967b",
+          "role": "repair"
+        },
+        {
+          "sha": "47aa1cf376b753c460e9556c71c1a43ba79fbccb",
+          "role": "repair"
+        },
+        {
+          "sha": "f02150d6861207b69ca79ba1c480d2c244e3b806",
+          "role": "repair"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/runtime/history-c-diagnostic-ui.test.mjs:160",
+          "name": "D108 39841c3b 47aa1cf3 f02150d6 only current detail replies can publish and failure reasons remain distinct"
+        },
+        {
+          "path": "tests/runtime/history-c-diagnostic-ui.test.mjs:189",
+          "name": "D108 39841c3b 47aa1cf3 f02150d6 detail focus respects departure and restores the originating row and scroll"
+        }
+      ],
+      "independentChecks": [
+        {
+          "path": "tests/runtime/history-c-browser.spec.mjs:256",
+          "name": "D108 actual keyboard and browser focus distinguish pending, transport error, unavailable and return",
+          "command": "npx --no-install playwright test --config tests/runtime/history-c-playwright.config.mjs --timeout 12000",
+          "result": "通过"
+        }
+      ]
+    }
+  ]
+}

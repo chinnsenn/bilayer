@@ -1,0 +1,41 @@
+{
+  "description": "复现真实 provider 在 items 数组中途吐出残缺对象 {\"id/}\", 的形状（finish_reason 为 stop，非截断、非代码块）；内容为合成示例。该样本必须被拒收并走修复式重试，不得手工拼接剩余对象。",
+  "response": {
+    "id": "case-corrupt-token",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "gemini-3.5-flash-lite",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "{\"items\":[{\"id\":\"212\",\"text\":\"合成译文一\"},{\"id\":\"213\",\"text\":\"（甲）合成译文二\"},\n{\"id\":\"214\",\"text\":\"（乙）合成译文三，带逗号\"},{\"id\":\"215\",\"text\":\"合成译文四\"},{\"id/}\",\n{\"id\":\"216\",\"text\":\"合成译文五\"},{\"id\":\"217\",\"text\":\"（众人）合成译文六？\"},\n{\"id\":\"218\",\"text\":\"（乙）合成译文七\"},{\"id\":\"219\",\"text\":\"（丙）合成译文八\"},{\"id\":\"220\",\"text\":\"（众人）合成译文九！\"},{\"id\":\"221\",\"text\":\"（乙）合成译文十\"},{\"id\":\"222\",\"text\":\"（众人）合成译文十一\"},\n{\"id\":\"223\",\"text\":\"（甲）合成译文十二？\"}]}"
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 611,
+      "completion_tokens": 204,
+      "total_tokens": 815,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    }
+  },
+  "expectedIds": [
+    "212",
+    "213",
+    "214",
+    "215",
+    "216",
+    "217",
+    "218",
+    "219",
+    "220",
+    "221",
+    "222",
+    "223"
+  ]
+}

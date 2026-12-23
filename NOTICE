@@ -1,0 +1,44 @@
+# Third-Party Notices and Trademark Disclaimers
+
+Bilayer's own source code is licensed under the MIT License (see [LICENSE](LICENSE)).
+
+The third-party components, dictionary data, fonts, and trademarks listed below remain subject to their respective licenses and terms. They are **not** re-licensed under Bilayer's MIT License.
+
+For the complete, generated list of bundled software licenses and full upstream texts, see [extension/src/settings/third-party-notices.html](extension/src/settings/third-party-notices.html) (also accessible in the extension under **About › Third-party notices**) and [docs/third-party-licenses.md](docs/third-party-licenses.md).
+
+## Bundled Data, Fonts, and Trademarked Assets
+
+### 1. Japanese Candidate Lexicon (`mecab-ipadic-2.7.0-20070801`)
+
+Bilayer ships derived Japanese reading candidate data under `extension/src/background/japanese_lexicon/`, derived from `mecab-ipadic-2.7.0-20070801` (source archive SHA-256 and shard digests are recorded in `extension/src/background/japanese_lexicon/manifest.json`).
+
+- **License:** NAIST / ICOT Free Software license (includes mandatory copyright notice and `NO WARRANTY` clause).
+- **Full notice:** Included in [extension/src/settings/third-party-notices.html](extension/src/settings/third-party-notices.html).
+
+### 2. Bundled Web Fonts
+
+- **Geist Mono** (400 / 500 WOFF2) — Copyright 2024 The Geist Project Authors. Licensed under the **SIL Open Font License 1.1** (`ui/src/assets/fonts/OFL-Geist.txt`).
+- **Plus Jakarta Sans** (500 / 700 WOFF2) — Copyright 2020 Plus Jakarta Sans Project Authors. Licensed under the **SIL Open Font License 1.1** (`ui/src/assets/fonts/OFL-PlusJakartaSans.txt`).
+
+Unmodified font bytes, upstream release references, and SHA-256 digests are recorded in `ui/src/assets/fonts/LICENSES.txt`.
+
+### 3. TMDB Primary Logo (`ui/src/assets/tmdb-logo.svg`)
+
+> This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+The TMDB logo (`ui/src/assets/tmdb-logo.svg`) is a trademark of The Movie Database (TMDB) and is **not** licensed under Bilayer's MIT License. It is included solely to fulfill TMDB's logo and attribution requirements when the optional TMDB glossary source is displayed.
+
+TMDB integration in Bilayer is optional, requires the user's own API credential, and operates under TMDB's non-commercial API terms. Commercial use requires separate authorization from TMDB. See [TMDB API Terms of Use](https://www.themoviedb.org/api-terms-of-use) and [TMDB Logos & Attribution](https://www.themoviedb.org/about/logos-attribution).
+
+## Optional Online Glossary Data Sources
+
+When the user explicitly enables the per-work glossary and grants optional host permissions, data retrieved from the following services remains governed by each source's terms:
+
+- **Wikidata** (`www.wikidata.org`, `query.wikidata.org`): [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+- **TVmaze** (`api.tvmaze.com`): [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (including adapted cast names, with source attribution)
+- **AniList** (`graphql.anilist.co`): [AniList API terms](https://anilist.co/)
+- **TMDB** (`api.themoviedb.org`): [TMDB API terms](https://www.themoviedb.org/api-terms-of-use) (non-commercial; requires user-supplied credential and logo attribution above)
+
+## Third-Party Trademark Non-Affiliation Disclaimer
+
+Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, Apple, Mozilla, OpenAI, DeepSeek, OpenRouter, Groq, SiliconFlow, Ollama, Wikidata, TVmaze, AniList, TMDB, or any other third-party platform or service provider referenced in the codebase or documentation. All product names, logos, and brands are the property of their respective owners.

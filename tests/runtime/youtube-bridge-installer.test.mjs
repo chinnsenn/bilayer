@@ -1,0 +1,154 @@
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
+
+const graph = await prepareModuleGraph({ modules: {
+  installer: new URL("../../extension/src/background/youtube_bridge.ts", import.meta.url)
+} });
+const videoId = "arj7oStGLkU";
+const otherId = "ijklmnop";
+const pageUrl = (id = videoId) => `https://www.youtube.com/watch?v=${id}`;
+const message = (id = videoId) => ({ type: "BILAYER_INSTALL_YOUTUBE_BRIDGE", videoId: id });
+const sender = (id = videoId, tabId = 7) => ({
+  id: "extension-id", frameId: 0, url: pageUrl(id), tab: { id: tabId, url: pageUrl(id) }
+});
+const plain = (value) => structuredClone(value);
+
+function harness() {
+  let url = pageUrl();
+  const reads = [];
+  const calls = [];
+  const runtime = {
+    runtime: { id: "extension-id" },
+    tabs: { async get(tabId) { reads.push(tabId); return { url }; } },
+    scripting: { async executeScript(options) { calls.push(plain(options)); } }
+  };
+  const installer = graph.run().modules.installer.createInstaller({ runtime });
+  return { runtime, reads, calls, install: installer.install, setUrl(value) { url = value; } };
+}
+
+function gate() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const invalidSenders = [
+  ["absent", undefined],
+  ["foreign extension", { ...sender(), id: "foreign" }],
+  ["missing extension", { ...sender(), id: undefined }],
+  ["subframe", { ...sender(), frameId: 1 }],
+  ["missing frame", { ...sender(), frameId: undefined }],
+  ["missing tab", { ...sender(), tab: undefined }],
+  ["unsafe tab ID", { ...sender(), tab: { id: 1.5, url: pageUrl() } }],
+  ["missing sender URL", { ...sender(), url: undefined }],
+  ["missing tab URL", { ...sender(), tab: { id: 7 } }],
+  ["sender media mismatch", { ...sender(), url: pageUrl(otherId) }],
+  ["tab media mismatch", { ...sender(), tab: { id: 7, url: pageUrl(otherId) } }],
+  ["non-playback sender", { ...sender(), url: "https://www.youtube.com/" }],
+  ["foreign host", { ...sender(), url: "https://www.youtube.com.evil/watch?v=arj7oStGLkU" }],
+  ["HTTP", { ...sender(), url: pageUrl().replace("https:", "http:") }],
+  ["duplicate video query", { ...sender(), url: `${pageUrl()}&v=${videoId}` }],
+  ["other site", { ...sender(), url: "https://www.netflix.com/watch/arj7oStGLkU" }]
+];
+for (const [label, from] of invalidSenders) {
+  test(`installer rejects ${label} before tab lookup or injection`, async () => {
+    const h = harness();
+    assert.deepEqual(plain(await h.install(message(), from)), { ok: false, errorCode: "configuration" });
+    assert.deepEqual(h.reads, []);
+    assert.deepEqual(h.calls, []);
+  });
+}
+
+for (const request of [null, {}, { ...message(), type: "other" }, { ...message(), videoId: 123456 },
+  message("short"), { ...message(), files: ["evil.js"] }, { ...message(), target: { tabId: 99 } }]) {
+  test(`installer rejects malformed or caller-controlled intent ${JSON.stringify(request)}`, async () => {
+    const h = harness();
+    assert.deepEqual(plain(await h.install(request, sender())), { ok: false, errorCode: "configuration" });
+    assert.deepEqual(h.calls, []);
+  });
+}
+
+test("installer executes the fixed MAIN file only in the sender tab and rechecks its URL", async () => {
+  const h = harness();
+  assert.deepEqual(plain(await h.install(message(), sender())), { ok: true, videoId });
+  assert.deepEqual(h.reads, [7, 7]);
+  assert.deepEqual(h.calls, [{ target: { tabId: 7 }, world: "MAIN", files: ["/youtube-page-bridge.js"] }]);
+});
+
+test("current-tab context changes before injection prevent execution", async () => {
+  const h = harness();
+  h.setUrl(pageUrl(otherId));
+  assert.deepEqual(plain(await h.install(message(), sender())), { ok: false, errorCode: "context_changed" });
+  assert.deepEqual(h.calls, []);
+});
+
+test("navigation while executeScript is pending invalidates the acknowledgement", async () => {
+  const h = harness();
+  h.runtime.scripting.executeScript = async () => { h.setUrl(pageUrl(otherId)); };
+  assert.deepEqual(plain(await h.install(message(), sender())), { ok: false, errorCode: "context_changed" });
+  assert.deepEqual(h.reads, [7, 7]);
+});
+
+test("missing tabs API or rejected URL lookup fails closed", async () => {
+  for (const tabs of [undefined, {}, { get() { throw new Error(pageUrl()); } }, { async get() { return {}; } }]) {
+    const h = harness();
+    h.runtime.tabs = tabs;
+    assert.deepEqual(plain(await h.install(message(), sender())), { ok: false, errorCode: "context_changed" });
+    assert.deepEqual(h.calls, []);
+  }
+});
+
+test("missing executeScript and injection failure return only unavailable and allow retry", async () => {
+  const h = harness();
+  const scripting = h.runtime.scripting;
+  for (const value of [undefined, {}, { executeScript() { throw new Error(pageUrl()); } },
+    { async executeScript() { throw new Error(pageUrl()); } }]) {
+    h.runtime.scripting = value;
+    assert.deepEqual(plain(await h.install(message(), sender())), { ok: false, errorCode: "unavailable" });
+  }
+  h.runtime.scripting = scripting;
+  assert.deepEqual(plain(await h.install(message(), sender())), { ok: true, videoId });
+  assert.equal(h.calls.length, 1);
+});
+
+test("same tab and video coalesce execution; different tabs can install independently", async () => {
+  const h = harness();
+  const held = gate();
+  const entered = gate();
+  h.runtime.scripting.executeScript = async (options) => {
+    h.calls.push(plain(options));
+    if (h.calls.length === 2) entered.resolve();
+    await held.promise;
+  };
+  const first = h.install(message(), sender());
+  const second = h.install(message(), sender());
+  const anotherTab = h.install(message(), sender(videoId, 8));
+  await entered.promise;
+  assert.deepEqual(h.calls.map((call) => call.target.tabId), [7, 8]);
+  held.resolve();
+  const results = await Promise.all([first, second, anotherTab]);
+  for (const result of results) assert.deepEqual(plain(result), { ok: true, videoId });
+  await h.install(message(), sender());
+  assert.equal(h.calls.length, 3, "completed flight is released for handshake retry");
+});
+
+test("another video in the same tab waits for the old flight and revalidates the current URL", async () => {
+  const h = harness();
+  const entered = gate();
+  const held = gate();
+  h.runtime.scripting.executeScript = async (options) => {
+    h.calls.push(plain(options));
+    if (h.calls.length === 1) { entered.resolve(); await held.promise; }
+  };
+  const first = h.install(message(), sender());
+  await entered.promise;
+  h.setUrl(pageUrl(otherId));
+  const next = h.install(message(otherId), sender(otherId));
+  await Promise.resolve();
+  assert.equal(h.calls.length, 1);
+  held.resolve();
+  assert.deepEqual(plain(await first), { ok: false, errorCode: "context_changed" });
+  assert.deepEqual(plain(await next), { ok: true, videoId: otherId });
+  assert.equal(h.calls.length, 2);
+});

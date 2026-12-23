@@ -1,0 +1,84 @@
+name: Bug report
+description: Report something in Bilayer that does not work as expected. / 反馈 Bilayer 的异常行为
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. 感谢反馈。
+
+        **Never paste a raw diagnostics export here. 请勿粘贴原始诊断导出文件。**
+        Raw exports can contain your API keys, custom request-header values and full
+        subtitle text. Use Settings › Translation status › Export a redacted
+        troubleshooting report instead.
+        原始导出可能包含 API 密钥、自定义请求头与字幕正文。请改用「设置 › 翻译状态 › 导出脱敏排障报告」。
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: e.g. Chrome 130, Firefox 141, Safari 18.1
+      placeholder: Chrome 130
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: e.g. macOS 15, Windows 11, Ubuntu 24.04
+      placeholder: macOS 15
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Bilayer version
+      description: Shown in Settings → About. 见「设置 → 关于」。
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: site
+    attributes:
+      label: Site
+      description: Where did it happen? 在哪个站点或页面出现？
+      options:
+        - Netflix
+        - YouTube
+        - Bilibili
+        - Settings / other extension pages
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, in order? 按顺序描述操作步骤。
+      placeholder: |
+        1. Open ... on Netflix
+        2. Enable the second subtitle ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened? 预期行为。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? 实际发生的行为。
+    validations:
+      required: true
+  - type: textarea
+    id: safe-diagnostics
+    attributes:
+      label: Safe-share diagnostic details (optional)
+      description: |
+        Optional. Paste only the redacted report. Never share the raw diagnostics
+        file or screenshots that show keys or subtitle text.
+        仅粘贴安全分享导出的内容；不要附原始诊断文件或含密钥、字幕正文的截图。
+      placeholder: Redacted report from Settings › Translation status

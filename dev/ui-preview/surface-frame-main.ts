@@ -1,0 +1,69 @@
+import { createApp, type Component } from "vue";
+import I18NextVue from "i18next-vue";
+import { installPreviewChromeShim } from "./chromeShim";
+import { createLiveFixture, parseLiveScene } from "./translationLiveFixture";
+import TranslationLiveCard from "./TranslationLiveCard.vue";
+
+const params = new URLSearchParams(location.search);
+const surface = params.get("surface") ?? "settings";
+const language = params.get("language") === "en" ? "en" : "zh_CN";
+const theme = params.get("theme") === "dark" ? "dark" : "light";
+const onboardingTwoStep = params.get("onboarding") === "two-step";
+
+// 必须在导入业务组件前安装替身（onboarding/App.vue 在 setup 顶层读 getManifest）
+const live = surface === "translation-live" ? createLiveFixture(parseLiveScene(params.get("state"))) : undefined;
+const notify = installPreviewChromeShim({ language, theme, onboardingTwoStep, live, reducedMotion: params.get("motion") === "reduce" });
+if (live) {
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "BILAYER_PREVIEW_TRANSLATION") return;
+    switch (event.data.action) {
+      case "select": live.select(parseLiveScene(event.data.scene)); break;
+      case "next": live.next(); break;
+      case "cache": live.cache(); break;
+      case "repair": live.repair(); break;
+      default: return;
+    }
+    notify();
+  });
+}
+
+async function mountSurface(): Promise<void> {
+  const [{ translator }, { englishFallback }, { loadSoftFonts }, plus500, plus700, mono400, mono500] = await Promise.all([
+    import("../../extension/src/i18n"),
+    import("../../extension/src/englishFallback"),
+    import("@/components/soft/fonts"),
+    import("@/assets/fonts/plus-jakarta-sans-500.woff2?url"),
+    import("@/assets/fonts/plus-jakarta-sans-700.woff2?url"),
+    import("@/assets/fonts/geist-mono-400.woff2?url"),
+    import("@/assets/fonts/geist-mono-500.woff2?url"),
+  ]);
+  await import("@/styles/app-soft.css");
+
+  let pageComponent: Component;
+  if (live) {
+    pageComponent = TranslationLiveCard;
+  } else if (surface === "onboarding") {
+    pageComponent = (await import("@/onboarding/App.vue")).default;
+  } else if (surface === "popup") {
+    pageComponent = (await import("@/popup/App.vue")).default;
+  } else {
+    pageComponent = (await import("@/settings/App.vue")).default;
+  }
+
+  translator.setFallback(englishFallback);
+  await translator.initialize(globalThis.chrome, { page: surface !== "drawer" });
+  if (translator.instance.language !== language) {
+    await translator.instance.changeLanguage(language);
+  }
+  document.documentElement.lang = language.replace("_", "-");
+
+  createApp(pageComponent).use(I18NextVue, { i18next: translator.instance }).mount("#app");
+  void loadSoftFonts(document, language, {
+    plusJakartaSans500: new URL(plus500.default, location.href).href,
+    plusJakartaSans700: new URL(plus700.default, location.href).href,
+    geistMono400: new URL(mono400.default, location.href).href,
+    geistMono500: new URL(mono500.default, location.href).href,
+  });
+}
+
+void mountSurface();

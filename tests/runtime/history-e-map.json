@@ -1,0 +1,379 @@
+{
+  "D145": {
+    "repairs": [
+      "f17ea245b4f7f208d6d29c412044aa2034220938",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D145 f17ea245 4669feb3 name-only editing preserves test eligibility; model-only commit retains concurrent fields",
+      "history-e-ui.test.mjs::D145 f17ea245 model search never becomes current selection and selected option uses exact model identity"
+    ],
+    "contractAdditions": [
+      "58876afad46a4221ac691b866a8ab5dba3c6f3ce",
+      "e5a2c3e6399dfbfa378186ab620beba03d254f58"
+    ]
+  },
+  "D146": {
+    "repairs": [
+      "071e2f1dff2367b5fb26e907daca47f619a2d337",
+      "4669feb31c904f9b86dcff45875cd290c59a866b",
+      "f02150d6861207b69ca79ba1c480d2c244e3b806",
+      "165e584105c61b5babf3be978068f340eda0b82d"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D146 165e5841 4669feb3 unsupported/master-off and verified subtitle states stay independent",
+      "history-e-ui.test.mjs::D146 f02150d6 071e2f1d pending/failed/no-playback reads are distinct at the real CurrentPlayback component",
+      "history-e-extension.spec.mjs::D146 165e5841 unsupported route renders master off with only the global switch",
+      "history-e-extension.spec.mjs::D146 165e5841 4669feb3 Netflix popup cold paint and delayed real content response",
+      "history-e-extension.spec.mjs::D146 165e5841 4669feb3 YouTube popup cold paint and delayed real content response",
+      "history-e-extension.spec.mjs::D146 165e5841 4669feb3 Bilibili popup cold paint and delayed real content response",
+      "history-e-extension.spec.mjs::D146 165e5841 4669feb3 Bilibili without CID popup cold paint and delayed real content response",
+      "ui/src/popup/App.test.ts::the popup rereads a changed watch route before displaying its held reply",
+      "ui/src/popup/App.test.ts::pending playback and stale replies cannot replace the latest popup status"
+    ]
+  },
+  "D147": {
+    "repairs": [
+      "bdb10f6cd87649cf34b89210d7579e3625c15f4e",
+      "82246e22637dccf11d02ce9ec59b5dc04acde66c"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D147 82246e22 bdb10f6c loaded/imported language supersedes startup mirror without changing My language",
+      "history-e-ui.test.mjs::D147 bdb10f6c live import confirmation categories retranslate without revealing values"
+    ]
+  },
+  "D148": {
+    "repairs": [
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-e-player.test.mjs::D148 4669feb3 empty edit samples cannot survive role changes or revive after exit",
+      "history-e-player.test.mjs::D148 4669feb3 degenerate frame gestures do not capture or commit; large hitboxes stay disjoint"
+    ]
+  },
+  "D149": {
+    "repairs": [
+      "f17ea245b4f7f208d6d29c412044aa2034220938",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-e-player.test.mjs::D149 f17ea245 4669feb3 exhaustive physical-key event words toggle once per claimed gesture",
+      "history-e-player.test.mjs::D149 4669feb3 Shift-first release keeps the C gesture claimed through lowercase keyup"
+    ],
+    "contractAdditions": [
+      "513a0aa4537040bfa92fa4b63e633ed039227c39",
+      "7c31a8adda8e5e1d774baaf385ad506ab8e871b7"
+    ]
+  },
+  "D150": {
+    "repairs": [
+      "f2f5c3889979cfacf4c5783db122e788ce7209c0",
+      "7f252e4dab460de18912a48e69ac16d75e48f56a",
+      "642ffcb1d7ba2c615c0dc97e94bfa91316f3baeb",
+      "dd94b8350e903dcca3260f345eacba411d1ab0f8",
+      "641064804236c76844516cfb33082b27f227272f",
+      "a22b31456269ce7bd6ae0e51cb48c48a5c29e85d"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D150 64106480 642ffcb1 a22b3145 raw excerpts retain both ends and distinguish actual response shape",
+      "history-e-pipeline.test.mjs::D150 64106480 642ffcb1 7f252e4d a22b3145 dd94b835 f2f5c388 provider lifecycle frames cannot masquerade as assistant output"
+    ]
+  },
+  "D151": {
+    "repairs": [
+      "04c0d5fcf9fc64f74a384213d04172d62a1bc06d",
+      "b0cee72135664556d6d7a575ff403159cfbdcb29",
+      "931f342a349b54d60a647fb40538d8d1c06d4a7f"
+    ],
+    "tests": [
+      "history-e-pipeline.test.mjs::D151 04c0d5fc b0cee721 no-data/half-line first deadline and accepted-only idle reset obey exact boundaries",
+      "history-e-pipeline.test.mjs::D151 04c0d5fc b0cee721 legal keepalive extends soft deadline but never crosses hard cap",
+      "history-e-pipeline.test.mjs::D151 931f342a context limit applies independently to initial and repair envelopes",
+      "history-e-pipeline.test.mjs::D151 931f342a background fetch dispatch allows one compatibility retry, one JSON fallback and one repair",
+      "translation-cross-tab.test.mjs::compatibility fallbacks and repair stay within the physical request budget across one cooldown retry"
+    ]
+  },
+  "D152": {
+    "repairs": [
+      "95772128b69caae537c8b94f9cf5ffe59e058cb1",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D152 95772128 4669feb3 diagnostic row names are injective over record identity and retain actual service/model",
+      "history-e-diagnostics.test.mjs::D152 95772128 4669feb3 rendered diagnostic actions preserve native button order and emit independent record ids"
+    ]
+  },
+  "D153": {
+    "repairs": [
+      "53ff201224ef3117e69eb965d6459022e555072f"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D153 53ff2012 non-JSON views never fabricate trees; attempts preserve stable order under permutations"
+    ],
+    "contractAdditions": [
+      "8aec266e764d0cad9fd2d423e5cb336d28ab4717"
+    ]
+  },
+  "D154": {
+    "repairs": [],
+    "tests": [
+      "history-e-contracts.test.mjs::D154 c477867e contract addition: effective AI target changes cache scope while first-off detaches provider work"
+    ],
+    "contractAdditions": [
+      "c477867e5bb79936d55f71f8ba2a4b22f94b9a41"
+    ]
+  },
+  "D155": {
+    "repairs": [
+      "ff7ca292f2762b8794f96965a91c2bf5dbf80752"
+    ],
+    "tests": [
+      "history-e-contracts.test.mjs::D155 ff7ca292 ranks target tracks by origin regardless of report order and preserves only the exact session pin"
+    ],
+    "contractAdditions": [
+      "56d1bb26d6f47d11f03159c1717a3000be7fffd4"
+    ]
+  },
+  "D156": {
+    "repairs": [],
+    "tests": [
+      "history-e-contracts.test.mjs::D156 1913ded1 e58a2adf e7003705 contract addition: playback summary contains only verified provider and scorekeeping fields",
+      "history-e-pipeline.test.mjs::D156 1913ded1 e58a2adf e7003705 contract addition: missing provider usage remains distinct from measured zero"
+    ],
+    "contractAdditions": [
+      "1913ded15973eab7cf4de62d28a57e893b98c6ad",
+      "e70037058d282a2d78101d8b36e617baeaa30bc7",
+      "e58a2adf5a0a953861b5aca5e8ae5ec7b29616c5"
+    ],
+    "open": "覆盖实际公开状态投影、provider 名、私密字段隔离和真实执行器标记缺失用量与显式零。历史 benchmark 未调用外部模型。"
+  },
+  "D157": {
+    "repairs": [
+      "f492d3601fe0f705f3d4da5689e85c01cdc07c9e"
+    ],
+    "tests": [
+      "history-e-pipeline.test.mjs::D157 f492d360 persistent replies are scope-fenced under provider/model and arrival-order permutations",
+      "history-e-pipeline.test.mjs::D157 f492d360 old dispatch results cannot replace text under a different provider or model"
+    ]
+  },
+  "D158": {
+    "repairs": [
+      "b0d32413d865018b597871ee9683113f38af52f6"
+    ],
+    "tests": [
+      "history-e-pipeline.test.mjs::D158 b0d32413 diagnostic storage failure cannot block authorized cache IO in any request order"
+    ]
+  },
+  "D159": {
+    "repairs": [
+      "05bf9e60df72ec06280b1452ed939fd8a81e3ea0"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D159 05bf9e60 route-verified playback survives only the winning real tab handshake",
+      "history-e-firefox.mjs::D159 05bf9e60 (stock XPI and Firefox event page)",
+      "history-e-contract-probe.mjs::D159 05bf9e60 (600ms deadline and tab route)",
+      "history-e-extension.spec.mjs::D159 settings handshake settles when the real content reply is late and the next read wins",
+      "history-e-extension.spec.mjs::D159 current playback distinguishes a pending or failed browser query from no video",
+      "ui/src/settings/usage/CurrentPlayback.component.test.ts::rejects a self-consistent old route after refreshing the current playback tab",
+      "ui/src/lib/runtime.test.ts::当前播放可区分空列表、浏览器查询不完整与代理拒绝"
+    ],
+    "contractAdditions": [
+      "75d8d7d06f861ff3b91aeaff26a2a060fd3ba81d"
+    ]
+  },
+  "D160": {
+    "repairs": [
+      "2aaf48caa68495775bd27b9bbc155595a2586fdd",
+      "bb12d7f61280c548fdd79022a0fd2534a9ad76d2"
+    ],
+    "tests": [
+      "history-e-annotation.test.mjs::D160 2aaf48ca bb12d7f6 occurrence selections are permutation-equivariant and UTF16/version fenced",
+      "history-e-annotation.test.mjs::D160 2aaf48ca bb12d7f6 scheduler preserves duplicate-body context and rejects late body generations",
+      "history-e-player.test.mjs::D160 2aaf48ca bb12d7f6 repeated Ruby text keeps occurrence refs across reorder and annotation replacement"
+    ],
+    "contractAdditions": [
+      "6af62f086b47526257c2aac607a277ab42100b74"
+    ]
+  },
+  "D161": {
+    "repairs": [
+      "6e2f549db11503184b1e2986a177c35d0e2a9e98",
+      "0c1eec35b45241cb6d3e362994d624530fd7c13e"
+    ],
+    "tests": [
+      "history-e-annotation.test.mjs::D161 0c1eec35 6e2f549d exact serialized UTF8 envelope partitions rows at B-1/B/B+1",
+      "history-e-annotation.test.mjs::D161 0c1eec35 6e2f549d real provider transport preserves prepared per-cue context and rejects a changed dispatch snapshot"
+    ]
+  },
+  "D162": {
+    "repairs": [
+      "3c3d1e3b1b3891388579a1f6750199b63b176ab8"
+    ],
+    "tests": [
+      "history-e-annotation.test.mjs::D162 3c3d1e3b interval oracle retains active long cues and rate-monotone annotation lookahead",
+      "history-e-annotation.test.mjs::D162 3c3d1e3b lookahead waits for a batch, active work starts immediately and clear fences queued results"
+    ],
+    "contractAdditions": [
+      "4c8a31ff238b897a9d8874f3dfbb7332d3cb6210"
+    ]
+  },
+  "D163": {
+    "repairs": [],
+    "tests": [
+      "history-e-contracts.test.mjs::D163 14d4007e 508932dd contract addition: invalid custom headers reject before dispatch, while Safari rejects only custom User-Agent",
+      "history-e-ui.test.mjs::D163 14d4007e 508932dd contract addition: invalid draft headers stay editable and block test and save"
+    ],
+    "contractAdditions": [
+      "14d4007e68587181550354b52d6d23b5d9b45267",
+      "508932dd61a75f0f1baf15a53f7bb469d354e1ea"
+    ]
+  },
+  "D164": {
+    "repairs": [
+      "47aa1cf376b753c460e9556c71c1a43ba79fbccb",
+      "3c3d1e3b1b3891388579a1f6750199b63b176ab8",
+      "4669feb31c904f9b86dcff45875cd290c59a866b"
+    ],
+    "tests": [
+      "history-e-player.test.mjs::D164 47aa1cf3 3c3d1e3b 4669feb3 stale animation/fallback cleanup cannot remove reopened drawer",
+      "history-e-player.test.mjs::D164 47aa1cf3 3c3d1e3b 4669feb3 fullscreen reparenting preserves the open iframe and keyboard focus returns to the invoker",
+      "history-e-player.test.mjs::D164 4669feb3 reduced motion and keyboard release drawer synchronously",
+      "history-e-extension.spec.mjs::D164 47aa1cf3 fullscreen preserves the authorized iframe document and settings messages",
+      "history-e-extension.spec.mjs::D164 47aa1cf3 fullscreen without moveBefore reloads the drawer and restores authorized settings messages"
+    ],
+    "open": "Chrome Fullscreen API：moveBefore 保留 iframe 文档与页面状态。缺少该 API 时普通 DOM 重挂会重新加载文档并丢失临时页面状态，最新授权与后续设置消息可恢复。回退在隔离 Chrome 模拟缺少 API 时实测；旧浏览器本体、WebKit 实机与 OS 全屏未验证。"
+  },
+  "D165": {
+    "repairs": [
+      "9f2c6ba5cc559aa7d0b13fced95dc66a27ab1f98",
+      "cbf89a964f9fa5baeda20888a5b2f11b10f75e5e"
+    ],
+    "tests": [
+      "history-e-browser.spec.mjs::D165 9f2c6ba5 cbf89a96 motion preference changes movement but keeps action, checked state and dialog focus",
+      "history-e-browser.spec.mjs::D165 9f2c6ba5 cbf89a96 switching motion preference in place preserves selection, dialog focus and pending clicks"
+    ]
+  },
+  "D166": {
+    "repairs": [
+      "1a24b53a027a0dce069c12ab9dc70cf77bcfcc0d"
+    ],
+    "tests": [
+      "history-e-toolchain-check.mjs::D166 1a24b53a (safari-icon)",
+      "history-e-toolchain-check.mjs::D166 1a24b53a (safari-project)"
+    ],
+    "open": "Swift 错误输入、真实 converter 的十种 rendition、未签名宿主 ICNS 与完整扩展资源一致性通过。Dock 实际合成和签名审计需要真实宿主会话或签名身份，未执行。"
+  },
+  "D167": {
+    "repairs": [
+      "07f56752d5126dea1574fcf652fd581d1cfca7fc",
+      "296f11b0d6bbd58ebd50de1b9e6b8d826fcc2131"
+    ],
+    "tests": [
+      "history-e-browser.spec.mjs::D167 07f56752 296f11b0 compact option labels stay intact, native selection stays reachable and duplicate labels keep their keys"
+    ]
+  },
+  "D168": {
+    "repairs": [],
+    "infrastructureFixes": [
+      "45033ce362ecd2ba6eb191790b098fd72b725a93",
+      "456f6b077d07fcedd9515246c60b340825ce8e07"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D168 45033ce3 thousand-record infrastructure case uses real summary IO with deterministic filtered oracle",
+      "history-e-runner.test.mjs::D168 456f6b07 the pinned UI runner resolves an official Chromium and Linux dependency plan"
+    ],
+    "open": "本地运行锁定版 Playwright CLI 的真实 dry-run，覆盖 CI 固定 Ubuntu 版本在 x64/arm64 的 Chromium/系统依赖计划及未知版本拒绝。未覆盖 GitHub 托管镜像上的实际 apt 安装和 Chromium 启动。"
+  },
+  "D169": {
+    "repairs": [],
+    "infrastructureFixes": [
+      "467e6d95f37b90ce662bb4106c69ca4bbae7861a",
+      "c4bf8335961c7ad8b77d44757402b2d4903f5f16",
+      "596fcaa50ada56a6d290943bdddd66da0ff84c63",
+      "2c1800ef96ac4fdc86ab2dc12561cb3a1fa543ed"
+    ],
+    "tests": [
+      "history-e-toolchain-check.mjs::D169 2c1800ef 467e6d95 596fcaa5 c4bf8335 (types)"
+    ],
+    "open": "以临时干净副本运行仓库 postinstall 与全部 typecheck；复用已安装 node_modules，未重新联网安装，也未执行完整扩展打包。"
+  },
+  "D170": {
+    "repairs": [
+      "bf4b0835e99e9d83865abb8fef9b651796293691"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D170 bf4b0835 current ModelPricing reference never inherits private endpoint/referrer"
+    ],
+    "contractAdditions": [
+      "248980beb56fc48f52ffdd5a9b612fd310dad79e",
+      "825cc0c2158e0a48da361dce8c69c4d384778561"
+    ]
+  },
+  "D171": {
+    "repairs": [
+      "9000bc4d723e30326ab266aced7a6909fbe10782"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D171 9000bc4d replacement template commands choose the clicked template under all ordered pairs"
+    ],
+    "open": "原欢迎页已退役。替代性质验证真实 ServiceTemplatePicker 的每个按钮在所有有序组合中正确提交其预设。"
+  },
+  "D172": {
+    "repairs": [
+      "9000bc4d723e30326ab266aced7a6909fbe10782",
+      "fd3c2b5f949e895d217b55f9f75ebf6138f79804"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D172 9000bc4d fd3c2b5f replacement daily ledger survives module restart and cache-independent reads"
+    ],
+    "open": "旧按窗口/单媒体的请求量、字符配额已移除；现有产品入口是按天和 provider 聚合的用量账本。替代用例验证重启读取、独立 bucket 和 clear fence，不复刻旧 cap。"
+  },
+  "D173": {
+    "repairs": [
+      "e10466fa713742038140c3daa50b88f5ecb7ae2e",
+      "e2910ecef982bb26c6f43470442da66b3659762c"
+    ],
+    "tests": [
+      "history-e-diagnostics.test.mjs::D173 e10466fa e2910ece unknown expected counts do not invent a mismatch cardinality",
+      "history-e-diagnostics.test.mjs::D173 e10466fa e2910ece renders only legal count differences, with unknown actual count reserved for detail",
+      "history-e-contract-probe.mjs::D173 e10466fa e2910ece (bilingual rendered counts and body isolation)"
+    ]
+  },
+  "D174": {
+    "repairs": [
+      "7b5fd43dc9d3a5eb644f5e6ee951f0996011342a",
+      "c3d0822aed45c438682330110940461c202fc751",
+      "e8a7ab629ef97bc91de775474336b07882bcf569"
+    ],
+    "tests": [
+      "history-e-player.test.mjs::D174 7b5fd43d c3d0822a e8a7ab62 frame growth restores configured font without cue DOM churn"
+    ]
+  },
+  "D175": {
+    "repairs": [],
+    "tests": [
+      "history-e-architecture.test.mjs::D175 7b30aa15 a5a88866 contract addition: ordered alias resolution follows reachable barrel edges only",
+      "history-e-architecture.test.mjs::D175 7b30aa15 a5a88866 contract addition: architecture gates independently detect credential reads, CSS edges and fixture roles"
+    ],
+    "contractAdditions": [
+      "a5a888660f80acbc9074710990c9f57d47c1be2e",
+      "7b30aa1544eec2242a85287d71adcfee0677eded"
+    ]
+  },
+  "D176": {
+    "repairs": [
+      "1f4bf702ffdcc1134ed9027e82bb56665b7c7a82"
+    ],
+    "tests": [
+      "history-e-player.test.mjs::D176 1f4bf702 suppression/update/coach event orders preserve independent guidance and latest prompt"
+    ]
+  },
+  "D177": {
+    "repairs": [
+      "1f4bf702ffdcc1134ed9027e82bb56665b7c7a82"
+    ],
+    "tests": [
+      "history-e-ui.test.mjs::D177 1f4bf702 measured menu stays within player bounds and reclamps on dynamic status height"
+    ]
+  }
+}

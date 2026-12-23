@@ -1,0 +1,76 @@
+
+name: UI Verify
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - ui/**
+      - extension/src/*.ts
+      - extension/src/content/**
+      - dev/ui-preview/**
+      - extension/locales/**
+      - extension/icons/icon-128.png
+      - vue.d.ts
+      - package.json
+      - package-lock.json
+      - .github/workflows/ui-verify.yml
+      - '!**/*.md'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - ui/**
+      - extension/src/*.ts
+      - extension/src/content/**
+      - dev/ui-preview/**
+      - extension/locales/**
+      - extension/icons/icon-128.png
+      - vue.d.ts
+      - package.json
+      - package-lock.json
+      - .github/workflows/ui-verify.yml
+      - '!**/*.md'
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Type check UI preview
+        run: npm run ui:preview:typecheck
+
+      - name: Build UI preview
+        run: npm run ui:preview:build
+
+      # CI stays on Chromium for speed and reliability; local verification remains three-engine:
+      # npm run ui:browsers && npm run ui:verify
+      - name: Install Chromium Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Chromium Playwright checks
+        run: npx playwright test --config dev/ui-preview/checks/playwright.config.ts --project chromium
+
+      - name: Upload UI verification evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bilayer-ui-verify-evidence-${{ github.sha }}
+          path: /tmp/bilayer-p3-checks/
+          retention-days: 7
+          if-no-files-found: ignore

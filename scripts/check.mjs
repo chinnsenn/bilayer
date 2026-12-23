@@ -1,0 +1,381 @@
+
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { checkLocales, locales, readLocales } from "./check-locales.mjs";
+import { assertChangelogVersion } from "./versioning.mjs";
+import { parse } from "acorn";
+import { manifestKeys } from "./generate-locales.mjs";
+import { assertNoPreviewArtifacts } from "./check-preview.mjs";
+import { auditPackagedFonts, auditPackagedThirdPartyAssets } from "./notice-html.mjs";
+
+// fileURLToPath 而非 URL.pathname：后者保留 %20 等转义，路径含空格时 readFileSync 直接失败
+const root = fileURLToPath(new URL("..", import.meta.url));
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const outputRoot = join(root, ".output");
+// 三端产物目录与 WXT 的 browser 名一一对应；Firefox 走 event page，其余走 service worker
+const targets = [
+  { browser: "chrome", dir: join(outputRoot, "chrome-mv3") },
+  { browser: "firefox", dir: join(outputRoot, "firefox-mv3") },
+  { browser: "safari", dir: join(outputRoot, "safari-mv3") },
+];
+// Netflix/Bilibili 从页面 DOM 加载，YouTube 由后台 executeScript 直接执行独立 IIFE。
+const pageBridges = ["netflix-page-bridge.js", "bilibili-page-bridge.js"];
+const youtubeBridge = "youtube-page-bridge.js";
+const youtubeMatch = "https://www.youtube.com/*";
+const playbackMatches = new Set([
+  "https://netflix.com/*",
+  "https://www.netflix.com/*",
+  youtubeMatch,
+  "https://bilibili.com/*",
+  "https://www.bilibili.com/*",
+]);
+const requiredHostPermissions = new Set([
+  ...playbackMatches,
+  "https://*.nflxvideo.net/*",
+  "https://api.bilibili.com/*",
+  "https://aisubtitle.hdslb.com/*",
+  "https://api.openai.com/*",
+]);
+const optionalHostPermissions = new Set(["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]);
+const playbackScript = "content-scripts/bilayer.js";
+const playbackStylesheet = "content-scripts/bilayer.css";
+const warResources = new Set(["settings.html", ...pageBridges, "icons/icon-128.png", "assets/*.woff2"]);
+const warFields = new Set(["resources", "matches", "extension_ids", "use_dynamic_url"]);
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
+
+function main() {
+  checkLocales();
+  assertChangelogVersion(readFileSync(join(root, "CHANGELOG.md"), "utf8"), pkg.version);
+  for (const target of targets) {
+    if (!statSync(target.dir, { throwIfNoEntry: false })?.isDirectory()) {
+      throw new Error(`.output/${target.browser}-mv3 is missing; run "wxt build -b ${target.browser}" before npm run check`);
+    }
+    auditBuildOutput(target);
+  }
+  const csp = spawnSync(process.execPath, [join(root, "scripts/check-csp.mjs")], { stdio: "inherit" });
+  if (csp.status !== 0) process.exit(csp.status ?? 1);
+
+  // 若 extension/src 下仍存在非遗留 .js 运行时源码，保留 node --check 语法兜底（跳过忽略目录 extension/src/ui/）
+  const legacyUiPrefix = join(root, "extension/src/ui") + sep;
+  for (const file of listFiles(join(root, "extension/src")).filter(
+    (path) => path.endsWith(".js") && !path.startsWith(legacyUiPrefix)
+  )) {
+    const result = spawnSync(process.execPath, ["--check", file], { stdio: "inherit" });
+    if (result.status !== 0) process.exit(result.status ?? 1);
+  }
+
+  console.log(`Project check passed (version ${pkg.version}).`);
+}
+
+function auditBuildOutput({ browser, dir }) {
+  assertNoPreviewArtifacts(dir);
+  const manifestPath = join(dir, "manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const fail = (message) => {
+    throw new Error(`${browser}: ${message}`);
+  };
+
+  const lexiconRelativeDir = "src/background/japanese_lexicon";
+  const lexiconManifestPath = `${lexiconRelativeDir}/manifest.json`;
+  assertFile(dir, lexiconManifestPath, fail, "Japanese lexicon manifest");
+  const lexiconManifest = JSON.parse(readFileSync(join(dir, lexiconManifestPath), "utf8"));
+  if (lexiconManifest.schemaVersion !== 2) fail(`Japanese lexicon schemaVersion must be 2, found ${lexiconManifest.schemaVersion}`);
+  if (lexiconManifest.encoding !== "gzip") fail(`Japanese lexicon encoding must be gzip, found ${lexiconManifest.encoding}`);
+  if (!lexiconManifest.pages || typeof lexiconManifest.pages !== "object" || Object.keys(lexiconManifest.pages).length === 0) {
+    fail("Japanese lexicon manifest pages must be a non-empty object");
+  }
+  for (const descriptor of Object.values(lexiconManifest.pages)) {
+    assertFile(dir, `${lexiconRelativeDir}/${descriptor.file}`, fail, "Japanese lexicon shard");
+  }
+  const lexiconDir = join(dir, lexiconRelativeDir);
+  if (readdirSync(lexiconDir, { withFileTypes: true }).some((entry) =>
+    entry.isFile() && /^page-[0-9a-f]{2,4}\.json$/.test(entry.name))) {
+    fail("Japanese lexicon must not contain uncompressed page-*.json shards");
+  }
+
+  if (manifest.manifest_version !== 3) fail(`manifest_version must be 3, found ${manifest.manifest_version}`);
+  if (manifest.version !== pkg.version) {
+    fail(`version ${manifest.version} does not match package.json ${pkg.version}; rebuild the extension`);
+  }
+  auditDistribution(manifest, { browser, dir });
+  if (!manifest.permissions?.includes("scripting")) fail("permissions must include scripting for YouTube MAIN injection");
+  auditHostPermissions(manifest, { browser });
+  assertFile(dir, youtubeBridge, fail, "YouTube MAIN bridge");
+  const program = parse(readFileSync(join(dir, youtubeBridge), "utf8"), { ecmaVersion: "latest", sourceType: "script" });
+  const expression = program.body.length === 1 && program.body[0].type === "ExpressionStatement"
+    ? program.body[0].expression : null;
+  if (expression?.type !== "CallExpression" ||
+      !["FunctionExpression", "ArrowFunctionExpression"].includes(expression.callee.type)) {
+    fail("YouTube MAIN bridge must be a directly executable IIFE");
+  }
+
+  // 静态资源引用：默认语言报文、设置/引导页
+  const locale = manifest.default_locale;
+  if (typeof locale !== "string" || locale === "") fail("default_locale must be set");
+  assertFile(dir, `_locales/${locale}/messages.json`, fail, "default locale messages");
+  const sourceLocales = readLocales();
+  for (const code of locales) {
+    assertFile(dir, `locales/${code}.json`, fail, "runtime locale");
+    const bundle = JSON.parse(readFileSync(join(dir, `locales/${code}.json`), "utf8"));
+    if (JSON.stringify(bundle) !== JSON.stringify(sourceLocales[code])) fail(`${code}: runtime locale differs from source`);
+    const messages = JSON.parse(readFileSync(join(dir, `_locales/${code}/messages.json`), "utf8"));
+    const manifestOnly = JSON.stringify(Object.keys(messages).sort()) === JSON.stringify([...manifestKeys].sort());
+    if (!manifestOnly) fail(`${code}: manifest locale must contain exactly three keys`);
+    for (const key of manifestKeys) if (messages[key]?.message !== bundle[key]) fail(`${code}.${key}: manifest locale differs from source`);
+  }
+  for (const page of ["settings.html", "onboarding.html", "popup.html"]) {
+    assertFile(dir, page, fail, "extension page");
+  }
+
+  // 工具栏只打开 popup；Chrome 的 UA 头依赖 declarativeNetRequestWithHostAccess，不得扩到 all_urls。
+  if (manifest.action?.default_popup !== "popup.html") fail("action.default_popup must be popup.html");
+  if (manifest.action?.onClicked === true) fail("action.onClicked must not be declared alongside the popup");
+  if (browser === "chrome") {
+    if (!manifest.permissions?.includes("declarativeNetRequestWithHostAccess")) {
+      fail("Chrome permissions must include declarativeNetRequestWithHostAccess for the UA header");
+    }
+  } else if (manifest.permissions?.includes("declarativeNetRequestWithHostAccess")) {
+    fail(`${browser}: declarativeNetRequestWithHostAccess is Chrome-only`);
+  }
+  // 诊断保存面板只存在于 Safari 宿主 App，nativeMessaging 不得进入 Chrome/Firefox 清单。
+  if (browser === "safari") {
+    if (!manifest.permissions?.includes("nativeMessaging")) {
+      fail("Safari permissions must include nativeMessaging for the host save panel");
+    }
+  } else if (manifest.permissions?.includes("nativeMessaging")) {
+    fail(`${browser}: nativeMessaging is Safari-only`);
+  }
+  for (const forbidden of ["webRequestBlocking", "cookies", "declarativeNetRequest"]) {
+    if (manifest.permissions?.includes(forbidden)) fail(`permissions must not include ${forbidden}`);
+  }
+
+  // 背景：Chrome/Safari 是 service worker，Firefox 必须是非持久 event page
+  const background = manifest.background ?? {};
+  if (browser === "firefox") {
+    if (!Array.isArray(background.scripts) || background.scripts.length === 0) {
+      fail("background.scripts must list the event page scripts");
+    }
+    if (background.persistent === true) fail("Firefox background must be a non-persistent event page");
+    if (background.service_worker) fail("Firefox must not declare a service worker");
+    for (const script of background.scripts) assertFile(dir, script, fail, "background script");
+  } else {
+    if (typeof background.service_worker !== "string" || background.service_worker === "") {
+      fail("background.service_worker must be set");
+    }
+    assertFile(dir, background.service_worker, fail, "service worker");
+  }
+
+  auditPlaybackAccess(manifest, { browser, dir });
+  auditPackagedFonts(root, dir, listFiles(dir).map((file) => relative(dir, file).split(sep).join("/")));
+  auditPackagedThirdPartyAssets(root, dir);
+
+  // 页面里的相对 src/href 必须落在产物内
+  for (const page of ["settings.html", "onboarding.html", "popup.html"]) {
+    const pagePath = join(dir, page);
+    const html = readFileSync(pagePath, "utf8");
+    for (const [, , , ref] of html.matchAll(/\b(src|href)=(["'])(.*?)\2/g)) {
+      // 只校验相对资源：跳过绝对 URL、协议相对、锚点与 data URI
+      if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(ref)) continue;
+      const target = ref.startsWith("/")
+        ? resolve(dir, ref.slice(1).split(/[?#]/)[0])
+        : resolve(dirname(pagePath), ref.split(/[?#]/)[0]);
+      if (!statSync(target, { throwIfNoEntry: false })?.isFile()) {
+        fail(`${page} references a missing file: ${ref}`);
+      }
+    }
+  }
+}
+
+export function auditHostPermissions(manifest, { browser }) {
+  const fail = (message) => {
+    throw new Error(`${browser}: ${message}`);
+  };
+
+  const required = manifest.host_permissions;
+  if (Array.isArray(required)) {
+    if (!required.includes(youtubeMatch)) fail("host_permissions must include YouTube");
+    const broad = required.find((origin) => origin === "<all_urls>" || origin === "https://*/*");
+    if (broad !== undefined) fail(`host_permissions must stay scoped, found ${broad}`);
+  }
+  for (const [field, expected] of [
+    ["host_permissions", requiredHostPermissions],
+    ["optional_host_permissions", optionalHostPermissions],
+  ]) {
+    const values = manifest[field];
+    assertAllowedValues(values, expected, field, fail);
+    const missing = new Set(expected);
+    for (const origin of values) {
+      if (!missing.delete(origin)) fail(`${field} contains a duplicate origin: ${origin}`);
+    }
+    if (missing.size > 0) fail(`${field} missing origins: ${[...missing].join(", ")}`);
+  }
+  for (const field of ["permissions", "optional_permissions"]) {
+    if (!Array.isArray(manifest[field])) continue;
+    const host = manifest[field].find((value) => typeof value === "string" &&
+      (value === "<all_urls>" || value.includes("://")));
+    if (host !== undefined) fail(`${field} must declare host origins in the host permission fields: ${host}`);
+  }
+}
+
+export function auditPlaybackAccess(manifest, { browser, dir }) {
+  const fail = (message, code) => {
+    const error = new Error(`${browser}: ${message}`);
+    if (code !== undefined) error.code = code;
+    throw error;
+  };
+
+  const { content_scripts: contentScripts, web_accessible_resources: warEntries } = manifest;
+  assertManifestEntries(contentScripts, "content_scripts", fail);
+  const missingSites = new Set(playbackMatches);
+  for (const [index, entry] of contentScripts.entries()) {
+    const field = `content_scripts[${index}]`;
+    if (entry.world === "MAIN") fail(`${field} must not run in the MAIN world`, "STATIC_MAIN_WORLD");
+    if (entry.world !== undefined && entry.world !== "ISOLATED") fail(`${field}.world must be ISOLATED when present`);
+    assertAllowedValues(entry.matches, playbackMatches, `${field}.matches`, fail);
+    if (entry.run_at !== "document_start") fail(`${field}.run_at must be document_start`);
+    for (const flag of ["all_frames", "match_about_blank", "match_origin_as_fallback"]) {
+      if (entry[flag] !== undefined && entry[flag] !== false) fail(`${field}.${flag} must be omitted or false`);
+    }
+    for (const filter of ["exclude_matches", "include_globs", "exclude_globs"]) {
+      const value = entry[filter];
+      if (value !== undefined && (!Array.isArray(value) || value.length !== 0)) {
+        fail(`${field}.${filter} must be omitted or empty`);
+      }
+    }
+    if (!Array.isArray(entry.js) || entry.js.length === 0) fail(`${field} must list scripts`);
+    if (entry.css !== undefined && !Array.isArray(entry.css)) fail(`${field}.css must be an array`);
+    for (const script of [...entry.js, ...(entry.css ?? [])]) {
+      assertFile(dir, script, fail, `${field} resource`);
+    }
+    if (entry.js.length !== 1 || entry.js[0] !== playbackScript) fail(`${field}.js must list exactly ${playbackScript}`);
+    if (entry.css?.length !== 1 || entry.css[0] !== playbackStylesheet) fail(`${field}.css must list exactly ${playbackStylesheet}`);
+    for (const match of new Set(entry.matches)) {
+      if (!missingSites.delete(match)) fail(`${field}.matches would inject the playback script more than once on ${match}`);
+    }
+  }
+  if (missingSites.size > 0) {
+    const field = contentScripts.length === 1 ? "content_scripts[0].matches" : "content_scripts matches";
+    fail(`${field} missing playback sites: ${[...missingSites].join(", ")}`);
+  }
+
+  assertManifestEntries(warEntries, "web_accessible_resources", fail);
+  const missingGrants = new Map([...warResources].map((resource) => [resource, new Set(playbackMatches)]));
+  for (const [index, entry] of warEntries.entries()) {
+    const field = `web_accessible_resources[${index}]`;
+    const unknownField = Object.keys(entry).find((key) => !warFields.has(key));
+    if (unknownField !== undefined) fail(`${field} has an unexpected field: ${JSON.stringify(unknownField)}`);
+    if (entry.extension_ids !== undefined) {
+      const message = `${field}.extension_ids must be omitted or empty; extension-ID grants are forbidden`;
+      if (!Array.isArray(entry.extension_ids)) fail(message);
+      if (entry.extension_ids.length > 0) fail(message, "WAR_EXTENSION_ID_GRANT");
+    }
+    if (entry.use_dynamic_url !== undefined && typeof entry.use_dynamic_url !== "boolean") {
+      fail(`${field}.use_dynamic_url must be a boolean`);
+    }
+    assertAllowedValues(entry.resources, warResources, `${field}.resources`, fail);
+    assertAllowedValues(entry.matches, playbackMatches, `${field}.matches`, fail);
+    for (const resource of entry.resources) {
+      for (const match of entry.matches) missingGrants.get(resource).delete(match);
+    }
+  }
+  for (const [resource, matches] of missingGrants) {
+    if (matches.size > 0) fail(`web_accessible_resources missing grant for ${resource} on ${[...matches].join(", ")}`);
+  }
+  for (const bridge of pageBridges) assertFile(dir, bridge, fail, "web accessible resource");
+}
+
+function assertManifestEntries(entries, field, fail) {
+  if (!Array.isArray(entries) || entries.length === 0) fail(`${field} must be a non-empty array`);
+  for (const [index, entry] of entries.entries()) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) fail(`${field}[${index}] must be an object`);
+  }
+}
+
+function assertAllowedValues(values, allowed, field, fail) {
+  if (!Array.isArray(values) || values.length === 0) fail(`${field} must be a non-empty array`);
+  for (const [index, value] of values.entries()) {
+    if (typeof value !== "string" || value === "") fail(`${field}[${index}] must be a non-empty string`);
+    if (!allowed.has(value)) fail(`${field}[${index}] has an unapproved value: ${JSON.stringify(value)}`);
+  }
+}
+
+export function auditDistribution(manifest, { browser, dir }) {
+  const fail = (message) => {
+    throw new Error(`${browser}: ${message}`);
+  };
+
+  if (browser === "chrome" && manifest.minimum_chrome_version !== "111") {
+    fail('minimum_chrome_version must be "111"');
+  }
+  if (browser === "firefox") {
+    const gecko = manifest.browser_specific_settings?.gecko;
+    if (gecko?.id !== "bilayer@senns-team.github.io") {
+      fail('browser_specific_settings.gecko.id must be "bilayer@senns-team.github.io"');
+    }
+    if (gecko.strict_min_version !== "140.0") {
+      fail('browser_specific_settings.gecko.strict_min_version must be "140.0"');
+    }
+    const { required, optional } = gecko.data_collection_permissions ?? {};
+    const consentCategories = ["authenticationInfo", "websiteContent"];
+    if (!Array.isArray(required) || required.length !== consentCategories.length ||
+        !consentCategories.every((category) => required.includes(category))) {
+      fail("Gecko data_collection_permissions.required must contain exactly authenticationInfo and websiteContent");
+    }
+    if (optional !== undefined && (!Array.isArray(optional) || optional.length !== 0)) {
+      fail("Gecko data_collection_permissions.optional must be omitted or empty");
+    }
+  } else {
+    for (const field of ["browser_specific_settings", "applications"]) {
+      if (manifest[field]?.gecko !== undefined || manifest[field]?.gecko_android !== undefined) {
+        fail(`${field} must omit Gecko settings`);
+      }
+    }
+  }
+
+  const sourceIcon = "icons/icon-source.png";
+  const expectedIcons = Object.fromEntries([16, 32, 48, 96, 128, 256, 512].map((size) => [size, `icons/icon-${size}.png`]));
+  if (browser === "safari") {
+    expectedIcons[1024] = sourceIcon;
+  } else if (statSync(join(dir, sourceIcon), { throwIfNoEntry: false })) {
+    fail(`${sourceIcon} must not be included in the build output`);
+  }
+
+  const icons = manifest.icons ?? {};
+  for (const size of Object.keys(icons)) {
+    if (!Object.hasOwn(expectedIcons, size)) fail(`manifest.icons["${size}"] must be omitted`);
+  }
+  for (const [size, resource] of Object.entries(expectedIcons)) {
+    if (icons[size] !== resource) fail(`manifest.icons["${size}"] must reference ${resource}`);
+    assertFile(dir, resource, fail, `manifest icon ${size}`);
+    const canonicalPath = join("extension", resource);
+    if (!readFileSync(join(dir, resource)).equals(readFileSync(join(root, canonicalPath)))) {
+      fail(`${resource} bytes differ from ${canonicalPath}`);
+    }
+  }
+}
+
+function assertFile(dir, resource, fail, label) {
+  if (typeof resource !== "string" || resource === "" || resource.includes("..") || resource.includes("\0")) {
+    fail(`${label} has an invalid path: ${JSON.stringify(resource)}`);
+  }
+  if (!statSync(join(dir, resource), { throwIfNoEntry: false })?.isFile()) {
+    fail(`${label} points at a missing file: ${resource}`);
+  }
+}
+
+function listFiles(directory) {
+  return readdirSync(directory).flatMap((entry) => {
+    const path = join(directory, entry);
+    return statSync(path).isDirectory() ? listFiles(path) : [path];
+  });
+}

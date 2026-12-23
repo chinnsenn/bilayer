@@ -1,0 +1,467 @@
+
+import { t } from "../i18n";
+import { createPlayerQuickMenu } from "../../../ui/src/player-menu/controller";
+import type { PanelGuideStep } from "../../../ui/src/player-menu/promptView";
+import type { PlayerMenuAction, PlayerMenuController, PlayerMenuState } from "../../../ui/src/contracts/playerMenu";
+import type { SiteAdapter } from "./siteAdapter";
+
+const instances = new WeakMap<Document, PlayerSettingsButton>();
+const BUTTON_ID = "bilayer-player-settings-button";
+const SLOT_ID = "bilayer-player-settings-slot";
+const GROUP_ID = /^[a-z][a-z0-9-]{0,31}$/;
+const FALLBACK = Object.freeze({ width: 40, glyph: 24, color: "#fff" });
+const REST_OPACITY = ".85";
+const BUTTON_LABELS = {
+  playerSettingsOpenFailed: "Could not open Bilayer settings. Activate to retry.",
+  youtubeSubtitleSettingsOpen: "Open Bilayer subtitle settings",
+  youtubeSubtitleToggleHide: "Hide subtitles for this video",
+  youtubeSubtitleToggleShow: "Show subtitles for this video",
+  playerQuickMenuButton: "Bilayer quick settings"
+};
+
+/** glyph 跟随原生控件的三个可测量值；null 表示尚未写入过样式。 */
+interface ButtonMetrics {
+  width: number | null;
+  glyph: number | null;
+  color: string | null;
+}
+
+/** 实测出的目标值：三项都可直接写入样式。 */
+interface MeasuredMetrics {
+  width: number;
+  glyph: number;
+  color: string;
+}
+
+/** 详细设置请求的响应：只有 ok === true 视为成功，其余按 errorCode 拒绝。 */
+interface SettingsResponse {
+  ok?: boolean;
+  errorCode?: string;
+  reused?: boolean;
+}
+
+export interface PlayerSettingsButtonOptions {
+  adapter: SiteAdapter;
+  /** 官方 PNG 的完整 URL：生产由 runtime.getURL 解析，预览由本地资源入口提供。 */
+  iconUrl: string;
+  /** 详细设置请求的端口：由 content 注入，走统一的失效自检与卸载路径。 */
+  openSettings(tab?: string): Promise<unknown>;
+  pageWindow?: Window;
+  pageDocument?: Document;
+  getState: () => PlayerMenuState;
+  onAction: (action: PlayerMenuAction) => boolean | Promise<boolean>;
+  /** 原生菜单列的实际注入状态（由 secondarySubtitleColumn.status 提供）；必须在按钮构造前就可安全调用。 */
+  getNativeMenuStatus?: () => "mounted" | "unavailable";
+  /** 面板打开后回传真实行几何（关闭 / 子页为 null），供面板 coach 使用。 */
+  onPanelCoach?: (targets: PanelGuideStep[] | null) => void;
+  /** 面板显隐变化回调：打开时压制底部状态胶囊，避免重叠。 */
+  onMenuOpenChange?: (opened: boolean) => void;
+  /** 未读状态下的细分诊断文案键（如 Bilibili 登录要求）。 */
+  getUnreadNoticeKey?: () => string | null;
+  /** YouTube 接管五门控；其他站点继续使用既有入口策略。 */
+  isTakeoverActive?: () => boolean;
+}
+
+export interface PlayerSettingsButton {
+  /** 聚焦实际入口节点，即使它位于页面不可访问的闭合 ShadowRoot 内。 */
+  focus(): boolean;
+  refresh(): void;
+  update(): void;
+  openMenu(focus?: "second"): boolean;
+  enableGlyphFallback(): void;
+  dispose(): void;
+}
+
+function createPlayerSettingsButton({
+  adapter,
+  iconUrl,
+  openSettings,
+  pageWindow = window,
+  pageDocument = document,
+  getState,
+  onAction,
+  getNativeMenuStatus,
+  onPanelCoach,
+  onMenuOpenChange,
+  getUnreadNoticeKey,
+  isTakeoverActive = () => getState().settings.enabled
+}: PlayerSettingsButtonOptions): PlayerSettingsButton {
+  const existing = instances.get(pageDocument);
+  if (existing) return existing;
+
+  let disposed = false;
+  let disposeControls: (() => void) | null = null;
+  let slot: HTMLSpanElement | null = null;
+  let button: HTMLButtonElement | null = null;
+  let mountedHost: Element | null = null;
+  let mountedBefore: Element | null = null;
+  let mountedContext = "";
+  let quickMenu: PlayerMenuController | null = null;
+  let glyph: HTMLImageElement | null = null;
+  let glyphFallback = false;
+  let applied: ButtonMetrics = { width: null, glyph: null, color: null };
+  let hovered = false;
+  let focused = false;
+
+  function isYouTubeDisplayToggle(): boolean {
+    return adapter.siteId === "youtube"
+      && Boolean(adapter.nativeMenu)
+      && !glyphFallback
+      && getNativeMenuStatus?.() === "mounted";
+  }
+
+  function refreshLabels(): void {
+    if (!button) return;
+    const displayToggle = isYouTubeDisplayToggle();
+    const visible = getState().session.subtitlesVisible !== false;
+    let labelKey: keyof typeof BUTTON_LABELS = "playerQuickMenuButton";
+    if (adapter.siteId === "youtube") {
+      labelKey = displayToggle
+        ? (visible ? "youtubeSubtitleToggleHide" : "youtubeSubtitleToggleShow")
+        : "youtubeSubtitleSettingsOpen";
+    }
+    if (button.dataset.state === "error") labelKey = "playerSettingsOpenFailed";
+    const label = t(labelKey, { defaultValue: BUTTON_LABELS[labelKey] });
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    if (displayToggle) {
+      button.setAttribute("aria-pressed", visible ? "true" : "false");
+      button.removeAttribute("aria-haspopup");
+      if (!quickMenu?.opened) button.removeAttribute("aria-expanded");
+    } else {
+      button.removeAttribute("aria-pressed");
+      button.setAttribute("aria-haspopup", "dialog");
+      button.setAttribute("aria-expanded", quickMenu?.opened ? "true" : "false");
+    }
+    if (glyph) glyph.style.opacity = displayToggle && !visible ? ".55" : "1";
+    if (displayToggle || button.dataset.state !== "error")
+      button.style.boxShadow = displayToggle && visible ? "inset 0 -3px 0 #f4935c" : "none";
+    syncEmphasis();
+  }
+
+  // L2 站点的配置入口在原生菜单列：Netflix 在列挂载成功时隐藏 glyph，未注入或显式兜底时恢复；
+  // YouTube 在有效接管期间始终保留 CC 位按钮（原生菜单已挂载时为显示开关，回退时为快捷面板入口）。
+  function glyphWanted(): boolean {
+    if (adapter.siteId === "youtube") return isTakeoverActive();
+    if (!adapter.nativeMenu) return true;
+    return glyphFallback || getNativeMenuStatus?.() !== "mounted";
+  }
+
+  // 已创建的节点：createButton 之后的调用路径都保证存在，缺失即内部状态损坏
+  function requireSlot(): HTMLSpanElement {
+    if (!slot) throw new Error("player_settings_slot_missing");
+    return slot;
+  }
+
+  function requireButton(): HTMLButtonElement {
+    if (!button) throw new Error("player_settings_button_missing");
+    return button;
+  }
+
+  function requireGlyph(): HTMLImageElement {
+    if (!glyph) throw new Error("player_settings_glyph_missing");
+    return glyph;
+  }
+
+  function refresh(): void {
+    if (disposed) return;
+    const context = adapter.mediaContext(pageWindow.location.href);
+    const playback = context !== null && context.active && context.isPlaybackPage;
+    const contextKey = context?.contextKey ?? "";
+    if (!playback || (mountedContext && contextKey !== mountedContext)) quickMenu?.close();
+    mountedContext = contextKey;
+
+    // 挂载事实只来自 adapter.controls：控制栏被站点重建/收起时返回 null
+    const target = playback && glyphWanted() ? adapter.controls.getMount() : null;
+    if (!target?.host.isConnected) {
+      if (adapter.siteId === "youtube") quickMenu?.close();
+      removeSlot();
+      quickMenu?.refresh();
+      return;
+    }
+    if (!slot) createButton();
+    const before = target.before?.parentElement === target.host ? target.before : null;
+    const ccMoved = adapter.siteId === "youtube" && slot?.nextElementSibling !== before;
+    if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || ccMoved) {
+      quickMenu?.close();
+      removeFromParent(slot);
+      target.host.insertBefore(requireSlot(), before);
+      mountedHost = target.host;
+      mountedBefore = before;
+      if (adapter.siteId === "youtube" && pageDocument.activeElement === before) requireButton().focus();
+    }
+    refreshLabels();
+    applyMetrics(target.host, before);
+    quickMenu?.refresh();
+  }
+
+  // 只在数值变化时写样式；局部观察只看子结构，样式写入不会回灌，也不重建节点
+  function applyMetrics(host: Element, before: Element | null): void {
+    const metrics = measureNeighbor(host, before);
+    const targetButton = requireButton();
+    const targetGlyph = requireGlyph();
+    if (metrics.width !== applied.width) targetButton.style.width = `${metrics.width}px`;
+    if (metrics.glyph !== applied.glyph) {
+      targetGlyph.style.width = `${metrics.glyph}px`;
+      targetGlyph.style.height = `${metrics.glyph}px`;
+    }
+    if (metrics.color !== applied.color) targetButton.style.color = String(metrics.color);
+    applied = metrics;
+  }
+
+  // before 可能只是站点的空 spacer：自 before 起向后找第一个带图标的邻居（至多 3 步），
+  // 都没有则沿用 before
+  function neighborOf(before: Element | null): Element | null {
+    let node: Element | null = before;
+    for (let hops = 0; node && hops < 3; hops += 1, node = node.nextElementSibling) {
+      if (node !== slot && node.querySelector?.("svg, img")) return node;
+    }
+    return before;
+  }
+
+  function measureNeighbor(host: Element, before: Element | null): MeasuredMetrics {
+    const neighbor = neighborOf(before) ?? Array.from(host.children ?? []).find((node) =>
+      node !== slot && node.tagName?.toLowerCase() !== "script" && sizeOf(node).width > 0);
+    if (!neighbor) return FALLBACK;
+    const box = sizeOf(neighbor);
+    const icon = neighbor.querySelector?.("svg, img");
+    const iconBox = icon ? sizeOf(icon) : { width: 0, height: 0 };
+    const iconSide = Math.min(iconBox.width, iconBox.height);
+    let color = "";
+    try { color = pageWindow.getComputedStyle?.(neighbor)?.color ?? ""; } catch { /* cross-document neighbor: keep fallback */ }
+    if (!color || /^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$|^transparent$/.test(color)) color = FALLBACK.color;
+    return {
+      width: box.width > 0 ? clamp(Math.round(box.width), 32, 64) : FALLBACK.width,
+      glyph: iconSide > 0 ? clamp(Math.round(iconSide), 16, 48) : FALLBACK.glyph,
+      color
+    };
+  }
+
+  function sizeOf(node: Element): { width: number; height: number } {
+    try {
+      const rect = node.getBoundingClientRect();
+      return { width: Number(rect.width) || 0, height: Number(rect.height) || 0 };
+    } catch { return { width: 0, height: 0 }; }
+  }
+
+  function removeOrphanNodes(): void {
+    for (const orphan of pageDocument.querySelectorAll(`#${SLOT_ID},#${BUTTON_ID}`)) removeFromParent(orphan);
+  }
+
+  function createButton(): void {
+    removeOrphanNodes();
+    const createdSlot = pageDocument.createElement("span");
+    createdSlot.id = SLOT_ID;
+    createdSlot.setAttribute("data-bilayer-player-settings", "");
+    createdSlot.style.cssText =
+      (adapter.siteId === "youtube" ? "display:inline-flex;" : "display:inline-flex;margin-inline:2px;") +
+      "align-items:stretch;flex:0 0 auto;height:100%;min-height:36px;vertical-align:middle";
+    slot = createdSlot;
+
+    const createdButton = pageDocument.createElement("button");
+    createdButton.id = BUTTON_ID;
+    createdButton.type = "button";
+    createdButton.setAttribute("aria-haspopup", "dialog");
+    createdButton.setAttribute("aria-expanded", "false");
+    createdButton.setAttribute("data-bilayer-player-settings-button", "");
+    createdButton.style.cssText =
+      "appearance:none;border:0;border-radius:3px;box-sizing:border-box;display:grid;place-items:center;" +
+      "height:100%;min-height:36px;margin:0;padding:0;background:transparent;cursor:pointer;outline:none";
+    button = createdButton;
+    refreshLabels();
+
+    const createdGlyph = pageDocument.createElement("img");
+    createdGlyph.src = iconUrl;
+    createdGlyph.alt = "";
+    createdGlyph.draggable = false;
+    createdGlyph.setAttribute("aria-hidden", "true");
+    createdGlyph.style.cssText = "display:block;pointer-events:none";
+    createdGlyph.style.objectFit = "contain";
+    glyph = createdGlyph;
+    createdButton.append(createdGlyph);
+    createdButton.style.opacity = REST_OPACITY;
+    if (!prefersReducedMotion()) createdButton.style.transition = "opacity 120ms";
+    applied = { width: null, glyph: null, color: null };
+    createdButton.addEventListener("pointerenter", () => { hovered = true; syncEmphasis(); });
+    createdButton.addEventListener("pointerleave", () => { hovered = false; syncEmphasis(); });
+    createdButton.addEventListener("pointerdown", stopPlayerEvent);
+    createdButton.addEventListener("mousedown", stopPlayerEvent);
+    createdButton.addEventListener("click", onClick);
+    createdButton.addEventListener("keydown", isolateKeyboardEvent);
+    createdButton.addEventListener("keyup", isolateKeyboardEvent);
+    createdButton.addEventListener("focus", onFocus);
+    createdButton.addEventListener("blur", onBlur);
+    createdSlot.append(createdButton);
+    if (adapter.siteId === "youtube") {
+      // 样式随入口一起挂卸，宿主节点、ARIA、tabindex 与更新始终由 YouTube 持有。
+      const nativeHideStyle = pageDocument.createElement("style");
+      nativeHideStyle.textContent =
+        "ytd-player .ytp-subtitles-button,#movie_player .ytp-subtitles-button{display:none!important}";
+      createdSlot.append(nativeHideStyle);
+    }
+  }
+
+  function onClick(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = requireButton();
+    if (target.dataset.state === "opening") return;
+    target.dataset.state = "ready";
+    if (isYouTubeDisplayToggle()) {
+      const currentlyVisible = getState().session.subtitlesVisible !== false;
+      void onAction({ type: "visibility", value: !currentlyVisible });
+      return;
+    }
+    target.style.background = "transparent";
+    target.style.boxShadow = "none";
+    quickMenu?.toggle();
+  }
+
+  // glyph 可能不存在（L2 站点默认入口在原生列）：此时只发请求，不画按钮状态
+  function openDetailedSettings(tab = ""): Promise<void> {
+    const target = button;
+    if (disposed || target?.dataset.state === "opening") return Promise.resolve();
+    if (target) {
+      target.dataset.state = "opening";
+      target.setAttribute("aria-busy", "true");
+      target.style.background = "rgba(255,255,255,.14)";
+      target.style.boxShadow = "none";
+    }
+    return requestSettings(tab).then(() => {
+      if (disposed || !target) return;
+      target.dataset.state = "ready";
+      target.removeAttribute("aria-busy");
+      refreshLabels();
+      target.style.background = "transparent";
+      target.style.boxShadow = "none";
+    }).catch(() => {
+      if (disposed) return;
+      if (target) {
+        target.dataset.state = "error";
+        target.removeAttribute("aria-busy");
+        refreshLabels();
+        target.style.background = "rgba(204,54,64,.62)";
+        target.style.boxShadow = "inset 0 0 0 2px #ff7b83";
+      }
+      throw new Error("settings_unavailable");
+    });
+  }
+
+  function onFocus(): void {
+    const target = requireButton();
+    let keyboardFocus = true;
+    try { keyboardFocus = target.matches(":focus-visible"); } catch { /* detached button: assume keyboard focus */ }
+    target.style.outline = keyboardFocus ? "2px solid #7db0ff" : "none";
+    target.style.outlineOffset = "-3px";
+    focused = true;
+    syncEmphasis();
+  }
+
+  function syncEmphasis(): void {
+    if (button) {
+      const toggleOn = isYouTubeDisplayToggle() && getState().session.subtitlesVisible !== false;
+      button.style.opacity = hovered || focused || toggleOn ? "1" : REST_OPACITY;
+    }
+  }
+
+  function prefersReducedMotion(): boolean {
+    try { return pageWindow.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true; }
+    catch { return false; }
+  }
+
+  function onBlur(): void {
+    const target = requireButton();
+    target.style.outline = "none";
+    target.style.outlineOffset = "0";
+    focused = false;
+    syncEmphasis();
+  }
+
+  function stopPlayerEvent(event: Event): void { event.stopPropagation(); }
+
+  function isolateKeyboardEvent(event: KeyboardEvent): void {
+    if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+  }
+
+  // 分组 id 是小写短标识（subtitles/appearance/ai/data/about）；形状不合法一律不带，由后台再按白名单校验。
+  function requestSettings(tab = ""): Promise<SettingsResponse> {
+    const group = typeof tab === "string" && GROUP_ID.test(tab) ? tab : undefined;
+    return Promise.resolve(openSettings(group)).then((response) => {
+      const payload = typeof response === "object" && response !== null ? response as SettingsResponse : null;
+      if (payload?.ok !== true) throw new Error(payload?.errorCode ?? "settings_unavailable");
+      return payload;
+    });
+  }
+
+  function removeSlot(): void {
+    if (!slot) return;
+    const restoreFocus = adapter.siteId === "youtube" && pageDocument.activeElement === button;
+    const nativeButton = mountedBefore as HTMLElement | null;
+    removeFromParent(slot);
+    if (restoreFocus && nativeButton?.isConnected) nativeButton.focus();
+    mountedHost = null;
+    mountedBefore = null;
+  }
+
+  // 幂等且粘性：原生列无法注入时由 content 调用，随后 refresh 即挂上 glyph
+  function enableGlyphFallback(): void {
+    if (disposed || glyphFallback) return;
+    glyphFallback = true;
+    refresh();
+  }
+
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    disposeControls?.();
+    disposeControls = null;
+    quickMenu?.dispose();
+    quickMenu = null;
+    removeSlot();
+    button = null;
+    glyph = null;
+    slot = null;
+    if (instances.get(pageDocument) === controller) instances.delete(pageDocument);
+  }
+
+  // 菜单独立于 glyph 创建：getButton 只在 glyph 挂载时有值（aria-expanded、焦点归还），
+  // getAnchor 是弹出几何锚点——有 glyph 用 glyph，否则用 adapter 的原生控件锚点
+  quickMenu = createPlayerQuickMenu({
+    adapter, pageWindow, pageDocument, getState, onAction,
+    getButton: () => (button?.isConnected && !isYouTubeDisplayToggle() ? button : null),
+    getAnchor: () => (button?.isConnected ? button : adapter.controls.getAnchor()),
+    onOpenSettings: openDetailedSettings,
+    onCoachTargets: onPanelCoach,
+    onOpenChange: onMenuOpenChange,
+    getUnreadNoticeKey
+  });
+
+  const controller: PlayerSettingsButton = Object.freeze({
+    focus: () => {
+      if (!button?.isConnected) return false;
+      button.focus({ preventScroll: true });
+      return true;
+    },
+    refresh,
+    // 菜单状态变化（原生列注入/失效）经 update 驱动 glyph 显隐，再刷新已开面板
+    update: () => { refresh(); quickMenu?.update(); },
+    openMenu: (focus?: "second") => quickMenu?.open(focus) === true,
+    enableGlyphFallback,
+    dispose
+  });
+  instances.set(pageDocument, controller);
+  // 局部观察控制栏：根重建、按钮插入/移除只由 adapter 报告，不观察整棵文档树
+  disposeControls = adapter.controls.observe(() => refresh());
+  refresh();
+  return controller;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function removeFromParent(element: Element | null): void {
+  if (element?.parentElement) element.parentElement.removeChild(element);
+}
+
+export { createPlayerSettingsButton };

@@ -1,0 +1,16 @@
+{
+  "code": 0,
+  "data": {
+    "need_login_subtitle": false,
+    "subtitle": {
+      "subtitles": [
+        {
+          "id": 101,
+          "lan": "en",
+          "lan_doc": "English",
+          "subtitle_url": "//aisubtitle.hdslb.com/synthetic/path/subtitle.json"
+        }
+      ]
+    }
+  }
+}

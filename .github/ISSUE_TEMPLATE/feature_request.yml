@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an idea for Bilayer. / 为 Bilayer 提议新能力
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bilayer is a viewer-oriented second-subtitle extension for Netflix, YouTube and
+        Bilibili. Requests that fit that scope get traction fastest.
+        Bilayer 是面向观众的三站第二字幕扩展,贴合该范围的请求最容易推进。
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what is missing today? 你想完成什么？现在缺什么？
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How should it work? 期望它如何工作？
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried or rejected. 已尝试或放弃的替代方案。
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else — site, language pair, screenshots without private data. 其他背景;截图请勿包含私密数据。

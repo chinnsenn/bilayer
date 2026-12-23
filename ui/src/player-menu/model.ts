@@ -1,0 +1,209 @@
+import type { TFunction } from "i18next";
+import type {
+  PlayerMenuAction,
+  PlayerMenuState,
+  PlayerMenuReadiness,
+  PlayerMenuGlossary,
+} from "../contracts/playerMenu";
+import type { SettingsTab, TargetLanguage } from "../../../extension/src/settingsTypes";
+import { TARGET_LANGUAGE_CODES } from "../../../extension/src/settingsDefaults";
+import { languageLabelKey } from "../settings/ai/languages";
+import type { Track } from "../../../extension/src/runtimeTypes";
+export type { SettingsTab };
+export interface Choice {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  badge?: string;
+  action: PlayerMenuAction;
+}
+export interface NoticeModel {
+  text: string;
+  action: PlayerMenuAction | null;
+  actionLabel: string;
+  tone: "muted" | "warning" | "error";
+}
+export interface PanelModel {
+  first: Choice[];
+  second: Choice[];
+  firstValue: string;
+  secondValue: string;
+  target: TargetLanguage;
+  targetVisible: boolean;
+  languages: { value: string; label: string }[];
+  sources: Choice[];
+  sourceValue: string;
+  ai: boolean;
+  connectService: boolean;
+  translationOnly: boolean;
+  visible: boolean;
+  showVisibility: boolean;
+  offset: number;
+  notice: NoticeModel | null;
+  /** 读取中 / 无视频 / 无轨道 / 读取失败：只留头部与一条消息，不渲染行。 */
+  blocking: boolean;
+  glossary?: PlayerMenuGlossary;
+}
+/* 就绪状态到提示文案键的显式查表：键名与 locale 单源一一对应，不做字符串拼接。 */
+const NOTICE: Record<Exclude<PlayerMenuReadiness, "secondMissing">, string> = {
+  noVideo: "playerMenuNoticeNoVideo",
+  reading: "playerMenuNoticeReading",
+  unread: "playerMenuNoticeUnread",
+  noTracks: "playerMenuNoticeNoTracks",
+  firstMissing: "playerMenuNoticeFirstMissing",
+  bodyFailed: "playerMenuNoticeBodyFailed",
+  providerMissing: "playerMenuNoticeProviderMissing",
+  sourceNotText: "playerMenuNoticeSourceNotText",
+  sourceUnavailable: "playerMenuNoticeSourceUnavailable",
+};
+const NOTICE_TONE: Record<Exclude<PlayerMenuReadiness, "secondMissing">, NoticeModel["tone"]> = {
+  noVideo: "muted",
+  reading: "muted",
+  unread: "muted",
+  noTracks: "muted",
+  firstMissing: "muted",
+  bodyFailed: "error",
+  providerMissing: "warning",
+  sourceNotText: "muted",
+  sourceUnavailable: "error",
+};
+/** 没有字幕可操作时只显示状态与单一恢复动作。 */
+const BLOCKING: Partial<Record<PlayerMenuReadiness, true>> = {
+  noVideo: true,
+  reading: true,
+  unread: true,
+  noTracks: true,
+};
+export interface PanelModelOptions {
+  /** 适配器提供的具体读取受限文案键（如 Bilibili 登录限制），优先于通用 unread 文案。 */
+  unreadNoticeKey?: string | null;
+}
+export function noticeOf(state: PlayerMenuState, t: TFunction, options?: PanelModelOptions): NoticeModel | null {
+  const kind = state.readiness;
+  if (!kind) return null;
+  if (kind === "secondMissing") {
+    const target = state.session.targetLanguageOverride ?? state.settings.myLanguage;
+    return {
+      text: state.resolved.secondChoice.kind === "native"
+        ? t("playbackNativeMissingBody", { p1: languageLabel(t, target) })
+        : t("playbackTrackMissingBody"),
+      action: null,
+      actionLabel: "",
+      tone: "muted",
+    };
+  }
+  const action: PlayerMenuAction | null =
+    kind === "providerMissing"
+      ? { type: "connectProvider" }
+      : ["unread", "noTracks", "bodyFailed"].includes(kind)
+        ? { type: "reload" }
+        : null;
+  const unreadKey = kind === "unread" && options?.unreadNoticeKey ? options.unreadNoticeKey : null;
+  return {
+    text: t(unreadKey ?? NOTICE[kind]),
+    action,
+    actionLabel: action ? t(action.type === "reload" ? "playerMenuReadAgain" : "commonConnect") : "",
+    tone: unreadKey ? "warning" : NOTICE_TONE[kind],
+  };
+}
+export function languageOptions(t: TFunction): { value: TargetLanguage; label: string }[] {
+  return TARGET_LANGUAGE_CODES.map((value) => ({ value, label: t(languageLabelKey(value)!) }));
+}
+export function languageLabel(t: TFunction, code: string): string {
+  const key = languageLabelKey(code);
+  return key ? t(key) : code;
+}
+
+/** 语言名按界面语言显示；来源后缀区分人工 / ASR / 站点翻译。 */
+export function trackLabel(track: Track, t: TFunction): string {
+  const key = languageLabelKey(track.language);
+  const language = key ? t(key) : track.label || track.language;
+  const origin = track.origin === "asr"
+    ? t("playerMenuPlatformGenerated")
+    : track.origin === "site-translation"
+      ? t("playerMenuPlatformTranslation")
+      : t("playerMenuTrackHuman");
+  return `${language} · ${origin}`;
+}
+
+export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: PanelModelOptions): PanelModel {
+  const tracks = state.tracks.filter((track) => track.format === "text");
+  const choice = state.resolved.secondChoice;
+  const target = state.session.targetLanguageOverride ?? state.settings.myLanguage;
+  const source = state.session.aiSourceOverride ?? state.settings.aiSource;
+  const languages = languageOptions(t);
+  const sourceTrackKey = source.kind === "track" ? source.trackKey : state.resolved.aiSourceTrackKey ?? state.nativeSelection.trackKey;
+  const notText = state.readiness === "sourceNotText" || state.tracks.find((track) => track.key === sourceTrackKey)?.format === "image";
+  let sourceValue = "first";
+  if (source.kind === "track") sourceValue = source.trackKey;
+  if (source.kind === "language") sourceValue = `language:${source.language}`;
+
+  const first = tracks.map((track) => ({
+    value: track.key,
+    label: trackLabel(track, t),
+    action: { type: "firstSubtitle", trackKey: track.key } as PlayerMenuAction,
+  }));
+  const second: Choice[] = [
+    { value: "off", label: t("playerMenuOff"), action: { type: "secondSubtitle", value: { kind: "off" } } },
+    { value: "auto", label: `${t("playerMenuAuto")} · ${languageLabel(t, target)}`, action: { type: "secondSubtitle", value: { kind: "auto" } } },
+    { value: "native", label: `${t("playerColumnNativeOnly")} · ${languageLabel(t, target)}`, action: { type: "secondSubtitle", value: { kind: "native" } } },
+    {
+      value: "ai",
+      label: t("playerMenuAi"),
+      badge: !state.providerReadiness.configured ? t("playerMenuNeedsService") : notText ? t("playerMenuNotTextShort") : undefined,
+      disabled: notText,
+      action: { type: "secondSubtitle", value: { kind: "ai" } },
+    },
+    ...tracks.map((track) => ({
+      value: `track:${track.key}`,
+      label: trackLabel(track, t),
+      action: { type: "secondSubtitle", value: { kind: "track", trackKey: track.key } } as PlayerMenuAction,
+    })),
+  ];
+  if (choice.kind === "track" && !tracks.some((track) => track.key === choice.trackKey)) {
+    second.push({
+      value: `track:${choice.trackKey}`,
+      label: t("playbackTrackMissingBody"),
+      disabled: true,
+      action: { type: "secondSubtitle", value: choice },
+    });
+  }
+
+  const ai = choice.kind === "ai" || state.resolved.second.source.kind === "ai";
+  const targetVisible = choice.kind === "auto" || choice.kind === "native" || choice.kind === "ai";
+  const sources: Choice[] = [
+    { value: "first", label: t("playerMenuFirst"), action: { type: "aiSource", value: { kind: "first" } } },
+    ...tracks.map((track) => ({
+      value: track.key,
+      label: trackLabel(track, t),
+      action: { type: "aiSource", value: { kind: "track", trackKey: track.key } } as PlayerMenuAction,
+    })),
+  ];
+  if (source.kind === "language")
+    sources.push({ value: `language:${source.language}`, label: t("playerMenuPreferred", { p1: languageLabel(t, source.language) }), action: { type: "aiSource", value: source } });
+
+  const notice: NoticeModel | null = noticeOf(state, t, options) ?? (notText
+    ? { text: t("playerMenuNoticeSourceNotText"), action: null, actionLabel: "", tone: "muted" }
+    : null);
+  const secondValue = choice.kind === "track" ? `track:${choice.trackKey}` : choice.kind;
+  return {
+    first,
+    second,
+    firstValue: state.nativeSelection.trackKey ?? "",
+    secondValue,
+    target,
+    targetVisible,
+    languages,
+    sources,
+    sourceValue,
+    ai,
+    connectService: ai && !state.providerReadiness.configured,
+    translationOnly: state.session.translationOnly,
+    visible: state.session.subtitlesVisible,
+    showVisibility: state.siteId === "bilibili" || state.siteId === "youtube",
+    offset: state.session.timingOffsetMs,
+    notice,
+    blocking: state.readiness !== null && BLOCKING[state.readiness] === true,
+    ...(state.glossary ? { glossary: state.glossary } : {}),
+  };
+}

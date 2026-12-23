@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bilayer | Two subtitle lines in the player you already use</title>
+    <meta
+      name="description"
+      content="Open-source browser extension for Netflix, YouTube, and Bilibili. Shows native subtitles first and fills gaps with your own AI service or local Ollama."
+    />
+    <meta property="og:title" content="Bilayer | Dual subtitles for Netflix, YouTube, and Bilibili" />
+    <meta
+      property="og:description"
+      content="Watch foreign-language videos with two subtitle lines inside your native player. Free, MIT-licensed, zero telemetry."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#e8eef3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0e14" media="(prefers-color-scheme: dark)" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='12 12 232 232'%3E%3Crect x='12' y='12' width='232' height='232' rx='54' fill='%23111626'/%3E%3Ccircle cx='155' cy='140' r='56' fill='%23e59a2b'/%3E%3Ccircle cx='101' cy='116' r='56' fill='%23dce6f9'/%3E%3C/svg%3E"
+    />
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("bilayer-site-theme");
+          const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          const next = dark ? "dark" : "light";
+          document.documentElement.dataset.theme = next;
+          document.documentElement.dataset.bl2Theme = next;
+        } catch {
+          document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.bl2Theme = "light";
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

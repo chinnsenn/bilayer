@@ -1,0 +1,122 @@
+// 站点前缀防止媒体 ID 跨站碰撞。字幕授权必须限制在当前播放上下文。
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
+
+const registry = (await loadModuleGraph({
+  modules: { registry: new URL("../../extension/src/siteRegistry.ts", import.meta.url) }
+})).modules.registry;
+
+test("active adapters are detected from canonical playback URLs and returned for tab discovery", () => {
+  assert.equal(registry.mediaIdFromUrl("https://www.netflix.com/watch/42?track=1"), "netflix:42");
+  assert.equal(registry.mediaIdFromUrl("https://www.netflix.com/browse"), "");
+  assert.equal(registry.mediaIdFromUrl("https://www.youtube.com/watch?v=abcdefgh"), "youtube:abcdefgh");
+  assert.equal(registry.siteForUrl("https://www.youtube.com/watch?v=abcdefgh").playbackUrl, "https://www.youtube.com/watch?v=abcdefgh");
+  assert.equal(registry.siteForUrl("https://www.youtube.com/watch?v=short").mediaId, "");
+  assert.equal(registry.siteForUrl("https://www.youtube.com/watch?v=abcdefgh&v=ijklmnop").mediaId, "");
+  assert.equal(registry.siteForUrl("https://www.youtube.com/shorts/abcdefgh").isPlaybackPage, false);
+  const bilibili = registry.siteForUrl("https://www.bilibili.com/video/BV1TEST00001?p=2");
+  assert.equal(bilibili.siteId, "bilibili");
+  assert.equal(bilibili.isPlaybackPage, true);
+  assert.equal(bilibili.mediaId, "", "cid binding is deferred to the background pagelist proof");
+  assert.equal(bilibili.watchId, "BV1TEST00001");
+  assert.equal(bilibili.contextKey, "bilibili:BV1TEST00001:p:2");
+  assert.equal(bilibili.playbackUrl, "https://www.bilibili.com/video/BV1TEST00001?p=2");
+  assert.equal(registry.siteForUrl("https://www.bilibili.com/video/BV1TEST00001?p=1&p=2").isPlaybackPage, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.activeMatchPatterns())), [
+    "https://netflix.com/*", "https://www.netflix.com/*", "https://www.youtube.com/*",
+    "https://bilibili.com/*", "https://www.bilibili.com/*"
+  ]);
+});
+
+test("Bilibili episode routes are supported site routes but not playback pages", () => {
+  const route = registry.siteForUrl("https://www.bilibili.com/bangumi/play/ep123456");
+  assert.equal(route.siteId, "bilibili");
+  assert.equal(route.isPlaybackPage, false);
+  assert.equal(route.mediaId, "");
+});
+
+test("Bilibili active route still withholds media identity until the worker verifies page and cid", () => {
+  const youtube = registry.siteForUrl("https://www.youtube.com/watch?v=abcdefgh", { includePlanned: true });
+  assert.equal(youtube.siteId, "youtube");
+  assert.equal(youtube.mediaId, "youtube:abcdefgh");
+  assert.equal(youtube.playbackUrl, "https://www.youtube.com/watch?v=abcdefgh");
+  const bilibili = registry.siteForUrl("https://www.bilibili.com/video/BV1TEST00001?p=2");
+  assert.equal(bilibili.siteId, "bilibili");
+  assert.equal(bilibili.active, true);
+  assert.equal(bilibili.contextKey, "bilibili:BV1TEST00001:p:2");
+  assert.equal(bilibili.mediaId, "", "cid binding is deliberately deferred");
+  assert.equal(registry.isValidMediaId("bilibili:BV1TEST00001:456"), true);
+  assert.equal(registry.isValidMediaId("youtube:BV1TEST00001:456"), false);
+});
+
+test("Bilibili locale prefixes preserve the canonical playback identity", () => {
+  const canonical = registry.siteForUrl("https://www.bilibili.com/video/BV1TEST00001?p=2");
+  assert.equal(canonical.isPlaybackPage, true);
+  assert.equal(registry.siteForUrl("https://www.bilibili.com/ja/video/BV1TEST00001?p=2").contextKey,
+    canonical.contextKey);
+  const localized = registry.siteForUrl("https://www.bilibili.com/zh-Hans/video/BV1TEST00001/?p=2");
+  assert.equal(localized.isPlaybackPage, true);
+  assert.equal(localized.contextKey, canonical.contextKey);
+  assert.equal(localized.mediaId, canonical.mediaId);
+  assert.equal(localized.watchId, canonical.watchId);
+  assert.equal(localized.playbackUrl, canonical.playbackUrl);
+  const av = registry.siteForUrl("https://www.bilibili.com/en/video/av123");
+  assert.equal(av.contextKey, "bilibili:av123:p:1");
+  assert.equal(av.playbackUrl, "https://www.bilibili.com/video/av123");
+  const bareHost = registry.siteForUrl("https://bilibili.com/video/BV1TEST00001?p=2");
+  assert.equal(bareHost.contextKey, canonical.contextKey);
+});
+
+test("Bilibili rejects locale-shaped segments that are not a single optional prefix", () => {
+  for (const url of [
+    "https://www.bilibili.com/foo/bar/video/BV1TEST00001",
+    "https://www.bilibili.com/JA/video/BV1TEST00001",
+    "https://www.bilibili.com/zh-Hans-xx-yy/video/BV1TEST00001",
+    "https://www.bilibili.com/ja/"
+  ]) assert.equal(registry.siteForUrl(url).isPlaybackPage, false, url);
+});
+
+test("canonical identities require a site prefix and reject bare numbers or namespace collisions", () => {
+  assert.equal(registry.canonicalMediaId("netflix:42"), "netflix:42");
+  assert.equal(registry.canonicalMediaId("42"), "", "a bare Netflix id is no longer completed with a prefix");
+  assert.equal("legacyWatchId" in registry, false, "the legacy watch id export is gone");
+  assert.equal(registry.canonicalMediaId(42), "");
+  assert.equal(registry.canonicalMediaId("youtube:42"), "");
+  assert.equal(registry.canonicalMediaId("42:youtube"), "");
+  assert.equal(registry.canonicalMediaId(""), "");
+});
+
+test("Netflix subtitle requests remain confined to the current Netflix watch page and HTTPS CDN allowlist", () => {
+  const page = "https://www.netflix.com/watch/42";
+  assert.equal(registry.allowsSubtitleUrl(page, "https://assets.nflxvideo.net/text.vtt"), true);
+  assert.equal(registry.allowsSubtitleUrl(page, "https://www.netflix.com/api/subtitles.vtt"), true);
+  assert.equal(registry.allowsSubtitleUrl(page, "http://assets.nflxvideo.net/text.vtt"), false);
+  assert.equal(registry.allowsSubtitleUrl(page, "https://user@assets.nflxvideo.net/text.vtt"), false);
+  assert.equal(registry.allowsSubtitleUrl(page, "https://assets.nflxvideo.net:444/text.vtt"), false);
+  assert.equal(registry.allowsSubtitleUrl(page, "https://evil.example/text.vtt"), false);
+  assert.equal(registry.allowsSubtitleUrl("https://www.netflix.com/browse", "https://assets.nflxvideo.net/text.vtt"), false);
+  assert.equal(registry.mediaIdFromUrl("https://user@www.netflix.com/watch/42"), "");
+  assert.equal(registry.mediaIdFromUrl("https://www.netflix.com:444/watch/42"), "");
+});
+
+test("YouTube timedtext is confined to the exact current desktop watch video", () => {
+  const page = "https://www.youtube.com/watch?v=abcdefgh";
+  assert.equal(registry.allowsSubtitleUrl(page, "https://www.youtube.com/api/timedtext?v=abcdefgh&lang=en&sig=synthetic"), true);
+  for (const url of [
+    "https://www.youtube.com/api/timedtext?v=ijklmnop",
+    "https://www.youtube.com/api/player?videoId=abcdefgh",
+    "https://youtube.com/api/timedtext?v=abcdefgh",
+    "http://www.youtube.com/api/timedtext?v=abcdefgh",
+    "https://user@www.youtube.com/api/timedtext?v=abcdefgh",
+    "https://www.youtube.com:444/api/timedtext?v=abcdefgh",
+    "https://www.youtube.com/api/timedtext?v=abcdefgh&v=ijklmnop",
+    "https://attacker.example/api/timedtext?v=abcdefgh"
+  ]) assert.equal(registry.allowsSubtitleUrl(page, url), false, url);
+  assert.equal(registry.allowsSubtitleUrl(
+    "https://www.youtube.com/shorts/abcdefgh", "https://www.youtube.com/api/timedtext?v=abcdefgh"
+  ), false);
+  assert.equal(registry.allowsSubtitleUrl(
+    "https://www.youtube.com/watch?v=abcdefgh&v=ijklmnop", "https://www.youtube.com/api/timedtext?v=abcdefgh"
+  ), false);
+});

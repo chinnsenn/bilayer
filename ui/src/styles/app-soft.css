@@ -1,0 +1,71 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "./soft-theme.css";
+@import "./soft-controls.css";
+@import "./settings-data.css";
+@source "../components/soft";
+@source "../settings";
+@source "../onboarding";
+@source "../popup";
+html, body {
+  margin: 0;
+  min-height: 100%;
+}
+[data-bl2-root][data-bl2-surface="page"] {
+  position: relative;
+  background-color: var(--bl2-canvas);
+  background-image: var(--bl2-page-glow);
+  background-attachment: fixed;
+}
+
+/* ===== 原生记录按钮继承所在表面，组件与工具类仍可声明自己的配色 ===== */
+@layer theme {
+  [data-bl2-root][data-bl2-surface="page"] :where(button) {
+    color: inherit;
+    background-color: transparent;
+  }
+}
+
+/* ===== 页面配对不依赖 Vue :global 的后缀选择器编译 ===== */
+[data-bl2-root][data-bl2-surface="page"] .shell {
+  --shell-canvas: var(--bl2-canvas);
+  color: var(--bl2-fg);
+}
+
+[data-bl2-root][data-bl2-surface="page"][data-bl2-theme="dark"] .shell {
+  --shell-sidebar-bg: var(--bl2-surface);
+  --shell-sidebar-border: var(--bl2-rule);
+  --shell-sidebar-fg: var(--bl2-fg);
+  --shell-active-fg: var(--bl2-action-on);
+}
+
+[data-bl2-root][data-bl2-surface="page"] :is(.page-meta, .section-label, .diff-head) {
+  color: var(--bl2-subtle);
+}
+
+[data-bl2-root][data-bl2-surface="page"] .section-note {
+  color: var(--bl2-muted);
+}
+
+/* 页面控件统一以软化透明度表达禁用；视频表面沿用自身暗房状态。 */
+[data-bl2-root][data-bl2-surface="page"]
+  :is([data-bl2-part], .bl2-disclosure-trigger, .bl2-tab):is(:disabled, [data-disabled], [aria-disabled="true"]) {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+[data-bl2-root][data-bl2-surface="page"] :is(input, textarea):disabled {
+  -webkit-text-fill-color: currentColor;
+  border-style: dashed;
+}
+
+[data-bl2-root][data-bl2-surface="page"] .bl2-input-face:has(input:disabled)::before {
+  opacity: 1;
+  border-style: dashed;
+}
+
+[data-bl2-root][data-bl2-surface="page"]
+  [data-variant="primary"]:is(:disabled, [data-disabled], [aria-disabled="true"]) .bl2-button-face {
+  border-style: dashed;
+}

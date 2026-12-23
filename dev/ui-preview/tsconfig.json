@@ -1,0 +1,10 @@
+{
+  "extends": "../../ui/tsconfig.app.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "chrome", "vite/client"],
+    "paths": { "@/*": ["../../ui/src/*"] }
+  },
+  "include": ["**/*.ts", "**/*.vue", "../../vue.d.ts"],
+  "exclude": []
+}

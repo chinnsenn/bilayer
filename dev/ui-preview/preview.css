@@ -1,0 +1,13 @@
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../../ui/src/styles/soft-theme.css";
+@import "../../ui/src/styles/soft-controls.css";
+@source "../../ui/src/components/soft";
+@source "./";
+
+/* ===== 预览页壳：与生产 page 表面同一语义绑定，body 边距沿用生产重置 ===== */
+html, body { margin: 0; min-height: 100%; }
+[data-bl2-root][data-bl2-surface="page"] { background: var(--bl2-canvas); }
+/* ===== 视频胶囊与 player-soft 一致：短标签只在播放器窄层出现，light DOM 画廊保持单一可访问名 ===== */
+[data-bl2-root][data-bl2-surface="video"] .bl2-pill-label-short { display: none; }
