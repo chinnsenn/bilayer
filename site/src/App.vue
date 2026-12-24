@@ -347,6 +347,29 @@ onBeforeUnmount(() => {
             </a>
           </div>
 
+          <div class="hero-store-strip" aria-label="Browser store availability">
+            <a href="#install" class="store-badge store-badge-hero is-pending">
+              <span class="store-badge-main">
+                <StoreBadgeIcon store="chrome" :size="17" />
+                <span class="store-badge-name">{{ t.install.chrome.storeLabel }}</span>
+              </span>
+              <span class="store-badge-status">
+                <span class="store-badge-dot" aria-hidden="true" />
+                <span>{{ t.install.chrome.storeStatus }}</span>
+              </span>
+            </a>
+            <a href="#install" class="store-badge store-badge-hero is-pending">
+              <span class="store-badge-main">
+                <StoreBadgeIcon store="firefox" :size="17" />
+                <span class="store-badge-name">{{ t.install.firefox.storeLabel }}</span>
+              </span>
+              <span class="store-badge-status">
+                <span class="store-badge-dot" aria-hidden="true" />
+                <span>{{ t.install.firefox.storeStatus }}</span>
+              </span>
+            </a>
+          </div>
+
           <div class="hero-meta-tags">
             <span v-for="meta in heroMetaItems" :key="meta" class="panel-tag" data-variant="mono">
               {{ meta }}
