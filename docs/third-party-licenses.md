@@ -38,7 +38,7 @@ The list below comes from production sourcemaps across all three browsers (Chrom
 
 | Material | License | Notice location |
 | --- | --- | --- |
-| Japanese reading candidate data (derived from `mecab-ipadic-2.7.0-20070801`, including ICOT terms) | NAIST / ICOT license requiring original copyright notice and `NO WARRANTY` clause | Top of bundled notices page; `extension/src/background/japanese_lexicon/manifest.json` pins archive, CSV, and notice SHA-256 digests |
+| Japanese reading candidate data (derived from `mecab-ipadic-2.7.0-20070801`, including ICOT terms) | NAIST / ICOT license requiring original copyright notice and `NO WARRANTY` clause | Top of bundled notices page; `extension/src/background/japanese_lexicon/index.json` pins archive, CSV, and notice SHA-256 digests |
 | Geist Mono 400 / 500 WOFF2 | SIL OFL 1.1 | `ui/src/assets/fonts/LICENSES.txt` (source & hashes), `OFL-Geist.txt`, bundled notices page |
 | Plus Jakarta Sans 500 / 700 WOFF2 | SIL OFL 1.1 | `ui/src/assets/fonts/LICENSES.txt`, `OFL-PlusJakartaSans.txt`, bundled notices page |
 | TMDB primary logo `ui/src/assets/tmdb-logo.svg` | TMDB trademark & API terms (not MIT; non-commercial attribution only) | `scripts/notice-html.mjs` (pinned 2,065 bytes & SHA-256), bundled notices page, `ui/src/settings/ai/GlossaryAttribution.vue`, root `NOTICE` |

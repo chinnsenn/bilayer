@@ -100,7 +100,7 @@ interface BatchJob {
 
 const SCHEMA_VERSION = 2;
 const SEMANTICS_VERSION = "bilayer-ipadic-hiragana-v2";
-const MANIFEST_PATH = "src/background/japanese_lexicon/manifest.json";
+const MANIFEST_PATH = "src/background/japanese_lexicon/index.json";
 const HAN_PATTERN = /\p{Script=Han}/u;
 const HIRAGANA_READING = /^[\u3041-\u3096\u309d\u309eー]+$/;
 const LIMITS = Object.freeze({

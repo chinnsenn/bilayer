@@ -44,9 +44,9 @@ test("Firefox XPI ships the WXT MV3 manifest unchanged with honest built-in cons
   const stagedFiles = listFiles(stagingDir).sort();
   assert.ok(!stagedFiles.includes("icons/icon-source.png"));
   assert.ok(stagedFiles.includes("icons/icon-512.png"));
-  assert.ok(stagedFiles.includes("src/background/japanese_lexicon/manifest.json"),
-    "nested dictionary manifest must remain available to the runtime");
-  const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/manifest.json"), "utf8"));
+  assert.ok(stagedFiles.includes("src/background/japanese_lexicon/index.json"),
+    "nested dictionary index must remain available to the runtime");
+  const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/index.json"), "utf8"));
   const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path));
   assert.equal(lexiconPages.length, Object.keys(lexiconManifest.pages).length);
   assert.ok(lexiconPages.length >= 300, "the local candidate shards must be included in the Firefox runtime");

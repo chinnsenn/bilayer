@@ -113,8 +113,11 @@ function canonicalSourceDirectory(sourceDir, browser) {
 
 function copyOutputTree(sourcePath, destinationPath, browser, isRoot = false) {
   for (const entry of readdirSync(sourcePath, { withFileTypes: true })) {
-    // 仅跳过归档根清单；词典目录的 manifest.json 是运行时数据，必须保留。
+    // 跳过归档根清单；嵌套 manifest.json 会导致 Chrome Web Store 拒收。
     // 内部 agent 文档不属于扩展载荷，即使意外出现在构建目录也不能分发。
+    if (!isRoot && entry.name === "manifest.json") {
+      throw new Error(`${browser} package must not contain nested manifest.json: ${join(sourcePath, entry.name)}`);
+    }
     if ((isRoot && entry.name === "manifest.json") || entry.name.startsWith(".") ||
         entry.name === "AGENTS.md" || entry.name === "CLAUDE.md") continue;
     const childSource = join(sourcePath, entry.name);

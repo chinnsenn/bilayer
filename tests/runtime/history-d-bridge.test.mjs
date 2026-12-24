@@ -159,7 +159,7 @@ test("D115 0c1eec3 bdddb3f over-cap split UTF-8 responses persist only a valid r
 
 test("D116 957b043 dictionary page corruption is rejected independently of position and can recover", async () => {
   const root = new URL("../../extension/", import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL("src/background/japanese_lexicon/manifest.json", root), "utf8"));
+  const manifest = JSON.parse(readFileSync(new URL("src/background/japanese_lexicon/index.json", root), "utf8"));
   for (const text of ["今日", "生物"]) {
     const id = (text.codePointAt(0) >>> manifest.shardCodePointBits).toString(16).padStart(2, "0");
     const file = manifest.pages[id].file;
@@ -198,7 +198,7 @@ test("D116 957b043 dictionary page corruption is rejected independently of posit
 });
 
 const dictionaryRoot = new URL("../../extension/", import.meta.url);
-const dictionaryManifest = new URL("src/background/japanese_lexicon/manifest.json", dictionaryRoot);
+const dictionaryManifest = new URL("src/background/japanese_lexicon/index.json", dictionaryRoot);
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 test("D116 957b043 POS identity fails before shard IO and accepted snapshots survive reload and eviction", async () => {
@@ -218,7 +218,7 @@ test("D116 957b043 POS identity fails before shard IO and accepted snapshots sur
   });
   const cue = (text) => [{ id: text, bodyVersion: 1, text }];
   assert.equal((await service.getCandidateBatch(cue("今日"))).reason, "dictionary_unavailable");
-  assert.deepEqual(calls, ["manifest.json"]);
+  assert.deepEqual(calls, ["index.json"]);
   tamper = false;
   const first = await service.getCandidateBatch(cue("今日"));
   assert.equal(first.ok, true);
@@ -261,7 +261,7 @@ test("D116 957b043 checks decompressed size even when compressed bytes and their
     });
     const result = await service.getCandidateBatch([{ id: "cue", bodyVersion: 1, text: "今" }]);
     assert.equal(result.reason, "dictionary_unavailable");
-    assert.deepEqual(requests, ["manifest.json", source.file]);
+    assert.deepEqual(requests, ["index.json", source.file]);
     assert.equal(service.getStats().manifestLoaded, true);
     assert.equal(service.getStats().residentPages, 0);
   }

@@ -17,7 +17,7 @@ import {
 const projectRoot = fileURLToPath(new URL("../..", import.meta.url));
 const noticesPath = join(projectRoot, "extension/src/settings/third-party-notices.html");
 const lexiconManifest = JSON.parse(
-  readFileSync(join(projectRoot, "extension/src/background/japanese_lexicon/manifest.json"), "utf8")
+  readFileSync(join(projectRoot, "extension/src/background/japanese_lexicon/index.json"), "utf8")
 );
 
 const EXPECTED_TITLES = [

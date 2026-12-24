@@ -68,10 +68,10 @@ function verifyExtraStylesheetRejected(dir, browser, manifest) {
 
 function verifyAssets(dir, browser) {
   const dictionaryDir = join(dir, dictionary);
-  const manifestBytes = readFileSync(join(dictionaryDir, "manifest.json"));
-  assert.ok(manifestBytes.equals(readFileSync(join(extensionRoot, dictionary, "manifest.json"))));
+  const manifestBytes = readFileSync(join(dictionaryDir, "index.json"));
+  assert.ok(manifestBytes.equals(readFileSync(join(extensionRoot, dictionary, "index.json"))));
   const { pages } = JSON.parse(manifestBytes);
-  assert.deepEqual(listFiles(dictionaryDir), ["manifest.json", ...Object.values(pages).map(({ file }) => file)].sort());
+  assert.deepEqual(listFiles(dictionaryDir), ["index.json", ...Object.values(pages).map(({ file }) => file)].sort());
   for (const page of Object.values(pages)) {
     const bytes = readFileSync(join(dictionaryDir, page.file));
     assert.equal(bytes.length, page.bytes, `${browser}/${page.file} compressed size`);

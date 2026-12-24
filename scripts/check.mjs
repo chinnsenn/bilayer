@@ -109,7 +109,7 @@ function auditBuildOutput({ browser, dir }) {
   };
 
   const lexiconRelativeDir = "src/background/japanese_lexicon";
-  const lexiconManifestPath = `${lexiconRelativeDir}/manifest.json`;
+  const lexiconManifestPath = `${lexiconRelativeDir}/index.json`;
   assertFile(dir, lexiconManifestPath, fail, "Japanese lexicon manifest");
   const lexiconManifest = JSON.parse(readFileSync(join(dir, lexiconManifestPath), "utf8"));
   if (lexiconManifest.schemaVersion !== 2) fail(`Japanese lexicon schemaVersion must be 2, found ${lexiconManifest.schemaVersion}`);
@@ -367,6 +367,13 @@ export function auditDistribution(manifest, { browser, dir }) {
       if (manifest[field]?.gecko !== undefined || manifest[field]?.gecko_android !== undefined) {
         fail(`${field} must omit Gecko settings`);
       }
+    }
+  }
+
+  for (const file of listFiles(dir)) {
+    const relPath = relative(dir, file).split(sep).join("/");
+    if (relPath !== "manifest.json" && relPath.endsWith("/manifest.json")) {
+      fail(`nested manifest.json is not allowed in extension packages: ${relPath}`);
     }
   }
 

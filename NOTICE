@@ -10,7 +10,7 @@ For the complete, generated list of bundled software licenses and full upstream 
 
 ### 1. Japanese Candidate Lexicon (`mecab-ipadic-2.7.0-20070801`)
 
-Bilayer ships derived Japanese reading candidate data under `extension/src/background/japanese_lexicon/`, derived from `mecab-ipadic-2.7.0-20070801` (source archive SHA-256 and shard digests are recorded in `extension/src/background/japanese_lexicon/manifest.json`).
+Bilayer ships derived Japanese reading candidate data under `extension/src/background/japanese_lexicon/`, derived from `mecab-ipadic-2.7.0-20070801` (source archive SHA-256 and shard digests are recorded in `extension/src/background/japanese_lexicon/index.json`).
 
 - **License:** NAIST / ICOT Free Software license (includes mandatory copyright notice and `NO WARRANTY` clause).
 - **Full notice:** Included in [extension/src/settings/third-party-notices.html](extension/src/settings/third-party-notices.html).

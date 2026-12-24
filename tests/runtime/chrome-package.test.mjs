@@ -43,9 +43,9 @@ test("Chrome ZIP keeps the manifest at archive root and ships the WXT runtime fi
   assert.ok(stagedFiles.includes("src/ui/settings.html"));
   assert.ok(stagedFiles.includes("src/ui/onboarding.html"));
 
-  assert.ok(stagedFiles.includes("src/background/japanese_lexicon/manifest.json"),
-    "nested dictionary manifest must remain available to the runtime");
-  const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/manifest.json"), "utf8"));
+  assert.ok(stagedFiles.includes("src/background/japanese_lexicon/index.json"),
+    "nested dictionary index must remain available to the runtime");
+  const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/index.json"), "utf8"));
   const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path));
   assert.equal(lexiconPages.length, Object.keys(lexiconManifest.pages).length);
   assert.ok(lexiconPages.length >= 300, "the local candidate shards must be included in the Chrome runtime");
@@ -63,6 +63,11 @@ test("Chrome ZIP keeps the manifest at archive root and ships the WXT runtime fi
   const archiveFiles = readArchiveFiles(archivePath);
   assert.deepEqual(archiveFiles.sort(), stagedFiles);
   assert.ok(archiveFiles.includes("manifest.json"), "manifest.json must be at the ZIP root");
+  assert.deepEqual(
+    archiveFiles.filter((path) => path === "manifest.json" || path.endsWith("/manifest.json")),
+    ["manifest.json"],
+    "Chrome Web Store requires exactly one manifest.json at the ZIP root"
+  );
   assert.ok(!archiveFiles.some((path) => path.startsWith("Bilayer/")), "ZIP must not add a wrapper directory");
 });
 
@@ -119,5 +124,20 @@ test("Chrome packaging refuses a stale build output and excludes foreign agent c
   assert.ok(!stagedFiles.includes("chunks/CLAUDE.md"), "foreign agent context must be filtered from the package");
   const archiveFiles = execFileSync("unzip", ["-Z1", archivePath], { encoding: "utf8" });
   assert.ok(!archiveFiles.includes("chunks/CLAUDE.md"), "foreign file must not be archived");
+});
+
+test("Chrome packaging rejects any nested manifest.json inside the build output", (context) => {
+  const temporaryRoot = temporaryDirectory(context, "bilayer-chrome-nested-manifest-");
+  const sourceDir = join(temporaryRoot, "chrome-mv3");
+  const stagingDir = join(temporaryRoot, "unpacked");
+  const archivePath = join(temporaryRoot, "Bilayer nested.zip");
+  mkdirSync(join(sourceDir, "src", "background", "japanese_lexicon"), { recursive: true });
+  writeFileSync(join(sourceDir, "manifest.json"), JSON.stringify({ manifest_version: 3, version }));
+  writeFileSync(join(sourceDir, "src", "background", "japanese_lexicon", "manifest.json"), "{}");
+
+  assert.throws(
+    () => packageChromeExtension({ sourceDir, stagingDir, archivePath }),
+    /nested manifest\.json/
+  );
 });
 

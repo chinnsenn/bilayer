@@ -11,7 +11,7 @@ import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
 const projectRoot = fileURLToPath(new URL("../..", import.meta.url));
 const extensionRoot = join(projectRoot, "extension");
 const lexiconRoot = join(extensionRoot, "src/background/japanese_lexicon");
-const manifest = JSON.parse(readFileSync(join(lexiconRoot, "manifest.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(lexiconRoot, "index.json"), "utf8"));
 const candidatesGraph = await prepareModuleGraph({
   modules: { candidates: join(extensionRoot, "src/background/japanese_candidates.ts") }
 });
@@ -158,7 +158,7 @@ test("page bounds, oversized batches and queue saturation return abstain without
   }).join("");
   const tooManyPages = await harness.service.getCandidateBatch([{ id: "pages", bodyVersion: 1, text: tooManyPagesText }]);
   assert.equal(tooManyPages.reason, "batch_page_limit");
-  assert.equal(harness.requests.filter(({ url }) => !url.endsWith("manifest.json")).length, 0);
+  assert.equal(harness.requests.filter(({ url }) => !url.endsWith("index.json")).length, 0);
 
   const tooManyCues = await harness.service.getCandidateBatch(Array.from({ length: 21 }, (_, index) => ({ id: `id-${index}`, bodyVersion: 1, text: "日" })));
   assert.equal(tooManyCues.reason, "batch_cue_limit");
@@ -168,7 +168,7 @@ test("page bounds, oversized batches and queue saturation return abstain without
   const gate = deferred();
   const queuedHarness = createHarness({ fetchGate: gate });
   const first = queuedHarness.service.getCandidateBatch([{ id: "active", bodyVersion: 1, text: "今日" }]);
-  await queuedHarness.waitForRequest("manifest.json");
+  await queuedHarness.waitForRequest("index.json");
   const queued = Array.from({ length: 8 }, (_, index) => queuedHarness.service.getCandidateBatch([
     { id: `queued-${index}`, bodyVersion: 1, text: "生物" }
   ]));
@@ -229,7 +229,7 @@ test("corrupted gzip payload or hash mismatch is rejected fail-closed", async ()
   });
   const gzipHarness = createHarness();
   gzipHarness.setFetchHook((url, options) => {
-    if (url.endsWith("manifest.json")) return jsonBytesResponse(resignedManifest);
+    if (url.endsWith("index.json")) return jsonBytesResponse(resignedManifest);
     if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return corruptGzip.buffer; } };
     return gzipHarness.readResponse(url, options);
   });
@@ -262,7 +262,7 @@ test("decompressed payload exceeding LIMITS.pageBytes is rejected fail-closed be
   };
   const harness = createHarness({ globals: { JSON: countingJson } });
   harness.setFetchHook((url, options) => {
-    if (url.endsWith("manifest.json")) return jsonBytesResponse(bombManifest);
+    if (url.endsWith("index.json")) return jsonBytesResponse(bombManifest);
     if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return gzipBomb.buffer; } };
     return harness.readResponse(url, options);
   });
@@ -270,23 +270,23 @@ test("decompressed payload exceeding LIMITS.pageBytes is rejected fail-closed be
   const result = await harness.service.getCandidateBatch([{ id: "bomb", bodyVersion: 1, text: "今" }]);
   assert.equal(result.ok, false);
   assert.equal(result.reason, "dictionary_unavailable");
-  assert.equal(jsonParseCalls, 1, "only manifest.json is parsed; oversized gzip stream aborts before JSON.parse");
+  assert.equal(jsonParseCalls, 1, "only index.json is parsed; oversized gzip stream aborts before JSON.parse");
   assert.equal(harness.service.getStats().residentPages, 0);
 });
 
-test("tampered posTable in manifest.json is rejected by dictionaryFingerprint check", async () => {
+test("tampered posTable in index.json is rejected by dictionaryFingerprint check", async () => {
   const tampered = structuredClone(manifest);
   [tampered.posTable[0], tampered.posTable[1]] = [tampered.posTable[1], tampered.posTable[0]];
   const harness = createHarness();
   harness.setFetchHook((url, options) => {
-    if (url.endsWith("manifest.json")) return jsonBytesResponse(tampered);
+    if (url.endsWith("index.json")) return jsonBytesResponse(tampered);
     return harness.readResponse(url, options);
   });
 
   const result = await harness.service.getCandidateBatch([{ id: "tampered-pos", bodyVersion: 1, text: "今" }]);
   assert.equal(result.ok, false);
   assert.equal(result.reason, "dictionary_unavailable");
-  assert.equal(harness.requests.filter(({ url }) => !url.endsWith("manifest.json")).length, 0);
+  assert.equal(harness.requests.filter(({ url }) => !url.endsWith("index.json")).length, 0);
   assert.equal(harness.service.getStats().manifestLoaded, false);
 });
 
@@ -323,7 +323,7 @@ function createHarness({ maxResidentPages, maxResidentDictionaryBytes, fetchGate
   const runtime = { runtime: { getURL: (path) => `bilayer-extension://${path}` } };
   const fetchImpl = async (url, options) => {
     requests.push({ url, options });
-    if (fetchGate && url.endsWith("manifest.json")) await fetchGate.promise;
+    if (fetchGate && url.endsWith("index.json")) await fetchGate.promise;
     if (fetchHook) return fetchHook(url, options);
     return readResponse(url, options);
   };

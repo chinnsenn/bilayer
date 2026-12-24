@@ -125,7 +125,7 @@ test("E26 registration accepts one distinct installed path for the exact Safari 
 
 test("E27 every distributed dictionary shard matches its manifest and row contract", () => {
   const directory = new URL("../../extension/src/background/japanese_lexicon/", import.meta.url);
-  const manifest = json(new URL("manifest.json", directory));
+  const manifest = json(new URL("index.json", directory));
   const pages = Object.entries(manifest.pages).sort(([a], [b]) => parseInt(a, 16) - parseInt(b, 16));
   const actualFiles = readdirSync(directory).filter((name) => name.endsWith(".json.gz")).sort();
   assert.deepEqual(actualFiles, pages.map(([, page]) => page.file).sort());

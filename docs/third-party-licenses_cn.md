@@ -38,7 +38,7 @@
 
 | 材料 | 许可 | 声明位置 |
 | --- | --- | --- |
-| 日语读音候选数据（派生自 mecab-ipadic-2.7.0-20070801，含 ICOT 条款） | NAIST / ICOT 许可，要求随附原版权声明与 NO WARRANTY 条款 | 许可页首段全文；`extension/src/background/japanese_lexicon/manifest.json` 固定源归档、CSV 与通知的 SHA-256 |
+| 日语读音候选数据（派生自 mecab-ipadic-2.7.0-20070801，含 ICOT 条款） | NAIST / ICOT 许可，要求随附原版权声明与 NO WARRANTY 条款 | 许可页首段全文；`extension/src/background/japanese_lexicon/index.json` 固定源归档、CSV 与通知的 SHA-256 |
 | Geist Mono 400 / 500 WOFF2 | SIL OFL 1.1 | `ui/src/assets/fonts/LICENSES.txt`（来源、哈希）、`OFL-Geist.txt`、许可页 |
 | Plus Jakarta Sans 500 / 700 WOFF2 | SIL OFL 1.1 | `ui/src/assets/fonts/LICENSES.txt`、`OFL-PlusJakartaSans.txt`、许可页 |
 | TMDB 主标志 `ui/src/assets/tmdb-logo.svg` | TMDB 商标与 API 条款（非 MIT；仅按非商用条款用于 API 署名） | `scripts/notice-html.mjs`（固定 2065 字节与 SHA-256）、许可页、`ui/src/settings/ai/GlossaryAttribution.vue`、根目录 `NOTICE` |

@@ -216,7 +216,9 @@ function buildAssets(packageDir) {
 }
 
 function repackV1Assets(repackDir, noticeOutputPath) {
-  const manifestPath = join(repackDir, "manifest.json");
+  const manifestPath = existsSync(join(repackDir, "index.json"))
+    ? join(repackDir, "index.json")
+    : join(repackDir, "manifest.json");
   if (!existsSync(manifestPath)) throw new Error(`Missing v1 manifest: ${manifestPath}`);
   const v1 = JSON.parse(readFileSync(manifestPath, "utf8"));
   if (!isPlainObject(v1)) throw new Error("v1 manifest is not an object");
@@ -466,7 +468,9 @@ function toHiragana(value) {
 
 function writeAssets(outputDir, noticeOutput, generated) {
   mkdirSync(outputDir, { recursive: true });
-  const previousPath = join(outputDir, "manifest.json");
+  const nextIndexPath = join(outputDir, "index.json");
+  const legacyManifestPath = join(outputDir, "manifest.json");
+  const previousPath = existsSync(nextIndexPath) ? nextIndexPath : legacyManifestPath;
   const previousFiles = [];
   if (existsSync(previousPath)) {
     const previous = JSON.parse(readFileSync(previousPath, "utf8"));
@@ -478,7 +482,8 @@ function writeAssets(outputDir, noticeOutput, generated) {
   }
   const nextFiles = new Set(generated.pageFiles.map((page) => page.file));
   for (const page of generated.pageFiles) writeAtomically(join(outputDir, page.file), page.payload);
-  writeAtomically(join(outputDir, "manifest.json"), Buffer.from(`${JSON.stringify(generated.manifest, null, 2)}\n`, "utf8"));
+  writeAtomically(nextIndexPath, Buffer.from(`${JSON.stringify(generated.manifest, null, 2)}\n`, "utf8"));
+  rmSync(legacyManifestPath, { force: true });
   writeAtomically(noticeOutput, Buffer.from(generated.noticeHtml, "utf8"));
   for (const filename of previousFiles) {
     if (nextFiles.has(filename)) continue;

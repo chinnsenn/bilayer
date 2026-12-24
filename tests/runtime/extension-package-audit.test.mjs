@@ -183,6 +183,14 @@ test.for(["chrome", "firefox"])("%s rejects both a 1024px manifest entry and an 
   assert.throws(audit, /icon-source\.png must not be included/);
 });
 
+test.for(browsers)("%s rejects a nested manifest.json inside the package", (browser, context) => {
+  const { dir, audit } = createBundle(browser, context);
+  const nestedDir = join(dir, "src", "background", "japanese_lexicon");
+  mkdirSync(nestedDir, { recursive: true });
+  writeFileSync(join(nestedDir, "manifest.json"), "{}");
+  assert.throws(audit, /nested manifest\.json is not allowed/);
+});
+
 test("extension and UI source directories reference no forbidden telemetry hosts", () => {
   auditNoExtensionTelemetry([
     new URL("../../extension", import.meta.url).pathname,
