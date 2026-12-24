@@ -54,7 +54,7 @@ test("pure kana gets one deterministic Hepburn term without loading dictionary a
 test("IPADIC romanization covers every Han span and rejects ambiguous or unknown readings", async () => {
   const h = setup(true);
   assert.deepEqual(plain(await h.searchTerms(message({ title: "東京カナ" }))), ["東京カナ", "toukyoukana"]);
-  assert.ok(h.requests.some(({ url }) => url.pathname.endsWith("manifest.json")));
+  assert.ok(h.requests.some(({ url }) => url.pathname.endsWith("index.json")));
   assert.deepEqual(plain(await h.searchTerms(message({ title: "今日" }))), ["今日"], "きょう/こんにち must not become a guessed title");
   assert.deepEqual(plain(await h.searchTerms(message({ title: "𠮷東京" }))), ["𠮷東京"], "partial dictionary coverage must not delete unknown Han");
 });
