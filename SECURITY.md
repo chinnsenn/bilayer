@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Do not report security problems in a public issue. Use GitHub's private vulnerability reporting (**Security → Report a vulnerability**) or email `bilayer@chinnsenn.com` if that feature is unavailable.
+Do not report security problems in a public issue. Use GitHub's private vulnerability reporting (**Security → Report a vulnerability**) or email `cs@bilayer.chinnsenn.com` if that feature is unavailable.
 
 Include what you did, what happened, and what you expected. A proof of concept helps. This is a small project maintained in spare time; response may take a few days.
 

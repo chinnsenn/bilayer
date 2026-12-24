@@ -73,7 +73,7 @@ The maintainer changes versions and creates release tags, unless a task explicit
 
 Release packages and release notes are published directly to this repository (`chinnsenn/bilayer`) using the workflow's built-in `GITHUB_TOKEN` (`contents: write`). The release body is the Gatekeeper install note followed by the matching `## <version>` section of `CHANGELOG.md` (`node scripts/release-notes.mjs <version>`). Prior to open-sourcing, releases were mirrored to the public repository `Senn-s-Team/bilayer-releases`.
 
-The Safari bundle identifier `com.chinnsenn.bilayer` and Firefox gecko ID `bilayer@senns-team.github.io` are persistent identities and do not change between versions.
+The Safari bundle identifier `com.chinnsenn.bilayer` and Firefox gecko ID `bilayer@chinnsenn.com` are persistent identities and do not change between versions.
 
 `npm run check` requires the first changelog version heading to match `package.json` and use one of the two supported forms. The release workflow also requires the heading to contain a release date.
 

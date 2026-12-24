@@ -87,7 +87,7 @@ export default defineConfig({
     default_locale: "en",
     version,
     ...(browser === "chrome" ? { version_name: buildVersionName } : {}),
-    minimum_chrome_version: "111",
+    ...(browser === "chrome" ? { minimum_chrome_version: "111" } : {}),
     icons: {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
@@ -116,7 +116,7 @@ export default defineConfig({
     ...(browser === "firefox" ? {
       browser_specific_settings: {
         gecko: {
-          id: "bilayer@senns-team.github.io",
+          id: "bilayer@chinnsenn.com",
           strict_min_version: "140.0",
           data_collection_permissions: { required: ["authenticationInfo", "websiteContent"] },
         },

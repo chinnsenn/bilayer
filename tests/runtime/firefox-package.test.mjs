@@ -25,7 +25,8 @@ test("Firefox XPI ships the WXT MV3 manifest unchanged with honest built-in cons
 
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.version, version);
-  assert.equal(manifest.browser_specific_settings.gecko.id, "bilayer@senns-team.github.io");
+  assert.equal(manifest.browser_specific_settings.gecko.id, "bilayer@chinnsenn.com");
+  assert.equal("minimum_chrome_version" in manifest, false, "Firefox omits minimum_chrome_version");
   assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, "140.0");
   assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, {
     required: ["authenticationInfo", "websiteContent"]

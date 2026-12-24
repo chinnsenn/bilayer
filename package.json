@@ -45,6 +45,7 @@
     "build:safari": "wxt build -b safari",
     "package:chrome": "wxt build -b chrome && node scripts/package-chrome.mjs",
     "package:firefox": "wxt build -b firefox && node scripts/package-firefox.mjs",
+    "package:amo-source": "node scripts/package-amo-source.mjs",
     "test": "vitest run",
     "safari:project": "npm run build:safari && bash scripts/create-safari-project.sh",
     "package:dmg": "bash scripts/package-dmg.sh",

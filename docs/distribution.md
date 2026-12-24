@@ -8,7 +8,7 @@ From a clean checkout, run `npm ci` and `npm run package:chrome`. Use the Chrome
 
 ## Firefox Add-ons (AMO)
 
-Run `npm ci` and `npm run package:firefox` and use the XPI in `dist/`. For review, provide a source archive for the exact revision, including the lockfile, the pinned Node version, and the build steps. Rebuild from that archive in a clean directory and compare the manifest and packaged files against the candidate XPI. The consent disclosure covers authentication information and website content. Credentials and custom headers go to the viewer’s configured service, along with selected subtitle cues and configured context when AI is used.
+Run `npm ci` and `npm run package:firefox` and use the XPI in `dist/`. For review, pin `BILAYER_BUILD_TIME` and `BILAYER_GIT_SHA`, then run `npm run package:amo-source` (with `--ref <commit> --verify <xpi>`) to generate a clean source archive from Git, including the lockfile and pinned Node version, and confirm the rebuilt XPI matches the candidate file-for-file. The consent disclosure covers authentication information and website content. Credentials and custom headers go to the viewer’s configured service, along with selected subtitle cues and configured context when AI is used.
 
 For both listings, disclose that Bilayer has no first-party account server, analytics, or telemetry. Settings backup excludes service credentials and custom header values. The default diagnostics export is redacted. License and attribution information is available in the application’s About section.
 

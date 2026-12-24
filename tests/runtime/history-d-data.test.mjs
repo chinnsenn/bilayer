@@ -14,14 +14,15 @@ const graph = await prepareModuleGraph({ modules: {
   store: new URL("../../extension/src/background/diagnostics_store.ts", import.meta.url),
 } });
 
-function openDatabase({ indexedDB } = createIndexedDBHarness()) {
-  return graph.run({ indexedDB, IDBKeyRange }).modules;
+function openDatabase({ indexedDB } = createIndexedDBHarness(), globals = {}) {
+  return graph.run({ indexedDB, IDBKeyRange, ...globals }).modules;
 }
 
 const plain = (value) => structuredClone(value);
 
 test("D127 f02150d usage write order preserves explicit counts and rejects late pre-clear usage", async () => {
   const today = new Date(2026, 11, 17, 12).getTime();
+  class Clock extends Date { static now() { return today; } }
   const base = { at: today + 1, providerId: "fixture", providerName: "Fixture", model: "fixture-model" };
   const max = Number.MAX_SAFE_INTEGER;
   const inputs = [
@@ -33,7 +34,7 @@ test("D127 f02150d usage write order preserves explicit counts and rejects late 
   const accepted = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
   const clamp = (number) => Number(number > BigInt(max) ? BigInt(max) : number);
   for (const shift of [0, 1, 3]) {
-    const { usage } = openDatabase();
+    const { usage } = openDatabase(undefined, { Date: Clock });
     const ordered = [...inputs.slice(shift), ...inputs.slice(0, shift)];
     await Promise.all([
       usage.recordDispatch({ ...base, at: today - 1 }),

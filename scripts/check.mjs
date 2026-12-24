@@ -338,13 +338,17 @@ export function auditDistribution(manifest, { browser, dir }) {
     throw new Error(`${browser}: ${message}`);
   };
 
-  if (browser === "chrome" && manifest.minimum_chrome_version !== "111") {
-    fail('minimum_chrome_version must be "111"');
+  if (browser === "chrome") {
+    if (manifest.minimum_chrome_version !== "111") {
+      fail('minimum_chrome_version must be "111"');
+    }
+  } else if (manifest.minimum_chrome_version !== undefined) {
+    fail("minimum_chrome_version must be omitted");
   }
   if (browser === "firefox") {
     const gecko = manifest.browser_specific_settings?.gecko;
-    if (gecko?.id !== "bilayer@senns-team.github.io") {
-      fail('browser_specific_settings.gecko.id must be "bilayer@senns-team.github.io"');
+    if (gecko?.id !== "bilayer@chinnsenn.com") {
+      fail('browser_specific_settings.gecko.id must be "bilayer@chinnsenn.com"');
     }
     if (gecko.strict_min_version !== "140.0") {
       fail('browser_specific_settings.gecko.strict_min_version must be "140.0"');

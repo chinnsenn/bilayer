@@ -21,11 +21,11 @@ function createBundle(browser, context) {
   if (browser === "safari") icons[1024] = iconSource;
   for (const icon of Object.values(icons)) copyOfficialIcon(dir, icon);
 
-  const manifest = { minimum_chrome_version: "111", icons };
+  const manifest = { ...(browser === "chrome" ? { minimum_chrome_version: "111" } : {}), icons };
   if (browser === "firefox") {
     manifest.browser_specific_settings = {
       gecko: {
-        id: "bilayer@senns-team.github.io",
+        id: "bilayer@chinnsenn.com",
         strict_min_version: "140.0",
         data_collection_permissions: { required: ["authenticationInfo", "websiteContent"] },
       },
@@ -94,9 +94,9 @@ test("Firefox enforces the stable Gecko ID and exact minimum", (context) => {
   delete manifest.browser_specific_settings;
   assert.throws(audit, /gecko\.id must be/);
   manifest.browser_specific_settings = { gecko };
-  gecko.id = "other@senns-team.github.io";
+  gecko.id = "other@chinnsenn.com";
   assert.throws(audit, /gecko\.id must be/);
-  gecko.id = "bilayer@senns-team.github.io";
+  gecko.id = "bilayer@chinnsenn.com";
   gecko.strict_min_version = "140";
   assert.throws(audit, /gecko\.strict_min_version must be "140\.0"/);
 });
@@ -140,6 +140,12 @@ test("Chrome enforces its packaged manifest minimum", (context) => {
   assert.throws(audit, /minimum_chrome_version must be "111"/);
   manifest.minimum_chrome_version = "110";
   assert.throws(audit, /minimum_chrome_version must be "111"/);
+});
+
+test.for(["firefox", "safari"])("%s rejects minimum_chrome_version", (browser, context) => {
+  const { manifest, audit } = createBundle(browser, context);
+  manifest.minimum_chrome_version = "111";
+  assert.throws(audit, /minimum_chrome_version must be omitted/);
 });
 
 test.each([["safari", "safari18"], ["chrome", "chrome111"]])("%s declares the %s Vite target", async (browser, target) => {

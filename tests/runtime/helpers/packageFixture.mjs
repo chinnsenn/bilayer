@@ -58,7 +58,7 @@ export function createExtensionOutput(outputDir, { browser, withUiEntries = fals
     background: browser === "chrome" ? { service_worker: "background.js" } : { scripts: ["background.js"], persistent: false },
     ...(browser === "firefox" ? { browser_specific_settings: {
       gecko: {
-        id: "bilayer@senns-team.github.io",
+        id: "bilayer@chinnsenn.com",
         strict_min_version: "140.0",
         data_collection_permissions: { required: ["authenticationInfo", "websiteContent"] },
       },

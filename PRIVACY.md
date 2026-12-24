@@ -2,7 +2,7 @@
 
 *中文读者可参阅 [README_cn.md — 隐私](README_cn.md#隐私)。*
 
-*Last updated: 2026-12-23*
+*Last updated: 2026-12-24*
 
 Bilayer is a browser extension for showing a second subtitle line on Netflix, YouTube desktop (`/watch`), and regular Bilibili videos (`BV`/`av`). It has **no first-party backend server, no user account system, no analytics, and no telemetry**. All network requests and local storage described below occur directly between your browser and the services you choose to configure or authorize.
 
@@ -81,5 +81,5 @@ You can disable Bilayer globally or per site, revoke optional host permissions i
 
 ## 7. Security and Contact
 
-- Report security vulnerabilities privately following [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting or `bilayer@chinnsenn.com`; do not open a public issue).
-- For privacy questions, data-handling inquiries, or store-review correspondence, email `bilayer@chinnsenn.com` or open an issue at https://github.com/chinnsenn/bilayer/issues.
+- Report security vulnerabilities privately following [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting or `cs@bilayer.chinnsenn.com`; do not open a public issue).
+- For privacy questions, data-handling inquiries, or store-review correspondence, email `cs@bilayer.chinnsenn.com` or open an issue at https://github.com/chinnsenn/bilayer/issues.

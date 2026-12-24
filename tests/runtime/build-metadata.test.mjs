@@ -50,7 +50,7 @@ function writeBuildOutput(outputDir, browser) {
     version: projectVersion,
     ...(browser === "chrome" ? { version_name: `${projectVersion}+20261014.1930.4c8a31f` } : {}),
     background: browser === "firefox" ? { scripts: ["background.js"], persistent: false } : { service_worker: "background.js" },
-    browser_specific_settings: { gecko: { id: "bilayer@senns-team.github.io" } }
+    browser_specific_settings: { gecko: { id: "bilayer@chinnsenn.com" } }
   }, null, 2)}\n`);
   return outputDir;
 }
@@ -153,7 +153,7 @@ test("Chrome and Firefox packages preserve build identities and source bytes", (
   assert.equal(firefoxManifest.version, version);
   assert.equal("version_name" in firefoxManifest, false);
   assert.match(firefoxManifest.version, /^\d+(?:\.\d+){0,3}$/);
-  assert.equal(firefoxManifest.browser_specific_settings.gecko.id, "bilayer@senns-team.github.io");
+  assert.equal(firefoxManifest.browser_specific_settings.gecko.id, "bilayer@chinnsenn.com");
 
   assert.equal(basename(chrome.archivePath), `Bilayer-${version}-build.20261014.1930-chrome.zip`);
   assert.equal(basename(firefox.archivePath), `Bilayer-${version}-build.20261014.1930-firefox.xpi`);
