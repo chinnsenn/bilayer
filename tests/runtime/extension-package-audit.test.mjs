@@ -191,6 +191,18 @@ test.for(browsers)("%s rejects a nested manifest.json inside the package", (brow
   assert.throws(audit, /nested manifest\.json is not allowed/);
 });
 
+test.for(browsers)("%s rejects nested compressed files inside the package", (browser, context) => {
+  const { dir, audit } = createBundle(browser, context);
+  const nestedDir = join(dir, "src", "background", "japanese_lexicon");
+  mkdirSync(nestedDir, { recursive: true });
+  for (const name of ["page-138.json.gz", "bundle.zip"]) {
+    const file = join(nestedDir, name);
+    writeFileSync(file, "data");
+    assert.throws(audit, /nested compressed file is not allowed/);
+    rmSync(file);
+  }
+});
+
 test("extension and UI source directories reference no forbidden telemetry hosts", () => {
   auditNoExtensionTelemetry([
     new URL("../../extension", import.meta.url).pathname,

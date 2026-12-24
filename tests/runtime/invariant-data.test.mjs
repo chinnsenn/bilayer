@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
 import { test, vi } from "vitest";
 import { checkLocales, readLocales } from "../../scripts/check-locales.mjs";
 import { assertInstalledPluginPaths, parsePluginPaths } from "../../scripts/safari-registration.mjs";
@@ -127,18 +126,16 @@ test("E27 every distributed dictionary shard matches its manifest and row contra
   const directory = new URL("../../extension/src/background/japanese_lexicon/", import.meta.url);
   const manifest = json(new URL("index.json", directory));
   const pages = Object.entries(manifest.pages).sort(([a], [b]) => parseInt(a, 16) - parseInt(b, 16));
-  const actualFiles = readdirSync(directory).filter((name) => name.endsWith(".json.gz")).sort();
+  const actualFiles = readdirSync(directory).filter((name) => name.endsWith(".json") && name !== "index.json").sort();
   assert.deepEqual(actualFiles, pages.map(([, page]) => page.file).sort());
   assert.ok(pages.length > 0);
   const dataset = createHash("sha256");
-  let records = 0, rawBytes = 0, gzipBytes = 0;
+  let records = 0, rawBytes = 0;
   for (const [id, descriptor] of pages) {
-    const blob = readFileSync(new URL(descriptor.file, directory));
-    const digest = createHash("sha256").update(blob).digest();
+    const bytes = readFileSync(new URL(descriptor.file, directory));
+    const digest = createHash("sha256").update(bytes).digest();
     assert.equal(digest.toString("hex"), descriptor.sha256, id);
-    assert.equal(blob.length, descriptor.bytes, id);
-    const bytes = gunzipSync(blob, { maxOutputLength: descriptor.rawBytes });
-    assert.equal(bytes.length, descriptor.rawBytes, id);
+    assert.equal(bytes.length, descriptor.bytes, id);
     const page = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     assert.equal(page.id, id);
     assert.equal(page.schemaVersion, manifest.schemaVersion);
@@ -156,12 +153,11 @@ test("E27 every distributed dictionary shard matches its manifest and row contra
     assert.equal(pageRecords, descriptor.records, id);
     dataset.update(descriptor.file).update(Buffer.of(0)).update(digest);
     rawBytes += bytes.length;
-    gzipBytes += blob.length;
     records += pageRecords;
   }
   assert.equal(dataset.digest("hex"), manifest.datasetSha256);
-  assert.deepEqual([records, rawBytes, gzipBytes], [manifest.records, manifest.rawBytes, manifest.gzipBytes]);
-  record("E27", pages.length, { records, rawBytes, gzipBytes });
+  assert.deepEqual([records, rawBytes], [manifest.records, manifest.rawBytes]);
+  record("E27", pages.length, { records, rawBytes });
 });
 
 test("E28 tracked subtitle and invalid model fixtures exercise the production decoders", () => {

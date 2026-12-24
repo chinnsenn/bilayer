@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { gunzipSync } from "node:zlib";
 import { auditDistribution, auditHostPermissions, auditPlaybackAccess } from "../../scripts/check.mjs";
 import { assertNoPreviewArtifacts } from "../../scripts/check-preview.mjs";
 import { auditPackagedFonts } from "../../scripts/notice-html.mjs";
@@ -74,9 +73,8 @@ function verifyAssets(dir, browser) {
   assert.deepEqual(listFiles(dictionaryDir), ["index.json", ...Object.values(pages).map(({ file }) => file)].sort());
   for (const page of Object.values(pages)) {
     const bytes = readFileSync(join(dictionaryDir, page.file));
-    assert.equal(bytes.length, page.bytes, `${browser}/${page.file} compressed size`);
-    assert.equal(hash(bytes), page.sha256, `${browser}/${page.file} compressed digest`);
-    assert.equal(gunzipSync(bytes).length, page.rawBytes, `${browser}/${page.file} decoded size`);
+    assert.equal(bytes.length, page.bytes, `${browser}/${page.file} size`);
+    assert.equal(hash(bytes), page.sha256, `${browser}/${page.file} digest`);
   }
   assert.deepEqual(readFileSync(join(dir, notice)), readFileSync(join(extensionRoot, notice)));
   auditPackagedFonts(projectRoot, dir, listFiles(dir));

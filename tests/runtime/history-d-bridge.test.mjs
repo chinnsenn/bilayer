@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { gzipSync } from "node:zlib";
 import { test } from "vitest";
 import { create as createCandidates } from "../../extension/src/background/japanese_candidates.ts";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -234,16 +233,15 @@ test("D116 957b043 POS identity fails before shard IO and accepted snapshots sur
   }
 });
 
-test("D116 957b043 checks decompressed size even when compressed bytes and their fingerprint are valid", async () => {
+test("D116 957b043 checks page size even when fingerprint metadata claims a smaller shard", async () => {
   const original = JSON.parse(readFileSync(dictionaryManifest, "utf8"));
   const pageId = ("今".codePointAt(0) >>> original.shardCodePointBits).toString(16).padStart(2, "0");
   const source = original.pages[pageId];
   for (const extra of [1, 8192]) {
     const raw = Buffer.from(`{"valid":0}${" ".repeat(512 * 1024 + extra - 11)}`);
-    const compressed = gzipSync(raw);
     assert.equal(raw.byteLength, 512 * 1024 + extra);
     const manifest = structuredClone(original);
-    manifest.pages[pageId] = { ...source, bytes: compressed.byteLength, rawBytes: 11, sha256: sha(compressed) };
+    manifest.pages[pageId] = { ...source, bytes: 11, sha256: sha(raw) };
     const data = Object.entries(manifest.pages).sort(([a], [b]) => parseInt(a, 16) - parseInt(b, 16))
       .flatMap(([, entry]) => [Buffer.from(`${entry.file}\0`), Buffer.from(entry.sha256, "hex")]);
     manifest.datasetSha256 = sha(Buffer.concat(data));
@@ -256,7 +254,7 @@ test("D116 957b043 checks decompressed size even when compressed bytes and their
     const service = createCandidates({ runtime: { runtime: { getURL: (path) => new URL(path, dictionaryRoot).href } },
       fetchImpl: async (url) => {
         requests.push(new URL(url).pathname.split("/").at(-1));
-        return url === dictionaryManifest.href ? Response.json(manifest) : new Response(compressed);
+        return url === dictionaryManifest.href ? Response.json(manifest) : new Response(raw);
       },
     });
     const result = await service.getCandidateBatch([{ id: "cue", bodyVersion: 1, text: "今" }]);

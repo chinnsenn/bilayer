@@ -111,12 +111,18 @@ function canonicalSourceDirectory(sourceDir, browser) {
   return realpathSync(input);
 }
 
+const forbiddenArchivePattern = /\.(?:gz|tgz|zip|bz2|xz|7z|rar|tar|zst|br)$/i;
+
 function copyOutputTree(sourcePath, destinationPath, browser, isRoot = false) {
   for (const entry of readdirSync(sourcePath, { withFileTypes: true })) {
     // 跳过归档根清单；嵌套 manifest.json 会导致 Chrome Web Store 拒收。
     // 内部 agent 文档不属于扩展载荷，即使意外出现在构建目录也不能分发。
     if (!isRoot && entry.name === "manifest.json") {
       throw new Error(`${browser} package must not contain nested manifest.json: ${join(sourcePath, entry.name)}`);
+    }
+    // Microsoft Edge Add-ons 拒收任何嵌套压缩文件（如 .json.gz / .zip）。
+    if (entry.isFile() && forbiddenArchivePattern.test(entry.name)) {
+      throw new Error(`${browser} package must not contain nested compressed files: ${join(sourcePath, entry.name)}`);
     }
     if ((isRoot && entry.name === "manifest.json") || entry.name.startsWith(".") ||
         entry.name === "AGENTS.md" || entry.name === "CLAUDE.md") continue;

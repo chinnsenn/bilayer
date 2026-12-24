@@ -60,7 +60,6 @@ function publicAssets(browser: string): Array<{ absoluteSrc: string; relativeDes
     add(`icons/${name}`, `icons/${name}`);
   }
   for (const name of filesIn(join(extensionDir, LEXICON_DIR), ".json")) add(`${LEXICON_DIR}/${name}`, `${LEXICON_DIR}/${name}`);
-  for (const name of filesIn(join(extensionDir, LEXICON_DIR), ".json.gz")) add(`${LEXICON_DIR}/${name}`, `${LEXICON_DIR}/${name}`);
   add(NOTICES_PATH, NOTICES_PATH);
 
   // manifest 只消费派生的三键；业务文案按语言读取独立 locales JSON
@@ -151,7 +150,6 @@ export default defineConfig({
     },
     "prepare:publicPaths": (_wxt, paths) => {
       paths.push({ type: "string", path: NOTICES_PATH });
-      paths.push({ type: "templateLiteral", path: `${LEXICON_DIR}/*.json.gz` });
       paths.push({ type: "templateLiteral", path: `${LEXICON_DIR}/*.json` });
       paths.push({ type: "templateLiteral", path: "locales/*.json" });
     },

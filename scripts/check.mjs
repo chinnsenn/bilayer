@@ -113,7 +113,7 @@ function auditBuildOutput({ browser, dir }) {
   assertFile(dir, lexiconManifestPath, fail, "Japanese lexicon manifest");
   const lexiconManifest = JSON.parse(readFileSync(join(dir, lexiconManifestPath), "utf8"));
   if (lexiconManifest.schemaVersion !== 2) fail(`Japanese lexicon schemaVersion must be 2, found ${lexiconManifest.schemaVersion}`);
-  if (lexiconManifest.encoding !== "gzip") fail(`Japanese lexicon encoding must be gzip, found ${lexiconManifest.encoding}`);
+  if (lexiconManifest.encoding !== "json") fail(`Japanese lexicon encoding must be json, found ${lexiconManifest.encoding}`);
   if (!lexiconManifest.pages || typeof lexiconManifest.pages !== "object" || Object.keys(lexiconManifest.pages).length === 0) {
     fail("Japanese lexicon manifest pages must be a non-empty object");
   }
@@ -122,8 +122,8 @@ function auditBuildOutput({ browser, dir }) {
   }
   const lexiconDir = join(dir, lexiconRelativeDir);
   if (readdirSync(lexiconDir, { withFileTypes: true }).some((entry) =>
-    entry.isFile() && /^page-[0-9a-f]{2,4}\.json$/.test(entry.name))) {
-    fail("Japanese lexicon must not contain uncompressed page-*.json shards");
+    entry.isFile() && /^page-[0-9a-f]{2,4}\.json\.gz$/.test(entry.name))) {
+    fail("Japanese lexicon must not contain gzipped page-*.json.gz shards");
   }
 
   if (manifest.manifest_version !== 3) fail(`manifest_version must be 3, found ${manifest.manifest_version}`);
@@ -370,10 +370,14 @@ export function auditDistribution(manifest, { browser, dir }) {
     }
   }
 
+  const forbiddenArchivePattern = /\.(?:gz|tgz|zip|bz2|xz|7z|rar|tar|zst|br)$/i;
   for (const file of listFiles(dir)) {
     const relPath = relative(dir, file).split(sep).join("/");
     if (relPath !== "manifest.json" && relPath.endsWith("/manifest.json")) {
       fail(`nested manifest.json is not allowed in extension packages: ${relPath}`);
+    }
+    if (forbiddenArchivePattern.test(relPath)) {
+      fail(`nested compressed file is not allowed in extension packages: ${relPath}`);
     }
   }
 

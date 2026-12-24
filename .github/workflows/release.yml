@@ -68,9 +68,12 @@ jobs:
       - name: Unified Vitest behavior regressions (runtime + ui + preview)
         run: npm test
 
-      # 构建时间戳取提交时间（UTC 秒数）：同一 tag 重跑得到同名 DMG，--clobber 才能覆盖而非累积
+      # 构建时间戳取提交时间（UTC 秒数）：同一 tag 重跑得到同名产物，--clobber 才能覆盖而非累积
       - name: Pin the build time to the commit time
         run: echo "BILAYER_BUILD_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Package Chrome / Edge (MAS) extension ZIP
+        run: npm run package:chrome
 
       - name: Generate the Safari project
         run: npm run safari:project
@@ -86,15 +89,19 @@ jobs:
           version="$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).version')"
           stamp="$(node scripts/build-metadata.mjs stamp)"
           dmg="dist/$(node scripts/build-metadata.mjs artifact "$version" "$stamp" .dmg)"
+          chrome_zip="dist/$(node scripts/build-metadata.mjs artifact "$version" "$stamp" -chrome.zip)"
           test -f "$dmg"
-          ls -lh "$dmg"
+          test -f "$chrome_zip"
+          ls -lh "$dmg" "$chrome_zip"
 
       - name: Upload the ad-hoc DMG as a workflow artifact (manual dry run)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bilayer-dmg-adhoc-${{ github.sha }}
-          path: dist/Bilayer-*.dmg
+          path: |
+            dist/Bilayer-*.dmg
+            dist/Bilayer-*-chrome.zip
           retention-days: 3
           if-no-files-found: error
 
@@ -109,31 +116,34 @@ jobs:
             exit 1
           fi
           install_note="安装提示：本 DMG 由 CI 构建，只有 ad-hoc 签名（Sign to Run Locally）且未经过公证，因此其他 Mac 上 Gatekeeper 会拦截；需右键「打开」，或执行 xattr -dr com.apple.quarantine /Applications/Bilayer.app。Install note: this DMG is ad-hoc signed and not notarized, so Gatekeeper blocks it on other Macs — right-click to open, or clear the com.apple.quarantine attribute."
-          # 正文 = 安装提示 + 空行 + 守卫阶段已提取的 CHANGELOG 该版本一节 + 来源行
+          store_note="Chromium / Edge Add-ons (MAS): *-chrome.zip is a single-manifest MV3 package with no nested compressed files, ready for Chrome Web Store, Microsoft Edge Add-ons, or unpacked local installation."
+          # 正文 = 安装提示 + 空行 + Chromium/MAS 说明 + 空行 + 守卫阶段已提取的 CHANGELOG 该版本一节 + 来源行
           body="$RUNNER_TEMP/release-body.md"
-          printf '%s\n\n' "$install_note" > "$body"
+          printf '%s\n\n%s\n\n' "$install_note" "$store_note" > "$body"
           cat "$RUNNER_TEMP/release-notes.md" >> "$body"
           printf '\nSource: %s@%s (run: %s/%s/actions/runs/%s)\n' \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA" \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$body"
           # 校验和随 Release 发布：每个下载文件可由用户独立核对
-          (cd dist && shasum -a 256 Bilayer-*.dmg) > "$RUNNER_TEMP/SHA256SUMS"
-          local_dmg_sha="$(head -1 "$RUNNER_TEMP/SHA256SUMS" | awk '{print $1}')"
+          (cd dist && shasum -a 256 Bilayer-*.dmg Bilayer-*-chrome.zip) > "$RUNNER_TEMP/SHA256SUMS"
           if gh release view "$GITHUB_REF_NAME" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
-            # 同名 Release 已存在：--clobber 前先比对 DMG 资产内容，已发布下载不得静默换字节（fail-closed）
-            remote_digest="$(gh api "repos/$RELEASES_REPO/releases/tags/$GITHUB_REF_NAME" \
-              --jq '[.assets[] | select(.name | endswith(".dmg"))][0].digest // empty' || true)"
-            if [[ -z "$remote_digest" ]]; then
-              echo "::error::无法取得已发布 DMG 资产的 sha256 digest（API 未返回该字段或请求失败）；fail-closed，人工清理旧资产后再发"
-              exit 1
-            fi
-            if [[ "$remote_digest" != "sha256:$local_dmg_sha" ]]; then
-              echo "::error::同名 DMG 内容与已发布资产不一致（remote $remote_digest != local sha256:$local_dmg_sha）；fail-closed，人工清理旧资产后再发"
-              exit 1
-            fi
-            gh release upload "$GITHUB_REF_NAME" dist/Bilayer-*.dmg "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$RELEASES_REPO"
+            # 同名 Release 已存在：--clobber 前先比对资产内容，已发布下载不得静默换字节（fail-closed）
+            for suffix in ".dmg" "-chrome.zip"; do
+              local_sha="$(grep -E "Bilayer-.*\\${suffix}\$" "$RUNNER_TEMP/SHA256SUMS" | head -1 | awk '{print $1}')"
+              remote_digest="$(gh api "repos/$RELEASES_REPO/releases/tags/$GITHUB_REF_NAME" \
+                --jq "[.assets[] | select(.name | endswith(\"${suffix}\"))][0].digest // empty" || true)"
+              if [[ -z "$remote_digest" ]]; then
+                echo "::error::无法取得已发布 ${suffix} 资产的 sha256 digest（API 未返回该字段或请求失败）；fail-closed，人工清理旧资产后再发"
+                exit 1
+              fi
+              if [[ "$remote_digest" != "sha256:$local_sha" ]]; then
+                echo "::error::同名 ${suffix} 内容与已发布资产不一致（remote $remote_digest != local sha256:$local_sha）；fail-closed，人工清理旧资产后再发"
+                exit 1
+              fi
+            done
+            gh release upload "$GITHUB_REF_NAME" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$RELEASES_REPO"
           else
-            gh release create "$GITHUB_REF_NAME" dist/Bilayer-*.dmg "$RUNNER_TEMP/SHA256SUMS" \
+            gh release create "$GITHUB_REF_NAME" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" \
               --repo "$RELEASES_REPO" \
               --target main \
               --title "$GITHUB_REF_NAME" \

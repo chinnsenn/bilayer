@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
 import { test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -16,9 +15,9 @@ const candidatesGraph = await prepareModuleGraph({
   modules: { candidates: join(extensionRoot, "src/background/japanese_candidates.ts") }
 });
 
-test("IPADIC v2 assets are versioned, hashed, deterministic gzipped data with the complete escaped notice", async () => {
+test("IPADIC v2 assets are versioned, hashed, deterministic JSON data with the complete escaped notice", async () => {
   assert.equal(manifest.schemaVersion, 2);
-  assert.equal(manifest.encoding, "gzip");
+  assert.equal(manifest.encoding, "json");
   assert.equal(manifest.shardCodePointBits, 6);
   assert.equal(manifest.sourcePackage, "mecab-ipadic-seed");
   assert.equal(manifest.sourcePackageVersion, "0.0.2");
@@ -29,30 +28,23 @@ test("IPADIC v2 assets are versioned, hashed, deterministic gzipped data with th
   assert.equal(manifest.records, 266967);
   assert.equal(Object.keys(manifest.pages).length, 328);
   assert.equal(manifest.posTable.length, 11);
-  assert.equal(manifest.datasetSha256, "de55c930ef51b9580e572d03c01ce3beb93d1fcceb65ada21d09a14a5532f5c5");
-  assert.equal(manifest.dictionaryFingerprint, "d2bf7f91bd5029bdf993072f27be177aeb15bf251958268629e2dd51d624e61f");
+  assert.equal(manifest.datasetSha256, "ba1c089a5d017f86a199fbc492cc1416c3c4f1af2d09cde4c9d9413e4f71a770");
+  assert.equal(manifest.dictionaryFingerprint, "dad345c89512aeafa57ea715e472959f8beca17dead287167070c1fa657a9f83");
 
   const dataset = createHash("sha256");
-  let gzipBytes = 0;
   let rawBytes = 0;
   for (const [pageId, descriptor] of Object.entries(manifest.pages).sort(([left], [right]) => Number.parseInt(left, 16) - Number.parseInt(right, 16))) {
-    assert.equal(descriptor.file, `page-${pageId}.json.gz`);
-    assert.ok(descriptor.bytes <= 192 * 1024, `${pageId} compressed bytes exceed limit`);
-    assert.ok(descriptor.rawBytes <= 512 * 1024, `${pageId} raw bytes exceed limit`);
+    assert.equal(descriptor.file, `page-${pageId}.json`);
+    assert.ok(descriptor.bytes <= 512 * 1024, `${pageId} bytes exceed limit`);
     const page = readFileSync(join(lexiconRoot, descriptor.file));
     assert.equal(page.byteLength, descriptor.bytes);
-    assert.equal(page[9], 0x03, `${pageId} gzip OS byte must be pinned to Unix (0x03)`);
     assert.equal(createHash("sha256").update(page).digest("hex"), descriptor.sha256, pageId);
-    assert.equal(gunzipSync(page).byteLength, descriptor.rawBytes, pageId);
     dataset.update(Buffer.from(descriptor.file, "utf8"));
     dataset.update(Buffer.from([0]));
     dataset.update(Buffer.from(descriptor.sha256, "hex"));
-    gzipBytes += page.byteLength;
-    rawBytes += descriptor.rawBytes;
+    rawBytes += page.byteLength;
   }
-  assert.equal(gzipBytes, manifest.gzipBytes);
   assert.equal(rawBytes, manifest.rawBytes);
-  assert.equal(gzipBytes, 2055977);
   assert.equal(rawBytes, 9390628);
   assert.equal(dataset.digest("hex"), manifest.datasetSha256);
 
@@ -153,7 +145,7 @@ test("page bounds, oversized batches and queue saturation return abstain without
   const tooManyPageIds = Object.keys(manifest.pages).slice(0, harness.limits.pagesPerBatch + 1);
   const tooManyPagesText = tooManyPageIds.map((pageId) => {
     const descriptor = manifest.pages[pageId];
-    const page = JSON.parse(gunzipSync(readFileSync(join(lexiconRoot, descriptor.file))).toString("utf8"));
+    const page = JSON.parse(readFileSync(join(lexiconRoot, descriptor.file), "utf8"));
     return String.fromCodePoint(Number.parseInt(Object.keys(page.entries)[0], 16));
   }).join("");
   const tooManyPages = await harness.service.getCandidateBatch([{ id: "pages", bodyVersion: 1, text: tooManyPagesText }]);
@@ -201,11 +193,11 @@ test("failed local page loads are not retried inside a call and can recover on t
   assert.equal(harness.requests.filter(({ url }) => url.endsWith(pageFile)).length, 2);
 });
 
-test("corrupted gzip payload or hash mismatch is rejected fail-closed", async () => {
+test("corrupted JSON payload or hash mismatch is rejected fail-closed", async () => {
   const pageId = ("今".codePointAt(0) >>> manifest.shardCodePointBits).toString(16).padStart(2, "0");
   const pageFile = manifest.pages[pageId].file;
 
-  // 1) 单字节篡改：解压前即被 SHA-256 校验拦截
+  // 1) 单字节篡改：解析前即被 SHA-256 校验拦截
   const hashHarness = createHarness();
   hashHarness.setFetchHook((url, options) => {
     if (url.endsWith(pageFile)) {
@@ -220,36 +212,32 @@ test("corrupted gzip payload or hash mismatch is rejected fail-closed", async ()
   assert.equal(hashMismatch.reason, "dictionary_unavailable");
   assert.equal(hashHarness.service.getStats().residentPages, 0);
 
-  // 2) 合法签名的坏 gzip 流：通过哈希校验后在 DecompressionStream 解压阶段 fail-closed
-  const corruptGzip = Uint8Array.from([0x1f, 0x8b, 0x08, 0x00, 0xde, 0xad, 0xbe, 0xef]);
+  // 2) 合法签名的坏 JSON：通过哈希校验后在 JSON.parse 阶段 fail-closed
+  const corruptJson = Uint8Array.from(Buffer.from("{bad json", "utf8"));
   const resignedManifest = resignManifestPage(manifest, pageId, {
-    bytes: corruptGzip.byteLength,
-    rawBytes: 64,
-    sha256: createHash("sha256").update(corruptGzip).digest("hex")
+    bytes: corruptJson.byteLength,
+    sha256: createHash("sha256").update(corruptJson).digest("hex")
   });
-  const gzipHarness = createHarness();
-  gzipHarness.setFetchHook((url, options) => {
+  const jsonHarness = createHarness();
+  jsonHarness.setFetchHook((url, options) => {
     if (url.endsWith("index.json")) return jsonBytesResponse(resignedManifest);
-    if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return corruptGzip.buffer; } };
-    return gzipHarness.readResponse(url, options);
+    if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return corruptJson.buffer; } };
+    return jsonHarness.readResponse(url, options);
   });
-  const corruptResult = await gzipHarness.service.getCandidateBatch([{ id: "corrupt-gzip", bodyVersion: 1, text: "今" }]);
+  const corruptResult = await jsonHarness.service.getCandidateBatch([{ id: "corrupt-json", bodyVersion: 1, text: "今" }]);
   assert.equal(corruptResult.ok, false);
   assert.equal(corruptResult.reason, "dictionary_unavailable");
-  assert.equal(gzipHarness.service.getStats().residentPages, 0);
+  assert.equal(jsonHarness.service.getStats().residentPages, 0);
 });
 
-test("decompressed payload exceeding LIMITS.pageBytes is rejected fail-closed before JSON.parse", async () => {
+test("page payload exceeding LIMITS.pageBytes is rejected fail-closed before JSON.parse", async () => {
   const pageId = ("今".codePointAt(0) >>> manifest.shardCodePointBits).toString(16).padStart(2, "0");
   const pageFile = manifest.pages[pageId].file;
-  const oversizedRaw = Buffer.alloc(512 * 1024 + 64 * 1024, 0x20);
-  const gzipBomb = Uint8Array.from(gzipSync(oversizedRaw, { level: 9 }));
-  assert.ok(gzipBomb.byteLength < 192 * 1024, "compressed bomb fits well below compressedPageBytes");
+  const oversizedRaw = Uint8Array.from(Buffer.alloc(512 * 1024 + 64, 0x20));
 
-  const bombManifest = resignManifestPage(manifest, pageId, {
-    bytes: gzipBomb.byteLength,
-    rawBytes: 128,
-    sha256: createHash("sha256").update(gzipBomb).digest("hex")
+  const oversizedManifest = resignManifestPage(manifest, pageId, {
+    bytes: 128,
+    sha256: createHash("sha256").update(oversizedRaw).digest("hex")
   });
 
   let jsonParseCalls = 0;
@@ -262,15 +250,15 @@ test("decompressed payload exceeding LIMITS.pageBytes is rejected fail-closed be
   };
   const harness = createHarness({ globals: { JSON: countingJson } });
   harness.setFetchHook((url, options) => {
-    if (url.endsWith("index.json")) return jsonBytesResponse(bombManifest);
-    if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return gzipBomb.buffer; } };
+    if (url.endsWith("index.json")) return jsonBytesResponse(oversizedManifest);
+    if (url.endsWith(pageFile)) return { ok: true, async arrayBuffer() { return oversizedRaw.buffer; } };
     return harness.readResponse(url, options);
   });
 
-  const result = await harness.service.getCandidateBatch([{ id: "bomb", bodyVersion: 1, text: "今" }]);
+  const result = await harness.service.getCandidateBatch([{ id: "oversized", bodyVersion: 1, text: "今" }]);
   assert.equal(result.ok, false);
   assert.equal(result.reason, "dictionary_unavailable");
-  assert.equal(jsonParseCalls, 1, "only index.json is parsed; oversized gzip stream aborts before JSON.parse");
+  assert.equal(jsonParseCalls, 1, "only index.json is parsed; oversized page aborts before JSON.parse");
   assert.equal(harness.service.getStats().residentPages, 0);
 });
 

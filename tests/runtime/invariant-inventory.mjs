@@ -33,7 +33,7 @@ for (const path of files) {
   const helper = path.startsWith("tests/runtime/helpers/");
   if (testFile) evidence.set("existing_tests", evidence.get("existing_tests") + 1);
   if (helper) evidence.set("test_helpers", evidence.get("test_helpers") + 1);
-  if (/\/japanese_lexicon\/page-.*\.json\.gz$/.test(path)) evidence.set("dictionary_shards", evidence.get("dictionary_shards") + 1);
+  if (/\/japanese_lexicon\/page-.*\.json(?:\.gz)?$/.test(path)) evidence.set("dictionary_shards", evidence.get("dictionary_shards") + 1);
   const hits = testFile || helper ? rows.filter(({ id }) => id === "M27")
     : rows.filter(({ patterns }) => patterns.some((pattern) => matches(path, pattern)));
   assert.equal(hits.length, 1, `${path} covered by ${hits.map(({ id }) => id).join(", ") || "no modules"}`);

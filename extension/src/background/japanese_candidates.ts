@@ -16,13 +16,12 @@ type PreparedCues =
 interface PageDescriptor {
   file: string;
   bytes: number;
-  rawBytes: number;
   records: number;
   sha256: string;
 }
 interface Manifest {
   schemaVersion: number;
-  encoding: "gzip";
+  encoding: "json";
   shardCodePointBits: number;
   posTable: readonly string[];
   semanticsVersion: string;
@@ -112,7 +111,6 @@ const LIMITS = Object.freeze({
   batchCodeUnits: 12000,
   pagesPerBatch: 128,
   dictionaryBytesPerBatch: 8 * 1024 * 1024,
-  compressedPageBytes: 192 * 1024,
   pageBytes: 512 * 1024,
   residentPages: 128,
   residentDictionaryBytes: 6 * 1024 * 1024,
@@ -187,7 +185,7 @@ function create(options: CreateOptions = {}) {
     }
     const orderedPageIds = [...pageIds].sort(comparePageId);
     if (orderedPageIds.length > LIMITS.pagesPerBatch) return abstainPreparedBatch(cues, "batch_page_limit", manifest);
-    const dictionaryBytes = orderedPageIds.reduce((total, pageId) => total + manifest.pages[pageId].rawBytes, 0);
+    const dictionaryBytes = orderedPageIds.reduce((total, pageId) => total + manifest.pages[pageId].bytes, 0);
     if (dictionaryBytes > LIMITS.dictionaryBytesPerBatch) return abstainPreparedBatch(cues, "batch_dictionary_size_limit", manifest);
 
     const selectionPages = new Map<string, DictionaryPage>();
@@ -289,19 +287,15 @@ function create(options: CreateOptions = {}) {
     const flight = pageFlights.get(pageId);
     if (flight) return flight;
     const promise = (async () => {
-      if (descriptor.bytes > LIMITS.compressedPageBytes || descriptor.rawBytes > LIMITS.pageBytes) {
+      if (descriptor.bytes > LIMITS.pageBytes) {
         throw new Error("dictionary_size_limit");
       }
-      const bytes = await fetchAsset(`src/background/japanese_lexicon/${descriptor.file}`, LIMITS.compressedPageBytes);
+      const bytes = await fetchAsset(`src/background/japanese_lexicon/${descriptor.file}`, LIMITS.pageBytes);
       if (bytes.byteLength !== descriptor.bytes || await sha256(bytes) !== descriptor.sha256) {
         throw new Error("dictionary_hash_mismatch");
       }
-      const decompressed = await decompressGzipBounded(bytes, LIMITS.pageBytes);
-      if (decompressed.byteLength !== descriptor.rawBytes) {
-        throw new Error("dictionary_size_mismatch");
-      }
-      const source = new TextDecoder("utf-8", { fatal: true }).decode(decompressed);
-      const parsed = validatePage(JSON.parse(source), pageId, decompressed.byteLength, manifest.shardCodePointBits, manifest.posTable);
+      const source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const parsed = validatePage(JSON.parse(source), pageId, bytes.byteLength, manifest.shardCodePointBits, manifest.posTable);
       pageCache.set(pageId, parsed);
       residentPageBytes += parsed.byteLength;
       trimPageCache();
@@ -373,51 +367,13 @@ function create(options: CreateOptions = {}) {
   }
 }
 
-async function decompressGzipBounded(
-  compressed: Uint8Array<ArrayBuffer>,
-  maxBytes: number
-): Promise<Uint8Array<ArrayBuffer>> {
-  if (typeof DecompressionStream !== "function") {
-    throw new Error("dictionary_unavailable");
-  }
-  const stream = new DecompressionStream("gzip");
-  const writer = stream.writable.getWriter();
-  const reader = stream.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-  let writeError: unknown = null;
-  const writePromise = writer.write(compressed)
-    .then(() => writer.close())
-    .catch((error) => { writeError = error; });
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel().catch(() => { /* 取消超限流，错误由 dictionary_size_limit 抛出。 */ });
-        await writer.abort().catch(() => { /* 终止超限写入，避免背压挂起。 */ });
-        throw new Error("dictionary_size_limit");
-      }
-      chunks.push(value);
-    }
-  } catch (error) {
-    await writer.abort().catch(() => { /* 读取异常后终止写入，失败原因由外层保留。 */ });
-    throw error;
-  } finally {
-    await writePromise;
-  }
-  if (writeError) throw writeError;
-  return concatBytes(chunks);
-}
-
 function isSha256Hex(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 }
 
 /** 结构、字段类型、posTable 与分页描述符校验合一；任何一处不符都视为清单无效 */
 function readManifest(value: unknown): Manifest | null {
-  if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION || value.encoding !== "gzip"
+  if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION || value.encoding !== "json"
     || value.semanticsVersion !== SEMANTICS_VERSION
     || typeof value.shardCodePointBits !== "number" || !Number.isSafeInteger(value.shardCodePointBits)
     || value.shardCodePointBits < 1 || value.shardCodePointBits > 16
@@ -439,22 +395,20 @@ function readManifest(value: unknown): Manifest | null {
   const pages: Record<string, PageDescriptor> = {};
   for (const pageId of pageIds) {
     const descriptor = value.pages[pageId];
-    if (!/^[0-9a-f]{2,4}$/.test(pageId) || !isRecord(descriptor) || descriptor.file !== `page-${pageId}.json.gz`
-      || typeof descriptor.bytes !== "number" || !Number.isSafeInteger(descriptor.bytes) || descriptor.bytes < 0 || descriptor.bytes > LIMITS.compressedPageBytes
-      || typeof descriptor.rawBytes !== "number" || !Number.isSafeInteger(descriptor.rawBytes) || descriptor.rawBytes < 0 || descriptor.rawBytes > LIMITS.pageBytes
+    if (!/^[0-9a-f]{2,4}$/.test(pageId) || !isRecord(descriptor) || descriptor.file !== `page-${pageId}.json`
+      || typeof descriptor.bytes !== "number" || !Number.isSafeInteger(descriptor.bytes) || descriptor.bytes < 0 || descriptor.bytes > LIMITS.pageBytes
       || typeof descriptor.records !== "number" || !Number.isSafeInteger(descriptor.records) || descriptor.records < 0
       || !isSha256Hex(descriptor.sha256)) return null;
     pages[pageId] = {
       file: descriptor.file,
       bytes: descriptor.bytes,
-      rawBytes: descriptor.rawBytes,
       records: descriptor.records,
       sha256: descriptor.sha256
     };
   }
   return {
     schemaVersion: SCHEMA_VERSION,
-    encoding: "gzip",
+    encoding: "json",
     shardCodePointBits: value.shardCodePointBits,
     posTable,
     semanticsVersion: SEMANTICS_VERSION,

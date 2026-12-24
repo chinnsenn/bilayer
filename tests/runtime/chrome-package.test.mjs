@@ -46,11 +46,11 @@ test("Chrome ZIP keeps the manifest at archive root and ships the WXT runtime fi
   assert.ok(stagedFiles.includes("src/background/japanese_lexicon/index.json"),
     "nested dictionary index must remain available to the runtime");
   const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/index.json"), "utf8"));
-  const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path));
+  const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json$/.test(path));
   assert.equal(lexiconPages.length, Object.keys(lexiconManifest.pages).length);
   assert.ok(lexiconPages.length >= 300, "the local candidate shards must be included in the Chrome runtime");
-  assert.ok(!stagedFiles.some((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json$/.test(path)),
-    "uncompressed lexicon shards must not be staged");
+  assert.ok(!stagedFiles.some((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path)),
+    "gzipped lexicon shards must not be staged");
   assert.equal(result.fileCount, stagedFiles.length);
   assert.equal(result.version, version);
 
@@ -139,5 +139,22 @@ test("Chrome packaging rejects any nested manifest.json inside the build output"
     () => packageChromeExtension({ sourceDir, stagingDir, archivePath }),
     /nested manifest\.json/
   );
+});
+
+test("Chrome packaging rejects any nested compressed file inside the build output", (context) => {
+  for (const filename of ["page-138.json.gz", "archive.zip"]) {
+    const temporaryRoot = temporaryDirectory(context, "bilayer-chrome-nested-archive-");
+    const sourceDir = join(temporaryRoot, "chrome-mv3");
+    const stagingDir = join(temporaryRoot, "unpacked");
+    const archivePath = join(temporaryRoot, "Bilayer nested-archive.zip");
+    mkdirSync(join(sourceDir, "src", "background", "japanese_lexicon"), { recursive: true });
+    writeFileSync(join(sourceDir, "manifest.json"), JSON.stringify({ manifest_version: 3, version }));
+    writeFileSync(join(sourceDir, "src", "background", "japanese_lexicon", filename), "data");
+
+    assert.throws(
+      () => packageChromeExtension({ sourceDir, stagingDir, archivePath }),
+      /nested compressed files/
+    );
+  }
 });
 

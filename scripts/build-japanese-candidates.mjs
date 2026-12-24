@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { collectNoticeEntries, renderNoticeHtml } from "./notice-html.mjs";
 
 const SOURCE_PACKAGE = "mecab-ipadic-seed";
@@ -51,7 +51,7 @@ if (args.repack) {
   if (pathsOverlap(noticeOutput, repackDir)) {
     throw new Error("Notice output must not overlap the repack lexicon directory");
   }
-  const generated = repackV1Assets(repackDir, noticeOutput);
+  const generated = repackExistingAssets(repackDir, noticeOutput);
   writeAssets(outputDir, noticeOutput, generated);
   printSummary(generated, outputDir, noticeOutput);
 } else {
@@ -86,7 +86,6 @@ function printSummary(generated, outputDirPath, noticeOutputPath) {
     entries: generated.manifest.records,
     pages: Object.keys(generated.manifest.pages).length,
     rawBytes: generated.rawBytes,
-    gzipBytes: generated.gzipBytes,
     outputDir: outputDirPath,
     noticeOutput: noticeOutputPath
   }, null, 2)}\n`);
@@ -118,9 +117,9 @@ function parseArguments(values) {
 
 function usage() {
   return [
-    "Usage: node scripts/build-japanese-candidates.mjs (--source-dir <package-dir> | --archive <pinned.tgz> | --repack <v1-lexicon-dir>) [options]",
+    "Usage: node scripts/build-japanese-candidates.mjs (--source-dir <package-dir> | --archive <pinned.tgz> | --repack <lexicon-dir>) [options]",
     "Options:",
-    "  --output-dir <dir>       Generated gzipped JSON pages and manifest (default: extension/src/background/japanese_lexicon)",
+    "  --output-dir <dir>       Generated JSON pages and manifest (default: extension/src/background/japanese_lexicon)",
     "  --notice-output <file>   Escaped full IPADIC notice HTML (default: extension/src/settings/third-party-notices.html)",
     "  --help                   Show this help"
   ].join("\n");
@@ -215,106 +214,135 @@ function buildAssets(packageDir) {
   });
 }
 
-function repackV1Assets(repackDir, noticeOutputPath) {
+function repackExistingAssets(repackDir, noticeOutputPath) {
   const manifestPath = existsSync(join(repackDir, "index.json"))
     ? join(repackDir, "index.json")
     : join(repackDir, "manifest.json");
-  if (!existsSync(manifestPath)) throw new Error(`Missing v1 manifest: ${manifestPath}`);
-  const v1 = JSON.parse(readFileSync(manifestPath, "utf8"));
-  if (!isPlainObject(v1)) throw new Error("v1 manifest is not an object");
-  if (v1.schemaVersion !== V1_SCHEMA_VERSION) throw new Error(`Expected v1 schemaVersion=${V1_SCHEMA_VERSION}, found ${v1.schemaVersion}`);
-  if (v1.shardCodePointBits !== V1_SHARD_CODEPOINT_BITS) {
-    throw new Error(`Expected v1 shardCodePointBits=${V1_SHARD_CODEPOINT_BITS}, found ${v1.shardCodePointBits}`);
+  if (!existsSync(manifestPath)) throw new Error(`Missing lexicon manifest: ${manifestPath}`);
+  const existing = JSON.parse(readFileSync(manifestPath, "utf8"));
+  if (!isPlainObject(existing)) throw new Error("lexicon manifest is not an object");
+  const isV1 = existing.schemaVersion === V1_SCHEMA_VERSION;
+  const isV2Gzip = existing.schemaVersion === SCHEMA_VERSION && existing.encoding === "gzip";
+  if (!isV1 && !isV2Gzip) {
+    throw new Error(`Expected v1 or v2 gzip lexicon manifest, found schemaVersion=${existing.schemaVersion} encoding=${existing.encoding}`);
   }
-  if (v1.dictionaryVersion !== DICTIONARY_VERSION) throw new Error(`Unexpected v1 dictionaryVersion: ${v1.dictionaryVersion}`);
-  if (v1.semanticsVersion !== SEMANTICS_VERSION) throw new Error(`Unexpected v1 semanticsVersion: ${v1.semanticsVersion}`);
-  if (v1.sourcePackage !== SOURCE_PACKAGE) throw new Error(`Unexpected v1 sourcePackage: ${v1.sourcePackage}`);
-  if (v1.sourcePackageVersion !== SOURCE_VERSION) throw new Error(`Unexpected v1 sourcePackageVersion: ${v1.sourcePackageVersion}`);
-  if (v1.sourceArchiveSha256 !== SOURCE_ARCHIVE_SHA256) throw new Error(`v1 sourceArchiveSha256 mismatch: ${v1.sourceArchiveSha256}`);
-  if (v1.sourceCsvSha256 !== SOURCE_CSV_SHA256) throw new Error(`v1 sourceCsvSha256 mismatch: ${v1.sourceCsvSha256}`);
-  if (v1.sourceNoticeSha256 !== SOURCE_NOTICE_SHA256) throw new Error(`v1 sourceNoticeSha256 mismatch: ${v1.sourceNoticeSha256}`);
-  if (v1.sourceRows !== EXPECTED_SOURCE_ROWS) throw new Error(`Expected v1 sourceRows=${EXPECTED_SOURCE_ROWS}, found ${v1.sourceRows}`);
-  if (!Number.isSafeInteger(v1.rowsWithHanAndReading) || v1.rowsWithHanAndReading <= 0) {
-    throw new Error(`Invalid v1 rowsWithHanAndReading: ${v1.rowsWithHanAndReading}`);
+  const expectedBits = isV1 ? V1_SHARD_CODEPOINT_BITS : SHARD_CODEPOINT_BITS;
+  if (existing.shardCodePointBits !== expectedBits) {
+    throw new Error(`Expected shardCodePointBits=${expectedBits}, found ${existing.shardCodePointBits}`);
   }
-  if (!Number.isSafeInteger(v1.records) || v1.records <= 0) {
-    throw new Error(`Invalid v1 records: ${v1.records}`);
+  if (existing.dictionaryVersion !== DICTIONARY_VERSION) throw new Error(`Unexpected dictionaryVersion: ${existing.dictionaryVersion}`);
+  if (existing.semanticsVersion !== SEMANTICS_VERSION) throw new Error(`Unexpected semanticsVersion: ${existing.semanticsVersion}`);
+  if (existing.sourcePackage !== SOURCE_PACKAGE) throw new Error(`Unexpected sourcePackage: ${existing.sourcePackage}`);
+  if (existing.sourcePackageVersion !== SOURCE_VERSION) throw new Error(`Unexpected sourcePackageVersion: ${existing.sourcePackageVersion}`);
+  if (existing.sourceArchiveSha256 !== SOURCE_ARCHIVE_SHA256) throw new Error(`sourceArchiveSha256 mismatch: ${existing.sourceArchiveSha256}`);
+  if (existing.sourceCsvSha256 !== SOURCE_CSV_SHA256) throw new Error(`sourceCsvSha256 mismatch: ${existing.sourceCsvSha256}`);
+  if (existing.sourceNoticeSha256 !== SOURCE_NOTICE_SHA256) throw new Error(`sourceNoticeSha256 mismatch: ${existing.sourceNoticeSha256}`);
+  if (existing.sourceRows !== EXPECTED_SOURCE_ROWS) throw new Error(`Expected sourceRows=${EXPECTED_SOURCE_ROWS}, found ${existing.sourceRows}`);
+  if (!Number.isSafeInteger(existing.rowsWithHanAndReading) || existing.rowsWithHanAndReading <= 0) {
+    throw new Error(`Invalid rowsWithHanAndReading: ${existing.rowsWithHanAndReading}`);
   }
-  if (!isPlainObject(v1.pages) || Object.keys(v1.pages).length === 0) {
-    throw new Error("v1 manifest pages map is empty or invalid");
+  if (!Number.isSafeInteger(existing.records) || existing.records <= 0) {
+    throw new Error(`Invalid records: ${existing.records}`);
+  }
+  if (!isPlainObject(existing.pages) || Object.keys(existing.pages).length === 0) {
+    throw new Error("manifest pages map is empty or invalid");
+  }
+  const posTable = isV2Gzip ? existing.posTable : null;
+  if (isV2Gzip && (!Array.isArray(posTable) || posTable.length === 0 || posTable.some((p) => typeof p !== "string" || !p))) {
+    throw new Error("v2 gzip manifest posTable is invalid");
   }
 
-  // 全量在内存中读完并校验所有 v1 分片，再写任何输出文件，避免原地 --repack 写坏源目录。
-  const sortedPages = Object.entries(v1.pages).sort(([left], [right]) => comparePageId(left, right));
-  const v1DatasetDigest = createHash("sha256");
+  // 全量在内存中读完并校验所有分片，再写任何输出文件，避免原地 --repack 写坏源目录。
+  const sortedPages = Object.entries(existing.pages).sort(([left], [right]) => comparePageId(left, right));
+  const existingDatasetDigest = createHash("sha256");
   const byPage = new Map();
-  let totalV1Records = 0;
+  let totalRecords = 0;
 
   for (const [pageId, descriptor] of sortedPages) {
-    if (!/^[0-9a-f]{2,4}$/.test(pageId) || !isPlainObject(descriptor) || descriptor.file !== `page-${pageId}.json`) {
-      throw new Error(`Invalid v1 page descriptor for ${pageId}`);
+    const expectedFile = isV1 ? `page-${pageId}.json` : `page-${pageId}.json.gz`;
+    if (!/^[0-9a-f]{2,4}$/.test(pageId) || !isPlainObject(descriptor) || descriptor.file !== expectedFile) {
+      throw new Error(`Invalid page descriptor for ${pageId}`);
     }
     const pagePath = resolve(repackDir, descriptor.file);
     if (!isSameOrChild(resolve(repackDir), pagePath)) {
-      throw new Error(`v1 page path escapes repack directory: ${descriptor.file}`);
+      throw new Error(`page path escapes repack directory: ${descriptor.file}`);
     }
-    const pageBytes = readFileSync(pagePath);
-    if (pageBytes.byteLength !== descriptor.bytes) {
-      throw new Error(`v1 page ${pageId} byte length mismatch: expected ${descriptor.bytes}, got ${pageBytes.byteLength}`);
+    const storedBytes = readFileSync(pagePath);
+    if (storedBytes.byteLength !== descriptor.bytes) {
+      throw new Error(`page ${pageId} byte length mismatch: expected ${descriptor.bytes}, got ${storedBytes.byteLength}`);
     }
-    const actualPageSha = sha256(pageBytes);
+    const actualPageSha = sha256(storedBytes);
     if (actualPageSha !== descriptor.sha256) {
-      throw new Error(`v1 page ${pageId} SHA-256 mismatch: expected ${descriptor.sha256}, got ${actualPageSha}`);
+      throw new Error(`page ${pageId} SHA-256 mismatch: expected ${descriptor.sha256}, got ${actualPageSha}`);
     }
-    v1DatasetDigest.update(Buffer.from(descriptor.file, "utf8"));
-    v1DatasetDigest.update(Buffer.from([0]));
-    v1DatasetDigest.update(Buffer.from(descriptor.sha256, "hex"));
+    existingDatasetDigest.update(Buffer.from(descriptor.file, "utf8"));
+    existingDatasetDigest.update(Buffer.from([0]));
+    existingDatasetDigest.update(Buffer.from(descriptor.sha256, "hex"));
 
-    const parsed = JSON.parse(pageBytes.toString("utf8"));
-    if (!isPlainObject(parsed) || parsed.schemaVersion !== V1_SCHEMA_VERSION || parsed.id !== pageId || !isPlainObject(parsed.entries)) {
-      throw new Error(`Invalid v1 page payload shape for ${pageId}`);
+    const rawBytes = isV2Gzip ? gunzipSync(storedBytes, { maxOutputLength: descriptor.rawBytes }) : storedBytes;
+    if (isV2Gzip && rawBytes.byteLength !== descriptor.rawBytes) {
+      throw new Error(`page ${pageId} raw byte length mismatch: expected ${descriptor.rawBytes}, got ${rawBytes.byteLength}`);
+    }
+    const parsed = JSON.parse(rawBytes.toString("utf8"));
+    const expectedSchema = isV1 ? V1_SCHEMA_VERSION : SCHEMA_VERSION;
+    if (!isPlainObject(parsed) || parsed.schemaVersion !== expectedSchema || parsed.id !== pageId || !isPlainObject(parsed.entries)) {
+      throw new Error(`Invalid page payload shape for ${pageId}`);
     }
     let pageRecords = 0;
     for (const [initial, entries] of Object.entries(parsed.entries)) {
       if (!/^[0-9a-f]{4,6}$/.test(initial)
-        || (Number.parseInt(initial, 16) >>> V1_SHARD_CODEPOINT_BITS) !== Number.parseInt(pageId, 16)
+        || (Number.parseInt(initial, 16) >>> expectedBits) !== Number.parseInt(pageId, 16)
         || !Array.isArray(entries)) {
-        throw new Error(`Invalid v1 initial bucket ${initial} in page ${pageId}`);
+        throw new Error(`Invalid initial bucket ${initial} in page ${pageId}`);
       }
       for (const entry of entries) {
-        if (!Array.isArray(entry) || entry.length !== 3
-          || typeof entry[0] !== "string" || typeof entry[1] !== "string" || typeof entry[2] !== "string"
-          || !entry[0] || !entry[1] || !entry[2]
+        if (!Array.isArray(entry) || entry.length !== 3 || typeof entry[0] !== "string" || typeof entry[1] !== "string") {
+          throw new Error(`Invalid entry in page ${pageId}/${initial}`);
+        }
+        const pos = isV1 ? entry[2] : (typeof entry[2] === "number" && Number.isSafeInteger(entry[2]) ? posTable[entry[2]] : null);
+        if (typeof pos !== "string" || !pos
+          || !entry[0] || !entry[1]
           || entry[0].codePointAt(0).toString(16).padStart(4, "0") !== initial
           || !HAN_PATTERN.test(entry[0])) {
-          throw new Error(`Invalid v1 entry in page ${pageId}/${initial}`);
+          throw new Error(`Invalid entry in page ${pageId}/${initial}`);
         }
-        addRecord(byPage, entry[0], entry[1], entry[2]);
+        addRecord(byPage, entry[0], entry[1], pos);
         pageRecords += 1;
       }
     }
     if (pageRecords !== descriptor.records) {
-      throw new Error(`v1 page ${pageId} record count mismatch: expected ${descriptor.records}, got ${pageRecords}`);
+      throw new Error(`page ${pageId} record count mismatch: expected ${descriptor.records}, got ${pageRecords}`);
     }
-    totalV1Records += pageRecords;
+    totalRecords += pageRecords;
   }
 
-  const v1DatasetSha256 = v1DatasetDigest.digest("hex");
-  if (v1DatasetSha256 !== v1.datasetSha256) {
-    throw new Error(`v1 datasetSha256 mismatch: expected ${v1.datasetSha256}, got ${v1DatasetSha256}`);
+  const existingDatasetSha256 = existingDatasetDigest.digest("hex");
+  if (existingDatasetSha256 !== existing.datasetSha256) {
+    throw new Error(`datasetSha256 mismatch: expected ${existing.datasetSha256}, got ${existingDatasetSha256}`);
   }
-  const v1Fingerprint = sha256(Buffer.from([
-    `schema=${V1_SCHEMA_VERSION}`,
-    `dictionary=${DICTIONARY_VERSION}`,
-    `semantics=${SEMANTICS_VERSION}`,
-    `source=${SOURCE_CSV_SHA256}`,
-    `dataset=${v1DatasetSha256}`
-  ].join("\n"), "utf8"));
-  if (v1Fingerprint !== v1.dictionaryFingerprint) {
-    throw new Error(`v1 dictionaryFingerprint mismatch: expected ${v1.dictionaryFingerprint}, got ${v1Fingerprint}`);
+  const fingerprintParts = isV1
+    ? [
+      `schema=${V1_SCHEMA_VERSION}`,
+      `dictionary=${DICTIONARY_VERSION}`,
+      `semantics=${SEMANTICS_VERSION}`,
+      `source=${SOURCE_CSV_SHA256}`,
+      `dataset=${existingDatasetSha256}`
+    ]
+    : [
+      `schema=${SCHEMA_VERSION}`,
+      `dictionary=${DICTIONARY_VERSION}`,
+      `semantics=${SEMANTICS_VERSION}`,
+      `source=${SOURCE_CSV_SHA256}`,
+      `shard=${SHARD_CODEPOINT_BITS}`,
+      `pos=${posTable.join(",")}`,
+      `dataset=${existingDatasetSha256}`
+    ];
+  const existingFingerprint = sha256(Buffer.from(fingerprintParts.join("\n"), "utf8"));
+  if (existingFingerprint !== existing.dictionaryFingerprint) {
+    throw new Error(`dictionaryFingerprint mismatch: expected ${existing.dictionaryFingerprint}, got ${existingFingerprint}`);
   }
-  if (totalV1Records !== v1.records) {
-    throw new Error(`v1 total record count mismatch: expected ${v1.records}, got ${totalV1Records}`);
+  if (totalRecords !== existing.records) {
+    throw new Error(`total record count mismatch: expected ${existing.records}, got ${totalRecords}`);
   }
 
   const existingNoticeHtml = readFileSync(noticeOutputPath, "utf8");
@@ -333,11 +361,11 @@ function repackV1Assets(repackDir, noticeOutputPath) {
     actualCsvHash: SOURCE_CSV_SHA256,
     actualNoticeHash,
     noticeText,
-    sourceRows: v1.sourceRows,
-    rowsWithHanAndReading: v1.rowsWithHanAndReading
+    sourceRows: existing.sourceRows,
+    rowsWithHanAndReading: existing.rowsWithHanAndReading
   });
-  if (generated.manifest.records !== v1.records) {
-    throw new Error(`Repack record count mismatch: expected ${v1.records}, got ${generated.manifest.records}`);
+  if (generated.manifest.records !== existing.records) {
+    throw new Error(`Repack record count mismatch: expected ${existing.records}, got ${generated.manifest.records}`);
   }
   return generated;
 }
@@ -375,17 +403,13 @@ function buildV2Assets({ byPage, actualCsvHash, actualNoticeHash, noticeText, so
       entriesByInitial[initial] = encodedEntries;
     }
     const rawPayload = Buffer.from(`${JSON.stringify({ schemaVersion: SCHEMA_VERSION, id: pageId, entries: entriesByInitial })}\n`, "utf8");
-    const compressed = gzipSync(rawPayload, { level: 9 });
-    // 固定 gzip header OS 字节为 Unix (0x03)，保证 macOS 与 Linux 产出逐字节一致。
-    compressed[9] = 0x03;
     pageFiles.push({
-      file: `page-${pageId}.json.gz`,
+      file: `page-${pageId}.json`,
       id: pageId,
-      bytes: compressed.byteLength,
-      rawBytes: rawPayload.byteLength,
+      bytes: rawPayload.byteLength,
       records: pageRecords,
-      sha256: sha256(compressed),
-      payload: compressed
+      sha256: sha256(rawPayload),
+      payload: rawPayload
     });
   }
 
@@ -405,11 +429,10 @@ function buildV2Assets({ byPage, actualCsvHash, actualNoticeHash, noticeText, so
     `pos=${posTable.join(",")}`,
     `dataset=${datasetSha256}`
   ].join("\n"), "utf8"));
-  const rawBytes = pageFiles.reduce((total, page) => total + page.rawBytes, 0);
-  const gzipBytes = pageFiles.reduce((total, page) => total + page.bytes, 0);
+  const rawBytes = pageFiles.reduce((total, page) => total + page.bytes, 0);
   const manifest = {
     schemaVersion: SCHEMA_VERSION,
-    encoding: "gzip",
+    encoding: "json",
     dictionaryVersion: DICTIONARY_VERSION,
     semanticsVersion: SEMANTICS_VERSION,
     sourcePackage: SOURCE_PACKAGE,
@@ -424,12 +447,11 @@ function buildV2Assets({ byPage, actualCsvHash, actualNoticeHash, noticeText, so
     dictionaryFingerprint: fingerprint,
     readingSystem: "IPADIC katakana readings converted deterministically to hiragana",
     shardCodePointBits: SHARD_CODEPOINT_BITS,
-    shardStrategy: "contiguous blocks of 64 Unicode code points; gzipped JSON with manifest posTable; entries retain the complete first code point",
+    shardStrategy: "contiguous blocks of 64 Unicode code points; uncompressed JSON with manifest posTable; entries retain the complete first code point",
     posTable,
     rawBytes,
-    gzipBytes,
-    pages: Object.fromEntries(pageFiles.map(({ id, file, bytes, rawBytes: pageRawBytes, records: pageRecords, sha256: pageSha256 }) => [id, {
-      file, bytes, rawBytes: pageRawBytes, records: pageRecords, sha256: pageSha256
+    pages: Object.fromEntries(pageFiles.map(({ id, file, bytes, records: pageRecords, sha256: pageSha256 }) => [id, {
+      file, bytes, records: pageRecords, sha256: pageSha256
     }]))
   };
   return {
@@ -440,8 +462,7 @@ function buildV2Assets({ byPage, actualCsvHash, actualNoticeHash, noticeText, so
       dictionaryNotice: noticeText,
       entries: collectNoticeEntries(fileURLToPath(new URL("..", import.meta.url)))
     }),
-    rawBytes,
-    gzipBytes
+    rawBytes
   };
 }
 

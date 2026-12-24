@@ -65,7 +65,7 @@ export function createExtensionOutput(outputDir, { browser, withUiEntries = fals
     } } : {}),
     web_accessible_resources: [{
       resources: ["netflix-page-bridge.js", "youtube-page-bridge.js", "bilibili-page-bridge.js",
-        "icons/icon-32.png", "src/background/japanese_lexicon/*.json.gz", "src/settings/third-party-notices.html"],
+        "icons/icon-32.png", "src/background/japanese_lexicon/*.json", "src/settings/third-party-notices.html"],
       matches: ["https://netflix.com/*", "https://www.netflix.com/*", "https://www.youtube.com/*",
         "https://bilibili.com/*", "https://www.bilibili.com/*"],
     }],

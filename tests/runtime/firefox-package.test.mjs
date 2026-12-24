@@ -47,11 +47,11 @@ test("Firefox XPI ships the WXT MV3 manifest unchanged with honest built-in cons
   assert.ok(stagedFiles.includes("src/background/japanese_lexicon/index.json"),
     "nested dictionary index must remain available to the runtime");
   const lexiconManifest = JSON.parse(readFileSync(join(extensionRoot, "src/background/japanese_lexicon/index.json"), "utf8"));
-  const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path));
+  const lexiconPages = stagedFiles.filter((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json$/.test(path));
   assert.equal(lexiconPages.length, Object.keys(lexiconManifest.pages).length);
   assert.ok(lexiconPages.length >= 300, "the local candidate shards must be included in the Firefox runtime");
-  assert.ok(!stagedFiles.some((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json$/.test(path)),
-    "uncompressed lexicon shards must not be staged");
+  assert.ok(!stagedFiles.some((path) => /^src\/background\/japanese_lexicon\/page-[0-9a-f]{2,4}\.json\.gz$/.test(path)),
+    "gzipped lexicon shards must not be staged");
   assert.ok(stagedFiles.includes("background.js"));
   assert.ok(stagedFiles.includes("chunks/runtime.js"));
   assert.ok(stagedFiles.includes("content-scripts/bilayer.js"));
