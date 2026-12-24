@@ -18,6 +18,7 @@ import SubtitleTheater from "./components/SubtitleTheater.vue";
 import FeatureDemos from "./components/FeatureDemos.vue";
 import PlatformShowcase from "./components/PlatformShowcase.vue";
 import DocReaderModal from "./components/DocReaderModal.vue";
+import StoreBadgeIcon from "./components/StoreBadgeIcon.vue";
 import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
 import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
 import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
@@ -492,6 +493,16 @@ onBeforeUnmount(() => {
               </div>
               <p>{{ t.install.chrome.summary }}</p>
               <div class="install-card-action">
+                <div class="store-badge is-pending" role="status">
+                  <span class="store-badge-main">
+                    <StoreBadgeIcon store="chrome" :size="18" />
+                    <span class="store-badge-name">{{ t.install.chrome.storeLabel }}</span>
+                  </span>
+                  <span class="store-badge-status">
+                    <span class="store-badge-dot" aria-hidden="true" />
+                    <span>{{ t.install.chrome.storeStatus }}</span>
+                  </span>
+                </div>
                 <div class="panel-well code-box">
                   <div ref="chromeCodeRef" class="code-scroll"><code>{{ t.install.chrome.command }}</code></div>
                   <button
@@ -518,6 +529,16 @@ onBeforeUnmount(() => {
               </div>
               <p>{{ t.install.firefox.summary }}</p>
               <div class="install-card-action">
+                <div class="store-badge is-pending" role="status">
+                  <span class="store-badge-main">
+                    <StoreBadgeIcon store="firefox" :size="18" />
+                    <span class="store-badge-name">{{ t.install.firefox.storeLabel }}</span>
+                  </span>
+                  <span class="store-badge-status">
+                    <span class="store-badge-dot" aria-hidden="true" />
+                    <span>{{ t.install.firefox.storeStatus }}</span>
+                  </span>
+                </div>
                 <div class="panel-well code-box">
                   <div ref="firefoxCodeRef" class="code-scroll"><code>{{ t.install.firefox.command }}</code></div>
                   <button

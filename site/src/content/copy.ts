@@ -129,12 +129,16 @@ export interface SiteCopy {
     chrome: {
       title: string;
       summary: string;
+      storeLabel: string;
+      storeStatus: string;
       command: string;
       note: string;
     };
     firefox: {
       title: string;
       summary: string;
+      storeLabel: string;
+      storeStatus: string;
       command: string;
       note: string;
     };
@@ -423,7 +427,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "INSTALLATION",
       heading: "Install on your browser.",
-      lead: "Bilayer is currently a 0.4.0 beta. Safari has the most complete real-site checks; Chrome and Firefox are available from source.",
+      lead: "Bilayer is currently a 0.4.0 beta. Safari DMG is ready to download; Chrome Web Store and Firefox Add-ons listings are under review, or you can build from source now.",
       copy: "Copy",
       copied: "Copied",
       safari: {
@@ -436,14 +440,18 @@ export const COPY: Record<Locale, SiteCopy> = {
       chrome: {
         title: "Chrome 111+",
         summary: "Build locally and load .output/chrome-mv3/ as an unpacked extension in chrome://extensions.",
+        storeLabel: "Chrome Web Store",
+        storeStatus: "Pending review",
         command: "npm ci && npm run package:chrome",
         note: "Requires Node.js 22.12+, 24, or 26+ and system zip.",
       },
       firefox: {
         title: "Firefox 140+",
         summary: "Load the packaged .xpi as a temporary add-on in about:debugging#/runtime/this-firefox.",
+        storeLabel: "Firefox Add-ons",
+        storeStatus: "Pending review",
         command: "npm ci && npm run package:firefox",
-        note: "Signed persistent .xpi builds are available from the maintainer.",
+        note: "Submitted to Firefox Add-ons (AMO); source builds require Node.js 22.12+, 24, or 26+ and system zip.",
       },
     },
     docModal: {
@@ -728,7 +736,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "安装方式",
       heading: "在你的浏览器上安装。",
-      lead: "当前为 0.4.0 beta。Safari 实站验证最完整；Chrome 与 Firefox 可从源码构建。",
+      lead: "当前为 0.4.0 beta。Safari DMG 可直接下载；Chrome Web Store 与 Firefox Add-ons 已提交审核待上架，也可立即从源码构建。",
       copy: "复制",
       copied: "已复制",
       safari: {
@@ -741,14 +749,18 @@ export const COPY: Record<Locale, SiteCopy> = {
       chrome: {
         title: "Chrome 111+",
         summary: "本地构建后在 chrome://extensions 选择加载已解压的 .output/chrome-mv3/。",
+        storeLabel: "Chrome Web Store",
+        storeStatus: "待上架 · 审核中",
         command: "npm ci && npm run package:chrome",
         note: "需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
       },
       firefox: {
         title: "Firefox 140+",
         summary: "在 about:debugging#/runtime/this-firefox 临时载入生成的 .xpi 包。",
+        storeLabel: "Firefox Add-ons",
+        storeStatus: "待上架 · 审核中",
         command: "npm ci && npm run package:firefox",
-        note: "长期保留的签名 .xpi 可联系维护者获取。",
+        note: "已提交 Firefox Add-ons（AMO）审核；源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
       },
     },
     docModal: {
@@ -1033,7 +1045,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "インストール",
       heading: "お使いのブラウザにインストール。",
-      lead: "現在は 0.4.0 beta です。実サイト確認が最も進んでいるのは Safari で、Chrome・Firefox はソースからビルドできます。",
+      lead: "現在は 0.4.0 beta です。Safari 版 DMG はすぐダウンロードでき、Chrome Web Store と Firefox Add-ons は審査中（公開待ち）です。ソースからのビルドも利用できます。",
       copy: "コピー",
       copied: "コピー済",
       safari: {
@@ -1046,14 +1058,18 @@ export const COPY: Record<Locale, SiteCopy> = {
       chrome: {
         title: "Chrome 111+",
         summary: "ローカルでビルドし、chrome://extensions から .output/chrome-mv3/ を読み込んでください。",
+        storeLabel: "Chrome Web Store",
+        storeStatus: "公開待ち・審査中",
         command: "npm ci && npm run package:chrome",
         note: "Node.js 22.12+ / 24 / 26+ と zip が必要です。",
       },
       firefox: {
         title: "Firefox 140+",
         summary: "about:debugging#/runtime/this-firefox から生成した .xpi を一時アドオンとして読み込みます。",
+        storeLabel: "Firefox Add-ons",
+        storeStatus: "公開待ち・審査中",
         command: "npm ci && npm run package:firefox",
-        note: "継続利用できる署名済み .xpi はメンテナーへお問い合わせください。",
+        note: "Firefox Add-ons（AMO）に審査提出済み。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
       },
     },
     docModal: {
