@@ -189,27 +189,26 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   color: var(--bl2-fg-2);
   text-wrap: balance;
 }
-.hero-actions {
-  margin-top: 14px;
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
 .hero-store-strip {
-  margin-top: 12px;
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px 10px;
+  gap: 10px;
+}
+.hero-store-strip .hero-safari-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
 }
 .hero-store-strip .store-badge.store-badge-hero {
   width: auto;
-  min-height: 34px;
-  padding: 4px 8px 4px 10px;
+  min-height: 36px;
+  padding: 5px 9px 5px 11px;
   gap: 8px;
+  border-radius: 10px;
   text-decoration: none;
   transition: border-color 150ms var(--bl2-ease), background-color 150ms var(--bl2-ease);
 }
@@ -223,13 +222,41 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
     background: var(--bl2-surface);
   }
 }
-.hero-meta-tags {
-  margin-top: 9px;
+.hero-meta-line {
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--bl2-muted);
+}
+.hero-meta-mono {
+  font-family: var(--bl2-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hero-meta-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+.hero-meta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--bl2-fg-2);
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 140ms var(--bl2-ease);
+}
+.hero-meta-link svg {
+  transition: transform 160ms var(--bl2-ease);
+}
+@media (hover: hover) {
+  .hero-meta-link:hover { color: var(--bl2-action-fg); }
+  .hero-meta-link:hover svg { transform: translate(1px, -1px); }
 }
 
 /* ===== Sections ===== */
@@ -617,6 +644,7 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   .segmented.is-indicator-ready .segmented-indicator {
     transition: none !important;
   }
+  .hero-meta-link:hover svg,
   .footer-ext-link:hover svg {
     transform: none !important;
   }

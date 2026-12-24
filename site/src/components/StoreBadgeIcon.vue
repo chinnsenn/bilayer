@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    store: "chrome" | "firefox";
+    store: "safari" | "chrome" | "firefox";
     size?: number;
   }>(),
   { size: 18 },
@@ -10,7 +10,23 @@ withDefaults(
 
 <template>
   <svg
-    v-if="store === 'chrome'"
+    v-if="store === 'safari'"
+    :width="size"
+    :height="size"
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    class="store-badge-icon"
+  >
+    <circle cx="12" cy="12" r="9.4" fill="#0A84FF" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2" />
+    <circle cx="12" cy="12" r="7.2" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="0.9" stroke-dasharray="1.4 2.35" />
+    <path d="M16.4 7.6L13.5 13.5L10.5 10.5L16.4 7.6Z" fill="#FF453A" />
+    <path d="M7.6 16.4L10.5 10.5L13.5 13.5L7.6 16.4Z" fill="#FFFFFF" />
+    <circle cx="12" cy="12" r="1.1" fill="#182334" fill-opacity="0.35" />
+  </svg>
+
+  <svg
+    v-else-if="store === 'chrome'"
     :width="size"
     :height="size"
     viewBox="0 0 24 24"

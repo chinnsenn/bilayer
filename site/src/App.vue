@@ -35,7 +35,6 @@ const scrolled = ref(false);
 const latestVersion = ref("0.4.0");
 const latestDmgUrl = ref(RELEASES_PAGE);
 const copiedKey = ref<"" | "chrome" | "firefox">("");
-const isSafariMac = ref(false);
 const activeDoc = ref<DocKey | null>(null);
 const activeDocAnchor = ref<string | undefined>(undefined);
 const mobileNavOpen = ref(false);
@@ -96,9 +95,6 @@ function syncDocFromHash() {
 }
 const htmlLang = computed(() =>
   locale.value === "zh" ? "zh-CN" : locale.value === "ja" ? "ja" : "en",
-);
-const heroMetaItems = computed(() =>
-  t.value.hero.meta.split(" · ").map((item) => item.trim()).filter(Boolean),
 );
 const capabilityIcons = [BookOpen, Languages, SlidersHorizontal, Activity];
 
@@ -172,9 +168,6 @@ onMounted(async () => {
   } catch {
     // Keep default English locale.
   }
-
-  const ua = navigator.userAgent;
-  isSafariMac.value = /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua);
 
   window.addEventListener("scroll", handleScroll, { passive: true });
   window.addEventListener("hashchange", syncDocFromHash);
@@ -327,27 +320,16 @@ onBeforeUnmount(() => {
           <h1 class="hero-title">{{ t.hero.title }}</h1>
           <p class="hero-copy">{{ t.hero.copy }}</p>
 
-          <div class="hero-actions">
+          <div class="hero-store-strip" :aria-label="t.hero.ariaStoreStrip">
             <a
-              v-if="isSafariMac"
-              class="btn-primary"
+              class="btn-primary hero-safari-btn"
               :href="latestDmgUrl"
               target="_blank"
               rel="noopener noreferrer"
             >
-              {{ t.hero.primaryCtaSafari }} (v{{ latestVersion }})
+              <StoreBadgeIcon store="safari" :size="17" />
+              <span>{{ t.hero.safariCta }} v{{ latestVersion }}</span>
             </a>
-            <a v-else class="btn-primary" href="#install">
-              {{ t.hero.primaryCtaDefault }}
-            </a>
-
-            <a class="keycap-btn keycap-btn-lg" :href="REPO_URL" target="_blank" rel="noopener noreferrer">
-              <span>{{ t.hero.secondaryLink }}</span>
-              <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
-            </a>
-          </div>
-
-          <div class="hero-store-strip" aria-label="Browser store availability">
             <a href="#install" class="store-badge store-badge-hero is-pending">
               <span class="store-badge-main">
                 <StoreBadgeIcon store="chrome" :size="17" />
@@ -370,10 +352,20 @@ onBeforeUnmount(() => {
             </a>
           </div>
 
-          <div class="hero-meta-tags">
-            <span v-for="meta in heroMetaItems" :key="meta" class="panel-tag" data-variant="mono">
-              {{ meta }}
-            </span>
+          <div class="hero-meta-line">
+            <span class="hero-meta-mono">v{{ latestVersion }} Beta</span>
+            <span class="hero-meta-sep" aria-hidden="true">·</span>
+            <span>{{ t.hero.license }}</span>
+            <span class="hero-meta-sep" aria-hidden="true">·</span>
+            <a
+              class="hero-meta-link"
+              :href="REPO_URL"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{{ t.hero.githubLink }}</span>
+              <ArrowUpRight :size="12" :stroke-width="2.2" aria-hidden="true" />
+            </a>
           </div>
 
           <SubtitleTheater :copy="t.theater" />

@@ -18,10 +18,10 @@ export interface SiteCopy {
   hero: {
     title: string;
     copy: string;
-    primaryCtaSafari: string;
-    primaryCtaDefault: string;
-    secondaryLink: string;
-    meta: string;
+    safariCta: string;
+    license: string;
+    githubLink: string;
+    ariaStoreStrip: string;
   };
   theater: {
     ariaLabel: string;
@@ -179,10 +179,10 @@ export const COPY: Record<Locale, SiteCopy> = {
     hero: {
       title: "Two subtitle lines in the player you already use.",
       copy: "Site subtitles first, your own AI service only when a translation is missing. Free, MIT-licensed, and built without telemetry.",
-      primaryCtaSafari: "Download for Safari",
-      primaryCtaDefault: "Install Bilayer",
-      secondaryLink: "View source on GitHub",
-      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+      safariCta: "Safari · DMG",
+      license: "MIT",
+      githubLink: "GitHub",
+      ariaStoreStrip: "Download and browser store availability",
     },
     theater: {
       ariaLabel: "Interactive dual-subtitle preview stage",
@@ -488,10 +488,10 @@ export const COPY: Record<Locale, SiteCopy> = {
     hero: {
       title: "在你原本的播放器里，多一行字幕。",
       copy: "优先使用站点自带字幕，缺少译文时才接入你的 AI 服务或本地 Ollama。免费、MIT 开源、零遥测。",
-      primaryCtaSafari: "下载 Safari 版",
-      primaryCtaDefault: "安装 Bilayer",
-      secondaryLink: "前往 GitHub 查看源码",
-      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+      safariCta: "Safari · 下载 DMG",
+      license: "MIT 开源",
+      githubLink: "GitHub",
+      ariaStoreStrip: "浏览器下载与商店状态",
     },
     theater: {
       ariaLabel: "双行字幕交互演示舞台",
@@ -797,10 +797,10 @@ export const COPY: Record<Locale, SiteCopy> = {
     hero: {
       title: "いつものプレイヤーに、もう一行の字幕を。",
       copy: "Netflix・YouTube・Bilibili でサイトの字幕を優先表示。翻訳がないときだけ、自分の AI やローカル Ollama を使えます。無料・MIT ライセンス・テレメトリなし。",
-      primaryCtaSafari: "Safari 版をダウンロード",
-      primaryCtaDefault: "Bilayer をインストール",
-      secondaryLink: "GitHub でソースを見る",
-      meta: "v0.4.0 Beta · MIT · Safari 18+ · Chrome 111+ · Firefox 140+",
+      safariCta: "Safari · DMG",
+      license: "MIT",
+      githubLink: "GitHub",
+      ariaStoreStrip: "ダウンロードとストア公開状況",
     },
     theater: {
       ariaLabel: "2行字幕のインタラクティブプレビュー",
