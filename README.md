@@ -22,6 +22,7 @@
   <strong>English</strong> · <a href="README_cn.md">简体中文</a>
   &nbsp;|&nbsp;
   <a href="https://bilayer.chinnsenn.com/">Website</a> ·
+  <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome Web Store</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">Releases</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -113,7 +114,7 @@ If you are moving from a build with a different Safari app identity, enable the 
 
 ### Chrome
 
-Bilayer isn't in the Chrome Web Store yet. On Chrome 111 or later, build it locally and load `.output/chrome-mv3/` as an unpacked extension. See [Build from source](#build-from-source).
+Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) on Chrome 111 or later (and Chromium-based browsers). To build locally and load `.output/chrome-mv3/` as an unpacked extension instead, see [Build from source](#build-from-source).
 
 ### Firefox
 

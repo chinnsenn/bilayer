@@ -8,7 +8,7 @@ This guide holds the technical details that used to live in the README: building
 
 ### Chrome (unpacked)
 
-Bilayer is not listed in the Chrome Web Store. Clone the repository and follow [Contributing → Setup](../CONTRIBUTING.md#setup). With a supported Node.js version listed below, run:
+For regular installation, use the [Chrome Web Store listing](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj). For local development, clone the repository and follow [Contributing → Setup](../CONTRIBUTING.md#setup). With a supported Node.js version listed below, run:
 
 ```sh
 npm run package:chrome

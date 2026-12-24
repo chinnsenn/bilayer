@@ -23,6 +23,7 @@ import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
 import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
 import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
 import { COPY, type Locale } from "./content/copy";
+import { BROWSER_STORES } from "./content/stores";
 
 const REPO_URL = "https://github.com/chinnsenn/bilayer";
 const DISCUSSIONS_URL = "https://github.com/chinnsenn/bilayer/discussions";
@@ -322,15 +323,17 @@ onBeforeUnmount(() => {
 
           <div class="hero-store-strip" :aria-label="t.hero.ariaStoreStrip">
             <a
-              class="btn-primary hero-safari-btn"
-              :href="latestDmgUrl"
+              v-if="BROWSER_STORES.chrome.status === 'live'"
+              class="btn-primary hero-store-btn"
+              :href="BROWSER_STORES.chrome.url"
               target="_blank"
               rel="noopener noreferrer"
             >
-              <StoreBadgeIcon store="safari" :size="17" />
-              <span>{{ t.hero.safariCta }} v{{ latestVersion }}</span>
+              <StoreBadgeIcon store="chrome" :size="17" />
+              <span>{{ t.install.chrome.storeLabel }}</span>
+              <ArrowUpRight class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
             </a>
-            <a href="#install" class="store-badge store-badge-hero is-pending">
+            <a v-else href="#install" class="store-badge store-badge-hero is-pending">
               <span class="store-badge-main">
                 <StoreBadgeIcon store="chrome" :size="17" />
                 <span class="store-badge-name">{{ t.install.chrome.storeLabel }}</span>
@@ -340,7 +343,29 @@ onBeforeUnmount(() => {
                 <span>{{ t.install.chrome.storeStatus }}</span>
               </span>
             </a>
-            <a href="#install" class="store-badge store-badge-hero is-pending">
+
+            <a
+              class="keycap-btn hero-store-btn"
+              :href="latestDmgUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <StoreBadgeIcon store="safari" :size="17" />
+              <span>{{ t.hero.safariCta }} v{{ latestVersion }}</span>
+            </a>
+
+            <a
+              v-if="BROWSER_STORES.firefox.status === 'live'"
+              class="keycap-btn hero-store-btn"
+              :href="BROWSER_STORES.firefox.url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <StoreBadgeIcon store="firefox" :size="17" />
+              <span>{{ t.install.firefox.storeLabel }}</span>
+              <ArrowUpRight class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
+            </a>
+            <a v-else href="#install" class="store-badge store-badge-hero is-pending">
               <span class="store-badge-main">
                 <StoreBadgeIcon store="firefox" :size="17" />
                 <span class="store-badge-name">{{ t.install.firefox.storeLabel }}</span>
@@ -478,7 +503,7 @@ onBeforeUnmount(() => {
           </header>
 
           <div class="install-grid">
-            <article class="panel-card install-card is-featured">
+            <article class="panel-card install-card" :class="{ 'is-featured': BROWSER_STORES.chrome.status !== 'live' }">
               <div class="install-card-head">
                 <h3>{{ t.install.safari.title }}</h3>
                 <span class="panel-tag" data-variant="accent">DMG</span>
@@ -491,7 +516,8 @@ onBeforeUnmount(() => {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {{ t.install.safari.downloadPrefix }} v{{ latestVersion }}
+                  <StoreBadgeIcon store="safari" :size="17" />
+                  <span>{{ t.install.safari.downloadPrefix }} v{{ latestVersion }}</span>
                 </a>
                 <a class="text-link" :href="RELEASES_PAGE" target="_blank" rel="noopener noreferrer">
                   <span>{{ t.install.safari.releasesLink }}</span>
@@ -501,14 +527,26 @@ onBeforeUnmount(() => {
               <p class="install-note">{{ t.install.safari.note }}</p>
             </article>
 
-            <article class="panel-card install-card">
+            <article class="panel-card install-card" :class="{ 'is-featured': BROWSER_STORES.chrome.status === 'live' }">
               <div class="install-card-head">
                 <h3>{{ t.install.chrome.title }}</h3>
-                <span class="panel-tag" data-variant="mono">MV3</span>
+                <span v-if="BROWSER_STORES.chrome.status === 'live'" class="panel-tag" data-variant="success">Store</span>
+                <span v-else class="panel-tag" data-variant="mono">MV3</span>
               </div>
               <p>{{ t.install.chrome.summary }}</p>
               <div class="install-card-action">
-                <div class="store-badge is-pending" role="status">
+                <a
+                  v-if="BROWSER_STORES.chrome.status === 'live'"
+                  class="btn-primary"
+                  :href="BROWSER_STORES.chrome.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <StoreBadgeIcon store="chrome" :size="17" />
+                  <span>{{ t.install.chrome.storeCta }}</span>
+                  <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                </a>
+                <div v-else class="store-badge is-pending" role="status">
                   <span class="store-badge-main">
                     <StoreBadgeIcon store="chrome" :size="18" />
                     <span class="store-badge-name">{{ t.install.chrome.storeLabel }}</span>
@@ -540,11 +578,23 @@ onBeforeUnmount(() => {
             <article class="panel-card install-card">
               <div class="install-card-head">
                 <h3>{{ t.install.firefox.title }}</h3>
-                <span class="panel-tag" data-variant="mono">XPI</span>
+                <span v-if="BROWSER_STORES.firefox.status === 'live'" class="panel-tag" data-variant="success">AMO</span>
+                <span v-else class="panel-tag" data-variant="mono">XPI</span>
               </div>
               <p>{{ t.install.firefox.summary }}</p>
               <div class="install-card-action">
-                <div class="store-badge is-pending" role="status">
+                <a
+                  v-if="BROWSER_STORES.firefox.status === 'live'"
+                  class="btn-primary"
+                  :href="BROWSER_STORES.firefox.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <StoreBadgeIcon store="firefox" :size="17" />
+                  <span>{{ t.install.firefox.storeCta }}</span>
+                  <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                </a>
+                <div v-else class="store-badge is-pending" role="status">
                   <span class="store-badge-main">
                     <StoreBadgeIcon store="firefox" :size="18" />
                     <span class="store-badge-name">{{ t.install.firefox.storeLabel }}</span>

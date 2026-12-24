@@ -22,6 +22,7 @@
   <a href="README.md">English</a> · <strong>简体中文</strong>
   &nbsp;|&nbsp;
   <a href="https://bilayer.chinnsenn.com/">官网</a> ·
+  <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome 商店</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">发布页</a> ·
   <a href="PRIVACY.md">隐私政策</a> ·
   <a href="docs/architecture.md">架构文档</a> ·
@@ -113,7 +114,7 @@ Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 D
 
 ### Chrome
 
-Bilayer 暂未上架 Chrome Web Store。在 Chrome 111 及以上，可以自行编译后以未打包扩展方式加载 `.output/chrome-mv3/`，步骤见[从源码编译](#从源码编译)。
+在 Chrome 111 及以上（或基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 一键安装。如需本地编译并以未打包扩展方式加载 `.output/chrome-mv3/`，详见[从源码编译](#从源码编译)。
 
 ### Firefox
 

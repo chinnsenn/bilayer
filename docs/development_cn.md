@@ -8,7 +8,7 @@
 
 ### Chrome（未打包扩展）
 
-Bilayer 未上架 Chrome Web Store。先克隆仓库并按[参与贡献 → 环境设置](../CONTRIBUTING.md#setup)准备环境，再使用下文列出的受支持 Node.js 版本构建：
+常规安装请直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj)。本地开发时，先克隆仓库并按[参与贡献 → 环境设置](../CONTRIBUTING.md#setup)准备环境，再使用下文列出的受支持 Node.js 版本构建：
 
 ```sh
 npm run package:chrome

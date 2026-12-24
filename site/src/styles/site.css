@@ -197,11 +197,20 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   justify-content: center;
   gap: 10px;
 }
-.hero-store-strip .hero-safari-btn {
+.hero-store-strip .hero-store-btn {
   min-height: 36px;
   padding: 0 14px;
   border-radius: 10px;
   font-size: 13px;
+  gap: 7px;
+}
+.hero-store-strip .hero-store-btn .hero-store-ext {
+  transition: transform 160ms var(--bl2-ease);
+}
+@media (hover: hover) {
+  .hero-store-strip .hero-store-btn:hover .hero-store-ext {
+    transform: translate(1px, -1px);
+  }
 }
 .hero-store-strip .store-badge.store-badge-hero {
   width: auto;
@@ -644,6 +653,7 @@ html[data-theme="dark"] ::selection { background: rgb(244 147 92 / 26%); color: 
   .segmented.is-indicator-ready .segmented-indicator {
     transition: none !important;
   }
+  .hero-store-strip .hero-store-btn:hover .hero-store-ext,
   .hero-meta-link:hover svg,
   .footer-ext-link:hover svg {
     transform: none !important;
