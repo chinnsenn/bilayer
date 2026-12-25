@@ -22,8 +22,9 @@ const settingsSender = { id: "extension-id", url: "extension://settings.html", t
 const settingsSenderNoTab = { id: "extension-id", url: "extension://settings.html" };
 
 // 真实包内单语言文案；默认 harness 离线响应，指定 localeFetcher 时由场景控制失败与缺键。
+const LOCALE_IDS = JSON.parse(readFileSync(new URL("../../../extension/locales/index.json", import.meta.url), "utf8")).map((entry) => entry.id);
 const LOCALE_BUNDLES = new Map(
-  ["en", "zh_CN"].map((locale) => [
+  LOCALE_IDS.map((locale) => [
     `extension://locales/${locale}.json`,
     JSON.parse(readFileSync(new URL(`../../../extension/locales/${locale}.json`, import.meta.url), "utf8")),
   ]),

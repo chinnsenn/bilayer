@@ -12,5 +12,19 @@
     "autonym": "简体中文",
     "dir": "ltr",
     "strict": true
+  },
+  {
+    "id": "ja",
+    "bcp47": "ja",
+    "autonym": "日本語",
+    "dir": "ltr",
+    "strict": false
+  },
+  {
+    "id": "zh_TW",
+    "bcp47": "zh-TW",
+    "autonym": "繁體中文",
+    "dir": "ltr",
+    "strict": false
   }
 ]

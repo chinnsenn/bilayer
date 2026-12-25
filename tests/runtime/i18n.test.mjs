@@ -10,7 +10,7 @@ import { parseAndValidateSettingsImport } from "../../extension/src/settingsTran
 import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
 import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceHash, extractUsedKeys } from "../../scripts/check-locales.mjs";
 
-const bundles = Object.fromEntries(["en", "zh_CN"].map((code) => [code,
+const bundles = Object.fromEntries(["en", "zh_CN", "ja", "zh_TW"].map((code) => [code,
   JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
 ]));
 afterEach(() => vi.unstubAllGlobals());
@@ -53,8 +53,8 @@ function setup({ preference = "auto", browserLanguage = "en-US", cache, storageF
 }
 
 const LANGUAGE_CASES = [
-  ["zh", "zh_CN"], ["zh-CN", "zh_CN"], ["zh_TW", "zh_CN"], ["zh-Hant-HK", "zh_CN"], ["ZH-hans", "zh_CN"],
-  ["en-US", "en"], ["ja-JP", "en"], ["de-DE", "en"], ["", "en"], ["zho", "en"],
+  ["zh", "zh_CN"], ["zh-CN", "zh_CN"], ["zh_TW", "zh_TW"], ["zh-Hant-HK", "zh_TW"], ["ZH-hans", "zh_CN"],
+  ["en-US", "en"], ["ja-JP", "ja"], ["de-DE", "en"], ["", "en"], ["zho", "en"],
 ];
 for (const [code, expected] of LANGUAGE_CASES) {
   test(`auto maps browser language ${JSON.stringify(code)} to ${expected}`, () => assert.equal(resolveLocale("auto", code), expected));
@@ -72,7 +72,7 @@ for (const value of [undefined, null, "invalid", 42, {}, "en-US"]) {
     const page = setup({ preference: value, browserLanguage: "zh-HK" });
     await page.initialize();
     assert.equal(page.translator.preference, "auto");
-    assert.equal(page.translator.instance.language, "zh_CN");
+    assert.equal(page.translator.instance.language, "zh_TW");
   });
 }
 
@@ -252,7 +252,7 @@ test("locale usage check fails when a key used in source is deleted", async () =
   assert.ok(extractedKeys.includes("playerMenuTrackAsr"));
   assert.ok(extractedKeys.includes("translationLiveInFlight_one"));
   assert.ok(extractedKeys.includes("translationLiveInFlight_other"));
-  const stripped = { en: { ...bundles.en }, zh_CN: { ...bundles.zh_CN } };
+  const stripped = { ...bundles, en: { ...bundles.en } };
   delete stripped.en.diagnosticsSearchAction;
   await assert.rejects(() => checkLocaleUsage({ bundles: stripped, extractedKeys }), /en\.diagnosticsSearchAction/);
 });
@@ -288,6 +288,12 @@ test("English and Chinese plurals resolve consistently for 0, 1, and 2", async (
   assert.equal(page.translator.t("glossaryEntryCount", { count: 2, p1: "2" }), "2 条");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 部作品");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 部作品");
+  await page.change("ja");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 1, p1: "1" }), bundles.ja.glossaryEntryCount_other.replace("{{p1}}", "1"));
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), bundles.ja.aiGlossaryWorkCount_other.replace("{{p1}}", "2"));
+  await page.change("zh_TW");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 1, p1: "1" }), bundles.zh_TW.glossaryEntryCount_other.replace("{{p1}}", "1"));
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), bundles.zh_TW.aiGlossaryWorkCount_other.replace("{{p1}}", "2"));
 });
 
 test("locale registry matches synthetic zh_TW, pt_BR, and general primary subtags without code edits", () => {

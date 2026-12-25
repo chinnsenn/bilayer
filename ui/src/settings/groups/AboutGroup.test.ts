@@ -9,7 +9,7 @@ import * as aboutModel from "../about/aboutModel";
 import * as glossarySources from '../ai/glossarySources';
 import type { UpdateResult } from "../about/updateCheck";
 import type { GlossarySource } from "../../../../extension/src/glossary";
-import { isRegisteredLocale } from "../../../../extension/src/localeRegistry";
+import { isRegisteredLocale, LOCALE_ENTRIES } from "../../../../extension/src/localeRegistry";
 
 const setLanguage = vi.hoisted(() => vi.fn<(code: string) => boolean>());
 let contextSettings: Vue.Ref<{ uiLanguage: string; aiGlossarySources?: GlossarySource[] }>;
@@ -223,8 +223,7 @@ describe("AboutGroup language preference", () => {
       const select = about.select();
       expect(JSON.parse(String(select.props["data-options"]))).toEqual([
         { value: "auto", label: "uiLanguageAuto" },
-        { value: "en", label: "English" },
-        { value: "zh_CN", label: "简体中文" },
+        ...LOCALE_ENTRIES.map((entry) => ({ value: entry.id, label: entry.autonym })),
       ]);
       expect(select.props["data-value"]).toBe("zh_CN");
       expect(select.props["aria-label"]).toBe("uiLanguageAria");

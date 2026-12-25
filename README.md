@@ -59,7 +59,7 @@ You can also switch explicitly to **Native only** (site subtitles, never calls A
 
 - **Built-in presets:** OpenAI, DeepSeek, OpenRouter, Groq, SiliconFlow, local Ollama, and any **Custom** OpenAI-compatible endpoint.
 - **13 target languages:** Simplified Chinese, Traditional Chinese, Japanese, Korean, English, Spanish, French, German, Italian, Portuguese (Brazil), Russian, Arabic, and Hindi.
-- **Dual-language interface:** English and Simplified Chinese, with light and dark Frosted Slate themes, designed toward WCAG 2.2 AA (keyboard paths tested; real screen-reader audit pending, see [BETA.md](BETA.md)).
+- **Localized interface:** English, Simplified Chinese, Traditional Chinese, and Japanese, with light and dark Frosted Slate themes, designed toward WCAG 2.2 AA (keyboard paths tested; real screen-reader audit pending, see [BETA.md](BETA.md)).
 
 ## Real UI in motion
 

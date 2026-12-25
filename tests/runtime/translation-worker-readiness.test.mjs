@@ -287,14 +287,19 @@ test("a concrete uiLanguage resolves its own bundle instead of the browser langu
 });
 
 test("auto, missing and invalid uiLanguage load only the browser-selected language", async () => {
-  for (const stored of [{}, { uiLanguage: "auto" }, { uiLanguage: "zh-CN" }, { uiLanguage: "ja" }, { uiLanguage: 7 }]) {
+  for (const stored of [{}, { uiLanguage: "auto" }, { uiLanguage: "zh-CN" }, { uiLanguage: "fr" }, { uiLanguage: 7 }]) {
     const fetcher = localeFetcher();
-    const worker = createWorker(fetcher, stored, true, { ...stored }, {}, { browserLanguage: "zh-Hant-HK" });
+    const worker = createWorker(fetcher, stored, true, { ...stored }, {}, { browserLanguage: "zh-Hans-SG" });
     const result = await worker(readinessRequest, sender);
     assert.equal(result.tracksNotice, noticeText("zh_CN", "noticeSubtitleTracksMissing"));
     assert.equal(result.unreadNotice, noticeText("zh_CN", "noticeSubtitleTracksUnread"));
     assert.deepEqual(fetcher.calls, ["extension://locales/zh_CN.json"]);
   }
+  const twFetcher = localeFetcher();
+  const twWorker = createWorker(twFetcher, { uiLanguage: "auto" }, true, { uiLanguage: "auto" }, {}, { browserLanguage: "zh-Hant-HK" });
+  const twResult = await twWorker(readinessRequest, sender);
+  assert.equal(twResult.tracksNotice, noticeText("zh_TW", "noticeSubtitleTracksMissing"));
+  assert.deepEqual(twFetcher.calls, ["extension://locales/zh_TW.json"]);
 });
 
 test("an unavailable bundle preserves empty caller defaults without failing the answer", async () => {

@@ -522,7 +522,12 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
     await i18n.changeLanguage(code);
     for (const key of keys) {
       const output = text(code, key, "日本語🎬");
-      assert.equal(/\p{Script=Han}/u.test(output.replaceAll("日本語🎬", "")), code === "zh_CN", `${code}/${key}`);
+      const stripped = output.replaceAll("日本語🎬", "");
+      if (code === "ja") {
+        assert.equal(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(stripped), true, `${code}/${key}`);
+      } else {
+        assert.equal(/\p{Script=Han}/u.test(stripped), code === "zh_CN" || code === "zh_TW", `${code}/${key}`);
+      }
     }
     for (const [latencyMs, tier, seconds] of [[50, "Suitable", "< 0.1"], [12300, "Slow", "12.3"], [20300, "TooSlow", "20.3"]]) {
       const copy = describeConnectionTest({ ok: true, latencyMs });
@@ -531,9 +536,9 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
       assert.ok(text(code, copy.key, copy.args[0]).includes(seconds));
     }
     assert.equal(i18n.t("historicalMissingCopyKey"), "historicalMissingCopyKey");
-    for (const tag of code === "en" ? ["en", "en-GB", "en_US"] : ["zh_CN", "zh-CN", "zh-Hant"]) {
+    for (const tag of code.startsWith("zh") ? ["zh_CN", "zh-CN", "zh-Hant"] : ["en", "en-GB", "en_US", "ja"]) {
       const prompt = defaultTranslationPrompt(tag);
-      assert.equal(/\p{Script=Han}/u.test(prompt), code !== "en");
+      assert.equal(/\p{Script=Han}/u.test(prompt), code.startsWith("zh"));
       assert.equal(customStyleGuide(` ${prompt} `), "");
       assert.equal(customStyleGuide(`${prompt} + personal`), `${prompt} + personal`);
     }
