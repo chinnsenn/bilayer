@@ -69,21 +69,27 @@ export function expectedKeysForLocale(enBundle, entry, pluralBases = pluralBases
   return expected.sort();
 }
 
-function englishSourceForHash(enBundle, key, pluralBases = pluralBasesFromEnglish(enBundle)) {
+/** 复数条目按整组取文：任一形式变化都算这组文案变过。 */
+function textForHash(bundle, key, pluralBases) {
   const split = splitPluralKey(key);
   if (split && pluralBases.has(split.base)) {
     const parts = ["zero", "one", "two", "few", "many", "other"]
-      .filter((category) => Object.hasOwn(enBundle, `${split.base}_${category}`))
-      .map((category) => `${category}:${enBundle[`${split.base}_${category}`]}`);
+      .filter((category) => Object.hasOwn(bundle, `${split.base}_${category}`))
+      .map((category) => `${category}:${bundle[`${split.base}_${category}`]}`);
     return parts.join("\0");
   }
-  return enBundle[key];
+  return bundle[key];
 }
 
-export function computeSourceHash(enBundle, key, pluralBases = pluralBasesFromEnglish(enBundle)) {
-  const source = englishSourceForHash(enBundle, key, pluralBases);
-  if (typeof source !== "string") return "";
-  return createHash("sha256").update(source, "utf8").digest("hex").slice(0, 8);
+function computeTextHash(bundle, key, pluralBases) {
+  const text = textForHash(bundle, key, pluralBases);
+  if (typeof text !== "string") return "";
+  return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 8);
+}
+
+/** source-hashes.json 的一条记录：英文哈希与当时译文哈希，格式 `<en>:<translation>`。 */
+export function computeSourceRecord(enBundle, bundle, key, pluralBases = pluralBasesFromEnglish(enBundle)) {
+  return `${computeTextHash(enBundle, key, pluralBases)}:${computeTextHash(bundle, key, pluralBases)}`;
 }
 
 export function readSourceHashes(rootDir = projectRoot) {
@@ -92,26 +98,52 @@ export function readSourceHashes(rootDir = projectRoot) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-export function buildSourceHashes(bundles = readLocales(), entries = localeEntries) {
-  const result = {};
+/**
+ * 更新「译文对应哪版英文」的记录。英文变了而译文没变的条目保留旧记录，继续报 stale；
+ * 只有译文也改过，或经 accepted 明确确认无需改动，才算跟上新英文。
+ * accepted 的元素为 `key`（全部语言）或 `locale:key`；复数条目写不带后缀的 base 或任一形式均可。
+ */
+export function updateSourceHashes(bundles, recorded = {}, { entries = localeEntries, accepted = [] } = {}) {
   const enBundle = bundles.en ?? {};
   const pluralBases = pluralBasesFromEnglish(enBundle);
-  const hashCache = new Map();
-  for (const entry of entries) {
-    if (entry.id === "en") continue;
-    const bundle = bundles[entry.id] ?? {};
-    const hashes = {};
-    for (const key of Object.keys(bundle).sort()) {
-      let hash = hashCache.get(key);
-      if (hash === undefined) {
-        hash = computeSourceHash(enBundle, key, pluralBases);
-        hashCache.set(key, hash);
-      }
-      if (hash) hashes[key] = hash;
-    }
-    result[entry.id] = hashes;
+  const unitOf = (key) => {
+    const split = splitPluralKey(key);
+    return split && pluralBases.has(split.base) ? split.base : key;
+  };
+  const translated = entries.filter((entry) => entry.id !== "en");
+  const acceptedUnits = new Set();
+  for (const item of accepted) {
+    const separator = item.indexOf(":");
+    const locale = separator < 0 ? null : item.slice(0, separator);
+    const unit = unitOf(item.slice(separator + 1));
+    if (locale !== null && !translated.some((entry) => entry.id === locale)) throw new Error(`--accept ${item}: unknown locale`);
+    if (!pluralBases.has(unit) && !Object.hasOwn(enBundle, unit)) throw new Error(`--accept ${item}: unknown key`);
+    for (const entry of translated) if (locale === null || entry.id === locale) acceptedUnits.add(`${entry.id}:${unit}`);
   }
-  return result;
+
+  const hashes = {};
+  const stale = {};
+  for (const { id } of translated) {
+    const bundle = bundles[id] ?? {};
+    const previous = recorded[id] ?? {};
+    hashes[id] = {};
+    const kept = [];
+    for (const key of Object.keys(bundle).sort()) {
+      const current = computeSourceRecord(enBundle, bundle, key, pluralBases);
+      const [enHash, textHash] = current.split(":");
+      const [previousEn, previousText] = (previous[key] ?? "").split(":");
+      // previousText 缺失是只记英文哈希的旧格式：无从得知译文是否改过，按没改处理。
+      const outdated = previousEn && previousEn !== enHash && (previousText === undefined || previousText === textHash);
+      if (outdated && !acceptedUnits.has(`${id}:${unitOf(key)}`)) {
+        hashes[id][key] = previous[key];
+        kept.push(key);
+      } else {
+        hashes[id][key] = current;
+      }
+    }
+    if (kept.length > 0) stale[id] = kept;
+  }
+  return { hashes, stale };
 }
 
 export function readLocales(entries = localeEntries, rootDir = projectRoot) {
@@ -145,7 +177,6 @@ export function checkLocales(bundles, options = {}) {
   if (!enBundle || typeof enBundle !== "object") throw new Error("en: missing English source bundle");
   const enKeys = Object.keys(enBundle).sort();
   const pluralBases = pluralBasesFromEnglish(enBundle);
-  const hashCache = new Map();
   const gaps = {};
 
   for (const entry of entries) {
@@ -179,27 +210,30 @@ export function checkLocales(bundles, options = {}) {
     }
 
     const stale = [];
+    const unrecorded = [];
     if (locale !== "en" && sourceHashes) {
       const recorded = sourceHashes[locale] ?? {};
       for (const key of actualKeys) {
-        let expectedHash = hashCache.get(key);
-        if (expectedHash === undefined) {
-          expectedHash = computeSourceHash(enBundle, key, pluralBases);
-          hashCache.set(key, expectedHash);
-        }
-        if (recorded[key] !== expectedHash) stale.push(key);
+        const current = computeSourceRecord(enBundle, bundle, key, pluralBases);
+        if (recorded[key] === current) continue;
+        // 译文改了却没登记：不拦下的话，下次英文变化时会被误认成“译文已跟上”。
+        if (recorded[key]?.split(":")[0] === current.split(":")[0]) unrecorded.push(key);
+        else stale.push(key);
       }
     }
 
-    if (missing.length > 0 || stale.length > 0) {
+    if (missing.length > 0 || stale.length > 0 || unrecorded.length > 0) {
       const isStrict = entry.strict === true || !allowNonStrictGaps;
       if (isStrict) {
         const parts = [];
-        if (missing.length > 0) parts.push(`missing ${missing.length} (${missing.slice(0, 10).join(", ")})`);
-        if (stale.length > 0) parts.push(`stale ${stale.length} (${stale.slice(0, 10).join(", ")})`);
-        throw new Error(`${locale}: locale keys differ from en — ${parts.join("; ")}`);
+        const list = (label, keys) => { if (keys.length > 0) parts.push(`${label} ${keys.length} (${keys.slice(0, 10).join(", ")})`); };
+        list("missing", missing);
+        list("stale", stale);
+        list("unrecorded", unrecorded);
+        const hint = stale.length + unrecorded.length > 0 ? "; run npm run locales:sync-hashes after updating the translation" : "";
+        throw new Error(`${locale}: locale keys differ from en — ${parts.join("; ")}${hint}`);
       }
-      gaps[locale] = { missing, stale };
+      gaps[locale] = { missing, stale, unrecorded };
     }
   }
 
@@ -326,9 +360,9 @@ export async function checkLocaleUsage({
   return { usedKeys: usedKeys.length, nonStrictMissing };
 }
 
-function logGaps(gaps) {
+export function logGaps(gaps) {
   for (const [locale, detail] of Object.entries(gaps)) {
-    console.warn(`[locales] non-strict gap in ${locale}: ${detail.missing.length} missing, ${detail.stale.length} stale`);
+    console.warn(`[locales] non-strict gap in ${locale}: ${detail.missing.length} missing, ${detail.stale.length} stale, ${detail.unrecorded.length} unrecorded`);
   }
 }
 

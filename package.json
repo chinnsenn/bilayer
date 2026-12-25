@@ -47,7 +47,7 @@
     "package:amo-source": "node scripts/package-amo-source.mjs",
     "test": "vitest run",
     "safari:project": "npm run build:safari && bash scripts/create-safari-project.sh",
-    "package:dmg": "bash scripts/package-dmg.sh",
+    "package:dmg": "npm run locales:check && bash scripts/package-dmg.sh",
     "install:app": "bash scripts/install-app.sh"
   },
   "overrides": {

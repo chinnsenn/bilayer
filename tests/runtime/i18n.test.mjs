@@ -8,7 +8,9 @@ import { matchBrowserLocale, resolveNativeCopyLocale } from "../../extension/src
 import { createMessageRouter } from "../../extension/src/background/message_router";
 import { parseAndValidateSettingsImport } from "../../extension/src/settingsTransfer";
 import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
-import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceHash, extractUsedKeys } from "../../scripts/check-locales.mjs";
+import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceRecord, extractUsedKeys, updateSourceHashes } from "../../scripts/check-locales.mjs";
+import { auditContentLocaleKeys } from "../../scripts/check.mjs";
+import { extractContentKeys } from "../../scripts/generate-locales.mjs";
 
 const bundles = Object.fromEntries(["en", "zh_CN", "ja", "zh_TW", "ko", "es", "pt_BR", "fr", "de"].map((code) => [code,
   JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
@@ -256,7 +258,7 @@ test("locale usage check fails when a key used in source is deleted", async () =
   const stripped = { ...bundles, en: { ...bundles.en } };
   delete stripped.en.diagnosticsSearchAction;
   await assert.rejects(() => checkLocaleUsage({ bundles: stripped, extractedKeys }), /en\.diagnosticsSearchAction/);
-});
+}, 20_000); // 扫描全部源码，单跑约 3 秒，机器繁忙时会超过默认的 5 秒
 
 test("Chinese defaultValue fallback checker passes on repo and rejects synthetic CJK fallback", () => {
   checkNoChineseFallbacks();
@@ -462,6 +464,66 @@ test("CLDR plural checker, stale hash tracker, and two-tier strict gate enforce 
   assert.throws(() => checkLocales({ en, ru: ruMissingManifest }, { entries: ruEntries, sourceHashes: null, allowNonStrictGaps: true }), /manifest key/);
 
   // 英文源文案变化导致 hash 不一致时报 stale。
-  const hashes = { zh_CN: { extName: computeSourceHash(en, "extName"), extDescription: computeSourceHash(en, "extDescription"), extActionTitle: computeSourceHash(en, "extActionTitle"), item_other: computeSourceHash(en, "item_other"), hello: "deadbeef" } };
-  assert.throws(() => checkLocales({ en, zh_CN: zhValid }, { entries, sourceHashes: hashes }), /stale 1 \(hello\)/);
+  const { hashes } = updateSourceHashes({ en, zh_CN: zhValid }, {}, { entries });
+  assert.doesNotThrow(() => checkLocales({ en, zh_CN: zhValid }, { entries, sourceHashes: hashes }));
+  const enChanged = { ...en, hello: "Hello there" };
+  assert.throws(() => checkLocales({ en: enChanged, zh_CN: zhValid }, { entries, sourceHashes: hashes }), /stale 1 \(hello\)/);
+  // 译文改了却没登记，下次英文变化时会被误判为已跟上，因此同样拦下。
+  assert.throws(() => checkLocales({ en, zh_CN: { ...zhValid, hello: "您好" } }, { entries, sourceHashes: hashes }), /unrecorded 1 \(hello\)/);
+});
+
+test("syncing source hashes clears stale only for translations that changed or were explicitly accepted", () => {
+  const entries = [
+    { id: "en", bcp47: "en", strict: true },
+    { id: "zh_CN", bcp47: "zh-CN", strict: true },
+    { id: "es", bcp47: "es", strict: false },
+  ];
+  const before = {
+    en: { hello: "Hello", bye: "Bye", item_one: "{{p1}} item", item_other: "{{p1}} items" },
+    zh_CN: { hello: "你好", bye: "再见", item_other: "{{p1}} 项" },
+    es: { hello: "Hola", bye: "Adiós", item_one: "{{p1}} elemento", item_many: "{{p1}} elementos", item_other: "{{p1}} elementos" },
+  };
+  const { hashes: recorded, stale } = updateSourceHashes(before, {}, { entries });
+  assert.deepEqual(stale, {});
+  assert.equal(recorded.es.hello, computeSourceRecord(before.en, before.es, "hello"));
+
+  const after = {
+    en: { ...before.en, hello: "Hello there", item_other: "{{p1}} entries" },
+    zh_CN: { ...before.zh_CN, hello: "你好呀" },
+    es: { ...before.es, item_other: "{{p1}} entradas" },
+  };
+  const synced = updateSourceHashes(after, recorded, { entries });
+  // 中文改过 hello、西语改过复数组里的一种形式：各自跟上；没动过的译文保留旧记录，继续报待更新。
+  assert.deepEqual(synced.stale, { zh_CN: ["item_other"], es: ["hello"] });
+  assert.equal(synced.hashes.es.hello, recorded.es.hello);
+  assert.equal(synced.hashes.es.item_many, computeSourceRecord(after.en, after.es, "item_many"));
+  assert.deepEqual(updateSourceHashes(after, synced.hashes, { entries }).stale, synced.stale, "重复执行不会悄悄清掉标记");
+
+  assert.deepEqual(updateSourceHashes(after, synced.hashes, { entries, accepted: ["es:hello"] }).stale, { zh_CN: ["item_other"] });
+  assert.deepEqual(updateSourceHashes(after, synced.hashes, { entries, accepted: ["hello", "zh_CN:item"] }).stale, {});
+  assert.throws(() => updateSourceHashes(after, recorded, { entries, accepted: ["it:hello"] }), /unknown locale/);
+  assert.throws(() => updateSourceHashes(after, recorded, { entries, accepted: ["es:helo"] }), /unknown key/);
+
+  // 只记英文哈希的旧格式无法判断译文是否改过，按没改处理。
+  const legacy = { zh_CN: { hello: recorded.zh_CN.hello.split(":")[0] }, es: {} };
+  assert.deepEqual(updateSourceHashes(after, legacy, { entries }).stale, { zh_CN: ["hello"] });
+});
+
+test("the content subset covers every way the player reads copy", async () => {
+  const keys = new Set(await extractContentKeys());
+  for (const key of [
+    "playerMenuFirst", // t()
+    "promptEntry", "playbackAiCostTitle", "privateWindowTitle", "playbackSourceVanishedTitle", // view.text()
+    "appearanceEditDone", // text()
+    "promptTourPanel", "aiCostLocal", "bilibiliUnreadBridgeUnavailable", "glossarySourceUserEdited", // 经对象表或变量传入
+  ]) assert.ok(keys.has(key), key);
+}, 20_000);
+
+test("build audit rejects a content script that uses copy missing from the content subset", () => {
+  const en = { promptEntry: "Entry", glossaryEntryCount_one: "1 term", glossaryEntryCount_other: "{{p1}} terms", settingsTitle: "Settings", aiContextCount: "Lines" };
+  const audit = (script, content) => auditContentLocaleKeys(script, en, content, { browser: "chrome" });
+  const script = `(()=>{const table={settingsTitle:1};view.text("promptEntry");t(\`glossaryEntryCount\`,{count:2});read("aiContextCount");return table.settingsTitle})()`;
+  assert.doesNotThrow(() => audit(script, { promptEntry: "Entry", glossaryEntryCount_other: "{{p1}} terms" }));
+  assert.throws(() => audit(script, {}), /2 locale keys missing from locales\/content: glossaryEntryCount, promptEntry/);
+  assert.throws(() => audit(script, { promptEntry: "Entry" }), /missing from locales\/content: glossaryEntryCount$/);
 });

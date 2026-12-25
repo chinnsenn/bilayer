@@ -14,7 +14,6 @@ export function packageFirefoxExtension({
   env = process.env
 } = {}) {
   const version = readProjectVersion();
-  checkLocales(undefined, { allowNonStrictGaps: env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
   const buildStamp = formatBuildStamp(resolveBuildTime({ env }));
   // Firefox 不支持 version_name；设置页构建名已由 WXT 编译，归档不改写。
   const result = archiveExtensionOutput({
@@ -30,6 +29,8 @@ export function packageFirefoxExtension({
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
 if (invokedPath === fileURLToPath(import.meta.url)) {
   try {
+    // 与 package-chrome.mjs 相同：默认严格，仅 CI 可显式放行非 strict 缺口。
+    checkLocales(undefined, { allowNonStrictGaps: process.env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
     const result = packageFirefoxExtension();
     console.log(`Firefox package built: ${result.archivePath} (${result.fileCount} files, version ${result.version}, build ${result.buildStamp})`);
   } catch (error) {

@@ -51,7 +51,8 @@ function filesIn(directory: string, extension: string): string[] {
 
 /** 静态资源清单：只有这些文件进入产物，目录内的 AGENTS.md 与源码不复制 */
 async function publicAssets(browser: string): Promise<Array<{ absoluteSrc: string; relativeDest: string }>> {
-  await generateLocales();
+  // 普通构建只硬性要求清单三键与 strict 语言，其余缺口列出后逐键回退英文；打包脚本与 npm run check 默认严格。
+  await generateLocales({ allowNonStrictGaps: true });
   const assets: Array<{ absoluteSrc: string; relativeDest: string }> = [];
   const add = (source: string, dest: string) => assets.push({ absoluteSrc: join(extensionDir, source), relativeDest: dest });
 
