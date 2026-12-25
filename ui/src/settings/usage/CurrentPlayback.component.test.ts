@@ -3,6 +3,7 @@ import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../../extension/locales/en.json";
 import { isPlaybackDiagnosticsState } from "../../../../extension/src/diagnosticsTypes";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 import { mapPlaybackStatus } from "../../../../extension/src/playbackStatusCopy";
 import { siteForUrl } from "../../../../extension/src/siteRegistry";
 import { mediaIdOf } from "@/lib/pageState";
@@ -105,6 +106,7 @@ function buildPlayback(): Vue.Component {
     if (id === "@/lib/pageState") return { mediaIdOf };
     if (id === "../../../../extension/src/siteRegistry") return { siteForUrl };
     if (id === "../../../../extension/src/diagnosticsTypes") return { isPlaybackDiagnosticsState };
+    if (id === "../../../../extension/src/localeRegistry") return { localeBcp47 };
     if (id === "../../../../extension/src/playbackStatusCopy") return { mapPlaybackStatus };
     if (id === "./currentPlayback") return currentPlayback;
     if (id === "./translationLive") return { liveTone: () => "coral" };

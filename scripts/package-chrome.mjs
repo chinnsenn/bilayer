@@ -12,6 +12,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { artifactName, formatBuildStamp, resolveBuildTime } from "./build-metadata.mjs";
+import { checkLocales } from "./check-locales.mjs";
 import { assertNoPreviewArtifacts } from "./check-preview.mjs";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -27,6 +28,8 @@ export function packageChromeExtension({
   env = process.env
 } = {}) {
   const version = readProjectVersion();
+  // 打包前严格校验全部已注册语言包；仅 CI 可显式传入 BILAYER_ALLOW_LOCALE_GAPS=1 跳过非 strict 缺口。
+  checkLocales(undefined, { allowNonStrictGaps: env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
   // 归档时间只用于文件名；展示名已在 WXT 构建时固定。
   const buildStamp = formatBuildStamp(resolveBuildTime({ env }));
   const result = archiveExtensionOutput({

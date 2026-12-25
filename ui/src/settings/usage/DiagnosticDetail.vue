@@ -17,6 +17,7 @@ import { buildSubtitleCards, type SubtitleRecord } from "./subtitlePreview";
 import { classificationLabelKey, classificationTone, remediationAction, stageTimeline } from "./triage";
 import { glossaryMismatchCount, glossaryMismatchCueIds, glossaryMismatchDetails, glossaryDiagnosticTarget } from "./glossaryDiagnostics";
 import { getSettingsSource, getTabState, openGlossaryDrawer, type PageState, type SettingsSource } from "../../lib/runtime";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 
 type Area = "request" | "response" | "info";
 type Format = "raw" | "json" | "tree";
@@ -267,7 +268,7 @@ const providerCallUsageLabel = (status: ProviderCallRow["usageStatus"]): string 
   return t(key, { defaultValue: fallback });
 };
 const providerCallNumber = (value: number | null): string => value === null
-  ? "–" : value.toLocaleString(i18next.language === "zh_CN" ? "zh-CN" : "en");
+  ? "–" : value.toLocaleString(localeBcp47(i18next.language));
 const hasRequestPayload = computed(() => Boolean(rec.value.request?.body));
 const hasResponsePayload = computed(() => Boolean(rec.value.response?.body)
   || Boolean(rec.value.response?.block && typeof rec.value.response.block === "object"));

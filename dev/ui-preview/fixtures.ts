@@ -19,7 +19,8 @@ export const words = {
 };
 export type Language = keyof typeof words;
 export const query = new URLSearchParams(location.search);
-export const language: Language = query.get("language") === "zh_CN" ? "zh_CN" : "en";
+const rawLang = query.get("language") ?? "";
+export const language: string = rawLang === "pseudo" || rawLang === "zh_CN" ? rawLang : (rawLang || "en");
 export const theme: ThemePreference = query.get("theme") === "light" ? "light" : query.get("theme") === "dark" ? "dark" : "auto";
 export const width = [320, 390, 680, 1280].includes(Number(query.get("width"))) ? Number(query.get("width")) : 1280;
 export const state = query.get("state") === "long" ? "long" : query.get("state") === "error" ? "error" : query.get("state") === "disabled" ? "disabled" : "default";

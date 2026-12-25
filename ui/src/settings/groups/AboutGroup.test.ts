@@ -9,12 +9,16 @@ import * as aboutModel from "../about/aboutModel";
 import * as glossarySources from '../ai/glossarySources';
 import type { UpdateResult } from "../about/updateCheck";
 import type { GlossarySource } from "../../../../extension/src/glossary";
+import { isRegisteredLocale } from "../../../../extension/src/localeRegistry";
 
 const setLanguage = vi.hoisted(() => vi.fn<(code: string) => boolean>());
 let contextSettings: Vue.Ref<{ uiLanguage: string; aiGlossarySources?: GlossarySource[] }>;
 
 const checkForUpdate = vi.fn<(current: string) => Promise<UpdateResult>>();
-vi.mock("../../../../extension/src/i18n", () => ({ translator: { setLanguage } }));
+vi.mock("../../../../extension/src/i18n", async () => {
+  const { isRegisteredLocale: checkRegistered } = await import("../../../../extension/src/localeRegistry");
+  return { isRegisteredLocale: checkRegistered, translator: { setLanguage } };
+});
 
 let mirror: Map<string, string>;
 let mirrorWrites: Array<[string, string]>;
@@ -93,7 +97,7 @@ function aboutGroup(useTranslationImpl?: () => unknown): Vue.Component {
       };
     }
     if (id === "../../../../extension/src/i18n") {
-      return { translator: { setLanguage } };
+      return { isRegisteredLocale, translator: { setLanguage } };
     }
     if (id === "../context") return { useSettingsContext: () => ({ store: { settings: contextSettings } }) };
     if (id === "../about/aboutModel") {
@@ -219,8 +223,8 @@ describe("AboutGroup language preference", () => {
       const select = about.select();
       expect(JSON.parse(String(select.props["data-options"]))).toEqual([
         { value: "auto", label: "uiLanguageAuto" },
-        { value: "zh_CN", label: "uiLanguageZhCn" },
-        { value: "en", label: "uiLanguageEn" },
+        { value: "en", label: "English" },
+        { value: "zh_CN", label: "简体中文" },
       ]);
       expect(select.props["data-value"]).toBe("zh_CN");
       expect(select.props["aria-label"]).toBe("uiLanguageAria");

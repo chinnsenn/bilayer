@@ -21,7 +21,8 @@ const graph = await prepareModuleGraph({
     })),
     {
       specifier: "../i18n",
-      code: `export const resolveNativeCopyLocale = (_host, ui) => ui === "zh_CN" ? "zh_CN" : "en";
+      code: `export const isRegisteredLocale = (v) => v === "en" || v === "zh_CN";
+        export const resolveNativeCopyLocale = (_host, ui) => ui === "zh_CN" ? "zh_CN" : "en";
         export const translator = {
         initialize: async () => {},
         setFallback() {},

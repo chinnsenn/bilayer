@@ -24,7 +24,7 @@
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-:is(.data-label, .summary-meta):is(:lang(zh), :lang(ja)) {
+:is(.data-label, .summary-meta):is(:lang(zh), :lang(ja), :lang(ko)) {
   letter-spacing: 0;
   text-transform: none;
 }

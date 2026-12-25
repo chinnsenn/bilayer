@@ -1,4 +1,5 @@
 import type { GlossarySource } from "./glossary";
+import type { UiLanguage } from "./localeRegistry";
 import type { NativeSelectionSnapshot } from "./runtimeTypes";
 
 export type Role = "primary" | "secondary";
@@ -97,7 +98,7 @@ export type StoredSettings = RoleStyle<"primary"> & RoleStyle<"secondary"> & {
   /** 0 不限；上限由 CACHE_RANGES 定义。 */
   aiCacheRetentionDays: number;
   aiCacheMaxMiB: number;
-  uiLanguage: "auto" | "en" | "zh_CN";
+  uiLanguage: UiLanguage;
   onboardingCompleted: boolean;
   guidance: GuidanceState;
 };

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "en",
+    "bcp47": "en",
+    "autonym": "English",
+    "dir": "ltr",
+    "strict": true
+  },
+  {
+    "id": "zh_CN",
+    "bcp47": "zh-CN",
+    "autonym": "简体中文",
+    "dir": "ltr",
+    "strict": true
+  }
+]

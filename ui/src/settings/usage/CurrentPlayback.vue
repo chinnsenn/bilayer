@@ -12,6 +12,7 @@ import {
 } from "@/lib/runtime";
 import { siteForUrl } from "../../../../extension/src/siteRegistry";
 import { isPlaybackDiagnosticsState } from "../../../../extension/src/diagnosticsTypes";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 import { mapPlaybackStatus } from "../../../../extension/src/playbackStatusCopy";
 import { mediaIdOf } from "@/lib/pageState";
 import { resolveCurrentPlayback, type CurrentPlaybackView } from "./currentPlayback";
@@ -141,7 +142,7 @@ const inFlightCount = computed(() => diagnostics.value?.inFlight ?? 0);
 const ambiguousText = computed(() => view.value.kind === "ambiguous" ? t("diagnosticsPlaybackAmbiguous", {
   defaultValue: "{{p1}} video tabs detected", p1: numberText(view.value.count),
 }) : "");
-const numberText = (value: number) => value.toLocaleString(i18next.language === "zh_CN" ? "zh-CN" : "en");
+const numberText = (value: number) => value.toLocaleString(localeBcp47(i18next.language));
 function sentenceCount(count: number): string {
   return t("diagnosticsPlaybackSentenceCount", {
     defaultValue_one: "{{p1}} line", defaultValue_other: "{{p1}} lines", count, p1: numberText(count),

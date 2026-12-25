@@ -6,7 +6,7 @@ import BlCard from "@/components/soft/BlCard.vue";
 import BlDialog from "@/components/soft/BlDialog.vue";
 import BlSelect from "@/components/soft/BlSelect.vue";
 import BlSettingRow from "@/components/soft/BlSettingRow.vue";
-import { translator } from "../../../../extension/src/i18n";
+import { isRegisteredLocale, translator } from "../../../../extension/src/i18n";
 import GroupHeader from "../GroupHeader.vue";
 import {
   LANGUAGE_OPTIONS,
@@ -27,7 +27,7 @@ const { t, i18next } = useTranslation();
 const { store } = useSettingsContext();
 const language = ref<string>(readLanguagePreference());
 watch(() => store.settings.value?.uiLanguage, (value) => {
-  if (value === "auto" || value === "en" || value === "zh_CN") language.value = value;
+  if (value === "auto" || isRegisteredLocale(value)) language.value = value;
 }, { immediate: true });
 const version = readVersionLabel();
 const noticesUrl = thirdPartyNoticesUrl();
@@ -161,7 +161,11 @@ const availableLabel = computed(() => update.value?.status === "available"
 const compatParams = computed(() => browserCompatParams(i18next.language));
 const languageOptions = computed(() => LANGUAGE_OPTIONS.map((option) => ({
   value: option.code,
-  label: t(option.key),
+  label: option.key
+    ? t(option.key)
+    : option.machineTranslated
+      ? `${option.autonym ?? option.code} (${t("uiLanguageMachineTranslated")})`
+      : option.autonym ?? option.code,
 })));
 
 /* setLanguage 成功会整页重载；失败（非法码）把选择恢复到原值 */
@@ -365,7 +369,8 @@ onMounted(checkUpdate);
 }
 
 :lang(zh) .section-label,
-:lang(ja) .section-label {
+:lang(ja) .section-label,
+:lang(ko) .section-label {
   letter-spacing: 0;
   text-transform: none;
 }

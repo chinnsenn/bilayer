@@ -1,4 +1,5 @@
 import type { DailyUsageRow } from "../../../../extension/src/diagnosticsTypes";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 
 const MAX_COUNT = Number.MAX_SAFE_INTEGER;
 export interface DailyUsageCounters {
@@ -68,9 +69,8 @@ export function aggregateDailyUsage(rows: readonly DailyUsageRow[]): DailyUsageV
 }
 
 export function formatUsageCount(value: number, language: string): string {
-  const locale = language.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
   const safeValue = Number.isSafeInteger(value) && value >= 0 ? value : 0;
-  return safeValue.toLocaleString(locale);
+  return safeValue.toLocaleString(localeBcp47(language));
 }
 
 export function formatTokenValue(value: number, reports: number, calls: number, language: string): string {

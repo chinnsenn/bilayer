@@ -1,12 +1,35 @@
 import { createInstance } from "i18next";
 import type { TFunction } from "i18next";
+import {
+  availableLanguages,
+  isRegisteredLocale,
+  localeBcp47,
+  localeDir,
+  normalizePreference,
+  resolveLocale,
+  resolveNativeCopyLocale,
+  type Locale,
+  type UiLanguage,
+} from "./localeRegistry";
 
-export type UiLanguage = "auto" | "en" | "zh_CN";
-export type Locale = Exclude<UiLanguage, "auto">;
-export const availableLanguages = Object.freeze(["auto", "en", "zh_CN"] as const);
+export {
+  availableLanguages,
+  isRegisteredLocale,
+  localeBcp47,
+  localeDir,
+  normalizePreference,
+  resolveLocale,
+  resolveNativeCopyLocale,
+};
+export type { Locale, UiLanguage };
+
 const CACHE_KEY = "bilayer.uiLanguage";
 
 type StorageChanges = Record<string, { newValue?: unknown }>;
+export type LocaleResourceLoader = (
+  locale: Locale,
+) => Record<string, string> | null | Promise<Record<string, string> | null>;
+
 export interface I18nRuntime {
   runtime?: { getURL?(path: string): string; lastError?: unknown };
   i18n?: { getUILanguage?(): string };
@@ -22,29 +45,13 @@ export interface I18nRuntime {
   };
 }
 
-export function normalizePreference(value: unknown): UiLanguage {
-  const code = typeof value === "string" ? value.trim() : "";
-  return code === "en" || code === "zh_CN" ? code : "auto";
-}
-
-export function resolveLocale(preference: unknown, browserLanguage: string): Locale {
-  const code = normalizePreference(preference);
-  if (code !== "auto") return code;
-  return /^zh(?:[-_]|$)/i.test(browserLanguage.trim()) ? "zh_CN" : "en";
-}
-
-/** 注入宿主原生 UI 的文案语言合同：宿主文档主语言命中已发布 locale（en、zh→zh_CN）时随宿主，
- *  否则回落扩展 UI 语言，两者都缺失时回落 en。扩展自身页面与播放器覆盖层不走此函数。 */
-export function resolveNativeCopyLocale(hostLanguage: unknown, uiLocale: unknown): Locale {
-  const host = typeof hostLanguage === "string" ? hostLanguage.trim().toLowerCase() : "";
-  const primary = host.split(/[-_]/)[0];
-  if (primary === "en") return "en";
-  if (primary === "zh") return "zh_CN";
-  return uiLocale === "en" || uiLocale === "zh_CN" ? uiLocale : "en";
-}
-
 function isPromise(value: unknown): value is PromiseLike<unknown> {
   return value !== null && typeof value === "object" && "then" in value && typeof value.then === "function";
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return Object.values(value).every((entry) => typeof entry === "string");
 }
 
 export function createTranslator() {
@@ -59,12 +66,12 @@ export function createTranslator() {
       });
     },
   });
-  // 资源由受世代保护的 select 加入；禁用 i18next 的跨语言回退与自动下载。
+  // 资源由受世代保护的 select 加入；fallbackLng 仅在入口通过 setFallback 注入英文资源时逐键生效，绝不自动发起下载。
   void instance.init({
     initAsync: false,
     lng: "en",
     resources: {},
-    fallbackLng: false,
+    fallbackLng: "en",
     load: "currentOnly",
     keySeparator: false,
     nsSeparator: false,
@@ -76,7 +83,8 @@ export function createTranslator() {
   const boundT = instance.t.bind(instance);
   const bundles = new Map<Locale, Promise<Record<string, string> | null>>();
   let runtime: I18nRuntime | undefined;
-  let resources: ((locale: Locale) => Record<string, string>) | undefined;
+  let resources: LocaleResourceLoader | undefined;
+  let retryOnFailure = false;
   let preference: UiLanguage = "auto";
   let browserLanguage = "en";
   let epoch = 0;
@@ -85,7 +93,7 @@ export function createTranslator() {
   let page = false;
   let reloading = false;
   let stopped = false;
-  // 扩展页面入口可注入兜底资源：包内文案读不到时界面仍显示英文，不显示键名。
+  // 扩展页面与 content 入口可注入兜底英文资源：包内文案缺失或读不到时逐键回落英文，不显示键名。
   let fallback: Record<string, string> | null = null;
   // 宿主原生注入文案的固定语言 translator；null 表示注入文案仍随界面语言。
   let nativeCopyFixed: TFunction | null = null;
@@ -98,20 +106,29 @@ export function createTranslator() {
   function load(locale: Locale): Promise<Record<string, string> | null> {
     const cached = bundles.get(locale);
     if (cached) return cached;
-    const request = (async () => {
+    const request: Promise<Record<string, string> | null> = (async () => {
       try {
-        if (resources) return resources(locale);
+        if (resources) {
+          const loaded = await resources(locale);
+          return isStringRecord(loaded) ? loaded : null;
+        }
         const url = runtime?.runtime?.getURL?.(`locales/${locale}.json`);
         if (!url) return null;
         const response = await fetch(url);
         if (!response.ok) return null;
         const value: unknown = await response.json();
-        if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-        const entries = Object.entries(value);
-        if (!entries.every((entry): entry is [string, string] => typeof entry[1] === "string")) return null;
-        return Object.fromEntries(entries);
-      } catch { return null; }
-    })();
+        if (!isStringRecord(value)) return null;
+        return { ...value };
+      } catch {
+        return null;
+      }
+    })().then((result) => {
+      // 仅对允许重试的加载器（如 content 经后台 IPC 读取）在失败时剔除缓存，避免静态 fetch 反复锤击失效资源。
+      if (retryOnFailure && result === null && bundles.get(locale) === request) {
+        bundles.delete(locale);
+      }
+      return result;
+    });
     bundles.set(locale, request);
     return request;
   }
@@ -123,21 +140,33 @@ export function createTranslator() {
     const locale = resolveLocale(preference, browserLanguage);
     const bundle = await load(locale);
     if (mine !== epoch || stopped) return;
-    // 资源不可用时只使用入口显式注入的兜底，后台保留调用点空默认值语义。
-    const resources = bundle ?? fallback;
-    if (resources) instance.addResourceBundle(locale, "translation", resources, true, true);
+    // 有包内资源就注册到目标语言，缺键由 fallbackLng: "en" 逐键回落到 setFallback 注入的英文；后台无兜底时保持调用点空默认值。
+    if (bundle) {
+      instance.addResourceBundle(locale, "translation", bundle, true, true);
+    } else if (fallback && !instance.hasResourceBundle("en", "translation")) {
+      instance.addResourceBundle("en", "translation", fallback, true, true);
+    }
     await instance.changeLanguage(locale);
-    if (page && typeof document !== "undefined") document.documentElement.lang = locale.replace("_", "-");
+    if (page && typeof document !== "undefined") {
+      document.documentElement.lang = localeBcp47(locale);
+      document.documentElement.dir = localeDir(locale);
+    }
   }
 
   /** 为固定注入语言补齐 bundle（复用单飞缓存）；资源可用返回 true，世代失效或全不可用返回 false。 */
   async function ensureBundle(locale: Locale): Promise<boolean> {
     const bundle = await load(locale);
     if (stopped) return false;
-    const resources = bundle ?? fallback;
-    if (!resources) return false;
-    instance.addResourceBundle(locale, "translation", resources, true, true);
-    return true;
+    if (bundle) {
+      instance.addResourceBundle(locale, "translation", bundle, true, true);
+      return true;
+    }
+    if (fallback && instance.hasResourceBundle("en", "translation")) return true;
+    if (fallback) {
+      instance.addResourceBundle("en", "translation", fallback, true, true);
+      return true;
+    }
+    return false;
   }
 
   /** 设定注入宿主原生 UI 的文案语言；null 回落界面语言。调用方须先 ensureBundle，否则固定语言只显示键名。 */
@@ -158,11 +187,13 @@ export function createTranslator() {
   function initialize(api: I18nRuntime, options: {
     page?: boolean;
     preference?: unknown;
-    resources?: (locale: Locale) => Record<string, string>;
+    resources?: LocaleResourceLoader;
+    retryOnFailure?: boolean;
   } = {}): Promise<void> {
     if (initialized) return initialized;
     runtime = api;
     resources = options.resources;
+    retryOnFailure = options.retryOnFailure ?? Boolean(options.resources);
     page = options.page === true;
     try { browserLanguage = api.i18n?.getUILanguage?.() || "en"; } catch { browserLanguage = "en"; }
     if (page) {
@@ -206,9 +237,10 @@ export function createTranslator() {
     return true;
   }
 
-  /** 注入兜底资源：只在包内文案读不到时使用，调用方按自身 bundle 体积决定是否提供。 */
+  /** 注入英文兜底资源：同步注册到 en 命名空间，让非英文缺键与读取失败都能逐键回落英文。 */
   function setFallback(resources: Record<string, string>): void {
     fallback = resources;
+    instance.addResourceBundle("en", "translation", resources, true, true);
   }
 
   function dispose() {

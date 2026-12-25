@@ -13,11 +13,19 @@ import { GLOSSARY_SOURCE_ORIGINS, type GlossaryMessage } from "../../extension/s
 import { reserveInferenceBatch, saveInferenceBatch, view as glossaryView, work as glossaryWork } from "../../extension/src/background/glossary_store";
 import { resolveGroupId } from "../../ui/src/settings/groups";
 import type { LiveFixture } from "./translationLiveFixture";
-import enLocaleUrl from "../../extension/locales/en.json?url";
-import zhLocaleUrl from "../../extension/locales/zh_CN.json?url";
+import { LOCALE_ENTRIES } from "../../extension/src/localeRegistry";
+import { buildPseudoBundle } from "./pseudoLocale";
+import enBundle from "../../extension/locales/en.json";
+
+const LOCALE_URLS = import.meta.glob<string>("../../extension/locales/*.json", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+const PSEUDO_DATA_URL = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(buildPseudoBundle(enBundle)))}`;
 
 export interface PreviewShimOptions {
-  language: "en" | "zh_CN";
+  language: string;
   theme: "light" | "dark";
   onboardingTwoStep?: boolean;
   live?: LiveFixture;
@@ -285,10 +293,12 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
   }) as typeof window.matchMedia;
 
   try {
-    localStorage.setItem("bilayer.uiLanguage", options.language);
+    localStorage.setItem("bilayer.uiLanguage", options.language === "pseudo" ? "en" : options.language);
   } catch { /* ignore */ }
 
-  const defaults = createDefaultSettings(options.language === "zh_CN" ? "zh-CN" : "en");
+  const defaults = createDefaultSettings(
+    options.language === "pseudo" ? "en" : (LOCALE_ENTRIES.find((entry) => entry.id === options.language)?.bcp47 ?? "en"),
+  );
   const glossaryScenario = params.get("glossary");
   const previewGlossaryEnabled = glossaryScenario === "1";
   const previewGlossarySaved = glossaryScenario === "saved";
@@ -306,7 +316,7 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
     ...defaults,
     ...CACHE_DEFAULTS,
     ...(previewGlossaryEnabled || previewGlossarySaved ? { aiTargetLanguage: "zh-Hans" } : {}),
-    uiLanguage: options.language,
+    uiLanguage: options.language === "pseudo" ? "en" : options.language,
     aiGlossaryEnabled: previewGlossaryEnabled,
     aiGlossaryInferenceEnabled: previewGlossaryEnabled || previewGlossarySaved,
     aiGlossaryPlotEnabled: previewGlossarySaved,
@@ -529,8 +539,12 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
         ...(options.onboardingTwoStep ? { browser_specific_settings: { gecko: { id: "bilayer@preview" } } } : {}),
       }),
       getURL: (path: string) => {
-        if (path.includes("zh_CN.json")) return new URL(zhLocaleUrl, location.href).href;
-        if (path.includes("en.json")) return new URL(enLocaleUrl, location.href).href;
+        if (options.language === "pseudo" && /locales\/en\.json$/.test(path)) return PSEUDO_DATA_URL;
+        const match = /locales\/([\w-]+)\.json$/.exec(path);
+        if (match) {
+          const target = LOCALE_URLS[`../../extension/locales/${match[1]}.json`];
+          if (target) return new URL(target, location.href).href;
+        }
         return new URL(path.replace(/^\//, ""), location.href).href;
       },
       sendMessage: (msg: Record<string, unknown>, cb?: (res: unknown) => void) => {

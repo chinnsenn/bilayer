@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 import { requestPayload } from "./payload";
 import { recordBadge, recordBadgeLabel, type DiagnosticRecord } from "./reasons";
 import type { FailureTrace } from "../services/diagnostics";
@@ -231,8 +232,6 @@ export async function copyCurrent(text: string, write: (text: string) => Promise
   }
 }
 
-const TIME_LOCALES: Record<string, string> = { en: "en", zh_CN: "zh-CN" };
-
 /**
  * 记录时间跟随界面语言：列表只要 24 小时制时分秒，详情在非当天时再带日期。
  * 未知语言回落英文，不用浏览器语言；无效时间给破折号而不是编造。
@@ -250,7 +249,7 @@ export function formatRecordTime(
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
   };
   if (withDate && !sameDay) Object.assign(options, { year: "numeric", month: "short", day: "numeric" });
-  return new Intl.DateTimeFormat(TIME_LOCALES[language] ?? "en", options).format(moment);
+  return new Intl.DateTimeFormat(localeBcp47(language), options).format(moment);
 }
 
 function traceStrings(value: unknown, limit: number): string[] {

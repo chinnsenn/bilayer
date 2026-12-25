@@ -11,6 +11,7 @@ import * as realPayload from "./payload";
 import * as realReasons from "./reasons";
 import * as realTriage from "./triage";
 import * as subtitlePreview from "./subtitlePreview";
+import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 
 const renderer = createHostRenderer(Host);
 const navigationRuntime = {
@@ -93,6 +94,7 @@ function buildDetail(realProjections = false): Vue.Component {
     if (id === "./reasons") return realProjections ? realReasons : reasons;
     if (id === "./triage") return realProjections ? realTriage : triage;
     if (id === "./glossaryDiagnostics") return glossaryDiagnostics;
+    if (id === "../../../../extension/src/localeRegistry") return { localeBcp47 };
     if (id === "../../lib/runtime") return navigationRuntime;
     if (id === "./subtitlePreview") return realProjections ? subtitlePreview : { buildSubtitleCards: () => [] };
     if (id === "./RubyText.vue") return { __esModule: true, default: stub("span") };

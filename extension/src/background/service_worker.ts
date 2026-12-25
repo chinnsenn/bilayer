@@ -10,7 +10,7 @@ import * as bilibiliContext from "./bilibili_context";
 import { create as createJapaneseCandidates } from "./japanese_candidates";
 import { create as createJapaneseAnnotationService } from "./japanese_annotation_service";
 import { createInstaller as createYouTubeBridgeInstaller } from "./youtube_bridge";
-import { createSenderContext } from "./sender_context";
+import { createSenderContext, type Sender } from "./sender_context";
 import { createSettingsNavigation } from "./settings_navigation";
 import { createMessageRouter } from "./message_router";
 import { createBackgroundSettings } from "./background_settings";
@@ -30,6 +30,7 @@ import { createGlossaryMessages } from "./glossary_messages";
 import { createGlossaryTransport } from "./glossary_transport";
 import { work as readGlossaryWork } from "./glossary_store";
 import { createTranslationPlotContext } from "./translation_plot_context";
+import { isRegisteredLocale, type Locale } from "../localeRegistry";
 export function installBackground() {
   const scope = globalThis as { browser?: typeof chrome; chrome?: typeof chrome };
   const runtime = (scope.browser ?? scope.chrome) as typeof chrome;
@@ -80,7 +81,36 @@ export function installBackground() {
   // 工具栏由 action.default_popup 打开四项 popup；不再注册 onClicked 直开设置页。
   runtime.runtime.onStartup?.addListener(settingsNavigation.onStartup);
 
+  const contentLocaleCache = new Map<Locale, Promise<Record<string, string> | null>>();
+  async function getContentLocale(message: Record<string, unknown>, sender: Sender) {
+    if (sender?.id !== runtime.runtime.id) return { ok: false, errorCode: "configuration" };
+    const locale = typeof message.locale === "string" ? message.locale.trim() : "";
+    if (!isRegisteredLocale(locale)) return { ok: false, errorCode: "invalid_locale" };
+    let pending = contentLocaleCache.get(locale);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const response = await fetch(runtime.runtime.getURL(`locales/content/${locale}.json`));
+          if (!response.ok) return null;
+          const value: unknown = await response.json();
+          if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+          if (!Object.values(value).every((entry) => typeof entry === "string")) return null;
+          return value as Record<string, string>;
+        } catch {
+          return null;
+        }
+      })().then((bundle) => {
+        if (bundle === null && contentLocaleCache.get(locale) === pending) contentLocaleCache.delete(locale);
+        return bundle;
+      });
+      contentLocaleCache.set(locale, pending);
+    }
+    const bundle = await pending;
+    return bundle ? { ok: true, bundle } : { ok: false, errorCode: "unavailable" };
+  }
+
   runtime.runtime.onMessage.addListener(createMessageRouter({
+    getContentLocale,
     installYouTubeBridge: youtubeBridgeInstaller.install,
     translationBlock: translationBlock.handle,
     glossary: glossaryMessages.handle,

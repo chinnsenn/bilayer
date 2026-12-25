@@ -39,6 +39,7 @@ interface MessageHandlers {
   getBilibiliContext: AsyncHandler;
   fetchBilibiliSubtitle: AsyncHandler;
   fetchSubtitle: AsyncHandler;
+  getContentLocale?: AsyncHandler;
   isSettingsSender: (sender: Sender) => boolean;
   isPotentialContentSender: (sender: Sender) => boolean;
   isOwnUiSender: (sender: Sender) => boolean;
@@ -54,11 +55,6 @@ function storageFailure(error: unknown) {
 }
 export function createMessageRouter(handlers: MessageHandlers, privateWindow = false) {
   return (raw: unknown, sender: Sender, sendResponse: (response?: unknown) => void): boolean => {
-    // Chrome spanning 模式下，隐私标签和普通标签使用同一个后台。
-    if (privateWindow || sender?.tab?.incognito === true) {
-      sendResponse({ ok: false, errorCode: "private_window" });
-      return false;
-    }
     const message: JsonObject = isRecord(raw) ? raw : {};
     const respond = (
       operation: Promise<unknown>,
@@ -67,6 +63,19 @@ export function createMessageRouter(handlers: MessageHandlers, privateWindow = f
       void operation.then(sendResponse).catch((error: unknown) => sendResponse(failure(error)));
       return true;
     };
+    // 包内只读语言包不触碰任何用户数据：允许隐私标签在拦截前加载告知卡文案。
+    if (message.type === "BILAYER_GET_CONTENT_LOCALE") {
+      if (!handlers.getContentLocale) {
+        sendResponse({ ok: false, errorCode: "unavailable" });
+        return false;
+      }
+      return respond(handlers.getContentLocale(message, sender));
+    }
+    // Chrome spanning 模式下，隐私标签和普通标签使用同一个后台。
+    if (privateWindow || sender?.tab?.incognito === true) {
+      sendResponse({ ok: false, errorCode: "private_window" });
+      return false;
+    }
     switch (message.type) {
       case "glossary":
         return respond(handlers.glossary(message, sender), () => ({ ok: false }));

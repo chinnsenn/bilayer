@@ -2,6 +2,7 @@
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { artifactName, formatBuildStamp, resolveBuildTime } from "./build-metadata.mjs";
+import { checkLocales } from "./check-locales.mjs";
 import { archiveExtensionOutput, readProjectVersion } from "./package-chrome.mjs";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -13,6 +14,7 @@ export function packageFirefoxExtension({
   env = process.env
 } = {}) {
   const version = readProjectVersion();
+  checkLocales(undefined, { allowNonStrictGaps: env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
   const buildStamp = formatBuildStamp(resolveBuildTime({ env }));
   // Firefox 不支持 version_name；设置页构建名已由 WXT 编译，归档不改写。
   const result = archiveExtensionOutput({

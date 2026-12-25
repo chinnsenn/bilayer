@@ -41,11 +41,13 @@ describe("style guide: empty string follows the default prompt", () => {
     expect(storedValueFor("  \n ")).toBe("");
   });
 
-  it("provides localized default translation prompts for English and Chinese", () => {
+  it("provides localized default translation prompts for Chinese and English", () => {
     expect(defaultTranslationPrompt("en")).toContain("You are a professional film and TV subtitle translator");
     expect(defaultTranslationPrompt("en-US")).toContain("You are a professional film and TV subtitle translator");
+    expect(defaultTranslationPrompt("ja")).toContain("You are a professional film and TV subtitle translator");
     expect(defaultTranslationPrompt("zh-CN")).toContain("你是一位专业的影视字幕翻译员");
-    expect(defaultTranslationPrompt()).toContain("你是一位专业的影视字幕翻译员");
+    expect(defaultTranslationPrompt("zh_TW")).toContain("你是一位专业的影视字幕翻译员");
+    expect(defaultTranslationPrompt()).toContain("You are a professional film and TV subtitle translator");
   });
 });
 

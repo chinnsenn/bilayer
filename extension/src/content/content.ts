@@ -2,11 +2,10 @@
 // [OUTPUT]: 提供内容脚本启动与幂等卸载。
 // [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、按绑定粒度定位的抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
+import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
 import { systemClock } from "../systemClock";
-// 文案随隔离侧 content bundle 加载，避免宿主 frame 对扩展 URL 的资源策略阻断语言包。
-import { englishFallback } from "../englishFallback";
-import chineseSource from "../../locales/zh_CN.json?raw";
+// content 仅随包打入精简英文子集，非英文按需经后台读取包内子集，避免宿主策略阻断且不膨胀 content bundle。
+import { contentEnglishFallback } from "../contentEnglishFallback";
 import * as registry from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
 import { createSiteAdapter } from "./siteAdapterRegistry";
@@ -74,8 +73,8 @@ export function startContent() {
   });
   // 翻译初始化前先用英文包兜底，焦点行从首帧起就有可访问名；initialize 后按界面语言覆盖。
   overlay.setLineLabels({
-    primary: englishFallback["playbackLineMenuPrimary"] ?? "",
-    secondary: englishFallback["playbackLineMenuSecondary"] ?? "",
+    primary: contentEnglishFallback["playbackLineMenuPrimary"] ?? "",
+    secondary: contentEnglishFallback["playbackLineMenuSecondary"] ?? "",
   });
   const prompts = createPlayerPrompts({ adapter, getSubtitleRects: overlay.getSubtitleRects });
 
@@ -499,7 +498,7 @@ export function startContent() {
   let nativeCopyInjected: Locale | null = null;
   async function syncNativeCopy(): Promise<boolean> {
     if (state.disposal.disposed || !adapter.nativeMenu) return false;
-    const ui = uiTranslator.instance.language === "zh_CN" ? "zh_CN" : "en";
+    const ui = isRegisteredLocale(uiTranslator.instance.language) ? uiTranslator.instance.language : "en";
     const target = resolveNativeCopyLocale(document.documentElement.lang, ui);
     const inject = target === ui ? null : target;
     if (inject === nativeCopyInjected) return false;
@@ -509,10 +508,34 @@ export function startContent() {
     uiTranslator.setNativeCopyLocale(inject);
     return true;
   }
+  async function loadContentLocale(locale: Locale): Promise<Record<string, string> | null> {
+    if (locale === "en") return { ...contentEnglishFallback };
+    const response = await send<{ ok?: boolean; bundle?: Record<string, string> }>({
+      type: "BILAYER_GET_CONTENT_LOCALE",
+      locale,
+    }).catch(() => null);
+    return response?.ok === true && response.bundle ? response.bundle : null;
+  }
   async function boot() {
+    // 文案初始化与设置读取并行启动，首帧前最多等 150ms，减少中文用户闪现英文。
+    uiTranslator.setFallback(contentEnglishFallback);
+    const i18nInit = uiTranslator.initialize(runtime, { resources: loadContentLocale });
+    const i18nCompletion = i18nInit.then(async () => {
+      if (state.disposal.disposed) return;
+      i18nReady = true;
+      enablePrivateWindowNoticeWhenReady();
+      await syncNativeCopy();
+      if (state.disposal.disposed) return;
+      syncLineLabels();
+      button.refresh();
+      view.controls();
+      view.render();
+    });
     await settings.load();
     if (state.disposal.disposed) return;
     await refreshPermission();
+    if (state.disposal.disposed) return;
+    await Promise.race([i18nCompletion, new Promise<void>((resolve) => { setTimeout(resolve, 150); })]);
     if (state.disposal.disposed) return;
     coordinator.syncContext();
     disposers.push(
@@ -547,19 +570,6 @@ export function startContent() {
         enablePrivateWindowNoticeWhenReady();
       }
     }, 500);
-    void uiTranslator.initialize(runtime, {
-      resources: (locale) => locale === "en" ? englishFallback : JSON.parse(chineseSource) as Record<string, string>,
-    }).then(async () => {
-      if (state.disposal.disposed) return;
-      i18nReady = true;
-      enablePrivateWindowNoticeWhenReady();
-      await syncNativeCopy();
-      if (state.disposal.disposed) return;
-      syncLineLabels();
-      button.refresh();
-      view.controls();
-      view.render();
-    });
     settings.subscribe((providersChanged) => {
       adapter.setTranslationLanguage?.(state.session?.targetLanguageOverride ?? state.settings.myLanguage);
       glossary.sync();

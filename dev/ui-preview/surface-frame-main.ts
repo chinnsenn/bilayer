@@ -6,7 +6,10 @@ import TranslationLiveCard from "./TranslationLiveCard.vue";
 
 const params = new URLSearchParams(location.search);
 const surface = params.get("surface") ?? "settings";
-const language = params.get("language") === "en" ? "en" : "zh_CN";
+const rawLanguage = params.get("language") ?? "zh_CN";
+const language = rawLanguage || "zh_CN";
+const isPseudo = language === "pseudo";
+const effectiveLocale = isPseudo ? "en" : language;
 const theme = params.get("theme") === "dark" ? "dark" : "light";
 const onboardingTwoStep = params.get("onboarding") === "two-step";
 
@@ -52,13 +55,19 @@ async function mountSurface(): Promise<void> {
 
   translator.setFallback(englishFallback);
   await translator.initialize(globalThis.chrome, { page: surface !== "drawer" });
-  if (translator.instance.language !== language) {
-    await translator.instance.changeLanguage(language);
+  if (isPseudo) {
+    const { buildPseudoBundle } = await import("./pseudoLocale");
+    translator.instance.addResourceBundle("en", "translation", buildPseudoBundle(englishFallback), true, true);
+    await translator.instance.changeLanguage("en");
+  } else if (translator.instance.language !== effectiveLocale) {
+    await translator.changeLanguage(effectiveLocale);
   }
-  document.documentElement.lang = language.replace("_", "-");
+  const { localeBcp47, localeDir } = await import("../../extension/src/localeRegistry");
+  document.documentElement.lang = localeBcp47(effectiveLocale);
+  document.documentElement.dir = localeDir(effectiveLocale);
 
   createApp(pageComponent).use(I18NextVue, { i18next: translator.instance }).mount("#app");
-  void loadSoftFonts(document, language, {
+  void loadSoftFonts(document, effectiveLocale, {
     plusJakartaSans500: new URL(plus500.default, location.href).href,
     plusJakartaSans700: new URL(plus700.default, location.href).href,
     geistMono400: new URL(mono400.default, location.href).href,

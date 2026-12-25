@@ -8,6 +8,7 @@ import geist500 from "@/assets/fonts/geist-mono-500.woff2?url";
 import jakarta500 from "@/assets/fonts/plus-jakarta-sans-500.woff2?url";
 import jakarta700 from "@/assets/fonts/plus-jakarta-sans-700.woff2?url";
 import { SETTINGS_DRAWER_MOTION_DURATION_MS, SETTINGS_DRAWER_MOTION_EASING } from "../../extension/src/settingsDrawerMotion";
+import { LOCALE_ENTRIES } from "../../extension/src/localeRegistry";
 import {
   createDrawerMotionController,
   settingsDrawerInputModeFromClick,
@@ -24,7 +25,8 @@ const surface = ref<SurfaceId>(
     : "settings") as SurfaceId,
 );
 const theme = ref<"light" | "dark">(q.get("theme") === "dark" ? "dark" : "light");
-const language = ref<"zh_CN" | "en">(q.get("language") === "en" ? "en" : "zh_CN");
+const language = ref<string>(q.get("language") || "zh_CN");
+const previewLanguages = [...LOCALE_ENTRIES.map((entry) => ({ value: entry.id, label: entry.autonym })), { value: "pseudo", label: "Pseudo" }];
 const playerSub = ref<PlayerSub>("menu");
 const drawerMotionState = reactive<DrawerMotionState>({
   open: true,
@@ -153,13 +155,9 @@ onBeforeUnmount(() => drawerMotion.dispose());
         </nav>
 
         <div class="studio-tools">
-          <button
-            type="button"
-            class="tool-btn"
-            @click="language = language === 'zh_CN' ? 'en' : 'zh_CN'"
-          >
-            {{ language === "zh_CN" ? "EN" : "中文" }}
-          </button>
+          <select v-model="language" class="tool-btn" aria-label="Language">
+            <option v-for="item in previewLanguages" :key="item.value" :value="item.value">{{ item.label }}</option>
+          </select>
           <button
             type="button"
             class="tool-btn"

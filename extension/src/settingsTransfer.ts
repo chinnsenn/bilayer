@@ -6,6 +6,7 @@
  */
 import { EDIT_RANGES, POSITION_EDIT_RANGE } from "./appearanceEdit";
 import { GLOSSARY_SOURCES, isGlossarySource } from "./glossary";
+import { isRegisteredLocale } from "./localeRegistry";
 import { CACHE_RANGES, NUMBER_RANGES, TARGET_LANGUAGE_CODES } from "./settingsDefaults";
 import {
   STYLE_SUFFIXES,
@@ -64,7 +65,6 @@ const TARGET_LANGUAGE_SET: ReadonlySet<string> = new Set(TARGET_LANGUAGE_CODES);
 const ALLOWED_SITE_KEYS: ReadonlySet<string> = new Set(["netflix", "youtube", "bilibili"]);
 const ALLOWED_FONT_FAMILIES: ReadonlySet<string> = new Set(["system", "sans", "serif", "rounded"]);
 const ALLOWED_FONT_WEIGHTS: ReadonlySet<number> = new Set([500, 600, 700, 800]);
-const ALLOWED_UI_LANGUAGES: ReadonlySet<string> = new Set(["auto", "en", "zh_CN"]);
 const ALLOWED_CACHE_MODES: ReadonlySet<string> = new Set(["session", "local"]);
 const ALLOWED_SECOND_KINDS: ReadonlySet<string> = new Set(["auto", "native", "ai", "off"]);
 const GUIDANCE_BOOL_KEYS = [
@@ -265,8 +265,11 @@ function validateField(key: keyof ContentSettings, value: unknown): unknown {
       return isSafeIntInRange(value, 0, CACHE_RANGES.aiCacheRetentionDays) ? value : null;
     case "aiCacheMaxMiB":
       return isSafeIntInRange(value, 0, CACHE_RANGES.aiCacheMaxMiB) ? value : null;
-    case "uiLanguage":
-      return typeof value === "string" && ALLOWED_UI_LANGUAGES.has(value) ? value : null;
+    case "uiLanguage": {
+      if (typeof value !== "string") return null;
+      const trimmed = value.trim();
+      return trimmed === "auto" || isRegisteredLocale(trimmed) ? trimmed : "auto";
+    }
     case "guidance":
       return validateGuidance(value);
     default: {

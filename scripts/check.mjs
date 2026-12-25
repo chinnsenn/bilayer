@@ -76,9 +76,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 }
 
 async function main() {
-  checkLocales();
-  await checkLocaleUsage();
+  const allowNonStrictGaps = process.env.BILAYER_ALLOW_LOCALE_GAPS === "1";
+  const localeResult = checkLocales(undefined, { allowNonStrictGaps });
+  await checkLocaleUsage({ allowNonStrictGaps });
   checkNoChineseFallbacks();
+  for (const [locale, detail] of Object.entries(localeResult.gaps)) {
+    console.warn(`[locales] non-strict gap in ${locale}: ${detail.missing.length} missing, ${detail.stale.length} stale`);
+  }
   assertChangelogVersion(readFileSync(join(root, "CHANGELOG.md"), "utf8"), pkg.version);
   auditNoExtensionTelemetry([join(root, "extension"), join(root, "ui")], { label: "extension-source", baseDir: root });
   for (const target of targets) {
@@ -153,10 +157,25 @@ function auditBuildOutput({ browser, dir }) {
     assertFile(dir, `locales/${code}.json`, fail, "runtime locale");
     const bundle = JSON.parse(readFileSync(join(dir, `locales/${code}.json`), "utf8"));
     if (JSON.stringify(bundle) !== JSON.stringify(sourceLocales[code])) fail(`${code}: runtime locale differs from source`);
+    assertFile(dir, `locales/content/${code}.json`, fail, "content locale subset");
+    const contentSource = JSON.parse(readFileSync(join(root, `extension/locales/content/${code}.json`), "utf8"));
+    const contentBuilt = JSON.parse(readFileSync(join(dir, `locales/content/${code}.json`), "utf8"));
+    if (JSON.stringify(contentBuilt) !== JSON.stringify(contentSource)) fail(`${code}: content locale subset differs from source`);
     const messages = JSON.parse(readFileSync(join(dir, `_locales/${code}/messages.json`), "utf8"));
     const manifestOnly = JSON.stringify(Object.keys(messages).sort()) === JSON.stringify([...manifestKeys].sort());
     if (!manifestOnly) fail(`${code}: manifest locale must contain exactly three keys`);
     for (const key of manifestKeys) if (messages[key]?.message !== bundle[key]) fail(`${code}.${key}: manifest locale differs from source`);
+  }
+  // content bundle 不得打包完整中文语言包，也不得把 locales/content/* 暴露为 web_accessible_resources
+  const contentScriptText = readFileSync(join(dir, playbackScript), "utf8");
+  const settingsOnlyMarker = sourceLocales.zh_CN?.settingsTransferTitle;
+  if (settingsOnlyMarker && contentScriptText.includes(settingsOnlyMarker)) {
+    fail("content-scripts/bilayer.js must not embed the full zh_CN settings locale bundle");
+  }
+  for (const entry of manifest.web_accessible_resources ?? []) {
+    if (entry.resources?.some((resource) => resource.includes("locales/"))) {
+      fail("locales/* must not be exposed in web_accessible_resources");
+    }
   }
   for (const page of ["settings.html", "onboarding.html", "popup.html"]) {
     assertFile(dir, page, fail, "extension page");

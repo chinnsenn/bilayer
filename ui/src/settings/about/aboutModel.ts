@@ -1,4 +1,5 @@
 import { openOnboardingPage } from "../../lib/runtime";
+import { LOCALE_ENTRIES, normalizePreference, type UiLanguage } from "../../../../extension/src/localeRegistry";
 
 /** 引导页相对扩展根的路径：WXT unlisted page，产物为 onboarding.html */
 export const ONBOARDING_PATH = "onboarding.html";
@@ -6,11 +7,22 @@ export const ONBOARDING_PATH = "onboarding.html";
 export const NOTICES_PATH = "src/settings/third-party-notices.html";
 const NOTICES_RELATIVE_FALLBACK = "settings/third-party-notices.html";
 
-export const LANGUAGE_OPTIONS = [
-  { code: "auto", key: "uiLanguageAuto" },
-  { code: "zh_CN", key: "uiLanguageZhCn" },
-  { code: "en", key: "uiLanguageEn" },
-] as const;
+export interface LanguageOption {
+  readonly code: UiLanguage;
+  readonly key: string | null;
+  readonly autonym: string | null;
+  readonly machineTranslated: boolean;
+}
+
+export const LANGUAGE_OPTIONS: readonly LanguageOption[] = Object.freeze([
+  { code: "auto", key: "uiLanguageAuto", autonym: null, machineTranslated: false },
+  ...LOCALE_ENTRIES.map((entry) => ({
+    code: entry.id,
+    key: null,
+    autonym: entry.autonym,
+    machineTranslated: entry.machineTranslated === true,
+  })),
+]);
 
 export const BROWSER_MIN_VERSIONS = {
   safari: { version: "18", os: "macOS 13.3+" },
@@ -73,10 +85,9 @@ export function readVersion(): string | null {
 }
 
 /** 共享 translator 把偏好同步镜像到 localStorage；读不到（隐私模式、预览）按 auto */
-export function readLanguagePreference(): "auto" | "en" | "zh_CN" {
+export function readLanguagePreference(): UiLanguage {
   try {
-    const value = globalThis.localStorage?.getItem("bilayer.uiLanguage");
-    return value === "en" || value === "zh_CN" ? value : "auto";
+    return normalizePreference(globalThis.localStorage?.getItem("bilayer.uiLanguage"));
   } catch { return "auto"; }
 }
 

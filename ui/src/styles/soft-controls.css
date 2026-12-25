@@ -58,7 +58,7 @@
 [data-bl2-root] .bl2-meta { font-family: var(--bl2-font-mono); }
 [data-bl2-root] .bl2-meta:lang(en) { letter-spacing: var(--bl2-ref-meta-tracking); text-transform: uppercase; }
 /* ===== CJK 不继承标题或英文 meta 的 tracking ===== */
-[data-bl2-root] :is([data-bl2-type], .bl2-meta):is(:lang(zh), :lang(ja)) { letter-spacing: 0; text-transform: none; }
+[data-bl2-root] :is([data-bl2-type], .bl2-meta):is(:lang(zh), :lang(ja), :lang(ko)) { letter-spacing: 0; text-transform: none; }
 /* ===== 物理键帽按钮：交互盒保留 44px，视觉盒带立体斜角与环境溢光 ===== */
 [data-bl2-root] [data-bl2-part="button"] { display: inline-flex; align-items: center; justify-content: center; min-height: var(--bl2-target); min-width: var(--bl2-target); padding: 4px 0; border: 0; background: transparent; color: var(--bl2-fg); border-radius: var(--bl2-button-radius); cursor: pointer; text-decoration: none; vertical-align: middle; }
 [data-bl2-root] .bl2-button-face { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--bl2-button-height); width: 100%; padding: 6px var(--bl2-button-padding); border: 1px solid var(--bl2-key-border); border-radius: var(--bl2-button-radius); background-color: var(--bl2-secondary-control); background-image: var(--bl2-key-grad); color: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; box-shadow: var(--bl2-key-shadow); transition: background-color var(--bl2-duration) var(--bl2-ease), border-color var(--bl2-duration) var(--bl2-ease), color var(--bl2-duration) var(--bl2-ease), box-shadow var(--bl2-duration) var(--bl2-ease), filter var(--bl2-duration) var(--bl2-ease), translate var(--bl2-duration) var(--bl2-press), scale var(--bl2-duration) var(--bl2-ease); }
@@ -357,7 +357,7 @@
 .bl2-dialog-header { display: flex; align-items: flex-start; gap: var(--bl2-ref-space-sm); }
 .bl2-dialog-heading { display: grid; flex: 1; gap: var(--bl2-ref-space-xs); min-width: 0; overflow-wrap: anywhere; }
 .bl2-dialog-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
-:lang(zh) .bl2-dialog-title, :lang(ja) .bl2-dialog-title { letter-spacing: 0; }
+:lang(zh) .bl2-dialog-title, :lang(ja) .bl2-dialog-title, :lang(ko) .bl2-dialog-title { letter-spacing: 0; }
 .bl2-dialog-description { margin: 0; color: var(--bl2-fg-2); font-size: 14px; font-weight: var(--bl2-ref-body-weight); line-height: 1.55; }
 [data-bl2-part="dialog-close"] { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: max(var(--bl2-target), 32px); height: max(var(--bl2-target), 32px); margin: calc(var(--bl2-ref-space-sm) * -1); padding: 0; border: 1px solid transparent; border-radius: var(--bl2-ref-radius-md); background: transparent; color: var(--bl2-fg); cursor: pointer; }
 [data-bl2-part="dialog-close"]:hover { color: var(--bl2-action-fg); border-color: var(--bl2-key-border); }
@@ -367,7 +367,7 @@
 [data-bl2-part="tooltip"] { z-index: 40; width: max-content; max-width: min(var(--bl2-tooltip-width), calc(100vw - 24px)); padding: var(--bl2-tooltip-padding); border: 1px solid var(--bl2-rule-2); border-radius: var(--bl2-tooltip-radius); background: var(--bl2-raised); color: var(--bl2-fg); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; box-shadow: var(--bl2-shadow); transform-origin: var(--reka-tooltip-content-transform-origin); }
 [data-bl2-part="tooltip"][data-state="delayed-open"], [data-bl2-part="tooltip"][data-state="instant-open"] { animation: bl2-popper-in var(--bl2-duration) var(--bl2-ease); }
 [data-bl2-part="tooltip"][data-state="closed"] { animation: bl2-popper-out var(--bl2-exit) var(--bl2-ease) both; pointer-events: none; }
-[data-bl2-part="tooltip"]:lang(zh), [data-bl2-part="tooltip"]:lang(ja) { letter-spacing: 0; }
+[data-bl2-part="tooltip"]:lang(zh), [data-bl2-part="tooltip"]:lang(ja), [data-bl2-part="tooltip"]:lang(ko) { letter-spacing: 0; }
 [data-bl2-part="tooltip"] [data-bl2-part="tooltip-arrow"] { fill: var(--bl2-raised); }
 /* ===== 视频片段：尺寸由父容器约束，无滚动或裁剪焦点 ===== */
 .bl2-prompt, .bl2-pill, .bl2-coach, .bl2-video-panel { color: var(--bl2-fg); background: var(--bl2-surface); border: 1px solid var(--bl2-rule); box-shadow: var(--bl2-video-shadow); max-width: 100%; overflow-wrap: anywhere; }

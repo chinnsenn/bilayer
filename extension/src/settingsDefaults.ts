@@ -12,10 +12,10 @@ export const DEFAULT_TRANSLATION_PROMPT = "你是一位专业的影视字幕翻�
 export const DEFAULT_TRANSLATION_PROMPT_EN = "You are a professional film and TV subtitle translator and a native speaker of the target language. Preserve personal names, proper nouns, and established translations; use context to resolve pronouns, tenses, relationships, and tone. Use natural, concise subtitle wording suited for on-screen reading, without adding explanations, notes, or extra commentary.";
 
 export function defaultTranslationPrompt(language?: string): string {
-  if (language && (language === "en" || language.startsWith("en-") || language.startsWith("en_"))) {
-    return DEFAULT_TRANSLATION_PROMPT_EN;
+  if (typeof language === "string" && /^zh(?:[-_]|$)/i.test(language.trim())) {
+    return DEFAULT_TRANSLATION_PROMPT;
   }
-  return DEFAULT_TRANSLATION_PROMPT;
+  return DEFAULT_TRANSLATION_PROMPT_EN;
 }
 export const TARGET_LANGUAGE_CODES = Object.freeze([
   "zh-Hans", "zh-Hant", "ja", "ko", "en", "es", "fr", "de", "it", "pt-BR", "ru", "ar", "hi",

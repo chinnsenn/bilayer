@@ -62,15 +62,21 @@ jobs:
           npm run build:safari
 
       - name: Static checks (manifests, resources, CSP)
+        env:
+          BILAYER_ALLOW_LOCALE_GAPS: "1"
         run: npm run check
 
       - name: Unified Vitest behavior regressions (runtime + ui + preview)
         run: npm test
 
       - name: Build Chrome extension package
+        env:
+          BILAYER_ALLOW_LOCALE_GAPS: "1"
         run: npm run package:chrome
 
       - name: Build Firefox extension package
+        env:
+          BILAYER_ALLOW_LOCALE_GAPS: "1"
         run: npm run package:firefox
 
       - name: Upload browser extension artifacts

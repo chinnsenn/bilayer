@@ -164,7 +164,13 @@ for (const site of ["netflix", "youtube", "bilibili"]) {
             id: "self",
             getURL: (path) => `chrome-extension://self/${path}`,
             lastError: null,
-            sendMessage: (_message, callback) => callback({ ok: true, granted: false }),
+            sendMessage: (message, callback) => {
+              if (message?.type === "BILAYER_GET_CONTENT_LOCALE") {
+                callback({ ok: true, bundle: bundles[message.locale] });
+                return;
+              }
+              callback({ ok: true, granted: false });
+            },
             onMessage: { addListener() {}, removeListener() {} },
           },
           i18n: { getUILanguage: () => "en-US" },

@@ -36,6 +36,7 @@
     "check": "node scripts/check.mjs",
     "locales:generate": "node scripts/generate-locales.mjs",
     "locales:check": "node scripts/check-locales.mjs",
+    "locales:sync-hashes": "node scripts/generate-locales.mjs --sync-hashes",
     "benchmark:models": "tsx scripts/model-benchmark.mjs",
     "typecheck": "wxt prepare && tsc -p tsconfig.json && vue-tsc --noEmit -p ui/tsconfig.app.json && vue-tsc --noEmit -p ui/tsconfig.test.json",
     "build:chrome": "wxt build -b chrome",

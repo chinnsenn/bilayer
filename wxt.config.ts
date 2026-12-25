@@ -50,8 +50,8 @@ function filesIn(directory: string, extension: string): string[] {
 }
 
 /** 静态资源清单：只有这些文件进入产物，目录内的 AGENTS.md 与源码不复制 */
-function publicAssets(browser: string): Array<{ absoluteSrc: string; relativeDest: string }> {
-  generateLocales();
+async function publicAssets(browser: string): Promise<Array<{ absoluteSrc: string; relativeDest: string }>> {
+  await generateLocales();
   const assets: Array<{ absoluteSrc: string; relativeDest: string }> = [];
   const add = (source: string, dest: string) => assets.push({ absoluteSrc: join(extensionDir, source), relativeDest: dest });
 
@@ -62,11 +62,12 @@ function publicAssets(browser: string): Array<{ absoluteSrc: string; relativeDes
   for (const name of filesIn(join(extensionDir, LEXICON_DIR), ".json")) add(`${LEXICON_DIR}/${name}`, `${LEXICON_DIR}/${name}`);
   add(NOTICES_PATH, NOTICES_PATH);
 
-  // manifest 只消费派生的三键；业务文案按语言读取独立 locales JSON
-  for (const locale of readdirSync(join(extensionDir, "_locales"), { withFileTypes: true })) {
-    if (!locale.isDirectory()) continue;
-    add(`_locales/${locale.name}/messages.json`, `_locales/${locale.name}/messages.json`);
-    add(`locales/${locale.name}.json`, `locales/${locale.name}.json`);
+  // manifest 只消费派生的三键；设置页读取完整 locales JSON，content script 按需读取精简子集
+  const registeredLocales = JSON.parse(readFileSync(join(extensionDir, "locales/index.json"), "utf8")) as Array<{ id: string }>;
+  for (const { id } of registeredLocales) {
+    add(`_locales/${id}/messages.json`, `_locales/${id}/messages.json`);
+    add(`locales/${id}.json`, `locales/${id}.json`);
+    add(`locales/content/${id}.json`, `locales/content/${id}.json`);
   }
   return assets;
 }
@@ -145,13 +146,14 @@ export default defineConfig({
     },
   }),
   hooks: {
-    "build:publicAssets": (wxt, files) => {
-      files.push(...publicAssets(wxt.config.browser));
+    "build:publicAssets": async (wxt, files) => {
+      files.push(...await publicAssets(wxt.config.browser));
     },
     "prepare:publicPaths": (_wxt, paths) => {
       paths.push({ type: "string", path: NOTICES_PATH });
       paths.push({ type: "templateLiteral", path: `${LEXICON_DIR}/*.json` });
       paths.push({ type: "templateLiteral", path: "locales/*.json" });
+      paths.push({ type: "templateLiteral", path: "locales/content/*.json" });
     },
   },
 });

@@ -318,6 +318,23 @@
   color: var(--bl2-fg);
 }
 
+/* 按语言切换 CJK 无衬线字体栈，避免中日韩混排字形错位 */
+[data-bl2-root]:lang(ja) {
+  --bl2-font-sans: "Bl2 Plus Jakarta Sans", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans CJK JP", system-ui, sans-serif;
+}
+
+[data-bl2-root]:is(:lang(zh-TW), :lang(zh-Hant), :lang(zh-HK)) {
+  --bl2-font-sans: "Bl2 Plus Jakarta Sans", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", system-ui, sans-serif;
+}
+
+[data-bl2-root]:is(:lang(zh-CN), :lang(zh-Hans)) {
+  --bl2-font-sans: "Bl2 Plus Jakarta Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+}
+
+[data-bl2-root]:lang(ko) {
+  --bl2-font-sans: "Bl2 Plus Jakarta Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", system-ui, sans-serif;
+}
+
 [data-bl2-root][data-bl2-theme="dark"],
 [data-bl2-root][data-bl2-surface="video"] {
   --bl2-canvas: var(--bl2-ref-night);

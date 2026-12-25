@@ -18,6 +18,7 @@ import * as sourcePolicy from "../../extension/src/subtitleSourcePolicy";
 import { createDefaultSettings } from "../../extension/src/settingsDefaults";
 import { siteForUrl } from "../../extension/src/siteRegistry";
 import { isPlaybackDiagnosticsState } from "../../extension/src/diagnosticsTypes";
+import { isRegisteredLocale, localeBcp47 } from "../../extension/src/localeRegistry";
 import { mapPlaybackStatus } from "../../extension/src/playbackStatusCopy";
 import { mediaIdOf } from "../../ui/src/lib/pageState";
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -188,6 +189,7 @@ test("D146 f02150d6 071e2f1d pending/failed/no-playback reads are distinct at th
     const Component = compileComponent(new URL("../../ui/src/settings/usage/CurrentPlayback.vue", import.meta.url), {
       ...soft, "@/lib/runtime": runtime, "@/lib/pageState": { mediaIdOf },
       "../../../../extension/src/siteRegistry": { siteForUrl }, "../../../../extension/src/diagnosticsTypes": { isPlaybackDiagnosticsState },
+      "../../../../extension/src/localeRegistry": { localeBcp47 },
       "../../../../extension/src/playbackStatusCopy": { mapPlaybackStatus }, "./currentPlayback": playback,
       "./translationLive": { liveTone: () => "coral" }, "./TranslationLiveStrip.vue": { default: pass }, "./TranslationLiveModal.vue": { default: pass },
     });
@@ -266,7 +268,7 @@ test("D147 82246e22 bdb10f6c loaded/imported language supersedes startup mirror 
     const Component = compileComponent(new URL("../../ui/src/settings/groups/AboutGroup.vue", import.meta.url), {
       ...soft, "../GroupHeader.vue": { default: pass }, "./SettingsTransferCard.vue": { default: pass },
       "../ai/GlossaryAttribution.vue": { default: pass }, "../ai/glossarySources": glossarySources,
-      "../../../../extension/src/i18n": { translator: { setLanguage: code => { calls.push(code); return true; } } },
+      "../../../../extension/src/i18n": { isRegisteredLocale, translator: { setLanguage: code => { calls.push(code); return true; } } },
       "../context": { useSettingsContext: () => ({ store: { settings } }) },
       "../about/aboutModel": aboutModel, "../about/updateCheck": { checkForUpdate: async () => ({ status: "latest" }) },
     });

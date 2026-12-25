@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { createTranslator, resolveLocale } from "../../extension/src/i18n";
-import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, extractUsedKeys } from "../../scripts/check-locales.mjs";
+import { matchBrowserLocale, resolveNativeCopyLocale } from "../../extension/src/localeRegistry";
+import { createMessageRouter } from "../../extension/src/background/message_router";
+import { parseAndValidateSettingsImport } from "../../extension/src/settingsTransfer";
+import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
+import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceHash, extractUsedKeys } from "../../scripts/check-locales.mjs";
 
 const bundles = Object.fromEntries(["en", "zh_CN"].map((code) => [code,
   JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
@@ -236,8 +240,9 @@ test("only page entry points touch documentElement.lang", async () => {
 });
 
 test("locale checker rejects missing keys and changed parameter sets", () => {
-  assert.throws(() => checkLocales({ en: { value: "{{p1}}" }, zh_CN: {} }), /keys differ/);
-  assert.throws(() => checkLocales({ en: { value: "{{p1}}" }, zh_CN: { value: "{{p2}}" } }), /parameter set/);
+  const manifest = { extName: "Bilayer", extDescription: "Desc", extActionTitle: "Bilayer" };
+  assert.throws(() => checkLocales({ en: { ...manifest, value: "{{p1}}" }, zh_CN: { ...manifest } }), /keys differ/);
+  assert.throws(() => checkLocales({ en: { ...manifest, value: "{{p1}}" }, zh_CN: { ...manifest, value: "{{p2}}" } }), /parameter set/);
 });
 
 test("locale usage check fails when a key used in source is deleted", async () => {
@@ -283,4 +288,173 @@ test("English and Chinese plurals resolve consistently for 0, 1, and 2", async (
   assert.equal(page.translator.t("glossaryEntryCount", { count: 2, p1: "2" }), "2 条");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 部作品");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 部作品");
+});
+
+test("locale registry matches synthetic zh_TW, pt_BR, and general primary subtags without code edits", () => {
+  const entries = [
+    { id: "en", bcp47: "en", autonym: "English", dir: "ltr", strict: true },
+    { id: "zh_CN", bcp47: "zh-CN", autonym: "简体中文", dir: "ltr", strict: true },
+    { id: "zh_TW", bcp47: "zh-TW", autonym: "繁體中文", dir: "ltr", strict: false },
+    { id: "pt_BR", bcp47: "pt-BR", autonym: "Português (Brasil)", dir: "ltr", strict: false },
+    { id: "ja", bcp47: "ja", autonym: "日本語", dir: "ltr", strict: false },
+  ];
+  assert.equal(matchBrowserLocale("zh-TW", entries), "zh_TW");
+  assert.equal(matchBrowserLocale("zh-Hant", entries), "zh_TW");
+  assert.equal(matchBrowserLocale("zh-HK", entries), "zh_TW");
+  assert.equal(matchBrowserLocale("zh-MO", entries), "zh_TW");
+  assert.equal(matchBrowserLocale("zh-Hans-SG", entries), "zh_CN");
+  assert.equal(matchBrowserLocale("pt", entries), "pt_BR");
+  assert.equal(matchBrowserLocale("pt-PT", entries), "pt_BR");
+  assert.equal(matchBrowserLocale("ja-JP", entries), "ja");
+  assert.equal(matchBrowserLocale("fr-FR", entries), "en");
+  // 未注册的宿主语言应回落到扩展 UI 语言，而非直接落回 en。
+  assert.equal(resolveNativeCopyLocale("fr-FR", "ja", entries), "ja");
+  assert.equal(resolveNativeCopyLocale("ja-JP", "zh_CN", entries), "ja");
+  assert.equal(resolveNativeCopyLocale("de-DE", "unknown", entries), "en");
+});
+
+test("per-key fallback returns English for missing keys without extra fetches", async () => {
+  const partialZh = { ...bundles.zh_CN };
+  delete partialZh.groupAppearanceTitle;
+  const page = setup({
+    preference: "zh_CN",
+    fetcher: () => ({ ok: true, json: async () => partialZh }),
+  });
+  page.translator.setFallback(bundles.en);
+  await page.initialize();
+  assert.equal(page.translator.t("groupAppearanceTitle"), bundles.en.groupAppearanceTitle);
+  assert.equal(page.translator.t("groupAboutTitle"), bundles.zh_CN.groupAboutTitle);
+  assert.deepEqual(page.requests, ["extension://bilayer/locales/zh_CN.json"]);
+});
+
+test("failed bundle loads are evicted from cache and retried on next language change", async () => {
+  let attempts = 0;
+  const page = setup({ preference: "zh_CN" });
+  page.translator.setFallback(bundles.en);
+  await page.translator.initialize(page.runtime, {
+    retryOnFailure: true,
+    resources: async () => {
+      attempts += 1;
+      if (attempts === 1) throw Error("transient failure");
+      return bundles.zh_CN;
+    },
+  });
+  assert.equal(attempts, 1);
+  assert.equal(page.translator.t("groupAppearanceTitle"), bundles.en.groupAppearanceTitle);
+  await page.translator.changeLanguage("zh_CN");
+  assert.equal(attempts, 2);
+  assert.equal(page.translator.t("groupAppearanceTitle"), bundles.zh_CN.groupAppearanceTitle);
+});
+
+test("documentElement.dir reflects locale direction on page entries", async () => {
+  const documentElement = { lang: "", dir: "" };
+  vi.stubGlobal("document", { documentElement });
+  const page = setup({ preference: "zh_CN" });
+  await page.initialize(true);
+  assert.equal(documentElement.lang, "zh-CN");
+  assert.equal(documentElement.dir, "ltr");
+});
+
+test("BILAYER_GET_CONTENT_LOCALE serves bundles in normal and incognito contexts", async () => {
+  const calls = [];
+  const noop = async () => ({ ok: true });
+  const router = createMessageRouter({
+    getContentLocale: async (message, sender) => {
+      calls.push({ message, sender });
+      return { ok: true, bundle: { extName: "Bilayer" } };
+    },
+    installYouTubeBridge: noop, siteAccess: noop,
+    provider: { testProviderConnection: noop, listProviderModels: noop, aiReadinessSnapshot: noop },
+    providerMutations: { handle: noop }, tmdbCredential: noop,
+    openSettings: noop, openSettingsDrawer: noop, openCueDiagnostics: noop,
+    authorizeSettingsDrawer: noop, revokeSettingsDrawer: noop, getSettingsSource: noop,
+    settingsTabProxy: noop, prepareAnnotation: noop, dispatchAnnotation: noop,
+    cancelAnnotation: () => ({ ok: true }), translationBlock: () => ({ ok: true }),
+    glossary: noop, diagnostics: { handleDiagnosticsMessage: noop },
+    dailyUsage: noop, guidance: { handle: noop },
+    cache: { handleTranslationCacheMessage: noop }, appearance: { apply: noop },
+    getBilibiliContext: noop, fetchBilibiliSubtitle: noop, fetchSubtitle: noop,
+    isSettingsSender: () => false, isPotentialContentSender: () => false,
+    isOwnUiSender: () => false, isReadinessSender: () => false,
+    verifiedPlaybackMediaId: async () => "",
+  }, true);
+
+  const response = await new Promise((resolve) => {
+    const keepOpen = router(
+      { type: "BILAYER_GET_CONTENT_LOCALE", locale: "zh_CN" },
+      { id: "ext-id", tab: { incognito: true } },
+      resolve,
+    );
+    assert.equal(keepOpen, true);
+  });
+  assert.deepEqual(response, { ok: true, bundle: { extName: "Bilayer" } });
+  assert.equal(calls.length, 1);
+
+  const blocked = await new Promise((resolve) => {
+    router({ type: "BILAYER_GET_SITE_ACCESS" }, { id: "ext-id", tab: { incognito: true } }, resolve);
+  });
+  assert.deepEqual(blocked, { ok: false, errorCode: "private_window" });
+});
+
+test("settings import coerces unknown uiLanguage strings to auto while rejecting non-strings", () => {
+  const unknown = parseAndValidateSettingsImport(JSON.stringify({
+    format: "bilayer-settings",
+    schemaVersion: 1,
+    settings: { uiLanguage: "fr_UNKNOWN" },
+  }));
+  assert.equal(unknown.ok, true);
+  assert.equal(unknown.settings.uiLanguage, "auto");
+
+  const nonString = parseAndValidateSettingsImport(JSON.stringify({
+    format: "bilayer-settings",
+    schemaVersion: 1,
+    settings: { uiLanguage: 123 },
+  }));
+  assert.equal(nonString.ok, false);
+  assert.equal(nonString.errorCode, "invalid_value");
+});
+
+test("defaultTranslationPrompt returns Chinese only for zh* and English for all other languages", () => {
+  assert.ok(defaultTranslationPrompt("zh_CN").includes("专业"));
+  assert.ok(defaultTranslationPrompt("zh-TW").includes("专业"));
+  assert.ok(defaultTranslationPrompt("zh").includes("专业"));
+  assert.ok(defaultTranslationPrompt("en").includes("professional"));
+  assert.ok(defaultTranslationPrompt("ja").includes("professional"));
+  assert.ok(defaultTranslationPrompt("ko").includes("professional"));
+  assert.ok(defaultTranslationPrompt("es").includes("professional"));
+  assert.ok(defaultTranslationPrompt().includes("professional"));
+});
+
+test("CLDR plural checker, stale hash tracker, and two-tier strict gate enforce invariants", () => {
+  const manifest = { extName: "Bilayer", extDescription: "Desc", extActionTitle: "Bilayer" };
+  const en = { ...manifest, item_one: "{{p1}} item", item_other: "{{p1}} items", hello: "Hello" };
+  const zhValid = { ...manifest, item_other: "{{p1}} 项", hello: "你好" };
+  const zhWithExtraOne = { ...zhValid, item_one: "{{p1}} 项" };
+  const entries = [
+    { id: "en", bcp47: "en", autonym: "English", dir: "ltr", strict: true },
+    { id: "zh_CN", bcp47: "zh-CN", autonym: "简体中文", dir: "ltr", strict: true },
+  ];
+  assert.doesNotThrow(() => checkLocales({ en, zh_CN: zhValid }, { entries, sourceHashes: null }));
+  assert.throws(() => checkLocales({ en, zh_CN: zhWithExtraOne }, { entries, sourceHashes: null }), /unexpected: item_one/);
+
+  const ruEntries = [
+    { id: "en", bcp47: "en", autonym: "English", dir: "ltr", strict: true },
+    { id: "ru", bcp47: "ru", autonym: "Русский", dir: "ltr", strict: false },
+  ];
+  const ruPartial = { ...manifest, item_one: "{{p1}} шт.", item_other: "{{p1}} шт." };
+  // 默认（打包态）严格阻断非 strict 缺口。
+  assert.throws(() => checkLocales({ en, ru: ruPartial }, { entries: ruEntries, sourceHashes: null }), /missing/);
+  // CI 显式放行时记录缺口而不失败。
+  const allowed = checkLocales({ en, ru: ruPartial }, { entries: ruEntries, sourceHashes: null, allowNonStrictGaps: true });
+  assert.ok(allowed.gaps.ru.missing.includes("item_few"));
+  assert.ok(allowed.gaps.ru.missing.includes("item_many"));
+  assert.ok(allowed.gaps.ru.missing.includes("hello"));
+
+  // manifest 三键即使在 allowNonStrictGaps 下也必须存在。
+  const ruMissingManifest = { extName: "Bilayer", extDescription: "Desc" };
+  assert.throws(() => checkLocales({ en, ru: ruMissingManifest }, { entries: ruEntries, sourceHashes: null, allowNonStrictGaps: true }), /manifest key/);
+
+  // 英文源文案变化导致 hash 不一致时报 stale。
+  const hashes = { zh_CN: { extName: computeSourceHash(en, "extName"), extDescription: computeSourceHash(en, "extDescription"), extActionTitle: computeSourceHash(en, "extActionTitle"), item_other: computeSourceHash(en, "item_other"), hello: "deadbeef" } };
+  assert.throws(() => checkLocales({ en, zh_CN: zhValid }, { entries, sourceHashes: hashes }), /stale 1 \(hello\)/);
 });

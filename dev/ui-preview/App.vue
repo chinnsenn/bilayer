@@ -13,15 +13,18 @@ import VideoExamples from "./VideoExamples.vue";
 import SurfaceExamples from "./SurfaceExamples.vue";
 import RedesignContainer from "./redesign/RedesignContainer.vue";
 import { words, language, theme, width, state, query, palette, typeSamples, typeClasses, type Language } from "./fixtures";
+import { LOCALE_ENTRIES } from "../../extension/src/localeRegistry";
 import { previewTranslator } from "./locale";
-const currentLanguage = ref<Language>(language);
+const currentLanguage = ref<string>(language);
+const fixtureLanguage = computed<Language>(() => currentLanguage.value === "zh_CN" ? "zh_CN" : "en");
+const previewLanguages = [...LOCALE_ENTRIES.map((entry) => ({ value: entry.id, label: entry.autonym })), { value: "pseudo", label: "Pseudo (test)" }];
 const currentTheme = ref<ThemePreference>(theme);
 const currentWidth = ref(width);
 const currentState = ref(state);
 const fontMode = ref(query.get("fonts") === "fallback" ? "fallback" : "local");
 const currentTab = ref(query.get("tab") === "redesign" ? "redesign" : "gallery");
 const currentSubtab = ref(query.get("subtab") ?? "appearance-a");
-const text = computed(() => words[currentLanguage.value]);
+const text = computed(() => currentLanguage.value === "zh_CN" ? words.zh_CN : words.en);
 const framed = query.has("frame");
 const fontState = ref("loading");
 const fontCount = ref(0);
@@ -86,7 +89,7 @@ onMounted(() => {
       <template v-if="!framed">
         <h1 class="text-bl2-headline-md" data-bl2-type>{{ text.title }}</h1>
         <div class="preview-toolbar">
-          <label>{{ text.language }} <select v-model="currentLanguage" :aria-label="text.language"><option value="en">English</option><option value="zh_CN">中文</option></select></label>
+          <label>{{ text.language }} <select v-model="currentLanguage" :aria-label="text.language"><option v-for="item in previewLanguages" :key="item.value" :value="item.value">{{ item.label }}</option></select></label>
           <label>{{ text.theme }} <select v-model="currentTheme" :aria-label="text.theme"><option>auto</option><option>light</option><option>dark</option></select></label>
           <label>{{ text.viewport }} <select v-model="currentWidth" :aria-label="text.viewport"><option v-for="size in [320,390,680,1280]" :key="size" :value="size">{{ size }}</option></select></label>
           <label>{{ text.state }} <select v-model="currentState" :aria-label="text.state"><option v-for="item in ['default','disabled','error','long']" :key="item">{{ item }}</option></select></label>
@@ -165,17 +168,17 @@ onMounted(() => {
             <div class="radii"><span v-for="radius in ['sm','md','lg','xl','full']" :key="radius" :style="{ borderRadius: `var(--bl2-ref-radius-${radius})` }">{{ radius }}</span></div>
           </div>
         </section>
-        <ControlExamples :language="currentLanguage" :state="currentState" />
-        <SurfaceExamples :language="currentLanguage" :state="currentState" />
-        <VideoExamples :language="currentLanguage" :long="currentState === 'long'" />
+        <ControlExamples :language="fixtureLanguage" :state="currentState" />
+        <SurfaceExamples :language="fixtureLanguage" :state="currentState" />
+        <VideoExamples :language="fixtureLanguage" :long="currentState === 'long'" />
         <BlThemeRoot surface="video" :theme="currentTheme" :lang="currentLanguage" data-testid="page-video">
           <section class="geometry bg-bl2-surface text-bl2-fg rounded-bl2-xl shadow-bl2-surface" :aria-label="text.video" data-testid="video-surface">
             <h2 class="text-bl2-headline-md" data-bl2-type>{{ text.video }}</h2><p class="text-bl2-meta bl2-meta" data-bl2-type="meta">{{ text.meta }}</p><p>{{ sample }}</p>
-            <ControlExamples data-testid="video-controls" :language="currentLanguage" :state="currentState" />
-            <SurfaceExamples :language="currentLanguage" :state="currentState" video />
+            <ControlExamples data-testid="video-controls" :language="fixtureLanguage" :state="currentState" />
+            <SurfaceExamples :language="fixtureLanguage" :state="currentState" video />
           </section>
         </BlThemeRoot>
-        <ShadowFixture :language="currentLanguage" :theme="currentTheme" :disabled="currentState === 'disabled'" :long="currentState === 'long'" />
+        <ShadowFixture :language="fixtureLanguage" :theme="currentTheme" :disabled="currentState === 'disabled'" :long="currentState === 'long'" />
       </template>
         </template>
     </main>
