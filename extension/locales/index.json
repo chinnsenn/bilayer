@@ -26,5 +26,45 @@
     "autonym": "繁體中文",
     "dir": "ltr",
     "strict": false
+  },
+  {
+    "id": "ko",
+    "bcp47": "ko",
+    "autonym": "한국어",
+    "dir": "ltr",
+    "strict": false,
+    "machineTranslated": true
+  },
+  {
+    "id": "es",
+    "bcp47": "es",
+    "autonym": "Español",
+    "dir": "ltr",
+    "strict": false,
+    "machineTranslated": true
+  },
+  {
+    "id": "pt_BR",
+    "bcp47": "pt-BR",
+    "autonym": "Português (Brasil)",
+    "dir": "ltr",
+    "strict": false,
+    "machineTranslated": true
+  },
+  {
+    "id": "fr",
+    "bcp47": "fr",
+    "autonym": "Français",
+    "dir": "ltr",
+    "strict": false,
+    "machineTranslated": true
+  },
+  {
+    "id": "de",
+    "bcp47": "de",
+    "autonym": "Deutsch",
+    "dir": "ltr",
+    "strict": false,
+    "machineTranslated": true
   }
 ]

@@ -26,12 +26,12 @@ const BACK_ATTR = "data-bilayer-back";
 const NATIVE_OFF_ATTR = "data-bilayer-native-off";
 const STYLE_ID = "bilayer-youtube-native-menu-style";
 const SUBTITLES_TITLE_RE =
-  /^(?:subtitles?(?:\s*\/\s*cc)?|closed\s+captions?|captions?|(?:字幕|자막)(?:\s*[\/／]\s*cc|\s*[（(]\s*cc\s*[)）])?)(?:\s*[（(]\s*\d+\s*[)）])?$/i;
-const SUBTITLES_HEADER_LOOSE_RE = /(?:subtitles?\s*\/\s*cc|closed\s+captions?|subtitles?|captions?|字幕|자막)/i;
-const OPTIONS_LABEL_RE = /^(?:options|选项|選項|オプション|옵션)$/i;
-const NATIVE_OFF_LABEL_RE = /^(?:off|关闭|關閉|オフ|使用しない|사용\s*안\s*함)$/i;
-const AUTO_TRANSLATE_RE = /^(?:auto(?:\s*[-‐‑–]\s*|\s+)translate|自动翻译|自動翻譯|自動翻訳|자동\s*번역)$/i;
-const ROOT_MENU_MARKER_RE = /^(?:playback\s+speed|quality|sleep\s+timer|voice\s+boost|播放速度|画质|畫質|再生速度|画質|재생\s*속도|화질)$/i;
+  /^(?:subtitles?(?:\s*\/\s*cc)?|closed\s+captions?|captions?|subt[íi]tulos(?:\s*\/\s*cc)?|legendas(?:\s*\/\s*(?:cc|legendas\s+ocultas))?|sous-titres(?:\s*\/\s*cc)?|untertitel(?:\s*\/\s*cc)?|(?:字幕|자막)(?:\s*[\/／]\s*cc|\s*[（(]\s*cc\s*[)）])?)(?:\s*[（(]\s*\d+\s*[)）])?$/i;
+const SUBTITLES_HEADER_LOOSE_RE = /(?:subtitles?\s*\/\s*cc|closed\s+captions?|subtitles?|captions?|subt[íi]tulos|legendas(?:\s*\/\s*(?:cc|legendas\s+ocultas))?|sous-titres|untertitel|字幕|자막)/i;
+const OPTIONS_LABEL_RE = /^(?:options|opciones|opções|optionen|选项|選項|オプション|옵션)$/i;
+const NATIVE_OFF_LABEL_RE = /^(?:off|desactivados?|desativados?|désactivés?|aus|关闭|關閉|オフ|使用しない|사용\s*안\s*함)$/i;
+const AUTO_TRANSLATE_RE = /^(?:auto(?:\s*[-‐‑–]\s*|\s+)translate|traducir\s+automáticamente|traducción\s+automática|tradução\s+automática|traduire\s+automatiquement|automatisch\s+übersetzen|自动翻译|自動翻譯|自動翻訳|자동\s*번역)$/i;
+const ROOT_MENU_MARKER_RE = /^(?:playback\s+speed|quality|sleep\s+timer|voice\s+boost|velocidad\s+de\s+reproducción|calidad|velocidade\s+da\s+reprodução|qualidade|vitesse\s+de\s+lecture|qualité|wiedergabegeschwindigkeit|qualität|播放速度|画质|畫質|再生速度|画質|재생\s*속도|화질)$/i;
 const RADIO_IDS: Record<string, true> = { off: true, auto: true, native: true, ai: true };
 const PANEL_MARGIN = 24;
 const SPLIT_MIN_WIDTH = 560;

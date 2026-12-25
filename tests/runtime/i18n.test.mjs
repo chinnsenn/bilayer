@@ -10,7 +10,7 @@ import { parseAndValidateSettingsImport } from "../../extension/src/settingsTran
 import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
 import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceHash, extractUsedKeys } from "../../scripts/check-locales.mjs";
 
-const bundles = Object.fromEntries(["en", "zh_CN", "ja", "zh_TW"].map((code) => [code,
+const bundles = Object.fromEntries(["en", "zh_CN", "ja", "zh_TW", "ko", "es", "pt_BR", "fr", "de"].map((code) => [code,
   JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
 ]));
 afterEach(() => vi.unstubAllGlobals());
@@ -54,7 +54,8 @@ function setup({ preference = "auto", browserLanguage = "en-US", cache, storageF
 
 const LANGUAGE_CASES = [
   ["zh", "zh_CN"], ["zh-CN", "zh_CN"], ["zh_TW", "zh_TW"], ["zh-Hant-HK", "zh_TW"], ["ZH-hans", "zh_CN"],
-  ["en-US", "en"], ["ja-JP", "ja"], ["de-DE", "en"], ["", "en"], ["zho", "en"],
+  ["en-US", "en"], ["ja-JP", "ja"], ["ko-KR", "ko"], ["es-ES", "es"], ["pt-PT", "pt_BR"], ["fr-FR", "fr"],
+  ["de-DE", "de"], ["it-IT", "en"], ["", "en"], ["zho", "en"],
 ];
 for (const [code, expected] of LANGUAGE_CASES) {
   test(`auto maps browser language ${JSON.stringify(code)} to ${expected}`, () => assert.equal(resolveLocale("auto", code), expected));
@@ -180,7 +181,7 @@ test("valid page selection saves only uiLanguage, never my language or playback 
 });
 test("invalid page selection does not change the preference, storage or reload state", async () => {
   const page = setup(); await page.initialize(true);
-  assert.equal(page.translator.setLanguage("fr"), false);
+  assert.equal(page.translator.setLanguage("it"), false);
   assert.equal(page.translator.preference, "auto");
   assert.deepEqual(page.writes, []); assert.deepEqual(page.reloads, []);
 });

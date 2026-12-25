@@ -64,7 +64,8 @@ test("D109 4ea3565 f17ea24 4669feb subtitle roving follows visible rows and cons
 });
 
 test("D110 4ea3565 host locale changes native copy while retaining UI language and loaded bundles", async () => {
-  const copy = Object.fromEntries(["en", "zh_CN", "ja", "zh_TW"].map((locale) => [locale,
+  const localeIds = JSON.parse(readFileSync(new URL("../../extension/locales/index.json", import.meta.url), "utf8")).map((entry) => entry.id);
+  const copy = Object.fromEntries(localeIds.map((locale) => [locale,
     JSON.parse(readFileSync(new URL(`../../extension/locales/${locale}.json`, import.meta.url), "utf8"))]));
   for (const ui of ["en", "zh_CN"]) {
     const requested = [];
@@ -74,7 +75,8 @@ test("D110 4ea3565 host locale changes native copy while retaining UI language a
       resources(locale) { requested.push(locale); return copy[locale]; },
     });
     const seen = new Set([ui]);
-    for (const [language, native] of [["fr-FR", ui], [null, ui], [" EN_AU ", "en"], ["ZH-hant-TW", "zh_TW"], ["ja-JP", "ja"],
+    for (const [language, native] of [["it-IT", ui], [null, ui], [" EN_AU ", "en"], ["ZH-hant-TW", "zh_TW"], ["ja-JP", "ja"],
+      ["ko-KR", "ko"], ["es-MX", "es"], ["pt-PT", "pt_BR"], ["fr-FR", "fr"], ["de-DE", "de"],
       ["zhong", ui], ["enough", ui], ["en-GB", "en"], ["zh_CN", "zh_CN"], ["", ui]]) {
       const locale = resolveNativeCopyLocale(language, ui);
       assert.equal(locale, native, String(language));

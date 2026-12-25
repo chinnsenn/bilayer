@@ -258,9 +258,9 @@ test("E19 model discovery view preserves first-seen identity and reports full ma
 
 test("E20 native display language honors supported host language before UI locale", () => {
   let count = 0;
-  for (const [host, own] of [["en-US", "en"], [" ZH_hant ", "zh_TW"], ["ja", "ja"], ["fr-FR", null], [null, null]]) {
-    for (const ui of ["en", "zh_CN", "ja", "zh_TW", "auto", undefined]) {
-      const expectedUi = ["en", "zh_CN", "ja", "zh_TW"].includes(String(ui)) ? ui : "en";
+  for (const [host, own] of [["en-US", "en"], [" ZH_hant ", "zh_TW"], ["ja", "ja"], ["fr-FR", "fr"], ["it-IT", null], [null, null]]) {
+    for (const ui of ["en", "zh_CN", "ja", "zh_TW", "ko", "es", "pt_BR", "fr", "de", "auto", undefined]) {
+      const expectedUi = ["en", "zh_CN", "ja", "zh_TW", "ko", "es", "pt_BR", "fr", "de"].includes(String(ui)) ? ui : "en";
       assert.equal(resolveNativeCopyLocale(host, ui), own ?? expectedUi);
       count++;
     }

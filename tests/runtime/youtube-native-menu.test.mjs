@@ -675,7 +675,7 @@ test("caption options and a native track name identify an unfamiliar locale, wit
   const captions = h.showPanel({ title: "Subtítulos", optionsInHeader: "Opciones", items: [radio("Desactivados"), radio("Español")] });
   assert.ok(captions.panelMenu.querySelector("[data-bilayer-youtube-entry]"));
   assert.equal(unsupported, 0);
-  const unfamiliar = h.showPanel({ title: "Sous-titres", optionsInHeader: "Options avancées", items: [radio("Désactivés"), radio("Français")] });
+  const unfamiliar = h.showPanel({ title: "Napisy", optionsInHeader: "Opcje zaawansowane", items: [radio("Wyłączone"), radio("Polski")] });
   assert.equal(unfamiliar.panelMenu.querySelector("[data-bilayer-youtube-entry]"), null);
   assert.equal(controller.status, "unavailable");
   assert.equal(unsupported, 1);
@@ -959,4 +959,29 @@ test("split layout does not double-count right column width when host clears pan
   assert.equal(panel.style.height, prevHeight);
   controller.dispose();
   h.adapter.dispose();
+});
+
+
+test("recognizes live-verified YouTube caption menus for es, es-419, pt_BR, fr, and de without track-label fallback", () => {
+  const cases = [
+    { name: "es-ES", title: "Subtítulos", options: "Opciones", off: "Desactivados", auto: "Traducir automáticamente", root: "Velocidad de reproducción" },
+    { name: "es-419", title: "Subtítulos", options: "Opciones", off: "Desactivados", auto: "Traducción automática", root: "Calidad" },
+    { name: "pt-BR", title: "Legendas/CC", options: "Opções", off: "Desativado", auto: "Tradução automática", root: "Velocidade da reprodução" },
+    { name: "fr-FR", title: "Sous-titres", options: "Options", off: "Désactivés", auto: "Traduire automatiquement", root: "Vitesse de lecture" },
+    { name: "de-DE", title: "Untertitel", options: "Optionen", off: "Aus", auto: "Automatisch übersetzen", root: "Wiedergabegeschwindigkeit" },
+  ];
+  for (const item of cases) {
+    const h = makeHarness({ locale: "en" });
+    const controller = h.adapter.nativeMenu.observe({ render: baseModel, onAction() {}, onUnsupported() {}, onMore() {} });
+    // Root menu must NOT be misclassified as captions menu.
+    const rootPanel = h.showPanel({ title: "", items: [item.root, "Loop"] });
+    assert.equal(rootPanel.panelMenu.querySelector('[data-bilayer-youtube-entry="true"]'), null, `${item.name} root menu ignored`);
+    // Captions menu with unmatched track label must still be detected by localized header/options/off/auto strings.
+    const subs = h.showPanel({ title: item.title, options: item.options, items: [item.off, "XYZ-Track", item.auto] });
+    assert.equal(controller.status, "mounted", `${item.name} captions menu mounted`);
+    assert.ok(subs.panelMenu.querySelector('[data-bilayer-youtube-entry="true"]'), `${item.name} entry injected`);
+    assert.equal(subs.panelMenu.children[0].getAttribute("data-bilayer-native-off"), "true", `${item.name} native off hidden`);
+    controller.dispose();
+    h.adapter.dispose();
+  }
 });

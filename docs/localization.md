@@ -50,7 +50,8 @@ Keep these proper nouns and technical identifiers verbatim:
 - **Parameters**: Only `{{p1}}`, `{{p2}}`, and `{{p3}}` are permitted. Every translation must preserve the exact same parameter set as `en.json`. Never use `$1` or custom `{{name}}` placeholders.
 - **Plurals**: English defines plural pairs using `_one` and `_other`. Every other locale must provide exactly the CLDR plural categories returned by `Intl.PluralRules(bcp47).resolvedOptions().pluralCategories`:
   - `zh_CN`, `zh_TW`, `ja`, `ko`: `_other` only.
-  - `en`, `es`, `pt_BR`, `fr`, `de`, `it`: `_one`, `_other`.
+  - `en`, `de`, `it`: `_one`, `_other`.
+  - `es`, `pt_BR`, `fr`: `_one`, `_many`, `_other`.
   - `ru`: `_one`, `_few`, `_many`, `_other`.
   - `ar`: `_zero`, `_one`, `_two`, `_few`, `_many`, `_other`.
 - **Single-pass interpolation**: Parameter values are never re-expanded, so `{{p2}}` inside user input renders literally.

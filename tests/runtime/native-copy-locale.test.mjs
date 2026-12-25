@@ -2,14 +2,13 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createTranslator, isRegisteredLocale, resolveNativeCopyLocale } from "../../extension/src/i18n";
+import { LOCALE_IDS } from "../../extension/src/localeRegistry";
 import { buildSecondaryColumnModel } from "../../extension/src/content/secondarySubtitleColumn";
 
-const copy = {
-  en: JSON.parse(readFileSync(new URL("../../extension/locales/en.json", import.meta.url), "utf8")),
-  zh_CN: JSON.parse(readFileSync(new URL("../../extension/locales/zh_CN.json", import.meta.url), "utf8")),
-  ja: JSON.parse(readFileSync(new URL("../../extension/locales/ja.json", import.meta.url), "utf8")),
-  zh_TW: JSON.parse(readFileSync(new URL("../../extension/locales/zh_TW.json", import.meta.url), "utf8")),
-};
+const copy = Object.fromEntries(LOCALE_IDS.map((id) => [
+  id,
+  JSON.parse(readFileSync(new URL(`../../extension/locales/${id}.json`, import.meta.url), "utf8")),
+]));
 const track = (key, language) => ({ key, label: `L-${key}`, language, type: "subtitle", format: "text", origin: "human" });
 function makeState() {
   return {
@@ -56,12 +55,16 @@ const MATRIX = [
   ["zh_TW", "en", "zh_TW"],
   ["ja", "zh_CN", "ja"],
   ["ja", "en", "ja"],
-  ["fr-FR", "zh_CN", "zh_CN"],
-  ["fr-FR", "en", "en"],
+  ["ko-KR", "en", "ko"],
+  ["es-MX", "en", "es"],
+  ["pt-PT", "en", "pt_BR"],
+  ["fr-FR", "zh_CN", "fr"],
+  ["de-DE", "en", "de"],
+  ["it-IT", "zh_CN", "zh_CN"],
   ["it", "ja", "ja"],
   ["", "zh_CN", "zh_CN"],
   ["", "en", "en"],
-  ["fr", "", "en"],
+  ["ru", "", "en"],
   ["", "", "en"],
   [null, "zh_CN", "zh_CN"],
   [undefined, "en", "en"],
@@ -107,8 +110,8 @@ test("host zh-TW with extension en injects Traditional Chinese for Netflix and Y
   assert.deepEqual(loaded, ["en", "zh_TW"]);
 });
 
-test("unregistered host fr falls back to the extension language for injected copy", async () => {
-  const { t, locale } = await nativeCopy("fr", "zh_CN");
+test("unregistered host it falls back to the extension language for injected copy", async () => {
+  const { t, locale } = await nativeCopy("it", "zh_CN");
   assert.equal(locale, "zh_CN");
   assert.equal(t("playerColumnTitle"), copy.zh_CN.playerColumnTitle);
 });

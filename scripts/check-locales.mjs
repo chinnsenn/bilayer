@@ -53,8 +53,7 @@ export function pluralBasesFromEnglish(enBundle) {
   return bases;
 }
 
-export function expectedKeysForLocale(enBundle, entry) {
-  const pluralBases = pluralBasesFromEnglish(enBundle);
+export function expectedKeysForLocale(enBundle, entry, pluralBases = pluralBasesFromEnglish(enBundle)) {
   const categories = pluralCategoriesFor(entry.bcp47);
   const expected = [];
   for (const key of Object.keys(enBundle)) {
@@ -70,8 +69,7 @@ export function expectedKeysForLocale(enBundle, entry) {
   return expected.sort();
 }
 
-function englishSourceForHash(enBundle, key) {
-  const pluralBases = pluralBasesFromEnglish(enBundle);
+function englishSourceForHash(enBundle, key, pluralBases = pluralBasesFromEnglish(enBundle)) {
   const split = splitPluralKey(key);
   if (split && pluralBases.has(split.base)) {
     const parts = ["zero", "one", "two", "few", "many", "other"]
@@ -82,8 +80,8 @@ function englishSourceForHash(enBundle, key) {
   return enBundle[key];
 }
 
-export function computeSourceHash(enBundle, key) {
-  const source = englishSourceForHash(enBundle, key);
+export function computeSourceHash(enBundle, key, pluralBases = pluralBasesFromEnglish(enBundle)) {
+  const source = englishSourceForHash(enBundle, key, pluralBases);
   if (typeof source !== "string") return "";
   return createHash("sha256").update(source, "utf8").digest("hex").slice(0, 8);
 }
@@ -97,12 +95,18 @@ export function readSourceHashes(rootDir = projectRoot) {
 export function buildSourceHashes(bundles = readLocales(), entries = localeEntries) {
   const result = {};
   const enBundle = bundles.en ?? {};
+  const pluralBases = pluralBasesFromEnglish(enBundle);
+  const hashCache = new Map();
   for (const entry of entries) {
     if (entry.id === "en") continue;
     const bundle = bundles[entry.id] ?? {};
     const hashes = {};
     for (const key of Object.keys(bundle).sort()) {
-      const hash = computeSourceHash(enBundle, key);
+      let hash = hashCache.get(key);
+      if (hash === undefined) {
+        hash = computeSourceHash(enBundle, key, pluralBases);
+        hashCache.set(key, hash);
+      }
       if (hash) hashes[key] = hash;
     }
     result[entry.id] = hashes;
@@ -140,6 +144,8 @@ export function checkLocales(bundles, options = {}) {
   const enBundle = resolvedBundles.en;
   if (!enBundle || typeof enBundle !== "object") throw new Error("en: missing English source bundle");
   const enKeys = Object.keys(enBundle).sort();
+  const pluralBases = pluralBasesFromEnglish(enBundle);
+  const hashCache = new Map();
   const gaps = {};
 
   for (const entry of entries) {
@@ -148,7 +154,7 @@ export function checkLocales(bundles, options = {}) {
     if (!bundle || typeof bundle !== "object") {
       throw new Error(`${locale}: missing locale bundle`);
     }
-    const expectedKeys = expectedKeysForLocale(enBundle, entry);
+    const expectedKeys = expectedKeysForLocale(enBundle, entry, pluralBases);
     const expectedSet = new Set(expectedKeys);
     const actualKeys = Object.keys(bundle).sort();
     const extra = actualKeys.filter((key) => !expectedSet.has(key));
@@ -176,7 +182,11 @@ export function checkLocales(bundles, options = {}) {
     if (locale !== "en" && sourceHashes) {
       const recorded = sourceHashes[locale] ?? {};
       for (const key of actualKeys) {
-        const expectedHash = computeSourceHash(enBundle, key);
+        let expectedHash = hashCache.get(key);
+        if (expectedHash === undefined) {
+          expectedHash = computeSourceHash(enBundle, key, pluralBases);
+          hashCache.set(key, expectedHash);
+        }
         if (recorded[key] !== expectedHash) stale.push(key);
       }
     }

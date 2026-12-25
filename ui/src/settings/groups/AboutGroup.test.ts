@@ -223,7 +223,10 @@ describe("AboutGroup language preference", () => {
       const select = about.select();
       expect(JSON.parse(String(select.props["data-options"]))).toEqual([
         { value: "auto", label: "uiLanguageAuto" },
-        ...LOCALE_ENTRIES.map((entry) => ({ value: entry.id, label: entry.autonym })),
+        ...LOCALE_ENTRIES.map((entry) => ({
+          value: entry.id,
+          label: entry.machineTranslated ? `${entry.autonym} (uiLanguageMachineTranslated)` : entry.autonym,
+        })),
       ]);
       expect(select.props["data-value"]).toBe("zh_CN");
       expect(select.props["aria-label"]).toBe("uiLanguageAria");

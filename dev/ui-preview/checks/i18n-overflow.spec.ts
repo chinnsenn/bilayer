@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 const LOCALES = [
   { id: "ja", lang: "ja", fontMatch: /Hiragino/i },
   { id: "zh_TW", lang: "zh-TW", fontMatch: /PingFang TC/i },
+  { id: "ko", lang: "ko", fontMatch: /Apple SD Gothic Neo/i },
+  { id: "es", lang: "es", fontMatch: null },
+  { id: "pt_BR", lang: "pt-BR", fontMatch: null },
+  { id: "fr", lang: "fr", fontMatch: null },
+  { id: "de", lang: "de", fontMatch: null },
   { id: "pseudo", lang: "en", fontMatch: null },
 ] as const;
 

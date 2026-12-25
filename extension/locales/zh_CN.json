@@ -14,7 +14,7 @@
   "uiLanguageAuto": "自动",
   "uiLanguageEn": "English",
   "uiLanguageZhCn": "简体中文",
-  "uiLanguageMachineTranslated": "机器翻译",
+  "uiLanguageMachineTranslated": "机器翻译，欢迎校对",
   "sectionAiPrompt": "翻译风格提示词",
   "aiContextCount": "上下文字幕数",
   "providerListAria": "翻译服务列表",

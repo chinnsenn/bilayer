@@ -287,7 +287,7 @@ test("a concrete uiLanguage resolves its own bundle instead of the browser langu
 });
 
 test("auto, missing and invalid uiLanguage load only the browser-selected language", async () => {
-  for (const stored of [{}, { uiLanguage: "auto" }, { uiLanguage: "zh-CN" }, { uiLanguage: "fr" }, { uiLanguage: 7 }]) {
+  for (const stored of [{}, { uiLanguage: "auto" }, { uiLanguage: "zh-CN" }, { uiLanguage: "it" }, { uiLanguage: 7 }]) {
     const fetcher = localeFetcher();
     const worker = createWorker(fetcher, stored, true, { ...stored }, {}, { browserLanguage: "zh-Hans-SG" });
     const result = await worker(readinessRequest, sender);

@@ -525,6 +525,8 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
       const stripped = output.replaceAll("日本語🎬", "");
       if (code === "ja") {
         assert.equal(/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(stripped), true, `${code}/${key}`);
+      } else if (code === "ko") {
+        assert.equal(/\p{Script=Hangul}/u.test(stripped), true, `${code}/${key}`);
       } else {
         assert.equal(/\p{Script=Han}/u.test(stripped), code === "zh_CN" || code === "zh_TW", `${code}/${key}`);
       }

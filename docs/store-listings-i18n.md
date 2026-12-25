@@ -74,3 +74,118 @@ Bilayer 是一款在既有串流播放器內直接顯示雙語字幕的瀏覽器
 2. `透過播放器快捷選單與原生選單即時切換第一、第二字幕`
 3. `在側欄抽屜內即時調整字幕字體、大小、描邊與背景外觀`
 4. `使用作品專用術語表管理人名與專有名詞，保持譯名一致`
+
+---
+
+## 한국어 (`ko`)
+
+### 이름 / Name
+`Bilayer`
+
+### 간단한 설명 / Short description (≤132 chars)
+`Netflix, YouTube, Bilibili 동영상에 두 번째 자막을 표시합니다. 기존 자막을 우선 사용하고 필요할 때만 AI 번역 서비스를 연결해 번역합니다.`
+
+### 자세한 설명 / Full description
+```text
+Bilayer는 기존 스트리밍 플레이어 안에 두 번째 자막 줄을 바로 표시하는 브라우저 확장 프로그램입니다. 별도 플레이어나 새 계정, 번들 구독이 필요하지 않습니다.
+
+주요 기능
+- 기존 자막 우선: 동영상에 내 언어 자막이 있으면 그대로 표시해 API 비용을 줄입니다.
+- 선택적 AI 번역: OpenAI 호환 서비스(클라우드 또는 로컬 Ollama 서버)를 직접 연결해 자막이 없는 영상만 자동 번역합니다.
+- 플레이어 통합: Netflix, YouTube, Bilibili의 컨트롤 바와 자막 메뉴에서 트랙 전환, 위치 바꾸기, 싱크 미세 조정이 가능합니다.
+- 작품별 용어집(기본 꺼짐): Wikidata, TVmaze, AniList, TMDB(선택)에서 인물 및 고유명사를 가져와 번역명을 일관되게 유지합니다.
+- 일본어 루비(후리가나): 일본어 자막의 한자 위에 읽기를 표시할 수 있습니다.
+- 로컬 개인정보 보호: API 키는 기기 내부에만 저장되며 개발자 서버를 거치지 않습니다.
+```
+
+---
+
+## Español (`es`)
+
+### Nombre / Name
+`Bilayer`
+
+### Descripción corta / Short description (≤132 chars)
+`Muestra una segunda línea de subtítulos en Netflix, YouTube y Bilibili. Usa subtítulos nativos primero y traducción IA opcional.`
+
+### Descripción completa / Full description
+```text
+Bilayer añade una segunda línea de subtítulos directamente en tu reproductor habitual. Sin reproductores aparte, sin cuenta nueva ni suscripción incluida.
+
+Funciones principales
+- Subtítulos nativos primero: si el vídeo ya incluye subtítulos en tu idioma, se usan directamente sin coste de API.
+- Traducción IA opcional: conecta tu propio servicio compatible con OpenAI (en la nube o un servidor Ollama local) cuando falten subtítulos en tu idioma.
+- Integrado en el reproductor: cambia pistas, intercambia líneas y ajusta el desfase desde el menú de subtítulos de Netflix, YouTube y Bilibili.
+- Glosario por obra (desactivado por defecto): obtiene nombres y términos de Wikidata, TVmaze, AniList y TMDB (opcional) para mantener traducciones coherentes.
+- Lecturas en japonés (furigana): muestra la pronunciación sobre los kanji.
+- Privacidad local: tu clave API se guarda solo en tu dispositivo y nunca pasa por servidores del desarrollador.
+```
+
+---
+
+## Português (Brasil) (`pt_BR`)
+
+### Nome / Name
+`Bilayer`
+
+### Descrição curta / Short description (≤132 chars)
+`Exibe uma segunda legenda no Netflix, YouTube e Bilibili. Prioriza legendas nativas com tradução por IA opcional.`
+
+### Descrição completa / Full description
+```text
+O Bilayer adiciona uma segunda linha de legendas diretamente no player que você já usa. Sem player separado, sem nova conta e sem assinatura embutida.
+
+Principais recursos
+- Legendas nativas primeiro: quando o vídeo já tem legendas no seu idioma, elas são usadas sem custo de API.
+- Tradução por IA opcional: conecte seu próprio serviço compatível com OpenAI (na nuvem ou servidor Ollama local) para preencher o que faltar.
+- Integrado ao player: alterne faixas, inverta linhas e ajuste o tempo pelo menu de legendas do Netflix, YouTube e Bilibili.
+- Glossário por obra (desativado por padrão): busca nomes e termos no Wikidata, TVmaze, AniList e TMDB (opcional) para manter consistência.
+- Leituras em japonês (furigana): exibe a pronúncia acima dos kanji.
+- Privacidade local: sua chave de API fica somente no seu dispositivo e nunca passa por servidores do desenvolvedor.
+```
+
+---
+
+## Français (`fr`)
+
+### Nom / Name
+`Bilayer`
+
+### Description courte / Short description (≤132 chars)
+`Affiche une seconde ligne de sous-titres sur Netflix, YouTube et Bilibili. Sous-titres natifs en priorité, traduction IA en option.`
+
+### Description complète / Full description
+```text
+Bilayer ajoute une seconde ligne de sous-titres directement dans votre lecteur habituel. Sans lecteur séparé, sans nouveau compte ni abonnement intégré.
+
+Fonctionnalités principales
+- Sous-titres natifs d'abord : si la vidéo propose déjà votre langue, ils sont affichés sans frais d'API.
+- Traduction IA facultative : connectez votre propre service compatible OpenAI (cloud ou serveur Ollama local) quand votre langue manque.
+- Intégré au lecteur : changez de piste, inversez les lignes et ajustez le décalage depuis le menu de Netflix, YouTube et Bilibili.
+- Glossaire par œuvre (désactivé par défaut) : récupère noms propres et personnages via Wikidata, TVmaze, AniList et TMDB (optionnel).
+- Lectures japonaises (furigana) : affiche la prononciation au-dessus des kanji.
+- Confidentialité locale : votre clé API reste uniquement sur votre appareil et ne transite jamais par nos serveurs.
+```
+
+---
+
+## Deutsch (`de`)
+
+### Name
+`Bilayer`
+
+### Kurzbeschreibung / Short description (≤132 chars)
+`Zeigt eine zweite Untertitelzeile auf Netflix, YouTube und Bilibili. Native Untertitel zuerst, optionale KI-Übersetzung.`
+
+### Vollständige Beschreibung / Full description
+```text
+Bilayer fügt eine zweite Untertitelzeile direkt in deinen gewohnten Videoplayer ein. Ohne separaten Player, ohne neues Konto und ohne gebündeltes Abo.
+
+Wichtigste Funktionen
+- Native Untertitel zuerst: Wenn deine Sprache vorhanden ist, wird sie direkt genutzt – ohne API-Kosten.
+- Optionale KI-Übersetzung: Verbinde deinen eigenen OpenAI-kompatiblen Dienst (Cloud oder lokaler Ollama-Server) für fehlende Sprachen.
+- Direkt im Player integriert: Spuren wechseln, Zeilen tauschen und Timing-Versatz direkt im Menü von Netflix, YouTube und Bilibili anpassen.
+- Werkbezogenes Glossar (standardmäßig aus): Lädt Namen und Begriffe aus Wikidata, TVmaze, AniList und TMDB (optional) für einheitliche Übersetzungen.
+- Japanische Lesehilfe (Furigana): Zeigt Aussprachen über Kanji an.
+- Lokaler Datenschutz: Dein API-Schlüssel bleibt ausschließlich auf deinem Gerät und läuft nie über Entwickler-Server.
+```
