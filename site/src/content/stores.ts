@@ -5,10 +5,14 @@ export interface BrowserStoreConfig {
   url: string;
 }
 
-export const BROWSER_STORES: Record<"chrome" | "firefox", BrowserStoreConfig> = {
+export const BROWSER_STORES: Record<"chrome" | "edge" | "firefox", BrowserStoreConfig> = {
   chrome: {
     status: "live",
     url: "https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj",
+  },
+  edge: {
+    status: "live",
+    url: "https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm",
   },
   firefox: {
     status: "pending",

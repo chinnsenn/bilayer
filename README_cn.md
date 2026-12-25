@@ -14,7 +14,7 @@
 <p>
   <a href="https://github.com/chinnsenn/bilayer/releases"><img src="https://img.shields.io/badge/version-0.4.0%20beta-c24322?style=flat-square" alt="v0.4.0 Beta" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1e2b3c?style=flat-square" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/browsers-Safari%2018%2B%20%C2%B7%20Chrome%20111%2B%20%C2%B7%20Firefox%20140%2B-334457?style=flat-square" alt="Safari 18+, Chrome 111+, Firefox 140+" />
+  <img src="https://img.shields.io/badge/browsers-Safari%2018%2B%20%C2%B7%20Chrome%20111%2B%20%C2%B7%20Edge%20111%2B%20%C2%B7%20Firefox%20140%2B-334457?style=flat-square" alt="Safari 18+, Chrome 111+, Edge 111+, Firefox 140+" />
   <img src="https://img.shields.io/badge/telemetry-none-16653d?style=flat-square" alt="零遥测" />
 </p>
 
@@ -23,6 +23,7 @@
   &nbsp;|&nbsp;
   <a href="https://bilayer.chinnsenn.com/">官网</a> ·
   <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome 商店</a> ·
+  <a href="https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm">Edge 商店</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">发布页</a> ·
   <a href="PRIVACY.md">隐私政策</a> ·
   <a href="docs/architecture.md">架构文档</a> ·
@@ -95,7 +96,7 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 | **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 页面（按单视频绑定）。 |
 | **Bilibili** | 在播放器栏放置轻量 Bilayer 按钮并校验视频与分 P 身份；右键字幕可复制或加入术语表。 | 普通 BV/av 投稿（按单视频绑定）。 |
 
-**支持浏览器：** macOS Ventura 13.3 及以上的 Safari 18 及以上、Chrome 111 及以上、Firefox 140 及以上。
+**支持浏览器：** macOS Ventura 13.3 及以上的 Safari 18 及以上、Chrome 111 及以上、Microsoft Edge 111 及以上、Firefox 140 及以上。
 
 **不支持：** 直播、Bilibili 番剧及剧集、移动端、隐私或无痕窗口，以及没有可读取文本字幕的视频。Bilayer 不做语音转写，也不识别烧录在画面里的字幕。
 
@@ -112,9 +113,9 @@ Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 D
 
 如果旧版的 Safari App 标识不同，升级后需要重新启用扩展并填写 AI 服务凭证。
 
-### Chrome
+### Chrome / Edge
 
-在 Chrome 111 及以上（或基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 一键安装。如需本地编译并以未打包扩展方式加载 `.output/chrome-mv3/`，详见[从源码编译](#从源码编译)。
+在 Chrome / Edge 111 及以上（或其他基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 或 [Microsoft Edge 外接程序商店](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) 一键安装。如需本地编译并以未打包扩展方式加载 `.output/chrome-mv3/`，详见[从源码编译](#从源码编译)。
 
 ### Firefox
 

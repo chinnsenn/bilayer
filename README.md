@@ -14,7 +14,7 @@
 <p>
   <a href="https://github.com/chinnsenn/bilayer/releases"><img src="https://img.shields.io/badge/version-0.4.0%20beta-c24322?style=flat-square" alt="v0.4.0 Beta" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1e2b3c?style=flat-square" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/browsers-Safari%2018%2B%20%C2%B7%20Chrome%20111%2B%20%C2%B7%20Firefox%20140%2B-334457?style=flat-square" alt="Safari 18+, Chrome 111+, Firefox 140+" />
+  <img src="https://img.shields.io/badge/browsers-Safari%2018%2B%20%C2%B7%20Chrome%20111%2B%20%C2%B7%20Edge%20111%2B%20%C2%B7%20Firefox%20140%2B-334457?style=flat-square" alt="Safari 18+, Chrome 111+, Edge 111+, Firefox 140+" />
   <img src="https://img.shields.io/badge/telemetry-none-16653d?style=flat-square" alt="Zero telemetry" />
 </p>
 
@@ -23,6 +23,7 @@
   &nbsp;|&nbsp;
   <a href="https://bilayer.chinnsenn.com/">Website</a> ·
   <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome Web Store</a> ·
+  <a href="https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm">Edge Add-ons</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">Releases</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -95,7 +96,7 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` pages (per-video binding). |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
 
-**Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, and Firefox 140 or later.
+**Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 
 **Not supported:** live streams, Bilibili anime episodes, mobile, private or incognito windows, and videos without readable text subtitles. Bilayer does not transcribe audio or read subtitles burned into the picture.
 
@@ -112,9 +113,9 @@ The Safari app requires Safari 18 or later on macOS Ventura 13.3 or later. No No
 
 If you are moving from a build with a different Safari app identity, enable the extension again and re-enter your AI service credentials.
 
-### Chrome
+### Chrome & Edge
 
-Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) on Chrome 111 or later (and Chromium-based browsers). To build locally and load `.output/chrome-mv3/` as an unpacked extension instead, see [Build from source](#build-from-source).
+Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) on Chrome/Edge 111 or later (and other Chromium-based browsers). To build locally and load `.output/chrome-mv3/` as an unpacked extension instead, see [Build from source](#build-from-source).
 
 ### Firefox
 

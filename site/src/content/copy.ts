@@ -135,6 +135,11 @@ export interface SiteCopy {
       command: string;
       note: string;
     };
+    edge: {
+      storeLabel: string;
+      storeCta: string;
+      storeStatus: string;
+    };
     firefox: {
       title: string;
       summary: string;
@@ -429,7 +434,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "INSTALLATION",
       heading: "Install on your browser.",
-      lead: "Bilayer is currently a 0.4.0 beta. Install from the Chrome Web Store or download the Safari DMG; Firefox Add-ons is under review, or you can build from source.",
+      lead: "Bilayer is currently a 0.4.0 beta. Install from the Chrome Web Store or Microsoft Edge Add-ons, or download the Safari DMG; Firefox Add-ons is under review, or you can build from source.",
       copy: "Copy",
       copied: "Copied",
       safari: {
@@ -440,13 +445,18 @@ export const COPY: Record<Locale, SiteCopy> = {
         note: "Ad-hoc signed, not notarized. On first launch, confirm via System Settings > Privacy & Security > Open Anyway.",
       },
       chrome: {
-        title: "Chrome 111+",
-        summary: "Install directly from the Chrome Web Store on Chrome 111 or later, or build locally from source.",
+        title: "Chrome & Edge",
+        summary: "Install directly from the Chrome Web Store or Microsoft Edge Add-ons (Chromium 111+), or build locally from source.",
         storeLabel: "Chrome Web Store",
         storeCta: "Add to Chrome",
         storeStatus: "Pending review",
         command: "npm ci && npm run package:chrome",
-        note: "Also works on Chromium-based browsers. Source builds require Node.js 22.12+, 24, or 26+ and system zip.",
+        note: "Works on Chrome, Edge, and other Chromium browsers. Source builds require Node.js 22.12+, 24, or 26+ and system zip.",
+      },
+      edge: {
+        storeLabel: "Edge Add-ons",
+        storeCta: "Add to Edge",
+        storeStatus: "Pending review",
       },
       firefox: {
         title: "Firefox 140+",
@@ -472,7 +482,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "Privacy",
       security: "Security",
       notices: "Third-party notices",
-      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, Apple, Mozilla, or any AI or metadata provider.",
+      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, Apple, Microsoft, Mozilla, or any AI or metadata provider.",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -740,7 +750,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "安装方式",
       heading: "在你的浏览器上安装。",
-      lead: "当前为 0.4.0 beta。可从 Chrome Web Store 安装或直接下载 Safari DMG；Firefox Add-ons 仍在审核中，也可从源码构建。",
+      lead: "当前为 0.4.0 beta。可从 Chrome Web Store 或 Microsoft Edge 外接程序商店安装，或直接下载 Safari DMG；Firefox Add-ons 仍在审核中，也可从源码构建。",
       copy: "复制",
       copied: "已复制",
       safari: {
@@ -751,13 +761,18 @@ export const COPY: Record<Locale, SiteCopy> = {
         note: "使用 ad-hoc 签名且未公证，首次打开请在「系统设置 > 隐私与安全性 > 仍要打开」确认。",
       },
       chrome: {
-        title: "Chrome 111+",
-        summary: "在 Chrome 111+ 直接从 Chrome Web Store 一键安装，或在本地从源码构建。",
+        title: "Chrome / Edge",
+        summary: "在 Chrome / Edge 111+ 直接从官方商店一键安装，或在本地从源码构建。",
         storeLabel: "Chrome Web Store",
         storeCta: "从 Chrome Web Store 安装",
         storeStatus: "待上架 · 审核中",
         command: "npm ci && npm run package:chrome",
-        note: "同时支持基于 Chromium 的浏览器；源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
+        note: "同时支持其他基于 Chromium 的浏览器；源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
+      },
+      edge: {
+        storeLabel: "Edge 商店",
+        storeCta: "从 Edge 商店安装",
+        storeStatus: "待上架 · 审核中",
       },
       firefox: {
         title: "Firefox 140+",
@@ -783,7 +798,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "隐私政策",
       security: "安全政策",
       notices: "第三方许可",
-      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、Apple、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
+      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、Apple、Microsoft、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -1051,7 +1066,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "インストール",
       heading: "お使いのブラウザにインストール。",
-      lead: "現在は 0.4.0 beta です。Chrome Web Store からインストール、または Safari 版 DMG をダウンロードできます。Firefox Add-ons は審査中のため、ソースからもビルド可能です。",
+      lead: "現在は 0.4.0 beta です。Chrome Web Store・Microsoft Edge アドオンからインストール、または Safari 版 DMG をダウンロードできます。Firefox Add-ons は審査中のため、ソースからもビルド可能です。",
       copy: "コピー",
       copied: "コピー済",
       safari: {
@@ -1062,13 +1077,18 @@ export const COPY: Record<Locale, SiteCopy> = {
         note: "ad-hoc 署名（未公証）のため、初回起動時は「システム設定 > プライバシーとセキュリティ > このまま開く」から許可してください。",
       },
       chrome: {
-        title: "Chrome 111+",
-        summary: "Chrome 111 以降は Chrome Web Store から直接インストールできます。ローカルでのソースビルドにも対応。",
+        title: "Chrome / Edge",
+        summary: "Chrome・Edge 111 以降は公式ストアから直接インストールできます。ローカルでのソースビルドにも対応。",
         storeLabel: "Chrome Web Store",
         storeCta: "Chrome Web Store で入手",
         storeStatus: "公開待ち・審査中",
         command: "npm ci && npm run package:chrome",
-        note: "Chromium 系ブラウザでも利用可能。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
+        note: "その他の Chromium 系ブラウザでも利用可能。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
+      },
+      edge: {
+        storeLabel: "Edge アドオン",
+        storeCta: "Edge アドオンで入手",
+        storeStatus: "公開待ち・審査中",
       },
       firefox: {
         title: "Firefox 140+",
@@ -1094,7 +1114,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "プライバシー",
       security: "セキュリティ",
       notices: "サードパーティ表記",
-      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・Apple・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
+      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・Apple・Microsoft・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
