@@ -1,16 +1,13 @@
 import { createApp } from "vue";
 import "./preview.css";
 import NativeFixture from "./NativeFixture.vue";
-import { localeReady } from "./locale";
+import { initializeContentTranslator, localeReady } from "./locale";
 import { language } from "./fixtures";
 import { translator } from "../../extension/src/i18n";
-import en from "../../extension/locales/en.json?url";
-import zh from "../../extension/locales/zh_CN.json?url";
 
 await localeReady;
 // 生产内容模块（原生列、快捷面板）读取 translator 单例；预览页只初始化它，不写 uiLanguage。
-const runtime = { runtime: { getURL: (path: string) => (path === "locales/zh_CN.json" ? zh : en) } };
-await translator.initialize(runtime, { preference: language });
+await initializeContentTranslator(translator);
 document.documentElement.lang = language.replace("_", "-");
 
 const scope = globalThis as { chrome?: { runtime?: unknown } };

@@ -14,7 +14,8 @@ import { resolveSubtitles } from "../../extension/src/subtitleSourcePolicy";
 import { playerPresentation } from "../../extension/src/content/playerPresentation";
 import playerCss from "@/styles/player-soft.css?inline";
 import { language } from "./fixtures";
-import { previewTranslator } from "./locale";
+import { translator } from "../../extension/src/i18n";
+import { localeBcp47 } from "../../extension/src/localeRegistry";
 
 /** 与原型截图顶部状态 JSON 同维；review 的 sourceState 只作为 AI 输入轨是否为图像的模拟。 */
 interface MenuConfig {
@@ -125,7 +126,7 @@ const textTracks: Track[] = [
 const imageTrack: Track = { key: "cover", language: "ja", label: "画像", type: "image", origin: "human", format: "image" };
 const tracks = [...textTracks, imageTrack];
 
-const settings = createDefaultSettings(language === "zh_CN" ? "zh-CN" : "en-US");
+const settings = createDefaultSettings(localeBcp47(language));
 settings.aiSource = config.source === "preferred" ? { kind: "language", language: "ja" } : { kind: "first" };
 settings.secondSubtitle = { kind: config.second === "track" ? "auto" : config.second };
 const initial = createPlaybackSession({ mediaId: `${config.host}:demo`, contextKey: "p1" }, settings);
@@ -186,7 +187,7 @@ const state = computed<PlayerMenuState>(() => {
     };
   return presented;
 });
-const model = computed(() => buildPanelModel(state.value, previewTranslator.t));
+const model = computed(() => buildPanelModel(state.value, translator.t));
 const pending = ref(false);
 const failed = ref(false);
 
@@ -312,7 +313,7 @@ async function run(action: PlayerMenuAction): Promise<boolean> {
 }
 
 function renderPanel(d: Density) {
-  return h(BlThemeRoot, { surface: "video", lang: language === "zh_CN" ? "zh-CN" : "en" }, () =>
+  return h(BlThemeRoot, { surface: "video", lang: localeBcp47(language) }, () =>
     h(Panel, {
       model: model.value,
       density: d,
@@ -348,8 +349,8 @@ onMounted(async () => {
   stageRoot = stage;
   panelApp = createApp({ render: () => renderPanel(density.value) });
   probeApp = createApp({ render: () => renderPanel(probeDensity.value) });
-  panelApp.use(I18NextVue, { i18next: previewTranslator.instance });
-  probeApp.use(I18NextVue, { i18next: previewTranslator.instance });
+  panelApp.use(I18NextVue, { i18next: translator.instance });
+  probeApp.use(I18NextVue, { i18next: translator.instance });
   panelApp.mount(stage);
   probeApp.mount(probe);
   resizeObserver = new ResizeObserver(() => position());
