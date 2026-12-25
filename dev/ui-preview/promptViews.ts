@@ -1,4 +1,6 @@
 import { t } from "../../extension/src/i18n";
+import { localeBcp47 } from "../../extension/src/localeRegistry";
+import { previewTranslator } from "./locale";
 import { languageLabelKey } from "@/settings/ai/languages";
 import { canonicalizeMyLanguage } from "../../extension/src/settingsDefaults";
 import type { PromptView } from "@/player-menu/promptView";
@@ -44,7 +46,7 @@ export interface PromptConfig {
   host: "youtube" | "netflix" | "bilibili";
   size: "standard" | "narrow" | "short";
   frame: "dark" | "bright";
-  language: "en" | "zh_CN";
+  language: string;
   scenario: Scenario;
   controls: boolean;
   /** 有我的语言原生轨：胶囊追加“改用原生字幕”。 */
@@ -68,6 +70,13 @@ function languageName(code: string): string {
   return key ? t(key) : code;
 }
 
+function myLanguageName(config: PromptConfig): string {
+  return languageName(canonicalizeMyLanguage(localeBcp47(config.language)));
+}
+
+/** 后台用完整语言包译好再发给播放页的文案（通知类），以及只在夹具里出现的动作名。 */
+const backgroundCopy = (key: string): string => previewTranslator.t(key);
+
 export function parseConfig(params: URLSearchParams): PromptConfig {
   const raw = params.get("p");
   if (raw) return { ...base(params), ...(JSON.parse(raw) as Partial<PromptConfig>) };
@@ -77,13 +86,12 @@ export function parseConfig(params: URLSearchParams): PromptConfig {
 function base(params: URLSearchParams): PromptConfig {
   const host = params.get("site");
   const size = params.get("size");
-  const language = params.get("language");
   const scenario = params.get("state") ?? "twoRows";
   return {
     host: host === "youtube" || host === "bilibili" ? host : "netflix",
     size: size === "narrow" || size === "short" ? size : "standard",
     frame: params.get("frame") === "bright" ? "bright" : "dark",
-    language: language === "zh_CN" ? "zh_CN" : "en",
+    language: params.get("language") || "en",
     scenario: scenario as Scenario,
     controls: params.get("controls") !== "0",
     native: params.get("native") === "1",
@@ -142,7 +150,7 @@ function entryView(config: PromptConfig): PromptView {
     key: `entry:${config.host}`,
     title: t("promptEntry"),
     message: t(HINT[config.host]),
-    chip: `${t("commonMyLanguage")}${t("commonValueSeparator")}${languageName(canonicalizeMyLanguage(config.language === "zh_CN" ? "zh-CN" : "en-US"))}`,
+    chip: `${t("commonMyLanguage")}${t("commonValueSeparator")}${myLanguageName(config)}`,
     variant: "first-run",
     primary: { label: t("promptChange"), run: () => {} },
     close: () => {}
@@ -152,8 +160,8 @@ function entryView(config: PromptConfig): PromptView {
 function aiDemandView(config: PromptConfig): PromptView {
   return {
     key: `aiDemand:${config.host}`,
-    title: t("promptAiDemand", { p1: languageName(canonicalizeMyLanguage(config.language === "zh_CN" ? "zh-CN" : "en-US")) }),
-    message: t("promptAiDemandHint", { p1: languageName(canonicalizeMyLanguage(config.language === "zh_CN" ? "zh-CN" : "en-US")) }),
+    title: t("promptAiDemand", { p1: myLanguageName(config) }),
+    message: t("promptAiDemandHint", { p1: myLanguageName(config) }),
     primary: { label: t("promptConnect"), run: () => {} },
     dismiss: { label: t("promptNoThanks"), run: () => {} },
     close: () => {}
@@ -164,8 +172,8 @@ function billingView(config: PromptConfig, local: boolean): PromptView {
   return {
     key: `aiCost:${config.host}`,
     title: t("playbackAiCostTitle"),
-    message: t(local ? "playbackAiCostLocal" : "playbackAiCostProvider"),
-    ...(local ? {} : { link: { href: "https://developers.openai.com/api/docs/pricing", label: t("playbackAiCostPricing") } }),
+    message: t(local ? "aiCostLocal" : "aiCostProvider"),
+    ...(local ? {} : { link: { href: "https://developers.openai.com/api/docs/pricing", label: t("aiCostPricing") } }),
     errorLabel: t("playbackAiCostNotSaved"),
     primary: { label: t("playbackAiCostAgree"), run: () => {} },
     close: () => {}
@@ -180,7 +188,7 @@ function failurePill(reason: string, tone: "error" | "warning", withActions: boo
     tone,
     ...(withActions ? {
       primary: { label: t("playbackOpenSettings"), shortLabel: t("playbackOpenSettingsShort"), run: () => {} },
-      ...(native ? { secondary: { label: t("playbackUseNative"), shortLabel: t("playbackUseNativeShort"), run: () => {} } } : {})
+      ...(native ? { secondary: { label: backgroundCopy("playbackUseNative"), shortLabel: backgroundCopy("playbackUseNativeShort"), run: () => {} } } : {})
     } : {}),
     close: () => {}
   };
@@ -203,11 +211,11 @@ export function promptView(config: PromptConfig): PromptView | null {
     case "nativeMissing":
       return {
         key: "secondMissing:playback",
-        title: t("playbackNativeMissingTitle", { p1: languageName(canonicalizeMyLanguage(config.language === "zh_CN" ? "zh-CN" : "en-US")) }),
+        title: t("playbackNativeMissingTitle", { p1: myLanguageName(config) }),
         message: t("playbackChooseSubtitleBody"),
         errorLabel: t("playbackSessionChangeFailed"),
         primary: { label: t("playbackChooseOtherSubtitle"), run: () => {} },
-        secondary: { label: t("playbackTranslateToLanguage", { p1: languageName(canonicalizeMyLanguage(config.language === "zh_CN" ? "zh-CN" : "en-US")) }), run: () => {} },
+        secondary: { label: t("playbackTranslateToLanguage", { p1: myLanguageName(config) }), run: () => {} },
         close: () => {}
       };
     case "vanished":
@@ -223,11 +231,11 @@ export function promptView(config: PromptConfig): PromptView | null {
       return { key: "status:fallback:playback", title: t("playbackSourceFallback"), variant: "pill", tone: "neutral", close: () => {} };
     case "noTracks":
     case "generic":
-      return { key: "status:tracks:playback", title: t("noticeNoSubtitles"), variant: "pill", tone: "neutral", close: () => {} };
+      return { key: "status:tracks:playback", title: backgroundCopy("noticeNoSubtitles"), variant: "pill", tone: "neutral", close: () => {} };
     case "noService":
       return {
         key: "status:provider:playback",
-        title: t("noticeProviderMissing"),
+        title: backgroundCopy("noticeProviderMissing"),
         variant: "pill",
         tone: "warning",
         primary: { label: t("playbackOpenSettings"), shortLabel: t("playbackOpenSettingsShort"), run: () => {} },
@@ -236,7 +244,7 @@ export function promptView(config: PromptConfig): PromptView | null {
     case "restricted":
       return { key: "status:unread:playback", title: t("bilibiliUnreadLoginRequired"), variant: "pill", tone: "error", close: () => {} };
     case "timeout":
-      return { key: "status:unread:timeout", title: t("noticeSubtitleTracksUnread"), variant: "pill", tone: "error", close: () => {} };
+      return { key: "status:unread:timeout", title: backgroundCopy("noticeSubtitleTracksUnread"), variant: "pill", tone: "error", close: () => {} };
     case "transient":
       return failurePill("playbackTranslationTemporarilyUnavailable", "warning", false, false);
     case "rate":

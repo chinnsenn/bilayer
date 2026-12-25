@@ -1,7 +1,8 @@
 import { createApp } from "vue";
 import "./preview.css";
 import PlayerMenuFixture from "./PlayerMenuFixture.vue";
-import { localeReady } from "./locale";
+import { translator } from "../../extension/src/i18n";
+import { initializeContentTranslator } from "./locale";
 import { language } from "./fixtures";
 import { installPreviewChromeShim } from "./chromeShim";
 import { loadSoftFonts } from "@/components/soft/fonts";
@@ -11,7 +12,7 @@ import jakarta500 from "@/assets/fonts/plus-jakarta-sans-500.woff2?url";
 import jakarta700 from "@/assets/fonts/plus-jakarta-sans-700.woff2?url";
 
 if (new URLSearchParams(location.search).get('glossary') === '1') installPreviewChromeShim({ language, theme: 'dark' });
-await localeReady;
+await initializeContentTranslator(translator);
 document.documentElement.lang = language.replace("_", "-");
 await loadSoftFonts(document, language, {
   geistMono400: new URL(geist400, location.href).href,

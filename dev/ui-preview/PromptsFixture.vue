@@ -18,6 +18,7 @@ import { createSubtitleOverlay } from "../../extension/src/content/overlay";
 import type { SiteAdapter } from "../../extension/src/content/siteAdapter";
 import type { PlayerCoachRequest } from "../../extension/src/content/playerPrompts";
 import { translator } from "../../extension/src/i18n";
+import { localeBcp47 } from "../../extension/src/localeRegistry";
 import playerCss from "@/styles/player-soft.css?inline";
 import { COACH_MESSAGES, SIZES, coachAdvance, isCoach, parseConfig, promptView, showsPanel, showsControls, subtitleScene } from "./promptViews";
 
@@ -38,7 +39,7 @@ let stageRoot: HTMLElement | null = null;
 let panelApp: App | null = null;
 let resizeObserver: ResizeObserver | null = null;
 
-const settings = createDefaultSettings(config.language === "zh_CN" ? "zh-CN" : "en-US");
+const settings = createDefaultSettings(localeBcp47(config.language));
 const selected: NativeSelectionSnapshot = {
   contextKey: `${config.host}:demo`,
   revision: 1,
@@ -164,7 +165,7 @@ function mountPanel(playerRoot: HTMLElement): void {
   playerRoot.append(portal);
   stageRoot = stage;
   panelApp = createApp({
-    render: () => h(BlThemeRoot, { surface: "video", lang: config.language === "zh_CN" ? "zh-CN" : "en" }, () =>
+    render: () => h(BlThemeRoot, { surface: "video", lang: localeBcp47(config.language) }, () =>
       h(Panel, {
         model,
         density: "std" as Density,
