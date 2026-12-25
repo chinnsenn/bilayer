@@ -25,6 +25,7 @@ export default {
     defaultNS: "translation",
     keySeparator: false,
     nsSeparator: false,
-    functions: ["t", "*.t", "nativeCopyT"],
+    // text / *.text 是播放页 PlaybackView.text() 的取文案入口，漏掉它们会让键名直接显示在视频上。
+    functions: ["t", "*.t", "nativeCopyT", "text", "*.text"],
   },
 };

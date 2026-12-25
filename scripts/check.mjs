@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, locales, readLocales } from "./check-locales.mjs";
+import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, locales, logGaps, readLocales } from "./check-locales.mjs";
 import { assertChangelogVersion } from "./versioning.mjs";
 import { parse } from "acorn";
 import { manifestKeys } from "./generate-locales.mjs";
@@ -41,6 +41,8 @@ const optionalHostPermissions = new Set(siteManifest.optionalHostPermissions);
 const playbackScript = "content-scripts/bilayer.js";
 const playbackStylesheet = "content-scripts/bilayer.css";
 const warResources = new Set(["settings.html", ...pageBridges, "icons/icon-128.png", "assets/*.woff2"]);
+// 与 en.json 条目同名、但播放页只当数据用的字符串：设置字段名，以及随服务预设带入的展示名键。
+const contentNonCopyLiterals = new Set(["aiContextCount", "aiTargetLanguage", "aiWaitForFirstSubtitle", "presetCustom"]);
 const warFields = new Set(["resources", "matches", "extension_ids", "use_dynamic_url"]);
 const forbiddenTelemetryHosts = [
   "vibefriends.com",
@@ -80,9 +82,7 @@ async function main() {
   const localeResult = checkLocales(undefined, { allowNonStrictGaps });
   await checkLocaleUsage({ allowNonStrictGaps });
   checkNoChineseFallbacks();
-  for (const [locale, detail] of Object.entries(localeResult.gaps)) {
-    console.warn(`[locales] non-strict gap in ${locale}: ${detail.missing.length} missing, ${detail.stale.length} stale`);
-  }
+  logGaps(localeResult.gaps);
   assertChangelogVersion(readFileSync(join(root, "CHANGELOG.md"), "utf8"), pkg.version);
   auditNoExtensionTelemetry([join(root, "extension"), join(root, "ui")], { label: "extension-source", baseDir: root });
   for (const target of targets) {
@@ -168,6 +168,8 @@ function auditBuildOutput({ browser, dir }) {
   }
   // content bundle 不得打包完整中文语言包，也不得把 locales/content/* 暴露为 web_accessible_resources
   const contentScriptText = readFileSync(join(dir, playbackScript), "utf8");
+  const contentEnglish = JSON.parse(readFileSync(join(dir, "locales/content/en.json"), "utf8"));
+  auditContentLocaleKeys(contentScriptText, sourceLocales.en, contentEnglish, { browser });
   const settingsOnlyMarker = sourceLocales.zh_CN?.settingsTransferTitle;
   if (settingsOnlyMarker && contentScriptText.includes(settingsOnlyMarker)) {
     fail("content-scripts/bilayer.js must not embed the full zh_CN settings locale bundle");
@@ -337,6 +339,39 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
     if (matches.size > 0) fail(`web_accessible_resources missing grant for ${resource} on ${[...matches].join(", ")}`);
   }
   for (const bridge of pageBridges) assertFile(dir, bridge, fail, "web accessible resource");
+}
+
+/**
+ * 播放页只带 locales/content 子集，英文兜底也是同一份子集：脚本里出现、子集里没有的条目会把键名显示给用户。
+ * 从构建产物反查，不依赖源码用哪个函数取文案。
+ */
+export function auditContentLocaleKeys(scriptText, enBundle, contentBundle, { browser }) {
+  const known = (bundle, key) => Object.hasOwn(bundle, key) || Object.hasOwn(bundle, `${key}_other`);
+  const missing = [...stringLiterals(parse(scriptText, { ecmaVersion: "latest", sourceType: "script" }))]
+    .filter((key) => known(enBundle, key) && !known(contentBundle, key) && !contentNonCopyLiterals.has(key))
+    .sort();
+  if (missing.length > 0) {
+    throw new Error(`${browser}: ${playbackScript} uses ${missing.length} locale keys missing from locales/content: ${missing.join(", ")}`);
+  }
+}
+
+/** 收集字符串值；对象键与成员名只是属性名，不会作为文案条目传给翻译函数。 */
+function stringLiterals(program) {
+  const values = new Set();
+  const pending = [program];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (Array.isArray(node)) { pending.push(...node); continue; }
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "Literal" && typeof node.value === "string") values.add(node.value);
+    if (node.type === "TemplateElement" && typeof node.value.cooked === "string") values.add(node.value.cooked);
+    for (const [field, child] of Object.entries(node)) {
+      if (!child || typeof child !== "object") continue;
+      if (field === "key" && node.computed === false) continue;
+      pending.push(child);
+    }
+  }
+  return values;
 }
 
 function assertManifestEntries(entries, field, fail) {

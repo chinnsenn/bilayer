@@ -28,8 +28,6 @@ export function packageChromeExtension({
   env = process.env
 } = {}) {
   const version = readProjectVersion();
-  // 打包前严格校验全部已注册语言包；仅 CI 可显式传入 BILAYER_ALLOW_LOCALE_GAPS=1 跳过非 strict 缺口。
-  checkLocales(undefined, { allowNonStrictGaps: env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
   // 归档时间只用于文件名；展示名已在 WXT 构建时固定。
   const buildStamp = formatBuildStamp(resolveBuildTime({ env }));
   const result = archiveExtensionOutput({
@@ -193,6 +191,8 @@ function isSameOrDescendant(parent, candidate) {
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
 if (invokedPath === fileURLToPath(import.meta.url)) {
   try {
+    // 打包前严格校验全部已注册语言包；仅 CI 可显式传入 BILAYER_ALLOW_LOCALE_GAPS=1 跳过非 strict 缺口。
+    checkLocales(undefined, { allowNonStrictGaps: process.env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
     const result = packageChromeExtension();
     console.log(`Chrome package built: ${result.archivePath} (${result.fileCount} files, version ${result.version}, build ${result.buildStamp})`);
   } catch (error) {

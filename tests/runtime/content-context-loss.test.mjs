@@ -6,10 +6,11 @@ import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
 
 afterEach(disposeAll);
 
+// 后台只把 locales/content 子集交给播放页；用完整语言包当替身会掩盖子集漏条目。
 const bundles = Object.fromEntries(
   ["en", "zh_CN"].map((code) => [
     code,
-    JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
+    JSON.parse(readFileSync(new URL(`../../extension/locales/content/${code}.json`, import.meta.url), "utf8")),
   ]),
 );
 
@@ -68,7 +69,7 @@ test("a sendMessage that throws an invalidated context unloads the page exactly 
   await assertSilent(p);
 });
 
-// 保留真实 i18n：模拟 Chrome 拒绝宿主 frame 读取扩展资源，验证真实 content 仍选中完整语言包。
+// 保留真实 i18n：模拟 Chrome 拒绝宿主 frame 读取扩展资源，验证真实 content 仍选中所选语言的内容子集。
 const realI18nGraph = await prepareModuleGraph({
   modules: {
     content: new URL("../../extension/src/content/content.ts", import.meta.url),
@@ -200,7 +201,8 @@ for (const site of ["netflix", "youtube", "bilibili"]) {
       const controller = modules.content.startContent();
       try {
         await waitFor(() => published.includes(locale), "语言选择未落地");
-        for (const key of ["playerMenuNoticeReading", "playerMenuFirst"]) {
+        for (const key of ["playerMenuNoticeReading", "playerMenuFirst", "promptEntry", "playbackAiCostTitle", "privateWindowTitle"]) {
+          assert.ok(bundles[locale][key], key);
           assert.equal(translator.t(key), bundles[locale][key], "面板显示所选语言的完整文案");
           assert.notEqual(translator.t(key), key, "键名永不进入界面");
         }
