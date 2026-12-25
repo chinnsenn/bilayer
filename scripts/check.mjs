@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { checkLocales, locales, readLocales } from "./check-locales.mjs";
+import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, locales, readLocales } from "./check-locales.mjs";
 import { assertChangelogVersion } from "./versioning.mjs";
 import { parse } from "acorn";
 import { manifestKeys } from "./generate-locales.mjs";
@@ -68,15 +68,17 @@ const telemetrySkipDirs = new Set(["node_modules", "dist"]);
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch (error) {
     console.error(error.message);
     process.exit(1);
   }
 }
 
-function main() {
+async function main() {
   checkLocales();
+  await checkLocaleUsage();
+  checkNoChineseFallbacks();
   assertChangelogVersion(readFileSync(join(root, "CHANGELOG.md"), "utf8"), pkg.version);
   auditNoExtensionTelemetry([join(root, "extension"), join(root, "ui")], { label: "extension-source", baseDir: root });
   for (const target of targets) {

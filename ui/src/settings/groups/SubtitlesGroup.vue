@@ -57,8 +57,8 @@ const secondOptions = computed(() => [
   { value: "off", label: t("subtitlesSecondOff", { defaultValue: "Off" }) },
 ]);
 const orderOptions = computed(() => [
-  { value: "top", label: t("subtitlesOrderTop", { defaultValue: "第一字幕在上" }) },
-  { value: "bottom", label: t("subtitlesOrderBottom", { defaultValue: "第一字幕在下" }) },
+  { value: "top", label: t("subtitlesOrderTop") },
+  { value: "bottom", label: t("subtitlesOrderBottom") },
 ]);
 
 /* ---- 字幕画板：第一行始终使用不同于“我的语言”的外语原句，日语行随标注开关呈现真实 ruby ---- */
@@ -77,12 +77,12 @@ const sites = listSites({ registration: "static" }).map((site) => ({ id: site.id
 const initialSiteStatus = (): Record<string, SiteStatus> =>
   Object.fromEntries(sites.map((site) => [site.id, "loading" as SiteStatus]));
 
-const SITE_STATUS: Record<SiteStatus, { key: string; fallback: string; variant: "success" | "warning" | "error" }> = {
-  allowed: { key: "subtitlesSiteAllowed", fallback: "已授权", variant: "success" },
-  denied: { key: "subtitlesSiteDenied", fallback: "未授权", variant: "warning" },
-  unknown: { key: "subtitlesSiteUnknown", fallback: "状态未知", variant: "warning" },
-  loading: { key: "subtitlesSiteLoading", fallback: "读取中", variant: "warning" },
-  "read-failure": { key: "subtitlesSiteReadFailure", fallback: "读取失败", variant: "error" },
+const SITE_STATUS: Record<SiteStatus, { key: string; variant: "success" | "warning" | "error" }> = {
+  allowed: { key: "subtitlesSiteAllowed", variant: "success" },
+  denied: { key: "subtitlesSiteDenied", variant: "warning" },
+  unknown: { key: "subtitlesSiteUnknown", variant: "warning" },
+  loading: { key: "subtitlesSiteLoading", variant: "warning" },
+  "read-failure": { key: "subtitlesSiteReadFailure", variant: "error" },
 };
 
 const status = ref<Record<string, SiteStatus>>(initialSiteStatus());
@@ -136,9 +136,9 @@ async function rereadFirstSubtitle(): Promise<void> {
 }
 
 function firstSubtitleOriginLabel(source: FirstSubtitleOrigin): string {
-  if (source === "asr") return t("playerMenuTrackAsr", { defaultValue: "ASR" });
-  if (source === "machine") return t("playerMenuTrackMachine", { defaultValue: "Machine" });
-  return t("playerMenuTrackHuman", { defaultValue: "Human" });
+  if (source === "asr") return t("playerMenuTrackAsr");
+  if (source === "machine") return t("playerMenuTrackMachine");
+  return t("playerMenuTrackHuman");
 }
 
 onMounted(() => {
@@ -162,8 +162,8 @@ function setSecondSubtitle(value: string): void {
 /* 原型的站点开关名称是「站点: 开启 / 关闭」，状态同时由 aria-checked 承担 */
 function siteSwitchLabel(site: { id: string; label: string }): string {
   const state = siteEnabled(site.id)
-    ? t("subtitlesSiteSwitchOn", { defaultValue: "开启" })
-    : t("subtitlesSiteSwitchOff", { defaultValue: "关闭" });
+    ? t("subtitlesSiteSwitchOn")
+    : t("subtitlesSiteSwitchOff");
   return `${site.label}: ${state}`;
 }
 
@@ -177,21 +177,21 @@ function setSite(id: string, value: boolean): void {
   <section v-if="loaded" class="group" aria-labelledby="group-subtitles-title">
     <GroupHeader
       id="group-subtitles-title"
-      :title="t('groupSubtitlesTitle', { defaultValue: '字幕' })"
-      :lead="t('subtitlesPageLead', { defaultValue: '设置在受支持视频开始播放时使用的共享默认值。' })"
+      :title="t('groupSubtitlesTitle')"
+      :lead="t('subtitlesPageLead')"
     />
 
     <section class="section" aria-labelledby="subtitles-display-title">
-      <h2 id="subtitles-display-title" class="section-label">{{ t('subtitlesDisplayTitle', { defaultValue: '显示' }) }}</h2>
+      <h2 id="subtitles-display-title" class="section-label">{{ t('subtitlesDisplayTitle') }}</h2>
       <BlCard>
         <BlSettingRow
-          :label="t('subtitlesEnabled', { defaultValue: 'Bilayer 字幕' })"
-          :hint="t('subtitlesEnabledHint', { defaultValue: '在已启用并授权的网站上开启 Bilayer 字幕渲染。' })"
+          :label="t('subtitlesEnabled')"
+          :hint="t('subtitlesEnabledHint')"
         >
           <template #control="{ describedBy }">
             <BlSwitch
               :model-value="enabled"
-              :aria-label="t('subtitlesEnabled', { defaultValue: 'Bilayer 字幕' })"
+              :aria-label="t('subtitlesEnabled')"
               :aria-describedby="describedBy"
               @update:model-value="(value: boolean) => store.apply({ enabled: value })"
             />
@@ -199,13 +199,13 @@ function setSite(id: string, value: boolean): void {
         </BlSettingRow>
         <BlSettingRow
           data-guide="my-language"
-          :label="t('subtitlesMyLanguage', { defaultValue: '我的语言' })"
+          :label="t('subtitlesMyLanguage')"
           :hint="t('subtitlesMyLanguageHint')"
         >
           <template #control="{ describedBy }">
             <BlSelect
               :model-value="myLanguage"
-              :aria-label="t('subtitlesMyLanguage', { defaultValue: '我的语言' })"
+              :aria-label="t('subtitlesMyLanguage')"
               :aria-describedby="describedBy"
               :options="languages"
               @update:model-value="setLanguage"
@@ -214,16 +214,16 @@ function setSite(id: string, value: boolean): void {
         </BlSettingRow>
         <div class="lang-flow">
           <div class="lang-node">
-            <span class="lang-node-label">{{ t('subtitlesMyLanguage', { defaultValue: '我的语言' }) }}</span>
+            <span class="lang-node-label">{{ t('subtitlesMyLanguage') }}</span>
             <strong class="lang-node-value">{{ myLanguageLabel }}</strong>
           </div>
           <span class="lang-flow-arrow" aria-hidden="true">→</span>
           <div class="lang-node">
-            <span class="lang-node-label">{{ t('aiTargetLanguage', { defaultValue: 'AI 目标语言' }) }}</span>
+            <span class="lang-node-label">{{ t('aiTargetLanguage') }}</span>
             <div class="lang-node-row">
               <strong class="lang-node-value">{{ t(aiTargetOverridden ? 'aiTargetLanguageChip' : 'aiTargetLanguageInheritOption', { p1: aiTargetLabel }) }}</strong>
               <BlButton variant="text" size="sm" class="ai-link" data-guide="ai-link" @click="selectGroup('ai')">
-                {{ t(AI_GROUP.titleKey, { defaultValue: AI_GROUP.titleFallback }) }}<span aria-hidden="true"> →</span>
+                {{ t(AI_GROUP.titleKey) }}<span aria-hidden="true"> →</span>
               </BlButton>
             </div>
           </div>
@@ -232,18 +232,18 @@ function setSite(id: string, value: boolean): void {
     </section>
 
     <section class="section" aria-labelledby="subtitles-second-title">
-      <h2 id="subtitles-second-title" class="section-label">{{ t('subtitlesSecondTitle', { defaultValue: '第二字幕' }) }}</h2>
+      <h2 id="subtitles-second-title" class="section-label">{{ t('subtitlesSecondTitle') }}</h2>
       <BlCard>
         <BlSettingRow
           data-guide="second-subtitle"
-          :label="t('subtitlesSecondDefault', { defaultValue: '第二字幕默认' })"
+          :label="t('subtitlesSecondDefault')"
           :hint="t('subtitlesSecondDefaultHint', { defaultValue: 'Auto and Native only match subtitles to My language. Pick a specific track in the player for the current video.' })"
         >
           <template #control="{ describedBy }">
             <BlSegmented
               class="segments-natural"
               :model-value="secondDefault"
-              :aria-label="t('subtitlesSecondDefault', { defaultValue: '第二字幕默认' })"
+              :aria-label="t('subtitlesSecondDefault')"
               :aria-describedby="describedBy"
               :options="secondOptions"
               @update:model-value="setSecondSubtitle"
@@ -252,13 +252,13 @@ function setSite(id: string, value: boolean): void {
         </BlSettingRow>
         <BlSettingRow
           :class="{ 'is-row-disabled': secondDefault === 'off' }"
-          :label="t('subtitlesOrder', { defaultValue: '显示顺序' })"
+          :label="t('subtitlesOrder')"
         >
           <template #control>
             <BlSegmented
               class="segments-natural"
               :model-value="firstOnTop ? 'top' : 'bottom'"
-              :aria-label="t('subtitlesOrder', { defaultValue: '显示顺序' })"
+              :aria-label="t('subtitlesOrder')"
               :options="orderOptions"
               :disabled="secondDefault === 'off'"
               @update:model-value="(value: string) => store.apply({ firstSubtitleOnTop: value === 'top' })"
@@ -266,26 +266,26 @@ function setSite(id: string, value: boolean): void {
           </template>
         </BlSettingRow>
         <BlSettingRow
-          :label="t('subtitlesTranslationOnly', { defaultValue: '默认只显示译文' })"
-          :hint="t('subtitlesTranslationOnlyHint', { defaultValue: '隐藏第一行；可在播放器中仅为本片重新显示。' })"
+          :label="t('subtitlesTranslationOnly')"
+          :hint="t('subtitlesTranslationOnlyHint')"
         >
           <template #control="{ describedBy }">
             <BlSwitch
               :model-value="translationOnly"
-              :aria-label="t('subtitlesTranslationOnly', { defaultValue: '默认只显示译文' })"
+              :aria-label="t('subtitlesTranslationOnly')"
               :aria-describedby="describedBy"
               @update:model-value="(value: boolean) => store.apply({ translationOnly: value })"
             />
           </template>
         </BlSettingRow>
         <BlSettingRow
-          :label="t('subtitlesRubyRow', { defaultValue: '标注读音' })"
-          :hint="t('subtitlesJapaneseRubyHint', { defaultValue: '在日语汉字上方添加读音。此功能会使用 AI，未配置 AI 服务时可能不可用。' })"
+          :label="t('subtitlesRubyRow')"
+          :hint="t('subtitlesJapaneseRubyHint')"
         >
           <template #control="{ describedBy }">
             <BlSwitch
               :model-value="japaneseRuby"
-              :aria-label="t('subtitlesRubyRow', { defaultValue: '标注读音' })"
+              :aria-label="t('subtitlesRubyRow')"
               :aria-describedby="describedBy"
               @update:model-value="(value: boolean) => store.apply({ aiJapaneseRuby: value })"
             />
@@ -298,7 +298,7 @@ function setSite(id: string, value: boolean): void {
     </section>
 
     <section class="section" aria-labelledby="subtitles-preview-title">
-      <h2 id="subtitles-preview-title" class="section-label">{{ t('subtitlesPreview', { defaultValue: '字幕预览' }) }}</h2>
+      <h2 id="subtitles-preview-title" class="section-label">{{ t('subtitlesPreview') }}</h2>
       <div class="preview-box">
         <p
           v-for="line in previewLines"
@@ -307,18 +307,18 @@ function setSite(id: string, value: boolean): void {
           :lang="line.lang"
         ><template v-for="(segment, index) in line.segments" :key="index"><ruby v-if="segment.kind === 'ruby'">{{ segment.base }}<rt>{{ segment.reading }}</rt></ruby><template v-else>{{ segment.text }}</template></template></p>
         <p v-if="previewLines.length === 0" class="preview-empty">
-          {{ t("subtitlesPreviewEmpty", { defaultValue: "当前设置下预览不显示字幕" }) }}
+          {{ t("subtitlesPreviewEmpty") }}
         </p>
       </div>
     </section>
 
     <section class="section" aria-labelledby="subtitles-sites-title">
-      <h2 id="subtitles-sites-title" class="section-label">{{ t('subtitlesSitesTitle', { defaultValue: '站点' }) }}</h2>
+      <h2 id="subtitles-sites-title" class="section-label">{{ t('subtitlesSitesTitle') }}</h2>
       <BlCard>
         <BlSettingRow
           v-if="firstSubtitle"
-          :label="t('subtitlesFirstSubtitle', { defaultValue: '第一字幕' })"
-          :hint="t('subtitlesFirstSubtitleHint', { defaultValue: '第二字幕依赖它。没开启时先到播放器里选一条平台字幕。' })"
+          :label="t('subtitlesFirstSubtitle')"
+          :hint="t('subtitlesFirstSubtitleHint')"
         >
           <template #control>
             <BlTag v-if="firstSubtitle.status.state === 'on'" variant="success">
@@ -338,7 +338,7 @@ function setSite(id: string, value: boolean): void {
         <BlSettingRow v-for="site in sites" :key="site.id" :label="site.label">
           <template #badge>
             <BlTag :variant="SITE_STATUS[statusOf(site.id)].variant">
-              {{ t(SITE_STATUS[statusOf(site.id)].key, { defaultValue: SITE_STATUS[statusOf(site.id)].fallback }) }}
+              {{ t(SITE_STATUS[statusOf(site.id)].key) }}
             </BlTag>
           </template>
           <template #control>
@@ -348,7 +348,7 @@ function setSite(id: string, value: boolean): void {
               size="sm"
               @click="allow(site.id)"
             >
-              {{ t("subtitlesSiteAllow", { defaultValue: "授权" }) }}
+              {{ t("subtitlesSiteAllow") }}
             </BlButton>
             <BlButton
               v-if="statusOf(site.id) === 'denied' || statusOf(site.id) === 'read-failure'"
@@ -356,7 +356,7 @@ function setSite(id: string, value: boolean): void {
               size="sm"
               @click="readAccess()"
             >
-              {{ t("subtitlesSiteReread", { defaultValue: "重新读取" }) }}
+              {{ t("subtitlesSiteReread") }}
             </BlButton>
             <BlSwitch
               :model-value="siteEnabled(site.id)"
@@ -367,10 +367,10 @@ function setSite(id: string, value: boolean): void {
         </BlSettingRow>
       </BlCard>
       <p class="section-note">
-        {{ t("subtitlesSiteFootnote", { defaultValue: "站点启用与浏览器授权相互独立。可随时在浏览器中撤销授权。" }) }}
+        {{ t("subtitlesSiteFootnote") }}
       </p>
       <p class="section-note">
-        {{ t("subtitlesTrackRule", { defaultValue: "在三个站点上，Bilayer 都会自动保持选中可用的第一文本轨；不提供单站点启动策略。" }) }}
+        {{ t("subtitlesTrackRule") }}
       </p>
     </section>
 

@@ -1,6 +1,7 @@
 import { Host, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import * as Vue from "vue";
 import { describe, expect, it, vi } from "vitest";
+import zhCn from "../../../../extension/locales/zh_CN.json";
 import { createDefaultSettings } from "../../../../extension/src/settingsDefaults";
 import * as settingsTransfer from "../../../../extension/src/settingsTransfer";
 import type { ContentSettings, Provider } from "../../../../extension/src/settingsTypes";
@@ -99,7 +100,11 @@ function mount(options: { providers?: Provider[]; lang?: Vue.Ref<string> } = {})
     if (id === "i18next-vue") return { useTranslation: () => ({
       t: (key: string, options?: Record<string, unknown>) => {
         const prefix = lang.value === "en" ? "en:" : "";
-        const template = options?.p1 === undefined ? `${prefix}${key}` : String(options.defaultValue ?? key);
+        const zh = zhCn as Record<string, string>;
+        const pluralKey = typeof options?.count === "number" ? `${key}_${options.count === 1 ? "one" : "other"}` : undefined;
+        const template = options?.p1 === undefined
+          ? `${prefix}${key}`
+          : ((pluralKey && zh[pluralKey]) ?? zh[key] ?? String(options.defaultValue ?? key));
         return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name: string) =>
           options && name in options ? String(options[name]) : match);
       },

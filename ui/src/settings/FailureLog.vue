@@ -73,13 +73,13 @@ async function copyDetails(): Promise<void> {
       </details>
     </details>
     <BlButton variant="secondary" @click="copyDetails">
-      {{ t("serviceTestLogCopy", { defaultValue: "复制错误详情" }) }}
+      {{ t("serviceTestLogCopy") }}
     </BlButton>
     <p v-if="copyStatus === 'copied'" class="service-failure-copy-status" role="status" aria-live="polite">
-      {{ t("serviceTestLogCopied", { defaultValue: "错误详情已复制。" }) }}
+      {{ t("serviceTestLogCopied") }}
     </p>
     <p v-else-if="copyStatus === 'failed'" class="service-failure-copy-status" role="alert">
-      {{ t("serviceTestLogCopyFailed", { defaultValue: "无法复制错误详情。" }) }}
+      {{ t("serviceTestLogCopyFailed") }}
     </p>
   </div>
 </template>

@@ -48,7 +48,7 @@ const glossaryLabel = computed(() => {
   if (!value) return "";
   if (value.status === "loading") return t("glossaryRecognizing");
   if (value.activeTitle) return t(value.ai === false ? "glossaryNativeActive" : "glossaryActive", { p1: value.activeTitle });
-  if (value.candidateCount) return t("glossaryCandidatesFound", { p1: String(value.candidateCount) });
+  if (value.candidateCount) return t("glossaryCandidatesFound", { count: value.candidateCount, p1: String(value.candidateCount) });
   return t(value.ai === false ? "glossaryNativeUnbound" : "glossarySpecify");
 });
 const glossaryShortLabel = computed(() => {
@@ -65,7 +65,7 @@ const glossaryDetail = computed(() => {
   if (!value) return "";
   const lookup = lookupStatusText(value, t);
   if (value.ai === false || value.errorCode || value.status === 'loading' || !value.activeTitle) return lookup || (value.candidateCount ? t("glossaryConfirmCandidates") : "");
-  return [glossarySourceCountText(value, t, i18next.language) || t("glossaryEntryCount", { p1: String(value.entryCount ?? 0) }),
+  return [glossarySourceCountText(value, t, i18next.language) || t("glossaryEntryCount", { count: value.entryCount ?? 0, p1: String(value.entryCount ?? 0) }),
     glossaryPlaybackHitText(value, t, i18next.language),
     value.recognition === "automatic" ? t("glossaryRecognizedAutomatically") : "",
     workLinks(value).map(link => t(sourceLabels[link.source])).join(' · '), lookup].filter(Boolean).join(" · ");
@@ -76,7 +76,7 @@ const glossaryVisibleDetail = computed(() => {
   if (!value) return "";
   if (glossaryWarning.value) return glossaryWarningText.value || glossaryDetail.value;
   if (compact.value || value.ai === false || value.status === "loading" || !value.activeTitle) return compact.value ? "" : glossaryDetail.value;
-  return glossarySourceCountText(value, t, i18next.language) || t("glossaryEntryCount", { p1: String(value.entryCount ?? 0) });
+  return glossarySourceCountText(value, t, i18next.language) || t("glossaryEntryCount", { count: value.entryCount ?? 0, p1: String(value.entryCount ?? 0) });
 });
 watch(glossaryIdentity, () => { glossaryOpen.value = false; });
 watch(() => props.density, (value) => { if (value === "bar" || value === "tiny") glossaryOpen.value = false; });

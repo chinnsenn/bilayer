@@ -7,9 +7,9 @@ export const NOTICES_PATH = "src/settings/third-party-notices.html";
 const NOTICES_RELATIVE_FALLBACK = "settings/third-party-notices.html";
 
 export const LANGUAGE_OPTIONS = [
-  { code: "auto", key: "uiLanguageAuto", fallback: "自动" },
-  { code: "zh_CN", key: "uiLanguageZhCn", fallback: "简体中文" },
-  { code: "en", key: "uiLanguageEn", fallback: "English" },
+  { code: "auto", key: "uiLanguageAuto" },
+  { code: "zh_CN", key: "uiLanguageZhCn" },
+  { code: "en", key: "uiLanguageEn" },
 ] as const;
 
 export const BROWSER_MIN_VERSIONS = {

@@ -70,8 +70,8 @@ function branchMark(node: TreeNode): string {
 }
 function longLabel(path: string): string {
   return longOpen.value.has(path)
-    ? t("diagnosticsCollapseValue", { defaultValue: "收起" })
-    : t("diagnosticsExpandValue", { defaultValue: "展开" });
+    ? t("diagnosticsCollapseValue")
+    : t("diagnosticsExpandValue");
 }
 function toggleLong(path: string): void {
   const next = new Set(longOpen.value);
@@ -112,8 +112,8 @@ function setDepth(limit: number): void {
         type="search"
         class="min-w-40 flex-1"
         @update:model-value="(value) => (query = String(value))"
-        :placeholder="t('diagnosticsSearchJson', { defaultValue: '搜索键、值或路径' })"
-        :aria-label="t('diagnosticsSearchJson', { defaultValue: '搜索键、值或路径' })"
+        :placeholder="t('diagnosticsSearchJson')"
+        :aria-label="t('diagnosticsSearchJson')"
         @keydown.enter.prevent="moveMatch($event.shiftKey ? -1 : 1)"
       />
       <span v-if="query" class="data-hint" role="status" aria-live="polite" aria-atomic="true">
@@ -125,8 +125,8 @@ function setDepth(limit: number): void {
       <BlButton v-if="query" variant="secondary" :disabled="matches.length === 0" :aria-label="t('diagnosticsNextMatch', { defaultValue: 'Next match' })" @click="moveMatch(1)">
         {{ t("diagnosticsNextMatch", { defaultValue: "Next match" }) }}
       </BlButton>
-      <BlButton @click="setDepth(Infinity)">{{ t("diagnosticsExpand", { defaultValue: "全部展开" }) }}</BlButton>
-      <BlButton @click="setDepth(0)">{{ t("diagnosticsCollapse", { defaultValue: "全部折叠" }) }}</BlButton>
+      <BlButton @click="setDepth(Infinity)">{{ t("diagnosticsExpand") }}</BlButton>
+      <BlButton @click="setDepth(0)">{{ t("diagnosticsCollapse") }}</BlButton>
     </div>
     <div ref="container" role="tree" class="font-bl2-mono text-sm" :aria-label="t('diagnosticsTree')" @keydown="onKeydown">
       <div

@@ -11,7 +11,6 @@ import GroupHeader from "../GroupHeader.vue";
 import {
   LANGUAGE_OPTIONS,
   browserCompatParams,
-  formatCompatSupported,
   openOnboarding,
   readLanguagePreference,
   readVersionLabel,
@@ -158,11 +157,11 @@ watch(noticesOpen, (open) => {
 
 defineExpose({ parseNoticePre });
 const availableLabel = computed(() => update.value?.status === "available"
-  ? t("aboutUpdateAvailable", { defaultValue: "新版本 {{p1}} 可用", p1: update.value.version }) : "");
+  ? t("aboutUpdateAvailable", { p1: update.value.version }) : "");
 const compatParams = computed(() => browserCompatParams(i18next.language));
 const languageOptions = computed(() => LANGUAGE_OPTIONS.map((option) => ({
   value: option.code,
-  label: t(option.key, { defaultValue: option.fallback }),
+  label: t(option.key),
 })));
 
 /* setLanguage 成功会整页重载；失败（非法码）把选择恢复到原值 */
@@ -194,45 +193,45 @@ onMounted(checkUpdate);
   <section class="group" aria-labelledby="group-about-title">
     <GroupHeader
       id="group-about-title"
-      :title='t("groupAboutTitle", { defaultValue: "关于" })'
-      :lead='t("groupAboutLead", { defaultValue: "重新打开引导、调整界面语言、导出非秘密备份与查看版本。" })'
+      :title='t("groupAboutTitle")'
+      :lead='t("groupAboutLead")'
     />
 
     <section class="section" aria-labelledby="about-welcome-label">
-      <h2 id="about-welcome-label" class="section-label">{{ t("aboutWelcome", { defaultValue: "新手引导" }) }}</h2>
+      <h2 id="about-welcome-label" class="section-label">{{ t("aboutWelcome") }}</h2>
       <BlCard class="about-welcome">
         <div class="welcome-copy">
-          <p class="welcome-hint">{{ t("aboutWelcomeHint", { defaultValue: "重新打开安装欢迎页，不会更改设置、字幕偏好或播放状态。" }) }}</p>
+          <p class="welcome-hint">{{ t("aboutWelcomeHint") }}</p>
         </div>
         <BlButton variant="secondary" size="sm" @click="openOnboarding">
-          {{ t("aboutOnboardingOpen", { defaultValue: "重新打开引导" }) }}
+          {{ t("aboutOnboardingOpen") }}
         </BlButton>
       </BlCard>
     </section>
 
     <section class="section" aria-labelledby="about-information-label">
-      <h2 id="about-information-label" class="section-label">{{ t("aboutInformationTitle", { defaultValue: "应用信息" }) }}</h2>
+      <h2 id="about-information-label" class="section-label">{{ t("aboutInformationTitle") }}</h2>
       <BlCard class="about-information">
         <BlSettingRow
-          :label='t("uiLanguageLabel", { defaultValue: "界面语言" })'
-          :hint='t("aboutLanguageHint", { defaultValue: "只改变页面语言，不会改变我的语言或字幕行为。" })'
+          :label='t("uiLanguageLabel")'
+          :hint='t("aboutLanguageHint")'
         >
           <template #control="{ describedBy }">
             <BlSelect
               :model-value="language"
               :options="languageOptions"
-              :aria-label='t("uiLanguageAria", { defaultValue: "界面语言" })'
+              :aria-label='t("uiLanguageAria")'
               :aria-describedby="describedBy"
               @update:model-value="changeLanguage"
             />
           </template>
         </BlSettingRow>
-        <BlSettingRow :label='t("aboutVersion", { defaultValue: "当前版本" })'>
+        <BlSettingRow :label='t("aboutVersion")'>
           <template #control>
-            <span class="about-code">{{ version ?? t("aboutVersionUnavailable", { defaultValue: "版本元数据不可用" }) }}</span>
+            <span class="about-code">{{ version ?? t("aboutVersionUnavailable") }}</span>
           </template>
         </BlSettingRow>
-        <BlSettingRow :label='t("aboutUpdates", { defaultValue: "版本更新" })'>
+        <BlSettingRow :label='t("aboutUpdates")'>
           <template #control>
             <div class="update-control">
               <span
@@ -241,7 +240,7 @@ onMounted(checkUpdate);
                 role="status"
                 aria-live="polite"
               >
-                <template v-if="checking">{{ t("aboutUpdateChecking", { defaultValue: "检查中…" }) }}</template>
+                <template v-if="checking">{{ t("aboutUpdateChecking") }}</template>
                 <a
                   v-else-if='update?.status === "available"'
                   class="about-link"
@@ -249,34 +248,34 @@ onMounted(checkUpdate);
                   target="_blank"
                   rel="noopener noreferrer"
                 >{{ availableLabel }}<span aria-hidden="true"> ↗</span></a>
-                <template v-else-if='update?.status === "latest"'>{{ t("aboutUpdateLatest", { defaultValue: "已是最新版本" }) }}</template>
-                <template v-else-if='update?.status === "unavailable"'>{{ t("aboutUpdateUnavailable", { defaultValue: "无法检查更新，请重试" }) }}</template>
+                <template v-else-if='update?.status === "latest"'>{{ t("aboutUpdateLatest") }}</template>
+                <template v-else-if='update?.status === "unavailable"'>{{ t("aboutUpdateUnavailable") }}</template>
               </span>
               <BlButton variant="secondary" size="sm" :disabled="version === null || checking" data-about="update-check" @click="checkUpdate(true)">
-                {{ t("aboutUpdateCheck", { defaultValue: "检查更新" }) }}
+                {{ t("aboutUpdateCheck") }}
               </BlButton>
             </div>
           </template>
         </BlSettingRow>
-        <BlSettingRow :label='t("aboutLicense", { defaultValue: "开源许可" })'>
+        <BlSettingRow :label='t("aboutLicense")'>
           <template #control>
             <a
               class="about-link"
               href="https://opensource.org/license/mit"
               target="_blank"
               rel="noopener noreferrer"
-            >{{ t("aboutLicenseMit", { defaultValue: "MIT 许可证" }) }}<span aria-hidden="true"> ↗</span></a>
+            >{{ t("aboutLicenseMit") }}<span aria-hidden="true"> ↗</span></a>
           </template>
         </BlSettingRow>
-        <BlSettingRow :label='t("aboutDataSources", { defaultValue: "公开数据源" })'>
+        <BlSettingRow :label='t("aboutDataSources")'>
           <template #control>
             <GlossaryAttribution :sources="configuredSources(store.settings.value?.aiGlossarySources)" />
           </template>
         </BlSettingRow>
-        <BlSettingRow :label='t("aboutThirdPartyNotices", { defaultValue: "第三方软件许可说明" })'>
+        <BlSettingRow :label='t("aboutThirdPartyNotices")'>
           <template #control>
             <BlButton variant="secondary" size="sm" data-about="notices-open" @click="noticesOpen = true">
-              {{ t("aboutNoticesOpen", { defaultValue: "查看说明" }) }}
+              {{ t("aboutNoticesOpen") }}
             </BlButton>
           </template>
         </BlSettingRow>
@@ -286,37 +285,34 @@ onMounted(checkUpdate);
     <SettingsTransferCard />
 
     <section class="section" aria-labelledby="about-supported-label">
-      <h2 id="about-supported-label" class="section-label">{{ t("aboutSupportedTitle", { defaultValue: "支持范围" }) }}</h2>
+      <h2 id="about-supported-label" class="section-label">{{ t("aboutSupportedTitle") }}</h2>
       <BlCard class="about-supported">
-        <p class="supported-body">{{ t("aboutSupportedBody", { defaultValue: "Netflix、桌面版 YouTube /watch，以及普通 Bilibili BV/av 视频。" }) }}</p>
-        <p class="supported-note">{{ t("aboutSupportedLimit", { defaultValue: "直播和 Bilibili 剧集不在支持范围内。" }) }}</p>
+        <p class="supported-body">{{ t("aboutSupportedBody") }}</p>
+        <p class="supported-note">{{ t("aboutSupportedLimit") }}</p>
         <p class="supported-note">
-          {{ t("aboutCompatSupported", {
-            defaultValue: formatCompatSupported(i18next.language),
-            ...compatParams,
-          }) }}
+          {{ t("aboutCompatSupported", compatParams) }}
         </p>
       </BlCard>
     </section>
 
     <BlDialog
       :open="noticesOpen"
-      :title='t("aboutThirdPartyNotices", { defaultValue: "第三方软件许可说明" })'
+      :title='t("aboutThirdPartyNotices")'
       description=""
-      :close-label='t("commonClose", { defaultValue: "关闭" })'
+      :close-label='t("commonClose")'
       hide-close
       class="about-notices"
       @update:open="noticesOpen = $event"
       @open-auto-focus="focusClose"
     >
-      <p class="notices-summary">{{ t("aboutNoticesSummary", { defaultValue: "Bilayer · MIT · Copyright (c) 2026 Senn。第三方数据：mecab-ipadic-2.7.0-20070801；版本比较：semver（ISC）。下方为随包许可原文。" }) }}</p>
+      <p class="notices-summary">{{ t("aboutNoticesSummary") }}</p>
       <GlossaryAttribution :sources="configuredSources(store.settings.value?.aiGlossarySources)" />
       <div
         v-if="noticeBlocks"
         class="notices-document"
         tabindex="0"
         role="region"
-        :aria-label='t("aboutThirdPartyNotices", { defaultValue: "第三方软件许可说明" })'
+        :aria-label='t("aboutThirdPartyNotices")'
       >
         <template v-for="(block, index) in noticeBlocks" :key="index">
           <h2 v-if="block.kind === 'h2'" class="notices-h2">{{ block.text }}</h2>
@@ -331,12 +327,12 @@ onMounted(checkUpdate);
         v-else
         class="notices-frame"
         :src="noticesUrl"
-        :title='t("aboutThirdPartyNotices", { defaultValue: "第三方软件许可说明" })'
+        :title='t("aboutThirdPartyNotices")'
         @load="formatNoticesFrame"
       />
       <template #footer>
         <BlButton ref="closeButton" variant="primary" @click="noticesOpen = false">
-          {{ t("commonClose", { defaultValue: "关闭" }) }}
+          {{ t("commonClose") }}
         </BlButton>
       </template>
     </BlDialog>

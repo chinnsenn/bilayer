@@ -43,7 +43,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ back: []; navigate: [group: "ai" | "subtitles"]; openRelated: [id: string]; enableCapture: [] }>();
 const { t, i18next } = useTranslation();
 function glossaryMismatchText(source: string, target: string): string {
-  return t("glossaryMismatchDetail", { defaultValue: "原文出现 {{p1}}，约定译名 {{p2}}，译文没有使用。", p1: source, p2: target });
+  return t("glossaryMismatchDetail", { p1: source, p2: target });
 }
 
 const rawExpanded = ref(false);
@@ -61,21 +61,21 @@ watch(() => props.captureEnabled && props.captureKnown, (enabled) => {
   if (!enabled) rawExpanded.value = false;
 });
 
-const AREAS: Array<{ id: Area; key: string; fallback: string }> = [
-  { id: "request", key: "diagnosticsRequest", fallback: "请求" },
-  { id: "response", key: "diagnosticsResponse", fallback: "响应" },
-  { id: "info", key: "diagnosticsInfo", fallback: "信息" },
+const AREAS: Array<{ id: Area; key: string }> = [
+  { id: "request", key: "diagnosticsRequest" },
+  { id: "response", key: "diagnosticsResponse" },
+  { id: "info", key: "diagnosticsInfo" },
 ];
-const FORMATS: Array<{ id: Format; key: string; fallback: string }> = [
-  { id: "raw", key: "diagRaw", fallback: "原文" },
-  { id: "json", key: "diagFormatted", fallback: "JSON" },
-  { id: "tree", key: "diagnosticsTree", fallback: "树状" },
+const FORMATS: Array<{ id: Format; key: string }> = [
+  { id: "raw", key: "diagRaw" },
+  { id: "json", key: "diagFormatted" },
+  { id: "tree", key: "diagnosticsTree" },
 ];
 const areaOptions = computed(() => AREAS.map((item) => ({
-  value: item.id, label: t(item.key, { defaultValue: item.fallback }),
+  value: item.id, label: t(item.key),
 })));
 const formatOptions = computed(() => FORMATS.map((item) => ({
-  value: item.id, label: t(item.key, { defaultValue: item.fallback }),
+  value: item.id, label: t(item.key),
 })));
 const ROW_STATE_LABELS: Record<string, [string, "warning" | "neutral"]> = {
   missing: ["diagnosticsRowMissing", "warning"],
@@ -129,9 +129,9 @@ const badge = computed(() => recordBadge(props.record));
 const badgeLabel = computed(() => recordBadgeLabel(badge.value, t));
 const heroTitle = computed(() => {
   const task = props.record.task === "translation"
-    ? t("groupAiTitle", { defaultValue: "AI 翻译" })
+    ? t("groupAiTitle")
     : taskText(rec.value, t);
-  const status = badge.value === "accepted" ? t("diagnosticsStageFinish", { defaultValue: "完成" }) : badgeLabel.value;
+  const status = badge.value === "accepted" ? t("diagnosticsStageFinish") : badgeLabel.value;
   return [task, status].filter(Boolean).join(" · ");
 });
 const heroMetaText = computed(() => {
@@ -159,12 +159,12 @@ function timelineDotTone(state: string): "success" | "warning" | "error" | "neut
   return "neutral";
 }
 const classBadge = computed(() => {
-  const entry = classificationLabelKey(props.record.classification);
-  if (!entry) return null;
-  return { label: t(entry[0], { defaultValue: entry[1] }), tone: classificationTone(props.record.classification) };
+  const key = classificationLabelKey(props.record.classification);
+  if (!key) return null;
+  return { label: t(key), tone: classificationTone(props.record.classification) };
 });
 const reasonText = computed(() => {
-  if (badge.value === "pending") return t("diagnosticsResultPending", { defaultValue: "请求尚未完成，结果未知。" });
+  if (badge.value === "pending") return t("diagnosticsResultPending");
   return describeFailure(props.record, t, true);
 });
 const remediation = computed(() => remediationAction(props.record));
@@ -207,15 +207,15 @@ const rowsCountText = computed(() => {
 const hasAnnotationRows = computed(() => rows.value.some((row) => Boolean(row.card.annotation)));
 const context = computed(() => knownContext(rec.value));
 const source = computed(() => sourceContext(rec.value));
-const comparisonTitle = computed(() => t("diagnosticsComparison", { defaultValue: "原文与译文" }));
-const sourceHeading = computed(() => t("diagnosticsSourceHeading", { defaultValue: "原文" }));
+const comparisonTitle = computed(() => t("diagnosticsComparison"));
+const sourceHeading = computed(() => t("diagnosticsSourceHeading"));
 const targetHeading = computed(() => hasAnnotationRows.value
-  ? t("diagnosticsAnnotationResult", { defaultValue: "注音" })
-  : t("diagnosticsTranslationHeading", { defaultValue: "译文" }));
+  ? t("diagnosticsAnnotationResult")
+  : t("diagnosticsTranslationHeading"));
 const acceptedCountText = computed(() => {
   const { acceptedCount } = props.record;
   return typeof acceptedCount === "number" && Number.isSafeInteger(acceptedCount) && acceptedCount >= 0 && totalCueCount.value !== null
-    ? t("diagnosticsDetailAcceptedCount", { defaultValue: "已接收 {{p1}} / {{p2}} 句", p1: String(acceptedCount), p2: String(totalCueCount.value) })
+    ? t("diagnosticsDetailAcceptedCount", { count: totalCueCount.value, p1: String(acceptedCount), p2: String(totalCueCount.value) })
     : "";
 });
 const summaryContext = computed(() => [
@@ -225,7 +225,7 @@ const summaryContext = computed(() => [
 const firstLineText = computed(() => {
   const { firstLineMs } = props.record;
   return typeof firstLineMs === "number" && Number.isFinite(firstLineMs) && firstLineMs >= 0
-    ? t("diagnosticsFirstLineChip", { defaultValue: "首行 {{p1}} ms", p1: String(Math.round(firstLineMs)) })
+    ? t("diagnosticsFirstLineChip", { p1: String(Math.round(firstLineMs)) })
     : "";
 });
 const attempts = computed(() => attemptRows(
@@ -285,11 +285,11 @@ const rawText = computed(() => {
   return recordPayloadText(rec.value, area.value);
 });
 const resolved = computed(() => resolvePayload(rawText.value, format.value));
-const emptyText = computed(() => t("diagnosticsNoPayload", { defaultValue: "没有可显示的报文。" }));
+const emptyText = computed(() => t("diagnosticsNoPayload"));
 const copyFeedback = computed(() => (copyNotice.value === "copied"
-  ? t("diagnosticsCopied", { defaultValue: "已复制当前视图。" })
+  ? t("diagnosticsCopied")
   : copyNotice.value === "failed"
-    ? t("diagnosticsCopyFailed", { defaultValue: "无法写入剪贴板。" })
+    ? t("diagnosticsCopyFailed")
     : ""));
 function resetPayload(): void {
   format.value = "raw";
@@ -344,12 +344,12 @@ function isHighlighted(id: string): boolean {
     <div class="detail-nav">
       <BlButton variant="text" size="sm" data-diagnostic-back @click="emit('back')">
         ← {{ fromHistory
-          ? t("diagnosticsBackToAdvanced", { defaultValue: "返回高级诊断" })
-          : t("diagnosticsBackToList", { defaultValue: "返回翻译状态" }) }}
+          ? t("diagnosticsBackToAdvanced")
+          : t("diagnosticsBackToList") }}
       </BlButton>
       <span class="detail-crumb" :title="timeText || undefined">
-        {{ t("groupDataTitle", { defaultValue: "翻译状态" }) }}
-        <template v-if="fromHistory"> › {{ t("diagnosticsAdvancedTitle", { defaultValue: "高级诊断" }) }}</template>
+        {{ t("groupDataTitle") }}
+        <template v-if="fromHistory"> › {{ t("diagnosticsAdvancedTitle") }}</template>
         › #{{ record.id }}
       </span>
     </div>
@@ -375,20 +375,20 @@ function isHighlighted(id: string): boolean {
       <p v-if="highlightedGlossaryNotice" class="detail-crumb" data-glossary-cue-notice>{{ highlightedGlossaryNotice }}</p>
       <div v-if="badge !== 'accepted' || failureTrace || remediation" class="detail-hero-body">
         <p v-if="badge !== 'accepted'" class="detail-value">
-          <span class="detail-reason-prefix">{{ t("diagnosticsReasonLabel", { defaultValue: "原因" }) }} · </span>{{ reasonText }}
+          <span class="detail-reason-prefix">{{ t("diagnosticsReasonLabel") }} · </span>{{ reasonText }}
         </p>
         <FailureLog v-if="failureTrace" :trace="failureTrace" />
         <div v-if="remediation" class="remediation-bar">
-          <p class="remediation-copy">{{ t(remediation.titleKey, { defaultValue: remediation.titleFallback }) }}</p>
+          <p class="remediation-copy">{{ t(remediation.titleKey) }}</p>
           <BlButton variant="primary" size="sm" @click="emit('navigate', remediation.targetGroup)">
-            {{ t(remediation.actionKey, { defaultValue: remediation.actionFallback }) }}
+            {{ t(remediation.actionKey) }}
           </BlButton>
         </div>
       </div>
 
       <div v-if="rows.length" class="detail-diff" role="table" :aria-label="comparisonTitle">
         <div class="diff-head" role="row">
-          <span role="columnheader">{{ t("diagnosticsDetailCue", { defaultValue: "句号" }) }}</span>
+          <span role="columnheader">{{ t("diagnosticsDetailCue") }}</span>
           <span role="columnheader">{{ sourceHeading }}</span>
           <span role="columnheader">{{ targetHeading }}</span>
         </div>
@@ -405,7 +405,7 @@ function isHighlighted(id: string): boolean {
             <div class="diff-id" role="rowheader">
               <span class="diff-num">#{{ row.id }}</span>
               <BlTag v-if="isHighlighted(row.id)" variant="accent" class="diff-tag">
-                {{ t("diagnosticsHighlightedCue", { defaultValue: "当前定位句" }) }}
+                {{ t("diagnosticsHighlightedCue") }}
               </BlTag>
               <BlTag v-if="showRowStateBadge(row)" :variant="rowStateVariant(row.state)" class="diff-tag">
                 {{ rowStateLabel(row.state) }}
@@ -421,7 +421,7 @@ function isHighlighted(id: string): boolean {
               <p v-if="row.card.annotation" class="comparison-text"><RubyText :segs="row.card.annotation" /></p>
               <p v-else-if="row.card.target" class="comparison-text"><RubyText :segs="row.card.target" /></p>
               <p v-else-if="row.state === 'pending'" class="comparison-text data-hint">–</p>
-              <p v-else class="comparison-text detail-missing">{{ t("diagnosticsRowMissing", { defaultValue: "缺少译文" }) }}</p>
+              <p v-else class="comparison-text detail-missing">{{ t("diagnosticsRowMissing") }}</p>
               <p v-if="glossaryCueIds.has(row.id) || glossaryDetails.has(row.id)" class="data-hint" data-glossary-cue-warning>
                 {{ glossaryDetails.get(row.id)?.length
                   ? t("glossaryMismatch", { p1: glossaryDetails.get(row.id)!.length })
@@ -432,58 +432,58 @@ function isHighlighted(id: string): boolean {
                   <span>{{ glossaryMismatchText(mismatch.source, mismatch.target) }}</span>
                   <BlButton v-if="glossaryTarget(mismatch.entityId)" variant="text" size="sm"
                     data-open-glossary :disabled="glossaryOpening !== null"
-                    :aria-label="t('glossaryDiagnosticOpenEntry', { defaultValue: '打开术语表，编辑 {{p1}} → {{p2}}', p1: mismatch.source, p2: mismatch.target })"
+                    :aria-label="t('glossaryDiagnosticOpenEntry', { p1: mismatch.source, p2: mismatch.target })"
                     @click="openGlossaryEntry(mismatch.entityId)">
-                    {{ t("glossaryDiagnosticOpen", { defaultValue: "打开术语表" }) }}
+                    {{ t("glossaryDiagnosticOpen") }}
                   </BlButton>
-                  <span v-else class="data-hint">{{ t("glossaryDiagnosticUnavailable", { defaultValue: "播放对应视频并使用相同语言对后，可打开此词条。" }) }}</span>
+                  <span v-else class="data-hint">{{ t("glossaryDiagnosticUnavailable") }}</span>
                 </li>
               </ul>
             </div>
           </div>
         </div>
       </div>
-      <p v-if="glossaryOpenError" class="data-error" role="alert">{{ t("glossaryDiagnosticOpenFailed", { defaultValue: "播放上下文已变化或术语表无法打开。请返回当前播放后重试。" }) }}</p>
+      <p v-if="glossaryOpenError" class="data-error" role="alert">{{ t("glossaryDiagnosticOpenFailed") }}</p>
       <p v-if="rowsCountText" class="detail-diff-count detail-crumb">{{ rowsCountText }}</p>
     </section>
 
     <section class="detail-section detail-raw" aria-labelledby="diagnostic-raw-title">
-      <h2 id="diagnostic-raw-title" class="data-label">{{ t("diagnosticsDetailRawTitle", { defaultValue: "原始报文与 JSON 树" }) }}</h2>
+      <h2 id="diagnostic-raw-title" class="data-label">{{ t("diagnosticsDetailRawTitle") }}</h2>
       <div v-if="hasPayload && captureKnown && captureEnabled" class="bl2-card detail-disclosure-card">
         <div class="detail-raw-row">
           <div class="detail-raw-copy">
-            <strong>{{ t("diagnosticsShowRawPayload", { defaultValue: "查看原始请求与响应报文" }) }}</strong>
-            <span>{{ t("diagnosticsShowRawPayloadHint", { defaultValue: "展开后可查看完整模型请求、响应与 JSON 树" }) }}</span>
+            <strong>{{ t("diagnosticsShowRawPayload") }}</strong>
+            <span>{{ t("diagnosticsShowRawPayloadHint") }}</span>
           </div>
           <BlButton variant="secondary" size="sm" :aria-expanded="rawExpanded" aria-controls="diagnostic-raw-payload" @click="rawExpanded = !rawExpanded">
             {{ rawExpanded
-              ? t("diagnosticsDetailCollapseRaw", { defaultValue: "收起" })
-              : t("diagnosticsDetailExpandRaw", { defaultValue: "展开报文" }) }}
+              ? t("diagnosticsDetailCollapseRaw")
+              : t("diagnosticsDetailExpandRaw") }}
           </BlButton>
         </div>
         <div id="diagnostic-raw-payload" :hidden="!rawExpanded">
-          <section v-if="rawExpanded" class="payload-view" role="group" :aria-label='t("diagnosticsPayloadArea", { defaultValue: "报文" })'>
+          <section v-if="rawExpanded" class="payload-view" role="group" :aria-label='t("diagnosticsPayloadArea")'>
             <div class="payload-controls">
               <div class="payload-tools">
                 <BlSegmented
-                  :aria-label='t("diagnosticsPayloadArea", { defaultValue: "报文" })'
+                  :aria-label='t("diagnosticsPayloadArea")'
                   :model-value="area"
                   :options="areaOptions"
                   @update:model-value="setArea"
                 />
                 <BlSegmented
-                  :aria-label='t("diagnosticsPayloadFormat", { defaultValue: "报文视图" })'
+                  :aria-label='t("diagnosticsPayloadFormat")'
                   :model-value="format"
                   :options="formatOptions"
                   @update:model-value="setFormat"
                 />
               </div>
               <BlButton variant="secondary" size="sm" :disabled="!resolved.text" @click="copy">
-                {{ t("diagnosticsCopyCurrent", { defaultValue: "复制当前视图" }) }}
+                {{ t("diagnosticsCopyCurrent") }}
               </BlButton>
             </div>
             <p v-if="invalidFormat" class="data-hint">
-              {{ t("diagnosticsInvalidJsonFallback", { defaultValue: "当前内容不是合法 JSON，已保持原文视图。" }) }}
+              {{ t("diagnosticsInvalidJsonFallback") }}
             </p>
             <p v-if="copyFeedback" role="status" class="data-hint">{{ copyFeedback }}</p>
             <div class="payload-body">
@@ -496,13 +496,13 @@ function isHighlighted(id: string): boolean {
       </div>
       <div v-else class="detail-raw-notice">
         <div class="detail-raw-copy" role="status">
-          <span v-if="!hasPayload">{{ t("diagnosticsDetailRawUnavailable", { defaultValue: "此请求没有保存原始报文。" }) }}</span>
-          <span v-if="!captureKnown">{{ t("diagnosticsPreferenceUnknown", { defaultValue: "无法读取采集偏好" }) }}</span>
-          <span v-else-if="!captureEnabled && hasPayload">{{ t("diagnosticsDetailRawRetained", { defaultValue: "开启记录后可查看此请求已保存的原始报文。" }) }}</span>
-          <span v-else-if="!captureEnabled">{{ t("diagnosticsDetailRawFuture", { defaultValue: "开启后将记录后续请求。" }) }}</span>
+          <span v-if="!hasPayload">{{ t("diagnosticsDetailRawUnavailable") }}</span>
+          <span v-if="!captureKnown">{{ t("diagnosticsPreferenceUnknown") }}</span>
+          <span v-else-if="!captureEnabled && hasPayload">{{ t("diagnosticsDetailRawRetained") }}</span>
+          <span v-else-if="!captureEnabled">{{ t("diagnosticsDetailRawFuture") }}</span>
         </div>
         <BlButton v-if="captureKnown && !captureEnabled" variant="text" size="sm" @click="emit('enableCapture')">
-          {{ t("diagnosticsDetailEnableCapture", { defaultValue: "开启记录" }) }} ›
+          {{ t("diagnosticsDetailEnableCapture") }} ›
         </BlButton>
       </div>
       <p v-if="captureError" class="data-error" role="alert">{{ t("diagnosticsPreferenceSaveFailed") }}</p>
@@ -510,7 +510,7 @@ function isHighlighted(id: string): boolean {
 
     <section v-if="timeline.length" class="detail-section" aria-labelledby="diagnostic-detail-timeline">
       <div class="section-head-row">
-        <h2 id="diagnostic-detail-timeline" class="data-label">{{ t("diagnosticsTimelineTitle", { defaultValue: "执行阶段时间轴" }) }}</h2>
+        <h2 id="diagnostic-detail-timeline" class="data-label">{{ t("diagnosticsTimelineTitle") }}</h2>
         <span v-if="timeText" class="detail-crumb">{{ timeText }}</span>
       </div>
       <ol class="detail-hero-timeline">
@@ -518,7 +518,7 @@ function isHighlighted(id: string): boolean {
           <span v-if="idx > 0" class="timeline-arrow" aria-hidden="true">→</span>
           <span class="bl2-tag timeline-pill" :data-state="step.state">
             <span class="bl2-dot" :data-tone="timelineDotTone(step.state)" aria-hidden="true" />
-            <span class="timeline-label">{{ t(step.labelKey, { defaultValue: step.fallback }) }}</span>
+            <span class="timeline-label">{{ t(step.labelKey) }}</span>
             <span v-if="step.meta" class="timeline-meta">{{ step.meta }}</span>
           </span>
         </li>
@@ -526,7 +526,7 @@ function isHighlighted(id: string): boolean {
     </section>
 
     <section v-if="context.length" class="detail-section" aria-labelledby="diagnostic-context-title">
-      <h2 id="diagnostic-context-title" class="data-label">{{ t("diagnosticsKnownContext", { defaultValue: "已知原文上下文" }) }}</h2>
+      <h2 id="diagnostic-context-title" class="data-label">{{ t("diagnosticsKnownContext") }}</h2>
       <ol class="context-list bl2-well">
         <li v-for="line in context" :key="line.key" class="bl2-well-row static context-row">
           <span aria-hidden="true" />
@@ -540,12 +540,12 @@ function isHighlighted(id: string): boolean {
     </section>
 
     <section class="detail-section" aria-labelledby="diagnostic-source-title">
-      <h2 id="diagnostic-source-title" class="data-label">{{ t("diagnosticsSource", { defaultValue: "来源" }) }}</h2>
-      <p v-if="!source.length" class="data-hint">{{ t("diagnosticsSourceEmpty", { defaultValue: "此记录没有来源信息。" }) }}</p>
+      <h2 id="diagnostic-source-title" class="data-label">{{ t("diagnosticsSource") }}</h2>
+      <p v-if="!source.length" class="data-hint">{{ t("diagnosticsSourceEmpty") }}</p>
       <div v-else class="bl2-card source-card">
         <dl class="source-list">
           <template v-for="entry in source" :key="entry.key">
-            <dt class="data-label">{{ t(entry.labelKey, { defaultValue: entry.fallback }) }}</dt>
+            <dt class="data-label">{{ t(entry.labelKey) }}</dt>
             <dd>{{ entry.value }}</dd>
           </template>
         </dl>
@@ -593,7 +593,7 @@ function isHighlighted(id: string): boolean {
     </section>
 
     <section class="detail-section" aria-labelledby="diagnostic-attempts-title">
-      <h2 id="diagnostic-attempts-title" class="data-label">{{ t("diagnosticsRelatedAttempts", { defaultValue: "相关尝试" }) }}</h2>
+      <h2 id="diagnostic-attempts-title" class="data-label">{{ t("diagnosticsRelatedAttempts") }}</h2>
       <ul class="attempt-list bl2-well">
         <li v-for="row in attempts" :key="String(row.id)">
           <button type="button" class="attempt-row" @click="emit('openRelated', String(row.id))">

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { describeFailure, failureInfo, recordBadge, recordStatus } from "./reasons";
 
 const { instance, t } = createTranslator();
-instance.addResourceBundle("en", "translation", { diagnosticsItemCounts: "diagnosticsItemCounts({{p1}},{{p2}})" });
+instance.addResourceBundle("en", "translation", {
+  diagnosticsItemCounts_one: "diagnosticsItemCounts({{p1}},{{p2}})",
+  diagnosticsItemCounts_other: "diagnosticsItemCounts({{p1}},{{p2}})",
+});
 
 describe("recordStatus", () => {
   it("pending / normal / abnormal", () => {

@@ -73,35 +73,34 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
-const ROW_LABELS: Record<Role, [string, string]> = {
-  primary: ["appearanceSubtitleFirst", "上行字幕"],
-  secondary: ["appearanceSubtitleSecond", "下行字幕"],
+const ROW_LABELS: Record<Role, string> = {
+  primary: "appearanceSubtitleFirst",
+  secondary: "appearanceSubtitleSecond",
 };
 /* 默认样本用原型长句；压力开关换成同语言角色的更长样本，两行仍各说一种语言 */
-const SAMPLE_KEYS: Record<Role, [string, string]> = {
-  primary: ["appearanceSampleFirst", "第一字幕"],
-  secondary: ["appearanceSampleSecond", "第二字幕"],
+const SAMPLE_KEYS: Record<Role, string> = {
+  primary: "appearanceSampleFirst",
+  secondary: "appearanceSampleSecond",
 };
-const LONG_SAMPLE_KEYS: Record<Role, [string, string]> = {
-  primary: ["appearanceSampleLongFirst", "第一字幕长句"],
-  secondary: ["appearanceSampleLongSecond", "第二字幕长句"],
+const LONG_SAMPLE_KEYS: Record<Role, string> = {
+  primary: "appearanceSampleLongFirst",
+  secondary: "appearanceSampleLongSecond",
 };
 function rowLabel(role: Role): string {
-  return t(ROW_LABELS[role][0], { defaultValue: ROW_LABELS[role][1] });
+  return t(ROW_LABELS[role]);
 }
 /* 无障碍名称与原型一致：「第一字幕: 位置」，值文本只报百分比 */
 function lineAriaLabel(role: Role): string {
-  return `${rowLabel(role)}: ${t("appearancePosition", { defaultValue: "位置" })}`;
+  return `${rowLabel(role)}: ${t("appearancePosition")}`;
 }
 function positionReadout(role: Role): string {
-  return t("appearanceEditReadoutPosition", { p1: valueNow(role), defaultValue: "位置 {{p1}}% · 画面高度" });
+  return t("appearanceEditReadoutPosition", { p1: valueNow(role) });
 }
 function sizeReadout(role: Role): string {
-  return t("appearanceEditReadoutSize", { p1: sizeNow(role), defaultValue: "字号 {{p1}}px" });
+  return t("appearanceEditReadoutSize", { p1: sizeNow(role) });
 }
 function sample(role: Role): string {
-  const [key, fallback] = props.longText ? LONG_SAMPLE_KEYS[role] : SAMPLE_KEYS[role];
-  return t(key, { defaultValue: fallback });
+  return t(props.longText ? LONG_SAMPLE_KEYS[role] : SAMPLE_KEYS[role]);
 }
 function valueNow(role: Role): number {
   return role === props.role && props.draft !== null ? props.draft : props.settings[centerKey(role)];
@@ -205,7 +204,7 @@ function onPointerMove(event: PointerEvent): void {
   drag.last = value;
   dragReadout.value = {
     role: drag.role,
-    text: t("appearanceEditReadoutPosition", { p1: value, defaultValue: "位置 {{p1}}% · 画面高度" }),
+    text: t("appearanceEditReadoutPosition", { p1: value }),
   };
   emit("update:draft", value);
 }
@@ -297,8 +296,8 @@ function onGripPointerMove(event: PointerEvent): void {
   dragReadout.value = {
     role: gripDrag.role,
     text: suffix === "FontSize"
-      ? t("appearanceEditReadoutSize", { p1: value, defaultValue: "字号 {{p1}}px" })
-      : t("appearanceEditReadoutWidth", { p1: value, defaultValue: "最大宽度 {{p1}}% · 画面宽度" }),
+      ? t("appearanceEditReadoutSize", { p1: value })
+      : t("appearanceEditReadoutWidth", { p1: value }),
   };
   emit("update:style", suffix, value);
 }
@@ -325,7 +324,7 @@ function onGripPointerCancel(event: PointerEvent): void {
   <div
     ref="stageEl"
     role="group"
-    :aria-label="t('appearanceStageAria', { defaultValue: '外观示意画板' })"
+    :aria-label="t('appearanceStageAria')"
     class="stage-frame relative w-full aspect-video overflow-hidden"
     :style="{
       aspectRatio: '16 / 9',

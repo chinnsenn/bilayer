@@ -99,7 +99,7 @@ async function reauthorize() {
       <button type="button" data-glossary-manage class="ai-glossary-link" @click="openGlossary?.()">
         <span class="ai-glossary-link-label">{{ t('glossaryManageAction') }}</span>
         <span class="ai-glossary-link-value">
-          <span v-if="storedCount !== null">{{ t('aiGlossaryLibrarySummary', { p1: storedCount, p2: storedEntries }) }}</span>
+          <span v-if="storedCount !== null">{{ t('aiGlossaryLibrarySummary', { p1: t('aiGlossaryWorkCount', { count: storedCount, p1: String(storedCount) }), p2: t('glossaryEntryCount', { count: storedEntries, p1: String(storedEntries) }) }) }}</span>
           <span v-if="pendingCount">{{ t('aiGlossaryPendingCount', { p1: pendingCount }) }}</span>
           <span v-if="!glossaryEnabled">{{ t('aiGlossaryPaused') }}</span>
           <b aria-hidden="true">›</b>

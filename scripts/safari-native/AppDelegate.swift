@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func presentSavePanel(for url: URL, completion: @escaping () -> Void) {
         // 宿主侧二次校验：共享容器里的文件也必须符合 bilayer-diagnostics-*.json，拒绝任意路径与扩展名。
         guard DiagnosticsSaveContract.isAcceptedFilename(url.lastPathComponent) else {
-            report("已忽略无法识别的文件", detail: url.lastPathComponent, style: .warning)
+            report(DiagnosticsSaveStrings.ignoredTitle(), detail: url.lastPathComponent, style: .warning)
             completion()
             return
         }
@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             data = try Data(contentsOf: url)
         } catch {
             if scoped { url.stopAccessingSecurityScopedResource() }
-            report("无法读取诊断导出", detail: error.localizedDescription, style: .warning)
+            report(DiagnosticsSaveStrings.unreadableTitle(), detail: error.localizedDescription, style: .warning)
             completion()
             return
         }
@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NSApplication.shared.activate(ignoringOtherApps: true)
         let panel = NSSavePanel()
-        panel.title = "保存 Bilayer 诊断"
+        panel.title = DiagnosticsSaveStrings.savePanelTitle()
         panel.nameFieldStringValue = url.lastPathComponent
         panel.allowedContentTypes = [.json]
         panel.isExtensionHidden = false
@@ -104,14 +104,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.begin { response in
             guard response == .OK, let destination = panel.url else {
                 try? FileManager.default.removeItem(at: url)
-                self.report("已取消保存", detail: url.lastPathComponent, style: .informational)
+                self.report(DiagnosticsSaveStrings.cancelledTitle(), detail: url.lastPathComponent, style: .informational)
                 completion()
                 return
             }
             do {
                 try data.write(to: destination, options: .atomic)
                 try? FileManager.default.removeItem(at: url)
-                self.report("诊断已保存", detail: destination.path, style: .informational)
+                self.report(DiagnosticsSaveStrings.savedTitle(), detail: destination.path, style: .informational)
             } catch {
                 // 写盘失败保留交接文件，交给下一次启动或保留窗口回收，避免丢失用户导出内容。
                 NSAlert(error: error).runModal()

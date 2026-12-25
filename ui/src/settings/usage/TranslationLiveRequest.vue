@@ -15,7 +15,7 @@ const steps = computed(() => [
   { key: "write", label: "translationLiveStepWrite", state: "pending" },
 ]);
 const elapsed = computed(() => (Math.max(0, props.clock.now.value - props.block.startedAt) / 1000).toFixed(1));
-const progressText = computed(() => t("translationLiveAccepted", { p1: props.block.accepted, p2: props.block.expected }));
+const progressText = computed(() => t("translationLiveAccepted", { count: props.block.expected, p1: props.block.accepted, p2: props.block.expected }));
 </script>
 
 <template>

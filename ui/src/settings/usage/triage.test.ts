@@ -73,7 +73,7 @@ describe("remediationAction", () => {
   it("责任归属与阶段文案映射完整", () => {
     expect(classificationTone("user_action")).toBe("error");
     expect(classificationTone("rate_limit")).toBe("warning");
-    expect(classificationLabelKey("user_action")?.[0]).toBe("diagnosticsClassUserAction");
-    expect(stageLabelKey("cache_prepare")?.[0]).toBe("diagnosticsStage_cache_prepare");
+    expect(classificationLabelKey("user_action")).toBe("diagnosticsClassUserAction");
+    expect(stageLabelKey("cache_prepare")).toBe("diagnosticsStage_cache_prepare");
   });
 });

@@ -236,7 +236,7 @@ async function openSettings(tab: "subtitles" | "data" = "subtitles") {
           :disabled="!model?.canToggleSite || busy"
           @update:model-value="updateSite"
         />
-        <span v-else class="bl2-tag">{{ t("popupNotApplicable", { defaultValue: "不适用" }) }}</span>
+        <span v-else class="bl2-tag">{{ t("popupNotApplicable") }}</span>
       </div>
       <div v-if="canOpenStatus" class="popup-row popup-status" data-interactive="true">
         <button

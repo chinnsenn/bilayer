@@ -5,6 +5,7 @@ import * as Vue from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as glossaryDiagnostics from "./glossaryDiagnostics";
 import en from "../../../../extension/locales/en.json";
+import zhCn from "../../../../extension/locales/zh_CN.json";
 import * as realDetailView from "./detailView";
 import * as realPayload from "./payload";
 import * as realReasons from "./reasons";
@@ -43,8 +44,8 @@ const detailView = {
   recordFailureTrace: () => undefined,
   relatedAttemptLabel: (row: { id: number }) => `Related request #${row.id}`,
   sourceContext: (record: { siteId?: string; mediaId?: string }) => record.siteId === "youtube" ? [
-    { key: "siteId", labelKey: "diagnosticsSite", fallback: "Site", value: "YouTube" },
-    { key: "mediaId", labelKey: "diagnosticsVideo", fallback: "Video", value: record.mediaId?.replace(/^youtube:/u, "") },
+    { key: "siteId", labelKey: "diagnosticsSite", value: "YouTube" },
+    { key: "mediaId", labelKey: "diagnosticsVideo", value: record.mediaId?.replace(/^youtube:/u, "") },
   ] : [],
   taskText: () => "",
   subtitleRows: () => [],
@@ -69,14 +70,14 @@ const stub = (tag: string) => Vue.defineComponent({
   setup(_props, { attrs, slots }) { return () => Vue.h(tag, attrs, slots.default?.() ?? []); },
 });
 const buttonStub = stub("button");
+const enMessages = en as Record<string, string>;
+const zhMessages = zhCn as Record<string, string>;
 const t = (key: string, options?: Record<string, unknown>) => {
-  const glossaryCopy: Record<string, string> = { glossaryMismatch: en.glossaryMismatch,
-    glossaryMismatchCue: en.glossaryMismatchCue, glossaryMismatchOtherCues: en.glossaryMismatchOtherCues,
-    glossaryMismatchDetail: "The source contains {{p1}}; the agreed name is {{p2}}, but the translation did not use it.",
-    glossaryDiagnosticOpen: "Open glossary", glossaryDiagnosticOpenEntry: "Open glossary to edit {{p1}} → {{p2}}",
-    glossaryDiagnosticUnavailable: "Play the corresponding video with the same language pair to open this entry.",
-    glossaryDiagnosticOpenFailed: "The playback context changed or the glossary could not open. Return to current playback and try again." };
-  const fallback = glossaryCopy[key] ?? (typeof options?.defaultValue === "string" ? options.defaultValue : key);
+  const pluralKey = typeof options?.count === "number" ? `${key}_${options.count === 1 ? "one" : "other"}` : undefined;
+  const fallback = (pluralKey && (enMessages[pluralKey] ?? zhMessages[pluralKey]))
+    ?? enMessages[key]
+    ?? zhMessages[key]
+    ?? (typeof options?.defaultValue === "string" ? options.defaultValue : key);
   return Object.entries(options ?? {}).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, String(value)), fallback);
 };
 const require = createRequire(import.meta.url);
@@ -324,14 +325,14 @@ describe("DiagnosticDetail raw payload and navigation", () => {
     }) });
     app.mount(root);
     try {
-      expect(textOf(root)).toContain("此请求没有保存原始报文。");
-      expect(textOf(root)).toContain("开启后将记录后续请求。");
-      const enable = findAll(root, (node) => node.tag === "button" && textOf(node).includes("开启记录"))[0]!;
+      expect(textOf(root)).toContain(en.diagnosticsDetailRawUnavailable);
+      expect(textOf(root)).toContain(en.diagnosticsDetailRawFuture);
+      const enable = findAll(root, (node) => node.tag === "button" && textOf(node).includes(en.diagnosticsDetailEnableCapture))[0]!;
       (enable.props.onClick as () => void)();
       await Vue.nextTick();
       expect(enableCapture).toHaveBeenCalledOnce();
-      expect(textOf(root)).toContain("此请求没有保存原始报文。");
-      expect(textOf(root)).not.toContain("展开报文");
+      expect(textOf(root)).toContain(en.diagnosticsDetailRawUnavailable);
+      expect(textOf(root)).not.toContain(en.diagnosticsDetailExpandRaw);
     } finally { app.unmount(); }
   });
 
@@ -347,11 +348,11 @@ describe("DiagnosticDetail raw payload and navigation", () => {
     }) });
     app.mount(root);
     try {
-      expect(textOf(root)).toContain("无法读取采集偏好");
-      expect(textOf(root)).not.toContain("开启记录");
+      expect(textOf(root)).toContain(en.diagnosticsPreferenceUnknown);
+      expect(textOf(root)).not.toContain(en.diagnosticsDetailEnableCapture);
       captureKnown.value = true;
       await Vue.nextTick();
-      expect(textOf(root)).toContain("此请求已保存的原始报文");
+      expect(textOf(root)).toContain(en.diagnosticsDetailRawRetained);
       expect(textOf(root)).not.toContain("saved response");
       captureEnabled.value = true;
       await Vue.nextTick();
@@ -368,8 +369,8 @@ describe("DiagnosticDetail raw payload and navigation", () => {
   });
 
   it.each([
-    { fromHistory: true, label: "返回高级诊断" },
-    { fromHistory: false, label: "返回翻译状态" },
+    { fromHistory: true, label: en.diagnosticsBackToAdvanced },
+    { fromHistory: false, label: en.diagnosticsBackToList },
   ])("returns to $label and keeps the focus targets", ({ fromHistory, label }) => {
     const root = new Host("root");
     const back = vi.fn();

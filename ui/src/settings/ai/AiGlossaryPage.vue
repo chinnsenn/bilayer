@@ -474,7 +474,7 @@ onBeforeUnmount(() => { alive = false; version++; setEditing(false); stopUndoTim
           <BlTag v-if="!links.length">{{ t('glossaryLocalSource') }}</BlTag>
           <span v-if="fetched">{{ t('glossaryFetchedAt', { p1: fetched }) }}</span>
         </div>
-        <BlNotice v-if="missingEntries.length && !changing" state="warning" :message="t('glossaryMissingSourceCount', { p1: missingEntries.length })"><template #action><BlButton :disabled="busy || pairLoading" @click="revealMissing">{{ t('glossaryMissingSourceGo') }}</BlButton></template></BlNotice>
+        <BlNotice v-if="missingEntries.length && !changing" state="warning" :message="t('glossaryMissingSourceCount', { count: missingEntries.length, p1: missingEntries.length })"><template #action><BlButton :disabled="busy || pairLoading" @click="revealMissing">{{ t('glossaryMissingSourceGo') }}</BlButton></template></BlNotice>
         <BlNotice v-else-if="view.missingSourceNames && !changing" state="warning" :message="t('glossaryMissingSourceNames')"><template #action><BlButton :disabled="busy" @click="startAdd">{{ t('glossaryAddEntryTitle') }}</BlButton></template></BlNotice>
       </template>
       <template v-if="changing && !selection">
@@ -545,7 +545,7 @@ onBeforeUnmount(() => { alive = false; version++; setEditing(false); stopUndoTim
           <li v-for="work in filteredWorks" :key="work.workId">
             <button type="button" class="glossary-library-work" @click="goWork(work.workId)">
               <span class="glossary-library-title" dir="auto">{{ work.title }}</span>
-              <span class="glossary-library-count">{{ t('glossaryEntryCount', { p1: work.entryCount }) }} <b aria-hidden="true">›</b></span>
+              <span class="glossary-library-count">{{ t('glossaryEntryCount', { count: work.entryCount, p1: work.entryCount }) }} <b aria-hidden="true">›</b></span>
               <span class="glossary-library-meta">{{ workSources(work) }}<template v-if="work.fetchedAt"> · {{ dateFormatter.format(work.fetchedAt) }}</template></span>
             </button>
           </li>

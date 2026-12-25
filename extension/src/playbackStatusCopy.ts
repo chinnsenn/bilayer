@@ -96,10 +96,10 @@ export function mapPlaybackStatus(
       shortTitle: t("playbackStatusRateLimitShortTitle"),
       detail: remaining === null
         ? t("playbackStatusRateLimitDetail")
-        : t("playbackStatusRateLimitRetryDetail", { p1: remaining }),
+        : t("playbackStatusRateLimitRetryDetail", { count: remaining, p1: remaining }),
       shortDetail: remaining === null
         ? t("playbackStatusRateLimitShortDetail")
-        : t("playbackStatusRateLimitRetryShortDetail", { p1: remaining }),
+        : t("playbackStatusRateLimitRetryShortDetail", { count: remaining, p1: remaining }),
       primaryAction: null,
       secondaryAction: viewReason,
     };

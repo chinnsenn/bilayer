@@ -103,6 +103,67 @@ enum DiagnosticsSaveContract {
     }
 }
 
+enum DiagnosticsSaveStrings {
+    static func prefersChinese(_ preferredLanguages: [String] = Locale.preferredLanguages) -> Bool {
+        for tag in preferredLanguages {
+            let primary = tag
+                .lowercased()
+                .split(whereSeparator: { $0 == "-" || $0 == "_" })
+                .first
+            if primary == "zh" { return true }
+            if primary == "en" { return false }
+        }
+        return false
+    }
+
+    static func ignoredTitle(_ preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        prefersChinese(preferredLanguages) ? "已忽略无法识别的文件" : "Unrecognized file ignored"
+    }
+
+    static func unreadableTitle(_ preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        prefersChinese(preferredLanguages) ? "无法读取诊断导出" : "Could not read diagnostics export"
+    }
+
+    static func savePanelTitle(_ preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        prefersChinese(preferredLanguages) ? "保存 Bilayer 诊断" : "Save Bilayer diagnostics"
+    }
+
+    static func cancelledTitle(_ preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        prefersChinese(preferredLanguages) ? "已取消保存" : "Save cancelled"
+    }
+
+    static func savedTitle(_ preferredLanguages: [String] = Locale.preferredLanguages) -> String {
+        prefersChinese(preferredLanguages) ? "诊断已保存" : "Diagnostics saved"
+    }
+
+    static func errorDescription(
+        for error: DiagnosticsSaveError,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> String {
+        let zh = prefersChinese(preferredLanguages)
+        switch error {
+        case .invalidMessage:
+            return zh
+                ? "只接受 saveDiagnostics 的 begin/append/commit 与 bilayer-diagnostics-*.json 文件名"
+                : "Only saveDiagnostics begin/append/commit operations with bilayer-diagnostics-*.json filenames are accepted."
+        case .emptyBody:
+            return zh ? "诊断导出内容为空" : "Diagnostics export is empty."
+        case .noAppGroup:
+            return zh
+                ? "Bilayer 宿主与扩展没有共享保存容器（App Group 缺失），请重新安装当前版本的 Bilayer.app"
+                : "The Bilayer app and extension do not share a save container (missing App Group). Reinstall the current version of Bilayer.app."
+        case .tooLarge:
+            return zh ? "诊断导出超过单次交接上限" : "Diagnostics export exceeds the handoff size limit."
+        case .incomplete:
+            return zh ? "诊断导出内容不完整，请重试" : "Diagnostics export is incomplete. Try again."
+        case .unwritable:
+            return zh ? "无法在共享保存容器写出交接文件" : "Could not write the handoff file to the shared save container."
+        case .hostUnavailable:
+            return zh ? "未找到包含本扩展的 Bilayer 宿主 App" : "Could not find the containing Bilayer host app."
+        }
+    }
+}
+
 enum DiagnosticsSaveError: LocalizedError {
     case invalidMessage
     case emptyBody
@@ -126,14 +187,6 @@ enum DiagnosticsSaveError: LocalizedError {
     }
 
     var errorDescription: String? {
-        switch self {
-        case .invalidMessage: return "只接受 saveDiagnostics 的 begin/append/commit 与 bilayer-diagnostics-*.json 文件名"
-        case .emptyBody: return "诊断导出内容为空"
-        case .noAppGroup: return "Bilayer 宿主与扩展没有共享保存容器（App Group 缺失），请重新安装当前版本的 Bilayer.app"
-        case .tooLarge: return "诊断导出超过单次交接上限"
-        case .incomplete: return "诊断导出内容不完整，请重试"
-        case .unwritable: return "无法在共享保存容器写出交接文件"
-        case .hostUnavailable: return "未找到包含本扩展的 Bilayer 宿主 App"
-        }
+        DiagnosticsSaveStrings.errorDescription(for: self)
     }
 }

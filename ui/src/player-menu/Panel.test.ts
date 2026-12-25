@@ -459,7 +459,7 @@ describe("glossary status and dense drawer entry", () => {
     const nodes = descendants(quick);
     const notices = nodes.filter(node => hasClass(node, "glossary-quick-notice"));
     expect(notices.map(node => textOf(node.children.find(child => child.tagName === "span")!))).toEqual([
-      englishCopy.glossaryMissingSourceCount.replace("{{p1}}", "1"),
+      englishCopy.glossaryMissingSourceCount_one.replace("{{p1}}", "1"),
       englishCopy.glossarySourcePermissionPartial.replace("{{p1}}", "TVmaze"),
     ]);
     expect(notices[0].props.role).toBe("status");

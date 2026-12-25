@@ -159,6 +159,8 @@ const INTERPOLATED_KEYS: Readonly<Record<string, (args: Record<string, string>) 
   aiGlossaryPermissionPartial: (args) => `aiGlossaryPermissionPartial ${args.p1}`,
   aiGlossaryAuthorizedCount: (args) => `aiGlossaryAuthorizedCount ${args.p1}`,
   aiGlossaryLibrarySummary: (args) => `aiGlossaryLibrarySummary ${args.p1} ${args.p2}`,
+  aiGlossaryWorkCount: (args) => args.p1,
+  glossaryEntryCount: (args) => args.p1,
   aiGlossaryPendingCount: (args) => `aiGlossaryPendingCount ${args.p1}`,
 };
 const i18n = {

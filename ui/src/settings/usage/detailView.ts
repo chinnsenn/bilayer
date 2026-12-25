@@ -40,7 +40,7 @@ export function orderedRows(rows: SubtitleRow[], highlightCueId?: string | null)
   return [...highlighted, ...abnormal, ...normal];
 }
 
-export interface ContextEntry { key: string; labelKey: string; fallback: string; value: string }
+export interface ContextEntry { key: string; labelKey: string; value: string }
 
 const scalar = (value: unknown): string => (typeof value === "string" || typeof value === "number" ? String(value) : "");
 const SITE_NAMES: Readonly<Record<string, string>> = { netflix: "Netflix", youtube: "YouTube", bilibili: "Bilibili" };
@@ -64,22 +64,20 @@ export function formatMediaId(mediaId: unknown, siteId?: unknown): string {
 /** 只输出记录里确知的字段；空值整条省略，不做推测 */
 export function sourceContext(record: Record<string, unknown>): ContextEntry[] {
   const entries: ContextEntry[] = [
-    { key: "siteId", labelKey: "diagnosticsSite", fallback: "站点", value: formatSiteName(record.siteId) },
-    { key: "mediaId", labelKey: "diagnosticsVideo", fallback: "视频标识", value: formatMediaId(record.mediaId, record.siteId) },
+    { key: "siteId", labelKey: "diagnosticsSite", value: formatSiteName(record.siteId) },
+    { key: "mediaId", labelKey: "diagnosticsVideo", value: formatMediaId(record.mediaId, record.siteId) },
     {
       key: "languages",
       labelKey: "diagnosticsLanguages",
-      fallback: "语言",
       value: [scalar(record.sourceLanguage), scalar(record.targetLanguage)].filter(Boolean).join(" → "),
     },
     {
       key: "providerName",
       labelKey: "diagnosticsProvider",
-      fallback: "服务",
       value: scalar(record.providerName) || scalar(record.providerId),
     },
-    { key: "model", labelKey: "diagnosticsModel", fallback: "模型", value: scalar(record.model) },
-    { key: "range", labelKey: "diagnosticsSubtitleRange", fallback: "字幕范围", value: rangeText(record.subtitleRange) },
+    { key: "model", labelKey: "diagnosticsModel", value: scalar(record.model) },
+    { key: "range", labelKey: "diagnosticsSubtitleRange", value: rangeText(record.subtitleRange) },
   ];
   return entries.filter((entry) => entry.value !== "");
 }
@@ -119,27 +117,27 @@ export function attemptInfo(record: Record<string, unknown>): AttemptInfo {
 
 /** 同批尝试的按钮文案：请求编号 + 尝试序号，模板只调用本函数，不在插值里再嵌套 {{p1}}。 */
 export function relatedAttemptLabel(record: Record<string, unknown>, t: TFunction): string {
-  const id = t("diagnosticsRequestNumber", { defaultValue: "请求 #{{p1}}", p1: String(record.id ?? "") });
+  const id = t("diagnosticsRequestNumber", { p1: String(record.id ?? "") });
   return `${id} · ${attemptText(record, t)}`;
 }
 export function attemptText(record: Record<string, unknown>, t: TFunction): string {
   const current = attemptInfo(record);
   const base = current.attempt === null
-    ? t("diagnosticsAttemptFirst", { defaultValue: "首次请求" })
-    : t("diagnosticsAttemptNumber", { defaultValue: "第 {{p1}} 次尝试", p1: String(current.attempt) });
-  return current.split ? t("diagnosticsAttemptSplit", { defaultValue: "{{p1}}（拆分）", p1: base }) : base;
+    ? t("diagnosticsAttemptFirst")
+    : t("diagnosticsAttemptNumber", { p1: String(current.attempt) });
+  return current.split ? t("diagnosticsAttemptSplit", { p1: base }) : base;
 }
 
-const TASK_LABELS: Record<string, [string, string]> = {
-  translation: ["diagnosticsTaskTranslation", "翻译"],
-  annotation: ["diagnosticsTaskAnnotation", "日语注音"],
-  connectivity: ["diagnosticsTaskConnectivity", "连通性"],
+const TASK_LABELS: Record<string, string> = {
+  translation: "diagnosticsTaskTranslation",
+  annotation: "diagnosticsTaskAnnotation",
+  connectivity: "diagnosticsTaskConnectivity",
 };
 
 /** 处理类型文案：列表与详情共用一张表；未知任务返回空串，由调用方整段省略 */
 export function taskText(record: Record<string, unknown>, t: TFunction): string {
-  const entry = TASK_LABELS[String(record.task ?? "")];
-  return entry ? t(entry[0], { defaultValue: entry[1] }) : "";
+  const key = TASK_LABELS[String(record.task ?? "")];
+  return key ? t(key) : "";
 }
 
 /** 服务显示名：优先显示名，缺失回落 id，两者都没有才给破折号 */
@@ -158,7 +156,7 @@ export function recordAccessibleName(record: DiagnosticRecord, t: TFunction): st
     [taskText(record, t), String(record.model ?? ""), String(record.mediaId ?? "")].filter(Boolean).join(" · "),
     `#${String(record.id)}`,
   ].filter(Boolean);
-  return `${t("diagnosticsOpenRecord", { defaultValue: "打开记录" })}: ${parts.join(" · ")}`;
+  return `${t("diagnosticsOpenRecord")}: ${parts.join(" · ")}`;
 }
 
 /**

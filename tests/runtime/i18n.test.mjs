@@ -1,8 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { createTranslator, resolveLocale } from "../../extension/src/i18n";
-import { checkLocales } from "../../scripts/check-locales.mjs";
+import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, extractUsedKeys } from "../../scripts/check-locales.mjs";
 
 const bundles = Object.fromEntries(["en", "zh_CN"].map((code) => [code,
   JSON.parse(readFileSync(new URL(`../../extension/locales/${code}.json`, import.meta.url), "utf8")),
@@ -236,4 +238,49 @@ test("only page entry points touch documentElement.lang", async () => {
 test("locale checker rejects missing keys and changed parameter sets", () => {
   assert.throws(() => checkLocales({ en: { value: "{{p1}}" }, zh_CN: {} }), /keys differ/);
   assert.throws(() => checkLocales({ en: { value: "{{p1}}" }, zh_CN: { value: "{{p2}}" } }), /parameter set/);
+});
+
+test("locale usage check fails when a key used in source is deleted", async () => {
+  const extractedKeys = await extractUsedKeys();
+  assert.ok(extractedKeys.includes("diagnosticsSearchAction"));
+  assert.ok(extractedKeys.includes("diagnosticsInvalidJsonFallback"));
+  assert.ok(extractedKeys.includes("playerMenuTrackAsr"));
+  assert.ok(extractedKeys.includes("translationLiveInFlight_one"));
+  assert.ok(extractedKeys.includes("translationLiveInFlight_other"));
+  const stripped = { en: { ...bundles.en }, zh_CN: { ...bundles.zh_CN } };
+  delete stripped.en.diagnosticsSearchAction;
+  await assert.rejects(() => checkLocaleUsage({ bundles: stripped, extractedKeys }), /en\.diagnosticsSearchAction/);
+});
+
+test("Chinese defaultValue fallback checker passes on repo and rejects synthetic CJK fallback", () => {
+  checkNoChineseFallbacks();
+  const root = mkdtempSync(join(tmpdir(), "bilayer-cjk-fallback-"));
+  try {
+    mkdirSync(join(root, "ui/src"), { recursive: true });
+    writeFileSync(join(root, "ui/src/sample.ts"), 'export const label = t("foo", { defaultValue: "中文兜底" });\n');
+    assert.throws(() => checkNoChineseFallbacks(root), /ui\/src\/sample\.ts:1/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("English and Chinese plurals resolve consistently for 0, 1, and 2", async () => {
+  const page = setup({ preference: "en" });
+  await page.initialize();
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 0, p1: "0" }), "0 terms");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 1, p1: "1" }), "1 term");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 2, p1: "2" }), "2 terms");
+  assert.equal(page.translator.t("diagnosticsOccurrences", { count: 1, p1: "1" }), "1 time");
+  assert.equal(page.translator.t("diagnosticsOccurrences", { count: 2, p1: "2" }), "2 times");
+  assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 1, p1: "1" }), "Completed (1 line)");
+  assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 2, p1: "2" }), "Completed (2 lines)");
+  assert.equal(page.translator.t("aiContextSummary", { count: 1, p1: "1" }), "1 context subtitle on each side");
+  assert.equal(page.translator.t("aiContextSummary", { count: 2, p1: "2" }), "2 context subtitles on each side");
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 work");
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 works");
+  await page.change("zh_CN");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 1, p1: "1" }), "1 条");
+  assert.equal(page.translator.t("glossaryEntryCount", { count: 2, p1: "2" }), "2 条");
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 部作品");
+  assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 部作品");
 });

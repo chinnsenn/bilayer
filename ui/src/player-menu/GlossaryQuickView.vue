@@ -62,7 +62,7 @@ interface StatusNotice {
 const statusNotices = computed<StatusNotice[]>(() => {
   const notices: StatusNotice[] = [];
   if (missingCount.value > 0) notices.push({ key: 'missing-source',
-    text: t('glossaryMissingSourceCount', { p1: String(missingCount.value) }), role: 'status', tone: 'warning',
+    text: t('glossaryMissingSourceCount', { count: missingCount.value, p1: String(missingCount.value) }), role: 'status', tone: 'warning',
     actions: [{ label: t('glossaryMissingSourceAction'), onClick: () => open('view') }] });
   const failed = Boolean(error.value || props.glossary.errorCode);
   if (failed || lookupText.value) {
@@ -130,7 +130,7 @@ watch(identity, () => { view.value = null; lookup.value = {}; void read(); }, { 
           <strong dir="auto">{{ view.title }}</strong>
           <BlButton size="sm" @click="open('select')">{{ t('glossaryChangeWork') }}</BlButton>
         </div>
-        <p class="glossary-quick-pair">{{ [pair, t('glossaryEntryCount', { p1: String(count) }), glossary.recognition === 'automatic' ? t('glossaryRecognizedAutomatically') : ''].filter(Boolean).join(' · ') }}</p>
+        <p class="glossary-quick-pair">{{ [pair, t('glossaryEntryCount', { count, p1: String(count) }), glossary.recognition === 'automatic' ? t('glossaryRecognizedAutomatically') : ''].filter(Boolean).join(' · ') }}</p>
       </div>
       <div v-if="statusNotices.length && !compact" class="glossary-quick-status">
         <p v-for="notice in statusNotices" :key="notice.key" class="glossary-quick-notice" :class="{ 'is-warning': notice.tone === 'warning', 'is-error': notice.tone === 'error' }" :role="notice.role">

@@ -38,7 +38,7 @@ const billingText = computed(() => t({
 const schedulingHint = computed(() => {
   const count = settings.value?.aiContextCount ?? 0;
   return [
-    t(count === 1 ? "aiContextSummaryOne" : "aiContextSummary", { p1: String(count) }),
+    t("aiContextSummary", { count, p1: String(count) }),
     t((settings.value?.aiWaitForFirstSubtitle ?? true) ? "aiWaitSummaryOn" : "aiWaitSummaryOff"),
     t(isFollowingDefault(settings.value?.aiStyleGuide ?? "") ? "aiStyleSummaryDefault" : "presetCustom"),
   ].join(" · ");

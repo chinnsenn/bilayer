@@ -42,7 +42,7 @@ export function templateList(t?: TFunction): TemplateEntry[] {
   entries.push({ preset: presets.CUSTOM_PRESET, isCustom: true });
   return entries.map(({ preset, isCustom }) => ({
     id: preset.id,
-    label: isCustom ? (t?.(preset.nameKey ?? "presetCustom", { defaultValue: "自定义" }) ?? "自定义") : presets.presetName(preset, t),
+    label: isCustom ? (t?.(preset.nameKey ?? "presetCustom") ?? "Custom") : presets.presetName(preset, t),
     endpoint: preset.endpoint,
     model: preset.model,
     models: preset.models,

@@ -163,7 +163,11 @@ test("D173 e10466fa e2910ece unknown expected counts do not invent a mismatch ca
 
 test("D173 e10466fa e2910ece renders only legal count differences, with unknown actual count reserved for detail", () => {
   const messages = JSON.parse(readFileSync(new URL("../../extension/locales/en.json", import.meta.url), "utf8"));
-  const translate = (key, args = {}) => (messages[key] ?? args.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => args[name]);
+  const translate = (key, args = {}) => {
+    const pluralKey = typeof args.count === "number" ? `${key}_${args.count === 1 ? "one" : "other"}` : undefined;
+    return ((pluralKey && messages[pluralKey]) ?? messages[key] ?? args.defaultValue ?? key)
+      .replace(/\{\{(\w+)\}\}/g, (_, name) => args[name]);
+  };
   const List = compileDiagnosticsList(translate);
   const valid = [0, 1, 512];
   const values = [...valid, null, undefined, -1, 0.5, "1", Infinity, NaN];
@@ -178,7 +182,7 @@ test("D173 e10466fa e2910ece renders only legal count differences, with unknown 
       const { expectedCount, receivedCount } = record.failure;
       const pair = valid.includes(expectedCount) && valid.includes(receivedCount) && expectedCount !== receivedCount;
       const unknown = valid.includes(expectedCount) && receivedCount == null;
-      const countCopy = translate("diagnosticsItemCounts", { p1: expectedCount, p2: receivedCount ?? "—" });
+      const countCopy = translate("diagnosticsItemCounts", { count: expectedCount, p1: expectedCount, p2: receivedCount ?? "—" });
       const label = textOf(headings[index]);
       assert.equal(label.includes(countCopy), pair, `summary ${expectedCount}/${receivedCount}`);
       const detail = reasons.describeFailure(record, translate, true);

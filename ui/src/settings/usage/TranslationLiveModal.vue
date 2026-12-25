@@ -29,6 +29,9 @@ const aheadSeconds = computed(() => shownState.value.translatedAheadMs == null ?
 const bufferReady = computed(() => (shownState.value.translatedAheadMs ?? 0) >= TRANSLATION_PREFETCH_REFILL_MS);
 const firstLine = computed(() => shownState.value.avgFirstLineMs == null ? "—" : t("translationLiveMilliseconds", { p1: Math.round(shownState.value.avgFirstLineMs) }));
 const statusKey = computed(() => shownState.value.inFlight === 0 && !bufferReady.value ? "translationLiveNoActive" : liveStatusKey(shownState.value));
+const statusLabel = computed(() => statusKey.value === "translationLiveInFlight"
+  ? t("translationLiveInFlight", { count: shownState.value.inFlight, p1: shownState.value.inFlight })
+  : t(statusKey.value));
 
 const clock = { now: ref(Date.now()) };
 const visible = ref(false);
@@ -79,7 +82,7 @@ function restoreFocus(event: Event) {
       <span class="live-dot" :class="{ 'is-active': shownState.inFlight > 0 }" :data-tone="tone" aria-hidden="true" />
     </template>
     <template #header-actions>
-      <span class="live-chip" :data-tone="tone">{{ t(statusKey, { p1: shownState.inFlight, count: shownState.inFlight }) }}</span>
+      <span class="live-chip" :data-tone="tone">{{ statusLabel }}</span>
     </template>
     <template #close>
       <button type="button" class="live-key">{{ t("commonClose") }}</button>

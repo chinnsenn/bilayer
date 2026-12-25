@@ -7,7 +7,6 @@ export type TimelineStepState = "done" | "active" | "failed" | "skipped";
 export interface TimelineStep {
   id: "prepare" | "dispatch" | "firstLine" | "stream" | "repair" | "finish";
   labelKey: string;
-  fallback: string;
   state: TimelineStepState;
   meta?: string;
 }
@@ -66,7 +65,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
   steps.push({
     id: "prepare",
     labelKey: "diagnosticsStagePrepare",
-    fallback: "准备",
     state: failedAtPrepare ? "failed" : status === "pending" && dispatchedAt === null ? "active" : "done",
     meta: startAt !== null && dispatchedAt !== null ? fmtMs(dispatchedAt - startAt) : undefined,
   });
@@ -75,7 +73,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
   steps.push({
     id: "dispatch",
     labelKey: "diagnosticsStageDispatch",
-    fallback: "发送请求",
     state: failedAtPrepare ? "skipped"
       : dispatchFailed ? "failed"
         : dispatchedAt !== null ? "done"
@@ -89,7 +86,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
   steps.push({
     id: "firstLine",
     labelKey: "diagnosticsStageFirstLine",
-    fallback: "首行",
     state: failedAtPrepare || dispatchFailed ? "skipped"
       : firstLineMs !== null ? "done"
         : firstLineFailed ? "failed"
@@ -106,7 +102,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
   steps.push({
     id: "stream",
     labelKey: "diagnosticsStageStream",
-    fallback: "流式归一",
     state: failedAtPrepare || dispatchFailed ? "skipped"
       : streamDone ? (status === "abnormal" && repairAttempts === 0 && acceptedCount !== expectedCount ? "failed" : "done")
         : status === "pending" ? "active" : "skipped",
@@ -122,7 +117,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
     steps.push({
       id: "repair",
       labelKey: "diagnosticsStageRepair",
-      fallback: "补全修复",
       state: repairSkipped ? "skipped" : repair?.exhausted === true ? "failed" : "done",
       meta: repairMeta,
     });
@@ -134,7 +128,6 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
   steps.push({
     id: "finish",
     labelKey: "diagnosticsStageFinish",
-    fallback: status === "normal" ? "完成" : status === "pending" ? "等待结束" : "异常结束",
     state: status === "normal" ? "done" : status === "pending" ? "active" : "failed",
     meta: totalMs !== null ? fmtMs(totalMs) : undefined,
   });
@@ -145,9 +138,7 @@ export function stageTimeline(record: DiagnosticRecord): TimelineStep[] {
 export interface RemediationAction {
   targetGroup: "ai" | "subtitles";
   titleKey: string;
-  titleFallback: string;
   actionKey: string;
-  actionFallback: string;
 }
 
 const AI_CONFIG_REASONS: Readonly<Record<string, true | undefined>> = {
@@ -169,9 +160,7 @@ export function remediationAction(record: DiagnosticRecord): RemediationAction |
     return {
       targetGroup: "ai",
       titleKey: "diagnosticsFixSiteTitle",
-      titleFallback: "当前站点缺少访问权限，需要重新授权后才能请求翻译。",
       actionKey: "diagnosticsFixSiteAction",
-      actionFallback: "前往检查站点授权",
     };
   }
   for (const code of codes) {
@@ -179,9 +168,7 @@ export function remediationAction(record: DiagnosticRecord): RemediationAction |
       return {
         targetGroup: "ai",
         titleKey: "diagnosticsFixAiTitle",
-        titleFallback: "此异常属于服务配置、凭据或额度问题，自动重试不会解决。",
         actionKey: "diagnosticsFixAiAction",
-        actionFallback: "前往 AI 翻译检查服务",
       };
     }
   }
@@ -189,9 +176,7 @@ export function remediationAction(record: DiagnosticRecord): RemediationAction |
     return {
       targetGroup: "ai",
       titleKey: "diagnosticsFixAiTitle",
-      titleFallback: "此异常需要调整服务配置或权限后才会恢复。",
       actionKey: "diagnosticsFixAiAction",
-      actionFallback: "前往 AI 翻译检查服务",
     };
   }
   return null;
@@ -207,24 +192,24 @@ export function classificationTone(
 
 export function classificationLabelKey(
   classification: DiagnosticFailureClassification | null | undefined,
-): [string, string] | null {
-  if (classification === "user_action") return ["diagnosticsClassUserAction", "需介入"];
-  if (classification === "rate_limit") return ["diagnosticsClassRateLimit", "限流冷却"];
-  if (classification === "transient") return ["diagnosticsClassTransient", "自动恢复"];
+): string | null {
+  if (classification === "user_action") return "diagnosticsClassUserAction";
+  if (classification === "rate_limit") return "diagnosticsClassRateLimit";
+  if (classification === "transient") return "diagnosticsClassTransient";
   return null;
 }
 
-const STAGE_LABEL_MAP: Record<string, [string, string]> = {
-  read_settings: ["diagnosticsStage_read_settings", "读取设置"],
-  resolve_context: ["diagnosticsStage_resolve_context", "解析上下文"],
-  identity: ["diagnosticsStage_identity", "计算缓存身份"],
-  cache_prepare: ["diagnosticsStage_cache_prepare", "准备缓存"],
-  before_dispatch: ["diagnosticsStage_before_dispatch", "发送前检查"],
-  dispatched: ["diagnosticsStage_dispatched", "等待模型响应"],
-  repair_prepare: ["diagnosticsStage_repair_prepare", "准备补全修复"],
+const STAGE_LABEL_MAP: Record<string, string> = {
+  read_settings: "diagnosticsStage_read_settings",
+  resolve_context: "diagnosticsStage_resolve_context",
+  identity: "diagnosticsStage_identity",
+  cache_prepare: "diagnosticsStage_cache_prepare",
+  before_dispatch: "diagnosticsStage_before_dispatch",
+  dispatched: "diagnosticsStage_dispatched",
+  repair_prepare: "diagnosticsStage_repair_prepare",
 };
 
-export function stageLabelKey(stage: string | null | undefined): [string, string] | null {
+export function stageLabelKey(stage: string | null | undefined): string | null {
   if (!stage) return null;
   return STAGE_LABEL_MAP[stage] ?? null;
 }

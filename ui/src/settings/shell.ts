@@ -14,27 +14,25 @@ export interface GuideStep {
   target: string;
   /** 每步标题承接可访问名，正文是说明 */
   titleKey: string;
-  titleFallback: string;
   messageKey: string;
-  messageFallback: string;
 }
 
 /* 至多三步：我的语言、第二字幕默认、AI 设置入口；三步都在字幕页内，不切组（IA §5 第 4 条） */
 export const SETTINGS_GUIDE_STEPS: readonly GuideStep[] = [
   {
     target: "[data-guide='my-language']",
-    titleKey: "settingsGuideLanguageTitle", titleFallback: "选择我的语言",
-    messageKey: "settingsGuideLanguage", messageFallback: "这是你能理解的语言，也是 AI 翻译的默认目标语言。",
+    titleKey: "settingsGuideLanguageTitle",
+    messageKey: "settingsGuideLanguage",
   },
   {
     target: "[data-guide='second-subtitle']",
-    titleKey: "settingsGuideSecondTitle", titleFallback: "设置第二字幕默认值",
-    messageKey: "settingsGuideSecond", messageFallback: "自动模式只在有帮助时补充我的语言。",
+    titleKey: "settingsGuideSecondTitle",
+    messageKey: "settingsGuideSecond",
   },
   {
     target: "[data-guide='ai-link']",
-    titleKey: "settingsGuideAiTitle", titleFallback: "查看 AI 设置",
-    messageKey: "settingsGuideAi", messageFallback: "在「AI 翻译」中可以配置服务和目标语言。",
+    titleKey: "settingsGuideAiTitle",
+    messageKey: "settingsGuideAi",
   },
 ];
 

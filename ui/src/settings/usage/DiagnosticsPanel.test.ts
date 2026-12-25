@@ -27,7 +27,9 @@ const stub = (tag: string) => Vue.defineComponent({
 
 const translations: Record<string, string> = zhCn;
 const t = (key: string, options?: Record<string, unknown>) => {
-  const text = translations[key]
+  const pluralKey = typeof options?.count === "number" ? `${key}_${options.count === 1 ? "one" : "other"}` : undefined;
+  const text = (pluralKey && translations[pluralKey])
+    ?? translations[key]
     ?? (typeof options?.defaultValue === "string" ? options.defaultValue : key);
   return Object.entries(options ?? {}).reduce((result, [name, value]) => result.replaceAll(`{{${name}}}`, String(value)), text);
 };

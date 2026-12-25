@@ -21,14 +21,14 @@ const ranges = cacheRanges();
 const defaults = cacheDefaults();
 const limitsOpen = ref(false);
 const modes = computed(() => [
-  { value: "session", label: t("aiCacheModeSession", { defaultValue: "当前会话" }) },
-  { value: "local", label: t("aiCacheModeLocal", { defaultValue: "保存在本机" }) },
+  { value: "session", label: t("aiCacheModeSession") },
+  { value: "local", label: t("aiCacheModeLocal") },
 ]);
 const storageHint = computed(() => {
   const modeHint = mode.value === "local"
-    ? t("cacheLocalHint", { defaultValue: "本地缓存可跨视频和浏览器会话复用。" })
-    : t("cacheSessionHint", { defaultValue: "会话缓存只留在扩展后台内存；关闭标签页不会清除，扩展后台重启后需要重新翻译。" });
-  const policyHint = t("cachePolicyHelper", { defaultValue: "缓存优先：已有译文会自动复用，不会重复调用 AI。" });
+    ? t("cacheLocalHint")
+    : t("cacheSessionHint");
+  const policyHint = t("cachePolicyHelper");
   return `${modeHint} ${policyHint}`;
 });
 const limitFields = [
@@ -92,7 +92,6 @@ const capacityReached = computed(() => {
   return mode.value === "local" && maxMiB > 0 && bytes !== undefined && bytes >= maxMiB * 1_048_576;
 });
 const unknownText = computed(() => t("aiCacheStorageError", {
-  defaultValue: "未知——无法读取统计信息：{{p1}}",
   p1: props.cache.error.value,
 }));
 
@@ -106,8 +105,8 @@ const statusText = computed(() => {
   const status = props.cache.status.value;
   if (!status) return "";
   return status.ok
-    ? t("aiCacheCleared", { defaultValue: "缓存已清除。" })
-    : t("aiCacheOperationError", { defaultValue: "操作失败，没有清除任何内容：{{p1}}", p1: String(status.code ?? "") });
+    ? t("aiCacheCleared")
+    : t("aiCacheOperationError", { p1: String(status.code ?? "") });
 });
 watch(statusText, async (value) => {
   if (!value || confirming.value) return;
@@ -132,14 +131,14 @@ async function confirmClear(): Promise<void> {
     <h2 id="cache-settings-title" class="data-label">{{ t('groupCacheTitle', { defaultValue: 'Translation cache' }) }}</h2>
     <BlCard class="cache-card">
       <BlSettingRow
-        :label='t("aiCacheMode", { defaultValue: "存储方式" })'
+        :label='t("aiCacheMode")'
         :hint="storageHint"
       >
         <template #control>
           <BlSegmented
             :model-value="mode"
             :options="modes"
-            :aria-label='t("aiCacheMode", { defaultValue: "存储方式" })'
+            :aria-label='t("aiCacheMode")'
             @update:model-value="setMode"
           />
         </template>
@@ -155,11 +154,11 @@ async function confirmClear(): Promise<void> {
               <strong aria-hidden="true">{{ formattedBytes.value }} {{ formattedBytes.unit }}</strong>
               <span class="sr-only">{{ formattedBytes.value }} {{ formattedBytes.accessibleUnit }}</span>
             </span> ·
-            {{ usage.episodeCount.toLocaleString(locale) }} {{ t("cacheVideosUnit", { defaultValue: "部视频" }) }} ·
-            {{ usage.subtitleCount.toLocaleString(locale) }} {{ t("cacheSubtitlesUnit", { defaultValue: "条字幕" }) }}
+            {{ usage.episodeCount.toLocaleString(locale) }} {{ t("cacheVideosUnit") }} ·
+            {{ usage.subtitleCount.toLocaleString(locale) }} {{ t("cacheSubtitlesUnit") }}
           </p>
           <p v-else-if="usageLoading" class="bl2-row-hint" aria-busy="true">
-            {{ t("cacheUsageLoading", { defaultValue: "正在读取缓存占用" }) }}
+            {{ t("cacheUsageLoading") }}
           </p>
           <p v-else-if="!usage" class="bl2-row-hint cache-read-error">{{ unknownText }}</p>
           <p v-if="capacityReached" class="bl2-row-hint cache-cap-warn" role="status">
@@ -171,10 +170,10 @@ async function confirmClear(): Promise<void> {
             variant="secondary"
             size="sm"
             :disabled="props.cache.busy.value"
-            :aria-label='t("cacheUsageRefresh", { defaultValue: "重新读取缓存占用" })'
+            :aria-label='t("cacheUsageRefresh")'
             @click="props.cache.refresh()"
           >
-            {{ t("diagnosticsRefresh", { defaultValue: "刷新" }) }}
+            {{ t("diagnosticsRefresh") }}
           </BlButton>
           <BlButton
             variant="danger-text"
@@ -182,7 +181,7 @@ async function confirmClear(): Promise<void> {
             :disabled="clearDisabled"
             @click="requestClear"
           >
-            {{ t("aiCacheClearAll", { defaultValue: "清除全部缓存" }) }}
+            {{ t("aiCacheClearAll") }}
           </BlButton>
         </div>
       </div>
@@ -234,10 +233,10 @@ async function confirmClear(): Promise<void> {
       <BlConfirmDialog
         v-model:open="confirming"
         :title="t('cacheClearTitle')"
-        :description='t("cacheClearConfirmBody", { defaultValue: "这会影响所有视频，翻译服务和诊断保持不变。" })'
-        :confirm-label='t("commonClearAll", { defaultValue: "全部清除" })'
-        :cancel-label='t("commonCancel", { defaultValue: "取消" })'
-        :busy-label='t("commonClearing", { defaultValue: "正在清除……" })'
+        :description='t("cacheClearConfirmBody")'
+        :confirm-label='t("commonClearAll")'
+        :cancel-label='t("commonCancel")'
+        :busy-label='t("commonClearing")'
         :busy="props.cache.busy.value"
         :error="props.cache.status.value?.ok === false ? statusText : undefined"
         :trigger="clearTrigger"

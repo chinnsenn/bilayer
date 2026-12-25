@@ -24,7 +24,6 @@ import { downloadBlob, downloadJson, ExportError } from "../usage/exportAll";
 interface TransferNotice {
   state: "success" | "warning" | "error";
   key: string;
-  fallback?: string;
   detail?: string;
 }
 
@@ -61,10 +60,10 @@ const AI_DEFAULT_KEYS = new Set([
 ]);
 
 const CATEGORY_META = [
-  { id: "subtitles", key: "settingsTransferGroupSubtitles", fallback: "字幕与语言（{{p1}} 项）" },
-  { id: "appearance", key: "settingsTransferGroupAppearance", fallback: "外观样式（{{p1}} 项）" },
-  { id: "ai", key: "settingsTransferGroupAi", fallback: "AI 翻译偏好（{{p1}} 项）" },
-  { id: "sitesCache", key: "settingsTransferGroupSitesCache", fallback: "站点与缓存（{{p1}} 项）" },
+  { id: "subtitles", key: "settingsTransferGroupSubtitles" },
+  { id: "appearance", key: "settingsTransferGroupAppearance" },
+  { id: "ai", key: "settingsTransferGroupAi" },
+  { id: "sitesCache", key: "settingsTransferGroupSitesCache" },
 ] as const;
 
 const importKeys = computed(() => Object.keys(pendingImport.value ?? {}).filter((key) =>
@@ -86,26 +85,24 @@ const importFieldSummary = computed(() => {
   }
   return CATEGORY_META
     .filter((category) => counts[category.id] > 0)
-    .map((category) => t(category.key, { defaultValue: category.fallback, p1: counts[category.id] }))
+    .map((category) => t(category.key, { p1: counts[category.id] }))
     .join(" · ");
 });
 
 const noticeMessage = computed(() => {
   const current = notice.value;
   if (!current) return "";
-  const base = current.fallback
-    ? t(current.key, { defaultValue: current.fallback })
-    : t(current.key);
+  const base = t(current.key);
   return current.detail ? `${base} (${current.detail})` : base;
 });
 
-const ERROR_KEYS: Readonly<Record<SettingsImportErrorCode, [string, string]>> = {
-  invalid_json: ["settingsTransferErrJson", "文件不是有效的 JSON，未改动任何设置。"],
-  invalid_structure: ["settingsTransferErrStructure", "文件格式不受支持，未改动任何设置。"],
-  unsupported_version: ["settingsTransferErrVersion", "该备份文件的版本不受当前扩展支持，未改动任何设置。"],
-  contains_secrets: ["settingsTransferErrSecrets", "备份文件包含服务或敏感配置，已拒绝导入且未改动任何设置。"],
-  unknown_key: ["settingsTransferErrUnknownKey", "备份文件包含未知设置项，已拒绝导入且未改动任何设置。"],
-  invalid_value: ["settingsTransferErrInvalidValue", "备份文件包含无效的设置值，已拒绝导入且未改动任何设置。"],
+const ERROR_KEYS: Readonly<Record<SettingsImportErrorCode, string>> = {
+  invalid_json: "settingsTransferErrJson",
+  invalid_structure: "settingsTransferErrStructure",
+  unsupported_version: "settingsTransferErrVersion",
+  contains_secrets: "settingsTransferErrSecrets",
+  unknown_key: "settingsTransferErrUnknownKey",
+  invalid_value: "settingsTransferErrInvalidValue",
 };
 
 async function exportSettings(): Promise<void> {
@@ -125,22 +122,10 @@ async function exportSettings(): Promise<void> {
       return;
     }
     notice.value = outcome === "handed_off"
-      ? {
-        state: "success",
-        key: "settingsTransferExportHandedOff",
-        fallback: "已交给 Bilayer 保存面板，不含 API 密钥与自定义请求头。",
-      }
-      : {
-        state: "success",
-        key: "settingsTransferExportDone",
-        fallback: "已导出设置备份，不含 API 密钥、自定义请求头与服务列表。",
-      };
+      ? { state: "success", key: "settingsTransferExportHandedOff" }
+      : { state: "success", key: "settingsTransferExportDone" };
   } catch {
-    notice.value = {
-      state: "error",
-      key: "settingsTransferExportFailed",
-      fallback: "导出设置失败，请重试。",
-    };
+    notice.value = { state: "error", key: "settingsTransferExportFailed" };
   } finally {
     busy.value = false;
   }
@@ -156,11 +141,9 @@ function chooseFile(event: MouseEvent): void {
 async function importText(rawText: string): Promise<void> {
   const parsed = parseAndValidateSettingsImport(rawText);
   if (!parsed.ok) {
-    const [key, fallback] = ERROR_KEYS[parsed.errorCode];
     notice.value = {
       state: "error",
-      key,
-      fallback,
+      key: ERROR_KEYS[parsed.errorCode],
       detail: parsed.detail,
     };
     return;
@@ -180,37 +163,17 @@ async function confirmImport(): Promise<void> {
   try {
     const result = await store.importSettings(pending);
     if (!result.ok && !("unconfirmed" in result)) {
-      notice.value = {
-        state: "error",
-        key: "settingsTransferSaveFailed",
-        fallback: "保存导入设置失败。本次导入未改动设置。",
-      };
+      notice.value = { state: "error", key: "settingsTransferSaveFailed" };
       return;
     }
     if (!result.ok) {
-      notice.value = {
-        state: "warning",
-        key: "settingsTransferImportUnconfirmed",
-        fallback: "无法确认导入结果。请重新打开设置，核对当前值后再决定是否重新导入。",
-      };
+      notice.value = { state: "warning", key: "settingsTransferImportUnconfirmed" };
     } else if ("verified" in result) {
-      notice.value = {
-        state: "success",
-        key: "settingsTransferImportVerified",
-        fallback: "已核对本地存储，备份中的设置与当前值一致。",
-      };
+      notice.value = { state: "success", key: "settingsTransferImportVerified" };
     } else {
       notice.value = result.skippedProviderId
-        ? {
-          state: "success",
-          key: "settingsTransferImportDoneSkippedProvider",
-          fallback: "已导入非秘密设置。备份中选中的服务不在此设备上，已保留本机服务配置。",
-        }
-        : {
-          state: "success",
-          key: "settingsTransferImportDone",
-          fallback: "已导入非秘密设置，本机服务、API 密钥与自定义请求头保持不变。",
-        };
+        ? { state: "success", key: "settingsTransferImportDoneSkippedProvider" }
+        : { state: "success", key: "settingsTransferImportDone" };
     }
     confirmingImport.value = false;
     pendingImport.value = null;
@@ -230,11 +193,7 @@ async function onFileSelected(event: Event): Promise<void> {
     const rawText = await file.text();
     await importText(rawText);
   } catch {
-    notice.value = {
-      state: "error",
-      key: "settingsTransferReadFailed",
-      fallback: "无法读取所选文件，未改动任何设置。",
-    };
+    notice.value = { state: "error", key: "settingsTransferReadFailed" };
   } finally {
     busy.value = false;
   }
@@ -246,27 +205,25 @@ async function onFileSelected(event: Event): Promise<void> {
 <template>
   <section v-if="settings" class="section" aria-labelledby="settings-transfer-title">
     <h2 id="settings-transfer-title" class="section-label">
-      {{ t("settingsTransferTitle", { defaultValue: "备份设置" }) }}
+      {{ t("settingsTransferTitle") }}
     </h2>
     <BlCard class="transfer-card">
       <p class="transfer-hint">
-        {{ t("settingsTransferSecretNote", {
-          defaultValue: "包含外观、语言、站点偏好、AI 提示词与缓存策略；绝不导出 API 密钥、自定义请求头或服务列表，导入时也保持本机服务不变。",
-        }) }}
+        {{ t("settingsTransferSecretNote") }}
       </p>
       <div class="transfer-actions">
         <BlButton variant="secondary" size="sm" :disabled="busy" @click="exportSettings">
-          {{ t("settingsTransferExport", { defaultValue: "导出设置" }) }}
+          {{ t("settingsTransferExport") }}
         </BlButton>
         <BlButton variant="secondary" size="sm" :disabled="busy" @click="chooseFile">
-          {{ t("settingsTransferImport", { defaultValue: "导入设置" }) }}
+          {{ t("settingsTransferImport") }}
         </BlButton>
         <input
           ref="fileInput"
           type="file"
           accept="application/json,.json"
           class="sr-only"
-          :aria-label='t("settingsTransferImport", { defaultValue: "导入设置" })'
+          :aria-label='t("settingsTransferImport")'
           @change="onFileSelected"
         >
       </div>
@@ -277,11 +234,11 @@ async function onFileSelected(event: Event): Promise<void> {
       />
       <BlConfirmDialog
         v-model:open="confirmingImport"
-        :title="t('settingsTransferImportConfirmTitle', { defaultValue: '导入设置备份？' })"
-        :description="t('settingsTransferImportConfirmDescription', { defaultValue: '将导入 {{p1}} 项非秘密设置（{{p2}}）。备份内容与字段值不会显示；本机服务、密钥和自定义请求头保持不变。', p1: importFieldCount, p2: importFieldSummary })"
-        :confirm-label="t(notice?.state === 'error' ? 'settingsRetry' : 'settingsTransferImportConfirmAction', { defaultValue: notice?.state === 'error' ? '重试' : '导入设置' })"
+        :title="t('settingsTransferImportConfirmTitle')"
+        :description="t('settingsTransferImportConfirmDescription', { count: importFieldCount, p1: importFieldCount, p2: importFieldSummary })"
+        :confirm-label="t(notice?.state === 'error' ? 'settingsRetry' : 'settingsTransferImportConfirmAction')"
         confirm-variant="primary"
-        :cancel-label="t('commonCancel', { defaultValue: '取消' })"
+        :cancel-label="t('commonCancel')"
         :busy="busy"
         :error="notice?.state === 'error' ? noticeMessage : undefined"
         :trigger="importTrigger"

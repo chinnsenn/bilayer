@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
     </h2>
     <BlCard class="pb-card" :class="{ 'pb-live': showAiMetrics }">
       <p v-if="!loaded" class="pb-message pb-meta" role="status" aria-live="polite" aria-busy="true">
-        {{ t("diagnosticsLoading", { defaultValue: "正在读取诊断记录" }) }}
+        {{ t("diagnosticsLoading") }}
       </p>
       <template v-else-if="view.kind === 'playback' && statusCopy">
         <div class="pb-head">

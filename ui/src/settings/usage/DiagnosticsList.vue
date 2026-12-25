@@ -21,7 +21,7 @@ function resultLabel(record: DiagnosticRecord): string {
   }
   if (recordStatus(record) === "pending") return t("diagnosticsPending");
   return typeof record.acceptedCount === "number"
-    ? t(record.acceptedCount === 1 ? "diagnosticsCompletedCountOne" : "diagnosticsCompletedCount", { p1: String(record.acceptedCount) })
+    ? t("diagnosticsCompletedCount", { count: record.acceptedCount, p1: String(record.acceptedCount) })
     : t("diagnosticsCompleted");
 }
 function requestMetadata(record: DiagnosticRecord): string {

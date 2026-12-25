@@ -32,6 +32,7 @@ const cacheReuseLabel = computed(() => {
   return t("aiUsageCacheShare", { p1: share, defaultValue: "Cache reuse ({{p1}} of subtitles)" });
 });
 const coverageText = computed(() => t("diagnosticsUsageReportedCalls", {
+  count: totals.value.upstreamCalls,
   p1: numberText(totals.value.upstreamCalls),
   p2: numberText(totals.value.reportedCalls),
 }));

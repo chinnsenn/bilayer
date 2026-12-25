@@ -33,26 +33,26 @@ const totalSteps = computed(() => steps.value.length);
 const isLastStep = computed(() => guideState.value.step >= totalSteps.value - 1);
 const guideTitle = computed(() => {
   const step = guideStep.value;
-  return step ? t(step.titleKey, { defaultValue: step.titleFallback }) : "";
+  return step ? t(step.titleKey) : "";
 });
 const guideMessage = computed(() => {
   const step = guideStep.value;
-  return step ? t(step.messageKey, { defaultValue: step.messageFallback }) : "";
+  return step ? t(step.messageKey) : "";
 });
 const guideProgress = computed(() => `${guideState.value.step + 1} / ${totalSteps.value}`);
 /* 保存标记进行中动作词换成“正在保存…”（W017），其余最后一步是「完成」，前面是「下一步」 */
 const guideNextLabel = computed(() => {
-  if (guideState.value.busy) return t("settingsGuideSaving", { defaultValue: "正在保存…" });
+  if (guideState.value.busy) return t("settingsGuideSaving");
   return isLastStep.value
-    ? t("settingsGuideFinish", { defaultValue: "完成" })
-    : t("settingsGuideNext", { defaultValue: "下一步" });
+    ? t("settingsGuideFinish")
+    : t("settingsGuideNext");
 });
 const guideError = computed(() => {
   if (guideState.value.error === "read") {
-    return t("settingsGuideReadError", { defaultValue: "无法读取引导状态，未显示引导。" });
+    return t("settingsGuideReadError");
   }
   if (guideState.value.error === "save") {
-    return t("settingsGuideSaveError", { defaultValue: "引导状态未能保存，下次仍会显示。" });
+    return t("settingsGuideSaveError");
   }
   return "";
 });
@@ -297,7 +297,7 @@ onBeforeUnmount(() => {
               :disabled="guideState.busy"
               @click="runGuide('prev')"
             >
-              {{ t("settingsGuidePrev", { defaultValue: "上一步" }) }}
+              {{ t("settingsGuidePrev") }}
             </BlButton>
             <BlButton
               v-if="!isLastStep"
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
               :disabled="guideState.busy"
               @click="runGuide('skip')"
             >
-              {{ t("settingsGuideSkip", { defaultValue: "跳过" }) }}
+              {{ t("settingsGuideSkip") }}
             </BlButton>
             <BlButton
               variant="primary"
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
   <div v-if="guideState.error" ref="errorToast" class="guide-toast settings-toast">
     <p class="settings-toast-message" role="alert">{{ guideError }}</p>
     <BlButton class="settings-toast-action" variant="text" @click="runGuide('retry')">
-      {{ t("settingsGuideRetry", { defaultValue: "重试" }) }}
+      {{ t("settingsGuideRetry") }}
     </BlButton>
   </div>
 </template>

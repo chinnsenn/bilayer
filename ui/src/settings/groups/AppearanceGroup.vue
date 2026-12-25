@@ -51,27 +51,26 @@ const previewSettings = computed(() => ({
 }));
 
 /* 两个屏幕槽位独立命名，消除与“显示顺序（firstSubtitleOnTop）”的语义冲突 */
-const ROW_TITLES: Record<Role, [string, string]> = {
-  primary: ["appearanceSubtitleFirst", "上行字幕"],
-  secondary: ["appearanceSubtitleSecond", "下行字幕"],
+const ROW_TITLES: Record<Role, string> = {
+  primary: "appearanceSubtitleFirst",
+  secondary: "appearanceSubtitleSecond",
 };
 const SLOT_ROLES: readonly Role[] = ["primary", "secondary"];
-const styleTitle = computed(() => t(ROW_TITLES[role.value][0], { defaultValue: ROW_TITLES[role.value][1] }));
-const resetLabel = computed(() => t("appearanceReset", { defaultValue: "重置外观" }));
+const styleTitle = computed(() => t(ROW_TITLES[role.value]));
+const resetLabel = computed(() => t("appearanceReset"));
 const resetRoleTitle = computed(() => roleTitle(resetConfirmRole.value));
 const roleOptions = computed(() => [
-  { value: "primary", label: t("appearanceSubtitleFirst", { defaultValue: "上行字幕" }) },
-  { value: "secondary", label: t("appearanceSubtitleSecond", { defaultValue: "下行字幕" }) },
+  { value: "primary", label: t("appearanceSubtitleFirst") },
+  { value: "secondary", label: t("appearanceSubtitleSecond") },
 ]);
 function roleTitle(target: Role): string {
-  return t(ROW_TITLES[target][0], { defaultValue: ROW_TITLES[target][1] });
+  return t(ROW_TITLES[target]);
 }
 function slotReadout(target: Role): string {
   const pos = target === role.value && draft.value !== null ? draft.value : settings.value![centerKey(target)];
   const size = Number(previewSettings.value[styleKey(target, "FontSize")]);
   const width = Number(previewSettings.value[styleKey(target, "MaxWidth")]);
   return t("appearanceSlotGeometrySummary", {
-    defaultValue: "位置 {{p1}}% · 字号 {{p2}}px · 最大宽度 {{p3}}%",
     p1: String(pos),
     p2: String(size),
     p3: String(width),
@@ -85,7 +84,7 @@ const num = (suffix: StyleSuffix): number => Number(previewSettings.value[styleK
 const str = (suffix: StyleSuffix): string => String(settings.value![styleKey(role.value, suffix)]);
 const range = (suffix: RangedSuffix) => RANGES[suffix];
 /* 每个控件的可访问名都带当前位置，避免同名字号 / 位置滑杆在读屏里无法区分 */
-const controlLabel = (key: string, fallback: string): string => `${styleTitle.value} · ${t(key, { defaultValue: fallback })}`;
+const controlLabel = (key: string): string => `${styleTitle.value} · ${t(key)}`;
 
 /* 字体、字重与颜色保持即时写入。 */
 function setStyle(suffix: StyleSuffix, value: number | string): void {
@@ -179,13 +178,13 @@ function togglePlayerEdit(): void {
   else drawerAppearance.enter(role.value);
 }
 
-const FAMILY_LABELS: Record<string, [string, string]> = {
-  system: ["styleFontSystem", "系统"], sans: ["styleFontSans", "无衬线"],
-  serif: ["styleFontSerif", "衬线"], rounded: ["styleFontRounded", "圆体"],
+const FAMILY_LABELS: Record<string, string> = {
+  system: "styleFontSystem", sans: "styleFontSans",
+  serif: "styleFontSerif", rounded: "styleFontRounded",
 };
 /* 字重选项就是数字，名字由行标签「字重 / Weight」承担 */
 const familyOptions = computed(() => FONT_FAMILIES.map((value) => ({
-  value, label: t(FAMILY_LABELS[value][0], { defaultValue: FAMILY_LABELS[value][1] }),
+  value, label: t(FAMILY_LABELS[value]),
 })));
 const weightOptions = FONT_WEIGHTS.map((value) => ({ value: String(value), label: String(value) }));
 
@@ -195,42 +194,32 @@ const px = (value: number) => `${value}px`;
 const ratio = (value: number) => value.toFixed(2);
 const hex = (suffix: StyleSuffix) => str(suffix).toUpperCase();
 
-const roleSelectorLabel = computed(() => t("appearanceRoleSelector", { defaultValue: "编辑对象" }));
+const roleSelectorLabel = computed(() => t("appearanceRoleSelector"));
 const orderHint = computed(() => (settings.value?.firstSubtitleOnTop === false
-  ? t("appearanceOrderBottomHint", { defaultValue: "当前显示顺序：第二字幕在上行 · 第一字幕在下行" })
-  : t("appearanceOrderTopHint", { defaultValue: "当前显示顺序：第一字幕在上行 · 第二字幕在下行" })));
-const globalScopeNote = computed(() => t("appearanceGlobalScopeNote", {
-  defaultValue: "修改将保存为所有支持站点的全局默认样式。",
-}));
-const drawerGeometryTitle = computed(() => t("appearanceDrawerGeometryTitle", { defaultValue: "画面位置与大小" }));
-const drawerGeometryHint = computed(() => t("appearanceDrawerGeometryHint", {
-  defaultValue: "位置、字号与最大宽度可直接在左侧视频画面拖动；下方字体、颜色与描边修改会实时呈现在画面上。",
-}));
-const editActiveHint = computed(() => t("appearanceEditActiveHint", {
-  defaultValue: "调整模式已开启：在视频画面拖动行体、四角或左右边缘，松手即保存，按 Esc 退出。",
-}));
-const offlineTip = computed(() => t("appearanceOfflineTip", {
-  defaultValue: "看片时将鼠标悬停在真实字幕上点击铅笔按钮，可直接原地拖动位置与大小。",
-}));
+  ? t("appearanceOrderBottomHint")
+  : t("appearanceOrderTopHint")));
+const globalScopeNote = computed(() => t("appearanceGlobalScopeNote"));
+const drawerGeometryTitle = computed(() => t("appearanceDrawerGeometryTitle"));
+const drawerGeometryHint = computed(() => t("appearanceDrawerGeometryHint"));
+const editActiveHint = computed(() => t("appearanceEditActiveHint"));
+const offlineTip = computed(() => t("appearanceOfflineTip"));
 const playerEditLabel = computed(() => playerEditing.value
-  ? t("appearanceEditFinish", { defaultValue: "结束调整" })
-  : t("appearanceEditStart", { defaultValue: "在播放器上直接调整" }));
-const previewCaption = computed(() => t("appearancePreviewCaption", { defaultValue: "按 1280×720 播放器预览" }));
-const previewHint = computed(() => t("appearancePreviewHint", { defaultValue: "合成场景 · 不含影片内容" }));
-const stageHint = computed(() => t("appearanceStageHint", { defaultValue: "拖动行体移动位置，拖右角按比例缩放字号，拖左右边缘调整最大宽度；或聚焦后按上、下方向键。按住 Shift 时每次移动 5%，否则移动 1%。" }));
-const longTextLabel = computed(() => t("appearanceLongText", { defaultValue: "长句压力样本" }));
-const longTextHint = computed(() => t("appearanceLongTextHint", { defaultValue: "检查大字号与窄窗换行" }));
-const numberHint = computed(() => t("appearanceNumberHint", { defaultValue: "输入精确值后按回车或点击别处提交；按上、下键微调，Esc 恢复当前值。输入框标题会显示可用范围。" }));
-const previewScaleNote = computed(() => t("appearancePreviewScaleNote", {
-  defaultValue: "画板按 1280×720 播放器的原始像素绘制。播放器更大时，同样的像素会看起来更小。",
-}));
-const previewUnits = computed(() => t("appearancePreviewUnits", { defaultValue: "位置是字幕行中心距播放器顶部的百分比；最大宽度是相对播放器宽度的百分比。" }));
-const exactTitle = computed(() => t("appearanceExactTitle", { defaultValue: "精确调整" }));
+  ? t("appearanceEditFinish")
+  : t("appearanceEditStart"));
+const previewCaption = computed(() => t("appearancePreviewCaption"));
+const previewHint = computed(() => t("appearancePreviewHint"));
+const stageHint = computed(() => t("appearanceStageHint"));
+const longTextLabel = computed(() => t("appearanceLongText"));
+const longTextHint = computed(() => t("appearanceLongTextHint"));
+const numberHint = computed(() => t("appearanceNumberHint"));
+const previewScaleNote = computed(() => t("appearancePreviewScaleNote"));
+const previewUnits = computed(() => t("appearancePreviewUnits"));
+const exactTitle = computed(() => t("appearanceExactTitle"));
 const exactHint = computed(() => (drawerAppearance
-  ? t("appearanceExactHintDrawer", { defaultValue: "键盘与精密输入路径；在播放器画面上拖动是主路径。" })
-  : t("appearanceExactHint", { defaultValue: "键盘与精密输入路径；画板上的拖动是主路径。" })));
-const groupType = computed(() => `${t("appearanceGroupType", { defaultValue: "字体与颜色" })} · ${styleTitle.value}`);
-const groupDecor = computed(() => `${t("appearanceGroupDecor", { defaultValue: "描边与背景" })} · ${styleTitle.value}`);
+  ? t("appearanceExactHintDrawer")
+  : t("appearanceExactHint")));
+const groupType = computed(() => `${t("appearanceGroupType")} · ${styleTitle.value}`);
+const groupDecor = computed(() => `${t("appearanceGroupDecor")} · ${styleTitle.value}`);
 const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize")}px · ${num("MaxWidth")}%`);
 </script>
 
@@ -322,7 +311,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
               <details class="preview-help">
                 <summary class="preview-help-toggle">
                   <span class="preview-help-icon" aria-hidden="true">?</span>
-                  <span>{{ t('appearancePreviewHelpToggle', { defaultValue: '操作说明' }) }}</span>
+                  <span>{{ t('appearancePreviewHelpToggle') }}</span>
                 </summary>
                 <div class="preview-guidance">
                   <p class="preview-guidance-item">
@@ -362,7 +351,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
           </template>
           <div class="exact-body">
             <p class="exact-hint">{{ numberHint }}</p>
-            <BlSettingRow :label='t("appearancePosition", { defaultValue: "位置" })'>
+            <BlSettingRow :label='t("appearancePosition")'>
               <template #control>
                 <span class="control-cluster">
                   <BlSlider
@@ -372,7 +361,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                     :step="POSITION_RANGE.step"
                     :format-value="percent"
                     :hide-output="true"
-                    :aria-label='controlLabel("appearancePosition", "位置")'
+                    :aria-label='controlLabel("appearancePosition")'
                     @update:model-value="draftPosition"
                     @value-commit="commitPosition"
                   />
@@ -380,7 +369,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                     :model-value="positionValue"
                     :range="POSITION_RANGE"
                     :precision="1"
-                    :label='controlLabel("appearancePosition", "位置")'
+                    :label='controlLabel("appearancePosition")'
                     suffix="%"
                     @commit="(value: number) => commitPosition(value)"
                   />
@@ -388,7 +377,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
               </template>
             </BlSettingRow>
 
-            <BlSettingRow :label='t("styleFontSize", { defaultValue: "字号" })'>
+            <BlSettingRow :label='t("styleFontSize")'>
               <template #control>
                 <span class="control-cluster">
                   <BlSlider
@@ -396,14 +385,14 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                     v-bind="range('FontSize')"
                     :format-value="px"
                     :hide-output="true"
-                    :aria-label='controlLabel("styleFontSize", "字号")'
+                    :aria-label='controlLabel("styleFontSize")'
                     @update:model-value="(value: number) => draftStyle('FontSize', value)"
                     @value-commit="(value: number) => commitStyle('FontSize', value)"
                   />
                   <NumberField
                     :model-value="num('FontSize')"
                     :range="RANGES.FontSize"
-                    :label='controlLabel("styleFontSize", "字号")'
+                    :label='controlLabel("styleFontSize")'
                     suffix="px"
                     @commit="(value: number) => commitStyle('FontSize', value)"
                   />
@@ -411,7 +400,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
               </template>
             </BlSettingRow>
 
-            <BlSettingRow :label='t("styleMaxWidth", { defaultValue: "最大宽度" })'>
+            <BlSettingRow :label='t("styleMaxWidth")'>
               <template #control>
                 <span class="control-cluster">
                   <BlSlider
@@ -419,14 +408,14 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                     v-bind="range('MaxWidth')"
                     :format-value="percent"
                     :hide-output="true"
-                    :aria-label='controlLabel("styleMaxWidth", "最大宽度")'
+                    :aria-label='controlLabel("styleMaxWidth")'
                     @update:model-value="(value: number) => draftStyle('MaxWidth', value)"
                     @value-commit="(value: number) => commitStyle('MaxWidth', value)"
                   />
                   <NumberField
                     :model-value="num('MaxWidth')"
                     :range="RANGES.MaxWidth"
-                    :label='controlLabel("styleMaxWidth", "最大宽度")'
+                    :label='controlLabel("styleMaxWidth")'
                     suffix="%"
                     @commit="(value: number) => commitStyle('MaxWidth', value)"
                   />
@@ -440,29 +429,29 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
       <section class="section" aria-labelledby="appearance-type-title">
         <h2 id="appearance-type-title" class="section-label bl2-meta">{{ groupType }}</h2>
         <BlCard>
-          <BlSettingRow :label='t("styleFontFamily", { defaultValue: "字体" })'>
+          <BlSettingRow :label='t("styleFontFamily")'>
             <template #control>
               <BlSelect
                 :model-value="str('FontFamily')"
                 :options="familyOptions"
-                :aria-label='controlLabel("styleFontFamily", "字体")'
+                :aria-label='controlLabel("styleFontFamily")'
                 @update:model-value="(value: string) => setStyle('FontFamily', value)"
               />
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleFontWeight", { defaultValue: "字重" })'>
+          <BlSettingRow :label='t("styleFontWeight")'>
             <template #control>
               <BlSelect
                 :model-value="String(num('FontWeight'))"
                 :options="weightOptions"
-                :aria-label='controlLabel("styleFontWeight", "字重")'
+                :aria-label='controlLabel("styleFontWeight")'
                 @update:model-value="(value: string) => setStyle('FontWeight', Number(value))"
               />
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleLineHeight", { defaultValue: "行高" })'>
+          <BlSettingRow :label='t("styleLineHeight")'>
             <template #control>
               <span class="control-cluster">
                 <BlSlider
@@ -470,26 +459,26 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                   v-bind="range('LineHeight')"
                   :format-value="ratio"
                   :hide-output="true"
-                  :aria-label='controlLabel("styleLineHeight", "行高")'
+                  :aria-label='controlLabel("styleLineHeight")'
                   @update:model-value="(value: number) => draftStyle('LineHeight', value)"
                   @value-commit="(value: number) => commitStyle('LineHeight', value)"
                 />
                 <NumberField
                   :model-value="num('LineHeight')"
                   :range="RANGES.LineHeight"
-                  :label='controlLabel("styleLineHeight", "行高")'
+                  :label='controlLabel("styleLineHeight")'
                   @commit="(value: number) => commitStyle('LineHeight', value)"
                 />
               </span>
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleTextColor", { defaultValue: "文字颜色" })'>
+          <BlSettingRow :label='t("styleTextColor")'>
             <template #control>
               <span class="style-color">
                 <BlColorField
                   :model-value="str('TextColor')"
-                  :aria-label='controlLabel("styleTextColor", "文字颜色")'
+                  :aria-label='controlLabel("styleTextColor")'
                   @update:model-value="(value: string) => setStyle('TextColor', value)"
                 />
                 <output class="style-value">{{ hex('TextColor') }}</output>
@@ -497,7 +486,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleTextOpacity", { defaultValue: "文字透明度" })'>
+          <BlSettingRow :label='t("styleTextOpacity")'>
             <template #control>
               <span class="control-cluster">
                 <BlSlider
@@ -505,14 +494,14 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                   v-bind="range('TextOpacity')"
                   :format-value="percent"
                   :hide-output="true"
-                  :aria-label='controlLabel("styleTextOpacity", "文字透明度")'
+                  :aria-label='controlLabel("styleTextOpacity")'
                   @update:model-value="(value: number) => draftStyle('TextOpacity', value)"
                   @value-commit="(value: number) => commitStyle('TextOpacity', value)"
                 />
                 <NumberField
                   :model-value="num('TextOpacity')"
                   :range="RANGES.TextOpacity"
-                  :label='controlLabel("styleTextOpacity", "文字透明度")'
+                  :label='controlLabel("styleTextOpacity")'
                   suffix="%"
                   @commit="(value: number) => commitStyle('TextOpacity', value)"
                 />
@@ -525,7 +514,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
       <section class="section" aria-labelledby="appearance-decor-title">
         <h2 id="appearance-decor-title" class="section-label bl2-meta">{{ groupDecor }}</h2>
         <BlCard>
-          <BlSettingRow :label='t("styleStrokeWidth", { defaultValue: "描边宽度" })'>
+          <BlSettingRow :label='t("styleStrokeWidth")'>
             <template #control>
               <span class="control-cluster">
                 <BlSlider
@@ -533,14 +522,14 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                   v-bind="range('StrokeWidth')"
                   :format-value="px"
                   :hide-output="true"
-                  :aria-label='controlLabel("styleStrokeWidth", "描边宽度")'
+                  :aria-label='controlLabel("styleStrokeWidth")'
                   @update:model-value="(value: number) => draftStyle('StrokeWidth', value)"
                   @value-commit="(value: number) => commitStyle('StrokeWidth', value)"
                 />
                 <NumberField
                   :model-value="num('StrokeWidth')"
                   :range="RANGES.StrokeWidth"
-                  :label='controlLabel("styleStrokeWidth", "描边宽度")'
+                  :label='controlLabel("styleStrokeWidth")'
                   suffix="px"
                   @commit="(value: number) => commitStyle('StrokeWidth', value)"
                 />
@@ -548,12 +537,12 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleStrokeColor", { defaultValue: "描边颜色" })'>
+          <BlSettingRow :label='t("styleStrokeColor")'>
             <template #control>
               <span class="style-color">
                 <BlColorField
                   :model-value="str('StrokeColor')"
-                  :aria-label='controlLabel("styleStrokeColor", "描边颜色")'
+                  :aria-label='controlLabel("styleStrokeColor")'
                   @update:model-value="(value: string) => setStyle('StrokeColor', value)"
                 />
                 <output class="style-value">{{ hex('StrokeColor') }}</output>
@@ -561,12 +550,12 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleBackgroundColor", { defaultValue: "背景颜色" })'>
+          <BlSettingRow :label='t("styleBackgroundColor")'>
             <template #control>
               <span class="style-color">
                 <BlColorField
                   :model-value="str('BackgroundColor')"
-                  :aria-label='controlLabel("styleBackgroundColor", "背景颜色")'
+                  :aria-label='controlLabel("styleBackgroundColor")'
                   @update:model-value="(value: string) => setStyle('BackgroundColor', value)"
                 />
                 <output class="style-value">{{ hex('BackgroundColor') }}</output>
@@ -574,7 +563,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
             </template>
           </BlSettingRow>
 
-          <BlSettingRow :label='t("styleBackgroundOpacity", { defaultValue: "背景透明度" })'>
+          <BlSettingRow :label='t("styleBackgroundOpacity")'>
             <template #control>
               <span class="control-cluster">
                 <BlSlider
@@ -582,14 +571,14 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
                   v-bind="range('BackgroundOpacity')"
                   :format-value="percent"
                   :hide-output="true"
-                  :aria-label='controlLabel("styleBackgroundOpacity", "背景透明度")'
+                  :aria-label='controlLabel("styleBackgroundOpacity")'
                   @update:model-value="(value: number) => draftStyle('BackgroundOpacity', value)"
                   @value-commit="(value: number) => commitStyle('BackgroundOpacity', value)"
                 />
                 <NumberField
                   :model-value="num('BackgroundOpacity')"
                   :range="RANGES.BackgroundOpacity"
-                  :label='controlLabel("styleBackgroundOpacity", "背景透明度")'
+                  :label='controlLabel("styleBackgroundOpacity")'
                   suffix="%"
                   @commit="(value: number) => commitStyle('BackgroundOpacity', value)"
                 />
@@ -599,7 +588,7 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
 
           <BlSettingRow
             :label="resetLabel"
-            :hint="t('appearanceResetConfirmDescription', { defaultValue: '仅重置{{p1}}的样式与位置；另一行保持不变。', p1: styleTitle })"
+            :hint="t('appearanceResetConfirmDescription', { p1: styleTitle })"
           >
             <template #control>
               <BlButton size="sm" variant="secondary" @click="requestResetRole">
@@ -612,12 +601,12 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
 
       <BlConfirmDialog
         v-model:open="resetConfirmOpen"
-        :title="t('appearanceResetConfirmTitle', { defaultValue: '重置 {{p1}} 外观？', p1: resetRoleTitle })"
-        :description="t('appearanceResetConfirmDescription', { defaultValue: '仅重置{{p1}}的样式与位置；另一行保持不变。', p1: resetRoleTitle })"
-        :confirm-label="t(resetFailed ? 'settingsRetry' : 'appearanceResetConfirmAction', { defaultValue: resetFailed ? '重试' : '重置此行' })"
-        :cancel-label="t('commonCancel', { defaultValue: '取消' })"
+        :title="t('appearanceResetConfirmTitle', { p1: resetRoleTitle })"
+        :description="t('appearanceResetConfirmDescription', { p1: resetRoleTitle })"
+        :confirm-label="t(resetFailed ? 'settingsRetry' : 'appearanceResetConfirmAction')"
+        :cancel-label="t('commonCancel')"
         :busy="resetBusy"
-        :error="resetFailed ? t('appearanceResetSaveFailed', { defaultValue: '保存重置失败，原有设置已恢复；请重试。' }) : undefined"
+        :error="resetFailed ? t('appearanceResetSaveFailed') : undefined"
         :trigger="resetTrigger"
         @confirm="resetRole"
       />

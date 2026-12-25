@@ -6,14 +6,13 @@ export const DEFAULT_GROUP: GroupId = "subtitles";
 export interface GroupMeta {
   id: GroupId;
   titleKey: string;
-  titleFallback: string;
 }
 
-const SUBTITLES_GROUP: GroupMeta = { id: "subtitles", titleKey: "groupSubtitlesTitle", titleFallback: "字幕" };
-const APPEARANCE_GROUP: GroupMeta = { id: "appearance", titleKey: "groupAppearanceTitle", titleFallback: "外观" };
-export const AI_GROUP: GroupMeta = { id: "ai", titleKey: "groupAiTitle", titleFallback: "AI 翻译" };
-const DATA_GROUP: GroupMeta = { id: "data", titleKey: "groupDataTitle", titleFallback: "数据与诊断" };
-const ABOUT_GROUP: GroupMeta = { id: "about", titleKey: "groupAboutNavTitle", titleFallback: "关于" };
+const SUBTITLES_GROUP: GroupMeta = { id: "subtitles", titleKey: "groupSubtitlesTitle" };
+const APPEARANCE_GROUP: GroupMeta = { id: "appearance", titleKey: "groupAppearanceTitle" };
+export const AI_GROUP: GroupMeta = { id: "ai", titleKey: "groupAiTitle" };
+const DATA_GROUP: GroupMeta = { id: "data", titleKey: "groupDataTitle" };
+const ABOUT_GROUP: GroupMeta = { id: "about", titleKey: "groupAboutNavTitle" };
 
 /* 顺序与信息架构一致：字幕、外观、AI 翻译、数据与诊断、关于 */
 export const GROUPS: readonly GroupMeta[] = [SUBTITLES_GROUP, APPEARANCE_GROUP, AI_GROUP, DATA_GROUP, ABOUT_GROUP];

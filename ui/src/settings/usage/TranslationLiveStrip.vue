@@ -40,6 +40,22 @@ const aheadMs = computed(() => props.state.translatedAheadMs);
 const ahead = computed(() => formatTranslatedAhead(aheadMs.value, i18next.language) || "—");
 const seconds = computed(() => aheadMs.value == null ? "—" : Math.floor(aheadMs.value / 1000));
 const bufferReady = computed(() => (aheadMs.value ?? 0) >= TRANSLATION_PREFETCH_REFILL_MS);
+const chipLabel = computed(() => {
+  if (props.state.inFlight === 0 && !bufferReady.value) return t("translationLiveNoActive");
+  const key = liveStatusKey(props.state);
+  return key === "translationLiveInFlight"
+    ? t("translationLiveInFlight", { count: props.state.inFlight, p1: props.state.inFlight })
+    : t(key);
+});
+const cueStatusLabel = computed(() => {
+  if (props.state.inFlight > 0) {
+    const key = liveStatusKey(props.state);
+    return key === "translationLiveInFlight"
+      ? t("translationLiveInFlight", { count: props.state.inFlight, p1: props.state.inFlight })
+      : t(key);
+  }
+  return t(bufferReady.value ? "translationLiveBufferReady" : "translationLiveNoActive");
+});
 </script>
 
 <template>
@@ -47,7 +63,7 @@ const bufferReady = computed(() => (aheadMs.value ?? 0) >= TRANSLATION_PREFETCH_
     <div class="pb-live-meta">
       <span v-if="videoLabel" class="pb-video-name">{{ videoLabel }}</span>
       <div class="pb-live-right">
-        <span class="live-chip" :data-tone="tone">{{ t(state.inFlight === 0 && !bufferReady ? 'translationLiveNoActive' : liveStatusKey(state), { p1: state.inFlight, count: state.inFlight }) }}</span>
+        <span class="live-chip" :data-tone="tone">{{ chipLabel }}</span>
         <span class="pb-ahead-num">{{ t("diagnosticsPlaybackBufferValue", { p1: ahead }) }}</span>
       </div>
     </div>
@@ -57,7 +73,7 @@ const bufferReady = computed(() => (aheadMs.value ?? 0) >= TRANSLATION_PREFETCH_
       <TranslationLiveCue v-if="focus" :key="focus.key" :cue="focus" />
       <div v-else class="card-live-cue">
         <div class="card-cue-head">
-          <span class="card-cue-status" :data-tone="tone">{{ t(state.inFlight > 0 ? liveStatusKey(state) : bufferReady ? 'translationLiveBufferReady' : 'translationLiveNoActive', { p1: state.inFlight, count: state.inFlight }) }}</span>
+          <span class="card-cue-status" :data-tone="tone">{{ cueStatusLabel }}</span>
           <span>{{ t("translationLiveSecondsAhead", { p1: seconds }) }}</span>
         </div>
         <p class="card-cue-en">{{ t(bufferReady && state.inFlight === 0 ? 'translationLiveIdleHint' : state.inFlight > 0 ? 'translationLiveStreamEmpty' : 'translationLiveBelowThreshold') }}</p>

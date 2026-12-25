@@ -335,7 +335,7 @@ async function saved(): Promise<void> {
                   :disabled="busy"
                   @click="finish(true)"
                 >
-                  {{ t("welcomeLater", { defaultValue: "开始使用" }) }}
+                  {{ t("welcomeLater") }}
                 </BlButton>
               </footer>
             </template>

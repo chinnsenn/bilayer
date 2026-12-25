@@ -121,7 +121,7 @@ export function failureInfo(record: DiagnosticRecord): FailureInfo | null {
 
 export function describeFailureCounts(counts: FailureInfo["counts"], t: TFunction, detail = false): string {
   if (!counts || (counts.received === null && !detail)) return "";
-  return t("diagnosticsItemCounts", { p1: String(counts.expected), p2: counts.received?.toString() ?? "—" });
+  return t("diagnosticsItemCounts", { count: counts.expected, p1: String(counts.expected), p2: counts.received?.toString() ?? "—" });
 }
 
 /** 自然语言原因；详情允许未知实际数并附内部枚举。 */

@@ -266,11 +266,11 @@ const COMPACT_NAV_LABELS: Partial<Record<GroupId, { key: string; fallback: strin
   data: { key: "settingsNavCompactData", fallback: "Status" },
 };
 function groupTitle(group: GroupNavigationItem): string {
-  return t(group.titleKey, { defaultValue: group.titleFallback });
+  return t(group.titleKey);
 }
 function compactGroupTitle(group: GroupNavigationItem): string {
   const compact = COMPACT_NAV_LABELS[group.id];
-  return t(compact?.key ?? group.titleKey, { defaultValue: compact?.fallback ?? group.titleFallback });
+  return t(compact?.key ?? group.titleKey);
 }
 const version = readVersion();
 </script>
@@ -296,7 +296,7 @@ const version = readVersion();
           <p role="alert">{{ t('settingsExpandFullFailed') }}</p>
           <BlButton variant="text" @click="expandDrawer">{{ t('settingsRetry') }}</BlButton>
         </div>
-        <nav class="nav" :aria-label="t('settingsNavAria', { defaultValue: '设置分类' })">
+        <nav class="nav" :aria-label="t('settingsNavAria')">
           <button
             v-for="group in GROUPS"
             :key="group.id"
@@ -328,15 +328,15 @@ const version = readVersion();
             <div class="read-copy">
               <h1 class="read-title">
                 {{ reading
-                  ? t("settingsReading", { defaultValue: "正在读取…" })
-                  : t("settingsReadFailedTitle", { defaultValue: "无法读取设置" }) }}
+                  ? t("settingsReading")
+                  : t("settingsReadFailedTitle") }}
               </h1>
               <template v-if="readFailed">
                 <p class="read-body">
-                  {{ t("settingsReadFailedBody", { defaultValue: "读取已保存的设置失败。重试会重新读取一次。" }) }}
+                  {{ t("settingsReadFailedBody") }}
                 </p>
                 <BlButton variant="secondary" @click="store.reload()">
-                  {{ t("settingsReread", { defaultValue: "重新读取设置" }) }}
+                  {{ t("settingsReread") }}
                 </BlButton>
               </template>
             </div>
@@ -365,10 +365,10 @@ const version = readVersion();
       >
         <p class="settings-toast-message" role="status" aria-live="polite">
           {{ writeState === "saving"
-            ? t("settingsSaving", { defaultValue: "正在保存…" })
+            ? t("settingsSaving")
             : writeState === "saved"
-              ? t("settingsSaved", { defaultValue: "已保存" })
-              : t("settingsUnsaved", { defaultValue: "未保存，已恢复之前的设置。" }) }}
+              ? t("settingsSaved")
+              : t("settingsUnsaved") }}
         </p>
         <BlButton
           v-if="writeState === 'unsaved'"
@@ -376,7 +376,7 @@ const version = readVersion();
           variant="text"
           @click="retrySave"
         >
-          {{ t("settingsRetry", { defaultValue: "重试" }) }}
+          {{ t("settingsRetry") }}
         </BlButton>
       </div>
     </div>

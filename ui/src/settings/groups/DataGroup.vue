@@ -319,7 +319,7 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
     <GroupHeader
       v-if="!detailOpen && !historyVisible"
       id="group-data-title"
-      :title='t("groupDataTitle", { defaultValue: "翻译状态" })'
+      :title='t("groupDataTitle")'
       :lead='t(isDrawer ? "groupDataDrawerLead" : "groupDataLead")'
     />
 
@@ -355,7 +355,7 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
             ← {{ t(historyVisible ? "diagnosticsBackToAdvanced" : "diagnosticsBackToList") }}
           </BlButton>
           <span id="diagnostic-detail-fallback-title" class="detail-crumb">
-            {{ t("groupDataTitle", { defaultValue: "翻译状态" }) }}
+            {{ t("groupDataTitle") }}
             <template v-if="historyVisible"> › {{ t("diagnosticsAdvancedTitle") }} </template>
             › #{{ diagnostics.selectedId.value }}
           </span>
@@ -363,21 +363,21 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
         <BlNotice
           v-if="diagnostics.detailState.value === 'unavailable'"
           state="warning"
-          :message='t("diagnosticsDetailFailed", { defaultValue: "此诊断记录已删除或过期，无法查看。" })'
+          :message='t("diagnosticsDetailFailed")'
         />
         <BlNotice
           v-else-if="diagnostics.detailState.value === 'error'"
           state="error"
-          :message='t("diagnosticsDetailLoadFailed", { defaultValue: "无法读取诊断详情。" })'
+          :message='t("diagnosticsDetailLoadFailed")'
         >
           <template #action>
             <BlButton size="sm" @click="retryDetail()">
-              {{ t("diagnosticsDetailRetry", { defaultValue: "重读" }) }}
+              {{ t("diagnosticsDetailRetry") }}
             </BlButton>
           </template>
         </BlNotice>
         <p v-else class="data-hint" aria-busy="true">
-          {{ t("diagnosticsLoadingDetail", { defaultValue: "正在读取诊断详情…" }) }}
+          {{ t("diagnosticsLoadingDetail") }}
         </p>
       </template>
       <div v-if="primaryRequest || relatedRequest" class="detail-nav">
@@ -388,8 +388,8 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
           @click="openRequest(primaryRequest)"
         >
           {{ primaryRequest.task === "translation"
-            ? t("diagnosticsViewTranslationRequest", { defaultValue: "查看翻译请求" })
-            : t("diagnosticsViewAnnotationRequest", { defaultValue: "查看注音请求" }) }}
+            ? t("diagnosticsViewTranslationRequest")
+            : t("diagnosticsViewAnnotationRequest") }}
         </BlButton>
         <BlButton
           v-if="relatedRequest && diagnostics.selectedId.value !== String(relatedRequest.id)"
@@ -397,7 +397,7 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
           size="sm"
           @click="openRequest(relatedRequest)"
         >
-          {{ t("diagnosticsRelatedAnnotationRequest", { defaultValue: "查看同句注音请求" }) }}
+          {{ t("diagnosticsRelatedAnnotationRequest") }}
         </BlButton>
       </div>
       <BlConfirmDialog v-model:open="confirmCapture" :title="t('diagnosticsDeveloperMode')"

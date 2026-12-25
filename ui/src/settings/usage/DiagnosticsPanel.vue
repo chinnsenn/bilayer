@@ -58,7 +58,7 @@ const filters = computed(() => [
   { value: "abnormal", label: `${t("diagnosticsAbnormal")} ${counts.value.abnormal ?? "–"}` },
 ]);
 const matchText = computed(() => scope.value.total === null ? "" : [
-  t("diagnosticsMatchingCount", { p1: String(scope.value.total) }),
+  t("diagnosticsMatchingCount", { count: scope.value.total, p1: String(scope.value.total) }),
   t("diagnosticsLoadedCount", { p1: String(scope.value.loaded) }),
   d.submittedSearch.value ? `“${d.submittedSearch.value}”` : "",
 ].filter(Boolean).join(" · "));
@@ -89,8 +89,8 @@ function clusterReasonLabel(cluster: DiagnosticCluster): string {
   return cluster.reason ? t(`diagnosticsClusterReason_${cluster.reason}`, { defaultValue: cluster.reason }) : t("diagnosticsAbnormal");
 }
 function clusterClassLabel(cluster: DiagnosticCluster): string {
-  const label = classificationLabelKey(cluster.classification);
-  return label ? t(label[0], { defaultValue: label[1] }) : "";
+  const key = classificationLabelKey(cluster.classification);
+  return key ? t(key) : "";
 }
 function clusterTone(cluster: DiagnosticCluster): "error" | "warning" | "neutral" {
   return classificationTone(cluster.classification);
@@ -192,7 +192,7 @@ async function confirmClear(): Promise<void> {
                   <span v-if="clusterLatestText(cluster)" class="problem-latest">{{ clusterLatestText(cluster) }}</span>
                 </span>
                 <BlTag class="problem-count" :variant="clusterTone(cluster)">
-                  {{ t(cluster.count === 1 ? 'diagnosticsOccurrencesOne' : 'diagnosticsOccurrences', { p1: String(cluster.count) }) }}
+                  {{ t("diagnosticsOccurrences", { count: cluster.count, p1: String(cluster.count) }) }}
                 </BlTag>
               </button>
             </li>

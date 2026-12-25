@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import en from "../../../extension/locales/en.json";
+import zhCn from "../../../extension/locales/zh_CN.json";
 import { DEFAULT_GUIDANCE } from "../../../extension/src/settingsDefaults";
 import type { GuidanceState } from "../../../extension/src/settingsTypes";
 import { DEFAULT_GROUP, GROUP_IDS, GROUPS, resolveGroupId } from "./groups";
@@ -48,11 +50,12 @@ describe("settingsSeen 引导", () => {
       "settingsGuideSecondTitle",
       "settingsGuideAiTitle",
     ]);
-    expect(SETTINGS_GUIDE_STEPS.map((step) => step.titleFallback)).toEqual([
-      "选择我的语言",
-      "设置第二字幕默认值",
-      "查看 AI 设置",
-    ]);
+    for (const step of SETTINGS_GUIDE_STEPS) {
+      expect(Object.hasOwn(en, step.titleKey), step.titleKey).toBe(true);
+      expect(Object.hasOwn(zhCn, step.titleKey), step.titleKey).toBe(true);
+      expect(Object.hasOwn(en, step.messageKey), step.messageKey).toBe(true);
+      expect(Object.hasOwn(zhCn, step.messageKey), step.messageKey).toBe(true);
+    }
     expect(SETTINGS_GUIDE_STEPS.every((step) => step.messageKey !== step.titleKey)).toBe(true);
   });
 
