@@ -15,7 +15,7 @@ export const BROWSER_STORES: Record<"chrome" | "edge" | "firefox", BrowserStoreC
     url: "https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm",
   },
   firefox: {
-    status: "pending",
+    status: "live",
     url: "https://addons.mozilla.org/firefox/addon/bilayer/",
   },
 };

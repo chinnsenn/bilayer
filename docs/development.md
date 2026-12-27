@@ -18,7 +18,7 @@ Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
 
 ### Firefox (temporary add-on)
 
-For development, clone the repository and follow [Contributing → Setup](../CONTRIBUTING.md#setup). Run the following command to build an unsigned package.
+For regular installation, use the [Firefox Add-ons (AMO) listing](https://addons.mozilla.org/firefox/addon/bilayer/). For local development, clone the repository and follow [Contributing → Setup](../CONTRIBUTING.md#setup). Run the following command to build an unsigned package.
 
 ```sh
 npm run package:firefox

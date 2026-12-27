@@ -24,6 +24,7 @@
   <a href="https://bilayer.chinnsenn.com/">Website</a> ·
   <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome Web Store</a> ·
   <a href="https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm">Edge Add-ons</a> ·
+  <a href="https://addons.mozilla.org/firefox/addon/bilayer/">Firefox Add-ons</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">Releases</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -119,7 +120,7 @@ Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.goog
 
 ### Firefox
 
-For regular installation on Firefox 140 or later, request a privately distributed Mozilla-signed `.xpi` from the maintainer. Open `about:addons`, choose **Extensions › gear menu › Install Add-on From File…**, select the file, and confirm the permission prompt. Bilayer stays installed after Firefox restarts. To try an unsigned build instead, see [Build from source](#build-from-source).
+Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/bilayer/) on Firefox 140 or later. To try an unsigned local build as a temporary add-on instead, see [Build from source](#build-from-source).
 
 ## Get started
 

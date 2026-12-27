@@ -18,7 +18,7 @@ npm run package:chrome
 
 ### Firefox（临时附加组件）
 
-开发时，克隆仓库并按[参与贡献 → 环境设置](../CONTRIBUTING.md#setup)准备环境。运行下方命令构建未签名包。
+常规安装请直接前往 [Firefox Add-ons（AMO）](https://addons.mozilla.org/firefox/addon/bilayer/)。本地开发时，先克隆仓库并按[参与贡献 → 环境设置](../CONTRIBUTING.md#setup)准备环境。运行下方命令构建未签名包。
 
 ```sh
 npm run package:firefox

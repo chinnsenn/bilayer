@@ -24,6 +24,7 @@
   <a href="https://bilayer.chinnsenn.com/">官网</a> ·
   <a href="https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj">Chrome 商店</a> ·
   <a href="https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm">Edge 商店</a> ·
+  <a href="https://addons.mozilla.org/firefox/addon/bilayer/">Firefox 商店</a> ·
   <a href="https://github.com/chinnsenn/bilayer/releases">发布页</a> ·
   <a href="PRIVACY.md">隐私政策</a> ·
   <a href="docs/architecture.md">架构文档</a> ·
@@ -119,7 +120,7 @@ Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 D
 
 ### Firefox
 
-Firefox 140 及以上的常规安装包，可向维护者获取非公开分发的 Mozilla 签名 `.xpi`。打开 `about:addons`，选择**扩展 › 齿轮菜单 › 从文件安装附加组件…**，选中文件并确认权限。重启 Firefox 后，Bilayer 仍会保留。想试用未签名的构建，见[从源码编译](#从源码编译)。
+在 Firefox 140 及以上可直接前往 [Firefox Add-ons（AMO）](https://addons.mozilla.org/firefox/addon/bilayer/) 一键安装。如需本地编译并临时载入未签名构建，详见[从源码编译](#从源码编译)。
 
 ## 开始使用
 

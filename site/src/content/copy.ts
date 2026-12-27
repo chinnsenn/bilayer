@@ -434,7 +434,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "INSTALLATION",
       heading: "Install on your browser.",
-      lead: "Bilayer is currently a 0.4.0 beta. Install from the Chrome Web Store or Microsoft Edge Add-ons, or download the Safari DMG; Firefox Add-ons is under review, or you can build from source.",
+      lead: "Bilayer is currently a 0.4.0 beta. Install from the Chrome Web Store, Microsoft Edge Add-ons, or Firefox Add-ons, download the Safari DMG, or build from source.",
       copy: "Copy",
       copied: "Copied",
       safari: {
@@ -460,12 +460,12 @@ export const COPY: Record<Locale, SiteCopy> = {
       },
       firefox: {
         title: "Firefox 140+",
-        summary: "Load the packaged .xpi as a temporary add-on in about:debugging#/runtime/this-firefox.",
+        summary: "Install directly from Firefox Add-ons (AMO) on Firefox 140 or later, or load a local build as a temporary add-on.",
         storeLabel: "Firefox Add-ons",
         storeCta: "Add to Firefox",
         storeStatus: "Pending review",
         command: "npm ci && npm run package:firefox",
-        note: "Submitted to Firefox Add-ons (AMO); source builds require Node.js 22.12+, 24, or 26+ and system zip.",
+        note: "Source builds require Node.js 22.12+, 24, or 26+ and system zip; load the .xpi via about:debugging#/runtime/this-firefox.",
       },
     },
     docModal: {
@@ -750,7 +750,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "安装方式",
       heading: "在你的浏览器上安装。",
-      lead: "当前为 0.4.0 beta。可从 Chrome Web Store 或 Microsoft Edge 外接程序商店安装，或直接下载 Safari DMG；Firefox Add-ons 仍在审核中，也可从源码构建。",
+      lead: "当前为 0.4.0 beta。可从 Chrome Web Store、Microsoft Edge 外接程序商店或 Firefox Add-ons 直接安装，下载 Safari DMG，或从源码构建。",
       copy: "复制",
       copied: "已复制",
       safari: {
@@ -776,12 +776,12 @@ export const COPY: Record<Locale, SiteCopy> = {
       },
       firefox: {
         title: "Firefox 140+",
-        summary: "在 about:debugging#/runtime/this-firefox 临时载入生成的 .xpi 包。",
+        summary: "在 Firefox 140+ 直接从 Firefox Add-ons（AMO）一键安装，或在本地从源码构建并临时载入。",
         storeLabel: "Firefox Add-ons",
         storeCta: "从 Firefox Add-ons 安装",
         storeStatus: "待上架 · 审核中",
         command: "npm ci && npm run package:firefox",
-        note: "已提交 Firefox Add-ons（AMO）审核；源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
+        note: "源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip，可在 about:debugging#/runtime/this-firefox 临时载入 .xpi。",
       },
     },
     docModal: {
@@ -1066,7 +1066,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "インストール",
       heading: "お使いのブラウザにインストール。",
-      lead: "現在は 0.4.0 beta です。Chrome Web Store・Microsoft Edge アドオンからインストール、または Safari 版 DMG をダウンロードできます。Firefox Add-ons は審査中のため、ソースからもビルド可能です。",
+      lead: "現在は 0.4.0 beta です。Chrome Web Store・Microsoft Edge アドオン・Firefox Add-ons からインストール、Safari 版 DMG のダウンロード、またはソースからのビルドが可能です。",
       copy: "コピー",
       copied: "コピー済",
       safari: {
@@ -1092,12 +1092,12 @@ export const COPY: Record<Locale, SiteCopy> = {
       },
       firefox: {
         title: "Firefox 140+",
-        summary: "about:debugging#/runtime/this-firefox から生成した .xpi を一時アドオンとして読み込みます。",
+        summary: "Firefox 140 以降は Firefox Add-ons（AMO）から直接インストールできます。ローカルでのソースビルドにも対応。",
         storeLabel: "Firefox Add-ons",
         storeCta: "Firefox Add-ons で入手",
         storeStatus: "公開待ち・審査中",
         command: "npm ci && npm run package:firefox",
-        note: "Firefox Add-ons（AMO）に審査提出済み。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
+        note: "ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要。生成した .xpi は about:debugging#/runtime/this-firefox から一時アドオンとして読み込みます。",
       },
     },
     docModal: {
