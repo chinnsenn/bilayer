@@ -1,5 +1,41 @@
 Use the repository’s existing build, check, and test commands.
 
+## 项目定位与技术栈
+
+- **Bilayer**：Netflix / YouTube / Bilibili 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
+- **技术栈**：WXT + TypeScript + Vue 3 + Tailwind 4 + i18next + Vitest + Playwright。
+
+## 顶层目录
+
+- `extension/`：运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
+- `ui/`：Vue 3 + Tailwind 4 界面（`settings/`、`onboarding/`、`popup/`、`player-menu/`、`styles/`）。
+- `entrypoints/`：WXT 入口（`background.ts`、`bilayer.content.ts`、`*-page-bridge.ts`、`settings/`、`onboarding/`、`popup/`）。
+- `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店状态与外链在 `site/src/content/stores.ts`，三语文案在 `site/src/content/copy.ts`。
+- `scripts/`：构建审计、多语言校验/生成、打包与 Safari 签名脚本。
+- `tests/`：Vitest 运行时与架构不变量测试（`tests/runtime/`）。
+- `dev/ui-preview/`：独立 UI 预览与 Playwright 检查（不进入扩展产物）。
+- `docs/`：架构、开发、多语言、分发与商店文案文档。
+
+## 常用命令
+
+- 类型检查：`npm run typecheck`、`npm run site:typecheck`、`npm run ui:preview:typecheck`
+- 构建：`npm run build:chrome`、`npm run build:firefox`、`npm run build:safari`、`npm run site:build`、`npm run ui:preview:build`
+- 检查与测试：`npm run check`、`npm test`
+- 多语言：`npm run locales:generate`、`npm run locales:check`、`npm run locales:sync-hashes`
+- 打包：`npm run package:chrome`、`npm run package:firefox`、`npm run package:dmg`、`npm run package:amo-source`
+
+## 站点适配与播放管线
+
+- 站点清单与可选权限单一真相在 `extension/src/siteManifest.json`，注册解析在 `extension/src/siteRegistry.ts` 与 `extension/src/content/siteAdapterRegistry.ts`。
+- 各站适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
+- 播放主控与字幕渲染在 `extension/src/content/content.ts`、`playbackCoordinator.ts`、`overlay.ts`。
+
+## 多语言（i18n）
+
+- 语言注册表在 `extension/locales/index.json` 与 `extension/src/localeRegistry.ts`。
+- 全量运行时包在 `extension/locales/<id>.json`；播放页按需子集在 `extension/locales/content/<id>.json`（经 `BILAYER_GET_CONTENT_LOCALE` 下发，不进 `web_accessible_resources`）。
+- 源文/译文双哈希跟踪在 `extension/locales/source-hashes.json`；校验与产物反查见 `scripts/check-locales.mjs`、`scripts/generate-locales.mjs`、`scripts/check.mjs`（`auditContentLocaleKeys`）与 [docs/localization.md](docs/localization.md)。
+
 ## 术语表模块导航
 
 - 共享合同在 `extension/src/glossary.ts`。后台 `glossary_lookup.ts` 调度识别与接力，`glossary_rank.ts` 生成检索词、聚类并打分。`glossary_transport.ts` 校验权限、限速和退避，`glossary_wikidata.ts` 读取 Wikidata，`glossary_clients.ts` 读取 TVmaze 和 AniList，`glossary_tmdb.ts` 读取 TMDB。`tmdb_credential_settings.ts` 管理 TMDB 凭证与连接检查。
@@ -11,3 +47,8 @@ Use the repository’s existing build, check, and test commands.
 - 播放作品状态在 `extension/src/content/playbackGlossary.ts`。`ui/src/player-menu/Panel.vue` 把 `GlossaryMenuRow.vue` 作为设置列表里的一行（窄密度或阻断态放在面板顶部），`GlossaryQuickView.vue` 提供只读快速视图，`glossaryStatus.ts` 生成来源与本次播放命中状态；`extension/src/content/contentContextMenu.ts` 与 `subtitleContextMenu.ts` 提供字幕右键新增入口。
 - 完整术语表在 `ui/src/settings/ai/AiGlossaryPage.vue`，词条编辑、作品选择与权限状态由同目录的 `GlossaryTermForm.vue`、`GlossaryEntryRow.vue`、`GlossaryWorkSelector.vue`、`glossaryEditor.ts` 与 `useGlossaryPermission.ts` 提供。`GlossaryInferenceRow.vue` 提供推断建议审核，`TmdbSettings.vue` 提供凭证设置。`AiGlossarySection.vue` 是共用默认入口，`ui/src/settings/App.vue` 承载子页面和抽屉定位。
 - 抽屉授权与词条定位在 `extension/src/background/settings_navigation.ts`、`ui/src/lib/runtime.ts`；诊断词条投影在 `ui/src/settings/usage/glossaryDiagnostics.ts`。`extension/src/content/playerEditPause.ts` 为外观与术语表编辑共享暂停恢复权，`settingsDrawer.ts` 核验 iframe 编辑通知。
+
+## Git 与发布注意
+
+- 推送前先运行 `git remote -v` 与 `git branch -vv` 核对目标远端与分支，未获明确指示不擅自推送。
+- 版本号与发版流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
