@@ -1,3 +1,7 @@
+// [INPUT]: 后台执行器与模拟传输。
+// [OUTPUT]: 验证块前文与字幕派发行为。
+// [POS]: 翻译运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -418,7 +422,9 @@ test("invalid payloads preserve a valid fence; all validation rejects before tra
     { ...open(), items: [] },
     { ...open(), items: Array.from({ length: 101 }, (_, id) => ({ id: String(id), text: "句" })), expectedIds: Array.from({ length: 101 }, (_, id) => String(id)) },
     { ...open(), expectedIds: ["17", "17", "108"] },
-    { ...open(), contextBefore: [{ source: "missing translation" }] },
+    { ...open(), contextBefore: [{ source: " " }] },
+    { ...open(), contextBefore: [{ source: "source", translation: " " }] },
+    { ...open(), contextBefore: [{ source: "source", translation: null }] },
     { ...open(), generation: -1 },
   ]) {
     const h = await setup(); await h.start(invalid); await h.done;

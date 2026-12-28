@@ -1,9 +1,10 @@
-// [INPUT]: 已授权块术语读取、块正文、派发快照核验与可选补译/推断服务。
+// [INPUT]: 已授权块术语读取、块正文与前文、派发快照核验与可选补译/推断服务。
 // [OUTPUT]: 有界术语命中、 payload 拼装、冻结状态、观看记录、软检查与逐句命中证据。
 // [POS]: 翻译块执行器的术语生命周期协作者，隔离术语逻辑与主传输状态机。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { GlossaryMismatch } from "../diagnosticsTypes";
 import type { GlossaryCueHitEvidence, GlossaryView } from "../glossary";
+import type { BlockContextBeforeItem } from "../translationBlockContract";
 import { MAX_BLOCK_REQUEST_BYTES } from "../translationBlockLimits";
 import type { Provider } from "./background_settings";
 import type { DailyUsageRecorder } from "./daily_usage_store";
@@ -40,7 +41,7 @@ export interface BlockGlossaryRuntimeDeps {
   mediaId: string;
   sourceLanguage: string;
   targetLanguage: string;
-  contextBefore: readonly { source: string; translation: string }[];
+  contextBefore: readonly BlockContextBeforeItem[];
   scope?: InferenceScope;
   playbackSignal?: AbortSignal;
   blockSignal: AbortSignal;
