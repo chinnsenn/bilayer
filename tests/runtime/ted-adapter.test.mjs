@@ -1,5 +1,5 @@
 // [INPUT]: 依赖 TED 适配器、合成 HLS 数据与运行时模块加载器。
-// [OUTPUT]: 覆盖正片控件、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
+// [OUTPUT]: 覆盖 CC 原位替换与恢复、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
 // [POS]: TED 公开演讲的离线回归用例。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -184,21 +184,59 @@ function playerFixture() {
   } };
 }
 
-test("TED places the button next to main captions and rebinds only controls when the bar changes", () => {
+test("TED replaces only the adjacent CC after discovery and rebinds only controls when the bar changes", async () => {
   const { adapter, bar, anchor, observers, remount } = playerFixture();
   let videos = 0;
   let controls = 0;
   adapter.observeVideos(() => videos++);
   adapter.controls.observe(() => controls++);
+  assert.equal(adapter.controls.getMount(), null, "retain native controls until the track list arrives");
+  await adapter.requestTracks();
+  const behavior = adapter.controlsBehavior;
+  assert.equal(behavior.keepButtonWithNativeMenu, true);
+  assert.equal(behavior.pinBeforeAnchor, true);
+  assert.equal(behavior.omitSlotMargin, true);
+  assert.match(behavior.hideNativeStyle, /^\[data-bilayer-player-settings\] \+ :is\(/);
+  assert.match(behavior.hideNativeStyle, /#settings-control:has\(~ #settings-control\)/);
+  assert.doesNotMatch(behavior.hideNativeStyle, /fullscreen/);
   assert.equal(adapter.controls.getMount().host, bar);
   assert.equal(adapter.controls.getMount().before, anchor);
+  const initial = controls;
+  for (const sync of observers) sync([{ target: bar }]);
+  assert.ok(controls > initial, "repair a removed slot even when the caption anchor is reused");
   const before = controls;
   const replacement = remount();
   assert.equal(adapter.controls.getMount().host, replacement);
   assert.ok(controls > before);
   assert.equal(videos, 1);
+  adapter.clearPlayerContext();
+  assert.equal(adapter.controls.getMount(), null);
   adapter.dispose();
   assert.equal(observers.size, 0);
+});
+
+test("TED retains CC for a failed primary but keeps the panel available across secondary errors and cue gaps", async () => {
+  const { adapter, data, reports, anchor, pageWindow } = playerFixture();
+  await adapter.requestTracks();
+  const [primary, secondary] = reports[0].tracks;
+  await adapter.getSubtitleCues(primary);
+  for (const hidden of [true, false]) {
+    adapter.setNativeSubtitlesHidden(hidden);
+    assert.equal(adapter.controls.getMount().before, anchor);
+  }
+  const primaryUrl = base + "subtitles/en.m3u8?intro_master_id=9294";
+  data.delete(base + "subtitles/zh-cn.m3u8?intro_master_id=9294");
+  await assert.rejects(adapter.getSubtitleCues(secondary));
+  assert.equal(adapter.controls.getMount().before, anchor);
+  data.delete(primaryUrl);
+  await assert.rejects(adapter.getSubtitleCues(primary));
+  assert.equal(adapter.controls.getMount(), null);
+  data.set(primaryUrl, media("en"));
+  await adapter.getSubtitleCues(primary);
+  assert.equal(adapter.controls.getMount().before, anchor);
+  pageWindow.location.href = "https://www.ted.com/talks/next";
+  assert.equal(adapter.controls.getMount(), null);
+  adapter.dispose();
 });
 
 test("TED follows native preferences, language and disable even without HTML textTracks", async () => {

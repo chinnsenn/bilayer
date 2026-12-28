@@ -1,13 +1,13 @@
 // [INPUT]: 依赖站点注册表、TED 的 Next 页面数据、tedSubtitles、tedPlayer 与播放器几何观察器。
-// [OUTPUT]: 导出 createTedAdapter，按演讲身份提供 L1 文本轨选择、原生联动与控制栏入口。
-// [POS]: content/ 的 TED 播放会话边界。字幕读取与选轨留在隔离世界。
+// [OUTPUT]: 导出 createTedAdapter，按演讲身份提供 L1 文本轨选择、原生联动与 CC 原位接管。
+// [POS]: content/ 的 TED 播放会话边界。按轨道读取状态分别交接字幕控件与字幕正文。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTypes";
 import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
 import { bindFullscreenChange } from "./fullscreenMount";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
 import type { SiteAdapterFactoryOptions } from "./siteAdapterRegistry";
-import { observeTedSubtitleMenu, tedControlAnchor, tedControlBar, tedSubtitlePreference } from "./tedPlayer";
+import { TED_CONTROLS_BEHAVIOR, observeTedSubtitleMenu, tedControlAnchor, tedControlBar, tedSubtitlePreference } from "./tedPlayer";
 import { readTedCues, readTedSource, readTedTracks, type TedTrack } from "./tedSubtitles";
 
 interface TedOptions extends SiteAdapterFactoryOptions {
@@ -34,7 +34,7 @@ export function createTedAdapter({
   let hiddenVideo: HTMLVideoElement | null = null;
   let hiddenStyle: HTMLStyleElement | null = null;
   let hideRequested = false;
-  const readyTracks = new Set<string>();
+  const cueStates = new Map<string, "ready" | "failed">();
 
   function mediaContext(url = pageWindow.location.href) {
     if (disposed) return null;
@@ -72,12 +72,14 @@ export function createTedAdapter({
   });
 
   function getMount() {
+    // 清单可选即可打开菜单。当前轨读取失败时，把 CC 还给站点。
+    if (!tracks.has(selected) || mediaId !== mediaContext()?.mediaId || cueStates.get(selected) === "failed") return null;
     const host = controlBar();
     return host ? { host, before: tedControlAnchor(host) } : null;
   }
 
   function syncHidden() {
-    const video = hideRequested && readyTracks.has(selected) && mediaId === mediaContext()?.mediaId ? findVideo() : null;
+    const video = hideRequested && cueStates.get(selected) === "ready" && mediaId === mediaContext()?.mediaId ? findVideo() : null;
     if (hiddenVideo === video) return;
     hiddenVideo?.removeAttribute("data-bilayer-ted-hidden");
     hiddenStyle?.remove();
@@ -101,7 +103,7 @@ export function createTedAdapter({
     tracks.clear();
     selected = language = mediaId = "";
     revision++;
-    readyTracks.clear();
+    cueStates.clear();
     hideRequested = false;
     syncHidden();
   }
@@ -157,7 +159,7 @@ export function createTedAdapter({
       return true;
     }, () => {
       if (current()) {
-        readyTracks.clear();
+        cueStates.clear();
         syncHidden();
         tracks.clear();
         for (const listener of reports) listener(report());
@@ -212,12 +214,12 @@ export function createTedAdapter({
         const cues = await readTedCues(entry, fetcher, read.signal);
         read.signal.throwIfAborted();
         if (mediaId !== mediaContext()?.mediaId || !cues.length) throw new Error("TED cues unavailable");
-        readyTracks.add(track.key);
+        cueStates.set(track.key, "ready");
         syncHidden();
         return cues;
       } catch (error) {
         if (!read.signal.aborted) {
-          readyTracks.delete(track.key);
+          cueStates.set(track.key, "failed");
           syncHidden();
         }
         throw error;
@@ -227,7 +229,7 @@ export function createTedAdapter({
       }
     },
     setNativeSubtitlesHidden(hidden) { hideRequested = hidden; syncHidden(); },
-    controlsBehavior: { pinBeforeAnchor: true, omitSlotMargin: true },
+    controlsBehavior: TED_CONTROLS_BEHAVIOR,
     controls: {
       getMount, getAnchor,
       observe(listener) {
@@ -265,13 +267,15 @@ export function createTedAdapter({
       let previousRoot: Element | null | undefined;
       let previousBar: Element | null = null;
       let previousAnchor: Element | null = null;
-      const sync = () => {
+      const sync = (mutations: MutationRecord[] = []) => {
         const video = findVideo();
         const root = player();
         const bar = tedControlBar(root);
         const anchor = tedControlAnchor(bar);
         const mediaChanged = previous !== video || previousRoot !== root;
-        if (!mediaChanged && previousBar === bar && previousAnchor === anchor) return;
+        // 站点也会复用同一行和 CC 节点，只替换或重排中间的子节点。
+        if (!mediaChanged && previousBar === bar && previousAnchor === anchor &&
+          !mutations.some(record => record.target === bar)) return;
         previous = video;
         previousRoot = root;
         previousBar = bar;

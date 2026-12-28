@@ -1,7 +1,20 @@
-// [INPUT]: 依赖 TED 正片控制栏、字幕单选菜单和播放器语言偏好。
-// [OUTPUT]: 导出 tedControlBar、tedControlAnchor、tedSubtitlePreference 与 observeTedSubtitleMenu。
-// [POS]: TED 的宿主界面边界。只读站点选择，显隐和选轨由适配器协调。
+// [INPUT]: 依赖 AdapterControlsBehavior、TED 正片控制栏、字幕菜单和播放器语言偏好。
+// [OUTPUT]: 导出 TED_CONTROLS_BEHAVIOR、tedControlBar、tedControlAnchor、tedSubtitlePreference 与 observeTedSubtitleMenu。
+// [POS]: TED 的宿主界面边界。定位字幕控件并声明原位替换策略，读取站点选择。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import type { AdapterControlsBehavior } from "./siteAdapter";
+
+// TED 的 CC 与齿轮共用 id。优先识别字幕按钮，双容器时兼容本地化标签。
+const CAPTIONS_CONTROL = ":is(.vjs-subs-caps-button, media-captions-button, " +
+  "#settings-control:has(button[aria-label='Subtitles' i]), " +
+  "#settings-control:has(~ #settings-control):not(:has(button[aria-label='Settings' i])))";
+
+export const TED_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({
+  keepButtonWithNativeMenu: true,
+  pinBeforeAnchor: true,
+  omitSlotMargin: true,
+  hideNativeStyle: `[data-bilayer-player-settings] + ${CAPTIONS_CONTROL}{display:none!important}`,
+});
 
 export function tedControlBar(root: Element | null): Element | null {
   return root?.querySelector("#controls-container #media-control-bar")
@@ -9,8 +22,7 @@ export function tedControlBar(root: Element | null): Element | null {
 }
 
 export function tedControlAnchor(bar: Element | null): Element | null {
-  // TED 给字幕和设置两个相邻容器使用相同的 id。按控制栏顺序取第一个。
-  return bar?.querySelector(":scope > #settings-control, :scope > .vjs-subs-caps-button, :scope > media-captions-button")
+  return bar?.querySelector(`:scope > ${CAPTIONS_CONTROL}`)
     ?? bar?.querySelector(":scope > .vjs-fullscreen-control, :scope > media-fullscreen-button") ?? null;
 }
 
