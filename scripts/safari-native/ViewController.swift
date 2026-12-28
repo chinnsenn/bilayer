@@ -1,5 +1,5 @@
 // [INPUT]: 宿主位置、内置扩展签名、SafariServices 启用状态和安装页操作。
-// [OUTPUT]: 向本地引导页发送检测结果，按用户操作跳转 Safari 设置。
+// [OUTPUT]: 在主执行器向引导页发送最新检测结果，按用户操作跳转 Safari 设置。
 // [POS]: 宿主窗口控制器，独立于诊断文件保存流程。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import Cocoa
@@ -75,7 +75,7 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
     }()
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+                 decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let local = action.request.url?.standardizedFileURL == page?.standardizedFileURL
         decisionHandler(local && action.targetFrame?.isMainFrame == true ? .allow : .cancel)
     }
@@ -93,13 +93,18 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
             render("unknown")
             return
         }
-        SFSafariExtensionManager.getStateOfSafariExtension(withIdentifier: extensionID) { [weak self] state, error in
-            guard let self, current == self.revision else { return }
-            guard let state, error == nil else {
-                self.render("unknown", error: error)
-                return
+        // SafariServices can deliver its completion on the ExtensionHelper XPC queue.
+        // Await the reply so both the revision check and WebKit run on the main actor.
+        Task { @MainActor [weak self] in
+            let result: (status: String, error: Error?)
+            do {
+                let state = try await SFSafariExtensionManager.stateOfSafariExtension(withIdentifier: extensionID)
+                result = (state.isEnabled ? "enabled" : "disabled", nil)
+            } catch {
+                result = ("unknown", error)
             }
-            self.render(state.isEnabled ? "enabled" : "disabled")
+            guard let self, current == self.revision else { return }
+            self.render(result.status, error: result.error)
         }
     }
 

@@ -1,5 +1,5 @@
-// [INPUT]: 宿主 Main.html 与 Script.js、DOM 夹具和模拟的 WebKit 消息桥。
-// [OUTPUT]: 验证安装路径、签名、Safari 状态和三语操作入口。
+// [INPUT]: 宿主控制器、安装页、DOM 夹具和模拟的 WebKit 消息桥。
+// [OUTPUT]: 校验状态查询的主执行器边界、安装路径、签名和三语操作入口。
 // [POS]: 运行时测试中的 Safari 离线安装引导回归。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
@@ -12,6 +12,14 @@ import { createDom } from "./helpers/domFixture.mjs";
 const host = new URL("../../scripts/safari-native/", import.meta.url);
 const html = readFileSync(new URL("Main.html", host), "utf8");
 const guide = new Script(readFileSync(new URL("Script.js", host), "utf8"), { filename: "Script.js" });
+
+test("Safari resumes the state query on the main actor before checking freshness and rendering WebKit", () => {
+  const controller = readFileSync(new URL("ViewController.swift", host), "utf8");
+  // The completion API can invoke its UI-annotated block on the ExtensionHelper XPC queue.
+  assert.doesNotMatch(controller, /\bgetStateOfSafariExtension\s*\(/);
+  const refresh = controller.match(/func refresh\(\) \{([\s\S]*?)\n    \}/)?.[1] ?? "";
+  assert.match(refresh, /Task\s*\{\s*@MainActor\b[\s\S]*?await SFSafariExtensionManager\.stateOfSafariExtension\([\s\S]*?current == self\.revision[\s\S]*?self\.render\(/);
+});
 
 function mount(language = "en-US", withBridge = true) {
   const dom = createDom();
