@@ -58,7 +58,7 @@
 @media (hover: hover) and (pointer: fine) {
   .bl2-quick-select:hover .bl2-quick-value { background: rgb(186 212 240 / 16%); }
 }
-.bl2-quick-value select { min-width: 0; max-width: 200px; appearance: none; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: end; text-align-last: end; text-overflow: ellipsis; cursor: pointer; }
+.bl2-quick-value select { min-width: 0; max-width: 200px; appearance: none; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: end; text-align-last: end; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .bl2-video-panel.is-compact .bl2-quick-value { min-height: 24px; padding: 2px 8px; }
 .bl2-video-panel.is-compact .bl2-quick-value select { max-width: 150px; }
 .bl2-quick-value select option { color: var(--bl2-ref-cream); background: var(--bl2-ref-night-surface); }

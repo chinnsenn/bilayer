@@ -109,8 +109,14 @@ for (const locale of LOCALES) {
           Object.assign(window, { previewShadowRoots: roots });
         });
         await page.setViewportSize(surface.viewport);
-        await page.goto(surface.url(locale.id, theme), { waitUntil: "networkidle" });
-        await page.waitForTimeout(250);
+        await page.goto(surface.url(locale.id, theme), { waitUntil: "domcontentloaded" });
+        await page.waitForFunction((selector) => {
+          if (!selector) return Boolean(document.querySelector("#app[data-v-app]")?.textContent?.trim());
+          const roots = (window as unknown as { previewShadowRoots: ShadowRoot[] }).previewShadowRoots;
+          return document.querySelector(selector) !== null ||
+            roots.some((root) => root.host.isConnected && root.querySelector(selector));
+        }, surface.componentSelector ?? null);
+        await page.evaluate(async () => { await document.fonts.ready; });
 
         expect(errors, "uncaught page errors").toEqual([]);
 
