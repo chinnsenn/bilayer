@@ -8,16 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, promisify } from 'node:util';
 import { beforeAll, test } from 'vitest';
 
+// The replay launches a separate compiler and loads both extension entry graphs.
+const replayTimeout = 120_000;
 const replay = fileURLToPath(new URL('./history-a-baseline-replay.mjs', import.meta.url));
 let reports;
 
 beforeAll(async () => {
-  const { stdout } = await promisify(execFile)(process.execPath, [replay], { timeout: 15_000 });
+  const { stdout } = await promisify(execFile)(process.execPath, [replay], { timeout: replayTimeout });
   reports = new Map(stdout.trim().split('\n').map((line) => {
     const report = JSON.parse(line);
     return [report.id, report];
   }));
-}, 20_000);
+}, replayTimeout + 10_000);
 
 function assertReplay(id, caseCount) {
   const { cases, violated, predicate } = reports.get(id);
