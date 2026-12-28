@@ -30,7 +30,9 @@ const youtubeMatch = "https://www.youtube.com/*";
 const playbackMatches = new Set(
   siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`)),
 );
+const embedMatches = new Set(siteManifest.youtubeEmbedHosts.map(host => `https://${host}/embed/*`));
 const requiredHostPermissions = new Set([
+  ...siteManifest.youtubeEmbedHosts.map(host => `https://${host}/*`),
   ...siteManifest.staticSites.flatMap((site) => [
     ...site.hosts.map((host) => `https://${host}/*`),
     ...site.subtitleHostPermissions,
@@ -221,7 +223,7 @@ function auditBuildOutput({ browser, dir }) {
     assertFile(dir, background.service_worker, fail, "service worker");
   }
 
-  auditPlaybackAccess(manifest, { browser, dir });
+  auditPlaybackAccess(manifest, { browser, dir, requireEmbed: true });
   auditNoExtensionTelemetry([dir], { label: browser, baseDir: dir });
   auditPackagedFonts(root, dir, listFiles(dir).map((file) => relative(dir, file).split(sep).join("/")));
   auditPackagedThirdPartyAssets(root, dir);
@@ -274,7 +276,7 @@ export function auditHostPermissions(manifest, { browser }) {
   }
 }
 
-export function auditPlaybackAccess(manifest, { browser, dir }) {
+export function auditPlaybackAccess(manifest, { browser, dir, requireEmbed = false }) {
   const fail = (message, code) => {
     const error = new Error(`${browser}: ${message}`);
     if (code !== undefined) error.code = code;
@@ -284,17 +286,28 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
   const { content_scripts: contentScripts, web_accessible_resources: warEntries } = manifest;
   assertManifestEntries(contentScripts, "content_scripts", fail);
   const missingSites = new Set(playbackMatches);
+  let embeds = 0;
+  let exclusion = false;
   for (const [index, entry] of contentScripts.entries()) {
     const field = `content_scripts[${index}]`;
     if (entry.world === "MAIN") fail(`${field} must not run in the MAIN world`, "STATIC_MAIN_WORLD");
     if (entry.world !== undefined && entry.world !== "ISOLATED") fail(`${field}.world must be ISOLATED when present`);
-    assertAllowedValues(entry.matches, playbackMatches, `${field}.matches`, fail);
+    const embed = entry.all_frames === true && Array.isArray(entry.matches) &&
+      entry.matches.length === embedMatches.size && [...embedMatches].every(match => entry.matches.includes(match));
+    if (embed) embeds++;
+    assertAllowedValues(entry.matches, embed ? embedMatches : playbackMatches, `${field}.matches`, fail);
     if (entry.run_at !== "document_start") fail(`${field}.run_at must be document_start`);
     for (const flag of ["all_frames", "match_about_blank", "match_origin_as_fallback"]) {
+      if (embed && flag === "all_frames") continue;
       if (entry[flag] !== undefined && entry[flag] !== false) fail(`${field}.${flag} must be omitted or false`);
     }
     for (const filter of ["exclude_matches", "include_globs", "exclude_globs"]) {
       const value = entry[filter];
+      if (!embed && filter === "exclude_matches" && entry.matches.includes(youtubeMatch) &&
+          Array.isArray(value) && value.length === 1 && value[0] === "https://www.youtube.com/embed/*") {
+        exclusion = true;
+        continue;
+      }
       if (value !== undefined && (!Array.isArray(value) || value.length !== 0)) {
         fail(`${field}.${filter} must be omitted or empty`);
       }
@@ -306,9 +319,13 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
     }
     if (entry.js.length !== 1 || entry.js[0] !== playbackScript) fail(`${field}.js must list exactly ${playbackScript}`);
     if (entry.css?.length !== 1 || entry.css[0] !== playbackStylesheet) fail(`${field}.css must list exactly ${playbackStylesheet}`);
+    if (embed) continue;
     for (const match of new Set(entry.matches)) {
       if (!missingSites.delete(match)) fail(`${field}.matches would inject the playback script more than once on ${match}`);
     }
+  }
+  if ((requireEmbed || embeds || exclusion) && (embeds !== 1 || !exclusion)) {
+    fail("YouTube embeds require one restricted all_frames entry and a matching top-frame exclusion");
   }
   if (missingSites.size > 0) {
     const field = contentScripts.length === 1 ? "content_scripts[0].matches" : "content_scripts matches";

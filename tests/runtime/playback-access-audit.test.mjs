@@ -227,3 +227,18 @@ test("rejects repeated injection across identical and partially overlapping entr
     assert.throws(audit, { message: `firefox: content_scripts[1].matches would inject the playback script more than once on ${sites[0]}` });
   }
 });
+
+test("only the two single-host embed patterns can opt into all_frames, with no top-level duplicate", (context) => {
+  const { manifest, audit } = fixture(context);
+  const [top] = manifest.content_scripts;
+  const embed = { ...top, matches: ["https://www.youtube.com/embed/*", "https://www.youtube-nocookie.com/embed/*"], all_frames: true };
+  manifest.content_scripts.push(embed);
+  assert.throws(audit, /top-frame exclusion/);
+  top.exclude_matches = [embed.matches[0]];
+  audit();
+  embed.matches.push("https://www.youtube.com/*");
+  assert.throws(audit);
+  embed.matches.pop();
+  manifest.content_scripts.push(embed);
+  assert.throws(audit, /one restricted/);
+});

@@ -25,7 +25,7 @@ const BODY = JSON.stringify({ events: [
 
 function makeMainBridge({
   initialSelection = "off", readyAfterMs = 0, responseDelayMs = 0, requestMutation = null,
-  pairedEvents = false, selectionDelayMs = 0
+  pairedEvents = false, selectionDelayMs = 0, frameUrl = CURRENT_URL
 } = {}) {
   const handlers = new Map();
   const posted = [];
@@ -108,7 +108,7 @@ function makeMainBridge({
     classList: { contains: () => Object.keys(selected).length > 0 }
   };
   const pageWindow = {
-    location: new URL(CURRENT_URL),
+    location: new URL(frameUrl),
     document: {
       getElementById: (id) => id === "movie_player" ? activePlayer : null,
       querySelector: (selector) => selector === ".ytp-subtitles-button" ? ccButton : null
@@ -145,7 +145,7 @@ function makeMainBridge({
   modules.bridge.installYouTubePageBridge();
   let selectionRequestId = 100;
   nativeSelection = modules.selection.createYouTubeNativeSelection({
-    post: dispatchMessage,
+    post: (data) => dispatchMessage(data),
     origin: () => pageWindow.location.origin,
     context: () => ({ contextKey: `youtube:${videoId}`, watchId: videoId }),
     recommendedKeyFor: () => null,
@@ -159,9 +159,9 @@ function makeMainBridge({
     },
     nextRequestId: () => `youtube-sel:${VIDEO_ID}:${++selectionRequestId}`
   });
-  function dispatchMessage(data) {
+  function dispatchMessage(data, source = pageWindow) {
     for (const handler of handlers.get("message") ?? []) {
-      handler({ source: pageWindow, origin: pageWindow.location.origin, data: { source: "bilayer-bridge", ...data } });
+      handler({ source, origin: pageWindow.location.origin, data: { source: "bilayer-bridge", ...data } });
     }
   }
   return {
@@ -714,3 +714,18 @@ test("repeated cue transactions cannot extend a queued first subtitle write past
   await vi.advanceTimersByTimeAsync(2000);
   assert.equal(harness.selectedTrack().vss_id, MANUAL.vss_id);
 });
+
+for (const host of ["www.youtube.com", "www.youtube-nocookie.com"]) {
+  test(`embedded ${host} accepts only requests from its own window, even at the same origin`, async () => {
+    const harness = makeMainBridge({ frameUrl: `https://${host}/embed/${VIDEO_ID}` });
+    const request = cueRequest(manualIdentity());
+    harness.dispatch(request, { parentWindow: true });
+    assert.equal(harness.requestUrls.length, 0);
+    assert.equal(harness.posted.length, 0);
+    harness.dispatch(request);
+    const payload = await waitForResult(harness, request.requestId);
+    assert.equal(payload.status, "ok");
+    assert.ok(harness.posted.every(item => item.origin === `https://${host}`));
+    assert.ok(!JSON.stringify(harness.posted).includes("private-synthetic-value"));
+  });
+}

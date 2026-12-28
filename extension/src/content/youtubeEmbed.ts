@@ -1,0 +1,229 @@
+// [INPUT]: 浏览器私有消息、帧内手势、YouTube 适配器与本地字幕偏好。
+// [OUTPUT]: 提供单帧双语字幕、原生工具栏开关与幂等卸载。
+// [POS]: 嵌入页独立组合根。字幕与轨道留在当前文档，后台只仲裁焦点与安装桥。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { youtubeEmbedId } from "../siteRegistry";
+import { createContentSettings } from "../settingsDefaults";
+import { recommendedFirst, resolveSubtitles } from "../subtitleSourcePolicy";
+import { createPlaybackSession } from "./playbackSession";
+import { createYouTubeAdapter } from "./youtubeAdapter";
+import { createSubtitleOverlay } from "./overlay";
+import { createSubtitleStore } from "./subtitleStore";
+import { activeAt } from "./playbackRendering";
+import type { Cue, Track } from "../runtimeTypes";
+import type { ContentSettings } from "../settingsTypes";
+
+export function startYouTubeEmbed(api: typeof chrome) {
+  const token = crypto.randomUUID().replaceAll("-", "");
+  let player: ReturnType<typeof mountPlayer> | undefined;
+  let active = false;
+  let revision = 0;
+  let disposed = false;
+  let suspended = false;
+
+  function stop() {
+    revision++;
+    player?.dispose();
+    player = undefined;
+  }
+  async function refresh() {
+    stop();
+    const current = revision;
+    if (!active || disposed || suspended || !youtubeEmbedId(location.href)) return;
+    const keys = Object.keys(createContentSettings({}, navigator.language));
+    const raw = await api.storage.local.get(keys).catch(() => null);
+    if (!raw || revision !== current) return;
+    const settings = createContentSettings(raw, navigator.language);
+    if (settings.enabled === true && settings.sites?.youtube === true) player = mountPlayer(api, settings);
+  }
+  function claim(event: Event) {
+    if (!event.isTrusted || disposed || suspended || active) return;
+    if (event.type === "fullscreenchange" && !document.fullscreenElement) return;
+    if (event.type === "play" && !(event.target instanceof HTMLVideoElement)) return;
+    const videoId = youtubeEmbedId(location.href);
+    if (!videoId) return;
+    try {
+      void api.runtime.sendMessage({ type: "BILAYER_FOCUS_YOUTUBE_EMBED", videoId, token }).catch(dispose);
+    } catch { dispose(); }
+  }
+  function receive(message: unknown, sender: chrome.runtime.MessageSender, respond: (value: unknown) => void) {
+    if (disposed || sender.id !== api.runtime.id || sender.tab || !message || typeof message !== "object" ||
+        !("type" in message)) return false;
+    if (message.type === "BILAYER_YOUTUBE_EMBED_PROBE" && active && !suspended) respond(location.href);
+    if (message.type === "BILAYER_YOUTUBE_EMBED_TARGET" && "token" in message) {
+      const selected = message.token === token && !suspended;
+      if (active !== selected) {
+        active = selected;
+        void refresh();
+      }
+      respond(true);
+    }
+    return false;
+  }
+  function changed(changes: Record<string, unknown>, area: string) {
+    if (active && area === "local" && ["enabled", "sites", "myLanguage", "secondSubtitle", "translationOnly",
+      "firstSubtitleOnTop"].some(key => Object.hasOwn(changes, key))) void refresh();
+  }
+  const events = ["play", "pointerdown", "keydown", "fullscreenchange"];
+  function hide(event: PageTransitionEvent) {
+    suspended = true;
+    active = false;
+    if (event.persisted) stop();
+    else dispose();
+  }
+  function show(event: PageTransitionEvent) {
+    suspended = false;
+    if (event.persisted && document.querySelector("video")?.paused === false) claim(event);
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    stop();
+    for (const type of events) document.removeEventListener(type, claim, true);
+    window.removeEventListener("pagehide", hide);
+    window.removeEventListener("pageshow", show);
+    api.runtime.onMessage.removeListener(receive);
+    api.storage.onChanged.removeListener(changed);
+  }
+  api.runtime.onMessage.addListener(receive);
+  api.storage.onChanged.addListener(changed);
+  for (const type of events) document.addEventListener(type, claim, true);
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", show);
+  return { dispose };
+}
+
+function mountPlayer(api: typeof chrome, settings: ContentSettings) {
+  const adapter = createYouTubeAdapter({ runtime: api });
+  adapter.setTranslationLanguage(settings.myLanguage);
+  const store = createSubtitleStore(adapter);
+  const overlay = createSubtitleOverlay({
+    coordinateSpace: adapter.geometry.coordinateSpace,
+    getMountTarget: () => adapter.geometry.getMountTarget(),
+    getMountFrame: () => adapter.geometry.getFrame().frame,
+  });
+  overlay.applySettings({ ...settings });
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "ytp-button";
+  toggle.title = "Bilayer";
+  toggle.setAttribute("aria-label", "Bilayer");
+  let visible = true;
+  let epoch = 0;
+  let disposed = false;
+  let video: HTMLVideoElement | null = null;
+  let media = youtubeEmbedId(location.href);
+  let first: readonly Cue[] = [];
+  let second: readonly Cue[] = [];
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let unbind = () => {};
+  function controls() {
+    const mount = adapter.controls.getMount();
+    if (mount && toggle.parentElement !== mount.host) mount.host.insertBefore(toggle, mount.before);
+  }
+  function render() {
+    if (disposed) return;
+    const showing = visible && video && first.length && media === youtubeEmbedId(location.href) &&
+      !video.closest(".ad-showing,.ad-interrupting");
+    adapter.setNativeSubtitlesHidden(Boolean(showing));
+    if (!showing || !video) { overlay.render(); return; }
+    const time = video.currentTime * 1000;
+    const translated = activeAt(second, time);
+    const source = settings.translationOnly && translated.length ? [] : activeAt(first, time);
+    overlay.render(settings.firstSubtitleOnTop ? { primaryCues: source, secondaryCues: translated }
+      : { primaryCues: translated, secondaryCues: source });
+  }
+  function clear() {
+    epoch++;
+    clearTimeout(retry);
+    first = second = [];
+    store.clear();
+    adapter.clearPlayerContext?.();
+    adapter.setNativeSubtitlesHidden(false);
+    overlay.render();
+  }
+  function request(attempt = 0) {
+    clearTimeout(retry);
+    if (!visible || disposed || !media || !video) return;
+    adapter.requestTracks({ force: true });
+    if (attempt < 3) retry = setTimeout(() => request(attempt + 1), 2200);
+  }
+  function reset() {
+    clear();
+    media = youtubeEmbedId(location.href);
+    request();
+  }
+  function syncToggle() {
+    toggle.textContent = visible ? "Bi" : "–";
+    toggle.setAttribute("aria-pressed", String(visible));
+  }
+  toggle.onclick = event => {
+    if (!event.isTrusted) return;
+    event.stopPropagation();
+    visible = !visible;
+    syncToggle();
+    reset();
+  };
+  syncToggle();
+  async function load(tracks: Track[]) {
+    const context = adapter.mediaContext();
+    if (!visible || !context || context.watchId !== media || !tracks.length) return;
+    clearTimeout(retry);
+    const generation = ++epoch;
+    const session = createPlaybackSession(context, settings);
+    session.nativeSelection = await adapter.nativeSelection.read().catch(() => session.nativeSelection);
+    const current = () => generation === epoch && media === youtubeEmbedId(location.href);
+    if (!current()) return;
+    const base = tracks.find(track => track.key === session.nativeSelection.trackKey) ?? recommendedFirst(tracks, session);
+    if (!base) return;
+    session.nativeSelection = { ...session.nativeSelection, state: "selected", trackKey: base.key };
+    const { secondTrack } = resolveSubtitles(settings, session, tracks, false);
+    const original = await store.load(base);
+    if (!current()) return;
+    first = original;
+    second = [];
+    render();
+    if (secondTrack && secondTrack.key !== base.key) {
+      const translation = await store.load(secondTrack);
+      if (current()) { second = translation; render(); }
+    }
+  }
+  function bind(next: HTMLVideoElement | null) {
+    if (video === next) return;
+    unbind();
+    video = next;
+    if (next) {
+      const release = adapter.bindPlayback(next, { timeupdate: render, seeked: render, fullscreenchange: render });
+      next.addEventListener("emptied", reset);
+      next.addEventListener("loadedmetadata", reset);
+      unbind = () => {
+        release();
+        next.removeEventListener("emptied", reset);
+        next.removeEventListener("loadedmetadata", reset);
+      };
+    }
+    reset();
+  }
+  const release = [
+    adapter.observePageData(report => {
+      if (report.contextKey === "youtube:" + media) void load(report.tracks).catch(() => render());
+    }),
+    adapter.controls.observe(controls),
+    adapter.geometry.observe(() => overlay.refreshLayout()),
+    adapter.observeVideos(bind),
+  ];
+  controls();
+  const timer = setInterval(() => {
+    if (media !== youtubeEmbedId(location.href)) reset();
+  }, 300);
+  return { dispose() {
+    disposed = true;
+    clearInterval(timer);
+    clear();
+    unbind();
+    for (const remove of release) remove();
+    toggle.remove();
+    overlay.unmount();
+    adapter.dispose();
+  } };
+}

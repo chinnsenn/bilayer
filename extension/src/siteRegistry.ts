@@ -82,7 +82,16 @@ function bilibiliPage(url: URL): number {
   return Number.isSafeInteger(page) && page > 0 ? page : 0;
 }
 
+export function youtubeEmbedId(value: unknown): string {
+  const url = parseUrl(value);
+  if (!url || url.protocol !== "https:" || url.port || url.username || url.password ||
+      !siteManifest.youtubeEmbedHosts.includes(url.hostname) || url.searchParams.has("v")) return "";
+  const id = /^\/embed\/([A-Za-z0-9_-]{6,64})\/?$/.exec(url.pathname)?.[1] ?? "";
+  return id === "videoseries" || id === "live_stream" ? "" : id;
+}
+
 function youtubeVideoId(url: URL): string {
+  if (!youtubePlaybackPath.test(url.pathname)) return youtubeEmbedId(url);
   const values = url.searchParams.getAll("v");
   return values.length === 1 ? values[0] : "";
 }
@@ -130,7 +139,6 @@ const definitions: SiteDefinition[] = [
     mediaId(videoId) { return `youtube:${videoId}`; },
     watchUrl(videoId) { return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`; },
     resolveRoute(url) {
-      if (!youtubePlaybackPath.test(url.pathname)) return null;
       const watchId = youtubeVideoId(url);
       if (!watchId) return null;
       const mediaId = this.mediaId(watchId);
@@ -141,11 +149,11 @@ const definitions: SiteDefinition[] = [
       const page = parseUrl(pageUrl);
       const subtitle = parseUrl(subtitleUrl, page?.origin);
       const pageVideoId = page ? youtubeVideoId(page) : "";
-      if (!page || !subtitle || !youtubePlaybackPath.test(page.pathname) || page.username || page.password || page.port ||
+      if (!page || !subtitle || page.username || page.password || page.port ||
           !this.mediaPattern.test(this.mediaId(pageVideoId))) return false;
       const subtitleVideoIds = subtitle.searchParams.getAll("v");
       return subtitle.protocol === "https:" && !subtitle.username && !subtitle.password && !subtitle.port &&
-        subtitle.hostname === "www.youtube.com" && subtitle.pathname === "/api/timedtext" &&
+        (subtitle.hostname === "www.youtube.com" || subtitle.origin === page.origin) && subtitle.pathname === "/api/timedtext" &&
         subtitleVideoIds.length === 1 && subtitleVideoIds[0] === pageVideoId;
     },
   }),
@@ -193,7 +201,8 @@ function parseUrl(value: unknown, base?: string): URL | null {
 }
 
 function hostMatches(site: SiteDefinition, url: URL): boolean {
-  return url.protocol === "https:" && !url.username && !url.password && !url.port && site.hosts.has(url.hostname);
+  return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+    (site.hosts.has(url.hostname) || (site.id === "youtube" && Boolean(youtubeEmbedId(url))));
 }
 
 function matchesForDefinition(site: SiteDefinition): string[] {

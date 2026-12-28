@@ -1,4 +1,5 @@
 {
+  "youtubeEmbedHosts": ["www.youtube.com", "www.youtube-nocookie.com"],
   "staticSites": [
     {
       "id": "netflix",
