@@ -90,7 +90,7 @@ test("Safari installation guide keeps its controls visible in the host window", 
 });
 
 for (const theme of THEMES) {
-  test(`language-first onboarding lists peer sites and requests TED separately / ${theme}`, async ({ page }) => {
+  test(`language-first onboarding lists peer sites and requests TED and Vimeo separately / ${theme}`, async ({ page }) => {
     const ja = readBundle("ja");
     const zh = readBundle("zh_CN");
     await page.setViewportSize({ width: theme === "light" ? 960 : 360, height: 800 });
@@ -107,21 +107,22 @@ for (const theme of THEMES) {
     await continueButton.click();
     const sites = page.locator(".permission-list");
     await expect(sites).toHaveCount(1);
-    await expect(sites.locator(".permission-row b")).toHaveText(["Netflix", "YouTube", "Bilibili", "TED"]);
+    await expect(sites.locator(".permission-row b")).toHaveText(["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"]);
     const batch = zh.welcomeAllowSite!.replace("{{p1}}", "Netflix / YouTube / Bilibili");
     await page.getByRole("button", { name: batch, exact: true }).click();
     await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
-    const allowTED = page.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true });
-    await expect(allowTED).toBeVisible();
-    await allowTED.click();
-    const enabled = page.getByText(zh.subtitlesSiteEnabled!, { exact: true });
-    await expect(enabled).toBeVisible();
+    const individuallyAuthorized = ["TED", "Vimeo"];
+    for (const name of individuallyAuthorized) {
+      const row = sites.locator(".permission-row").filter({ has: page.getByText(name, { exact: true }) });
+      await row.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true }).click();
+      await expect(row.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toBeVisible();
+    }
     await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator(".welcome-back").click();
     await expect(subtitle).toHaveText(sample);
     await continueButton.click();
-    await expect(enabled).toBeVisible();
+    await expect(sites.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(individuallyAuthorized.length);
   });
 }
 

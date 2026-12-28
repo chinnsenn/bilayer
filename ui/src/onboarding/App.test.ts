@@ -287,7 +287,7 @@ describe("欢迎页语言与站点", () => {
     const lists = descendants(root).filter((node) => String(node.props.class).includes("permission-list"));
     expect(lists).toHaveLength(1);
     expect(descendants(lists[0]!).filter((node) => node.tag === "b").map(nodeText))
-      .toEqual(["Netflix", "YouTube", "Bilibili", "TED"]);
+      .toEqual(["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"]);
     expect(nodeText(root)).toContain("welcomeAiIntro");
     expect(byText(root, "button", "Allow Netflix / YouTube / Bilibili")).toBeUndefined();
     expect(byText(root, "h1", "welcomeAccessTitle")?.focused).toBe(true);
@@ -350,13 +350,14 @@ describe("欢迎页语言与站点", () => {
     app.unmount();
   });
 
-  it("权限读取失败仍展示四站，可以重读或直接完成", async () => {
+  it("权限读取失败仍展示全部站点，可以重读或直接完成", async () => {
     const hasSiteAccess = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(true);
     const { app, root } = await mount({ hasSiteAccess });
     await goToSites(root);
     expect(nodeText(root)).toContain("welcomeReadAccessFailed");
     expect(nodeText(root)).toContain("TED");
     expect(nodeText(root)).toContain("Netflix");
+    expect(nodeText(root)).toContain("Vimeo");
     expect(byText(root, "button", "welcomeLater")?.props["data-disabled"]).toBe(false);
     press(byText(root, "button", "welcomeRereadAccess")!);
     await flush();
@@ -419,7 +420,11 @@ describe("欢迎页语言与站点", () => {
   });
 });
 
-describe("欢迎页逐站授权", () => {
+describe.each([
+  { siteId: "ted", name: "TED", origin: "https://www.ted.com/*" },
+  { siteId: "vimeo", name: "Vimeo", origin: "https://player.vimeo.com/*" },
+])("欢迎页逐站授权 $name", ({ siteId, name, origin }) => {
+  const row = (root: Host) => byText(root, "b", name)!.parent!;
   function optionalSite(initiallyGranted = false, allow = false) {
     let granted = initiallyGranted;
     let sites: Record<string, boolean> = { youtube: false };
@@ -428,8 +433,8 @@ describe("欢迎页逐站授权", () => {
     vi.stubGlobal("browser", {
       runtime: {
         async sendMessage() {
-          const registration = !granted ? "permission_denied" : sites.ted ? "dynamic" : "disabled";
-          return { ok: true, sites: [{ siteId: "ted", granted, registration }] };
+          const registration = !granted ? "permission_denied" : sites[siteId] ? "dynamic" : "disabled";
+          return { ok: true, sites: [{ siteId, granted, registration }] };
         },
       },
       storage: { local: { get: async () => ({ sites }), set } },
@@ -438,16 +443,15 @@ describe("欢迎页逐站授权", () => {
     return { request, set };
   }
 
-  it.each([false, true])("批量授权范围内的站点已授权 %s，TED 仍单独申请、拒绝和跳过", async (allowed) => {
+  it.each([false, true])("批量授权范围内的站点已授权 %s，仍可单独申请、拒绝和跳过", async (allowed) => {
     const { request, set } = optionalSite();
     const { app, root, mocks } = await mount({ hasSiteAccess: async () => allowed });
     try {
       await goToSites(root);
-      expect(nodeText(root)).toContain("TED");
-      expect(nodeText(root)).toContain("welcomeNeedsAccess");
+      expect(nodeText(row(root))).toContain("welcomeNeedsAccess");
       expect(request).not.toHaveBeenCalled();
-      press(byText(root, "button", "subtitlesSiteAllowEnable")!);
-      expect(request).toHaveBeenCalledWith({ origins: ["https://www.ted.com/*"] });
+      press(byText(row(root), "button", "subtitlesSiteAllowEnable")!);
+      expect(request).toHaveBeenCalledWith({ origins: [origin] });
       await flush();
       expect(nodeText(root)).toContain("welcomeDenied");
       expect(set).not.toHaveBeenCalled();
@@ -462,11 +466,11 @@ describe("欢迎页逐站授权", () => {
     const { app, root } = await mount({});
     await goToSites(root);
     try {
-      press(byText(root, "button", granted ? "subtitlesSiteEnable" : "subtitlesSiteAllowEnable")!);
+      press(byText(row(root), "button", granted ? "subtitlesSiteEnable" : "subtitlesSiteAllowEnable")!);
       await flush();
       expect(request).toHaveBeenCalledTimes(granted ? 0 : 1);
-      expect(set).toHaveBeenCalledWith({ sites: { netflix: true, youtube: false, bilibili: true, ted: true } });
-      expect(nodeText(root)).toContain("subtitlesSiteEnabled");
+      expect(set).toHaveBeenCalledWith({ sites: { netflix: true, youtube: false, bilibili: true, [siteId]: true } });
+      expect(nodeText(row(root))).toContain("subtitlesSiteEnabled");
     } finally { app.unmount(); }
   });
 });

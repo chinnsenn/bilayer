@@ -117,22 +117,25 @@ describe("站点授权", () => {
 });
 
 describe("可选站点的许可、启用与注册", () => {
-  it("先在当前手势内申请唯一目标域名，再合并最新站点偏好并核对后台注册", async () => {
+  it.each([
+    ["ted", "https://www.ted.com/*"],
+    ["vimeo", "https://player.vimeo.com/*"],
+  ])("%s 在当前手势内只申请目标域名，再合并最新站点偏好并核对后台注册", async (siteId, origin) => {
     const get = vi.fn(async () => ({ sites: { youtube: false } }));
     const set = vi.fn(async () => {});
     const request = vi.fn(async () => true);
     const sendMessage = vi.fn(async () => ({
-      ok: true, sites: [{ siteId: "ted", granted: true, registration: "dynamic" }],
+      ok: true, sites: [{ siteId, granted: true, registration: "dynamic" }],
     }));
     (globalThis as Record<string, unknown>).browser = {
       storage: { local: { get, set } }, permissions: { request }, runtime: { sendMessage },
     };
-    const result = authorizeAndEnableSite("ted");
-    expect(request).toHaveBeenCalledWith({ origins: ["https://www.ted.com/*"] });
+    const result = authorizeAndEnableSite(siteId);
+    expect(request).toHaveBeenCalledWith({ origins: [origin] });
     expect(get).not.toHaveBeenCalled();
     await expect(result).resolves.toBe("granted");
     expect(get).toHaveBeenCalledWith(["sites"]);
-    expect(set).toHaveBeenCalledWith({ sites: { youtube: false, netflix: true, bilibili: true, ted: true } });
+    expect(set).toHaveBeenCalledWith({ sites: { youtube: false, netflix: true, bilibili: true, [siteId]: true } });
     expect(sendMessage).toHaveBeenCalledWith({ type: "BILAYER_SYNC_SITE_ACCESS" });
   });
 

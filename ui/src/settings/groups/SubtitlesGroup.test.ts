@@ -224,32 +224,37 @@ describe("站点授权的逐站状态", () => {
     sites: Object.fromEntries(Object.entries(entries).map(([id, granted]) => [id, { granted, registration: "static" }])),
   });
 
-  it("四站同一列表，拒绝不写入，授权后启用，撤权不影响其他站点", async () => {
-    const access = sites({ netflix: true, youtube: true, bilibili: true, ted: false });
+  it.each([
+    { id: "ted", name: "TED" }, { id: "vimeo", name: "Vimeo" },
+  ])("$name 与其他站点同列，拒绝不写入，授权后启用，撤权不影响其他站点", async ({ id, name }) => {
+    const access = sites({ netflix: true, youtube: true, bilibili: true, ted: false, vimeo: false });
     const view = mount({}, { access, outcome: "denied" });
-    const action = (key: string) => descendants(view.root).find(
-      (node) => node.tag === "action" && descendants(node).some((child) => child.text === key),
-    );
+    const action = (key: string) => {
+      const row = descendants(view.root).find((node) => node.tag === "div" && node.props.label === name);
+      return descendants(row!).find(
+        (node) => node.tag === "action" && descendants(node).some((child) => child.text === key),
+      );
+    };
     try {
       await view.flush();
-      const names = ["Netflix", "YouTube", "Bilibili", "TED"];
+      const names = ["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"];
       const rows = descendants(view.root).filter((node) => node.tag === "div" && names.includes(String(node.props.label)));
       expect(rows.map((node) => node.props.label)).toEqual(names);
       expect(new Set(rows.map((node) => node.parent)).size).toBe(1);
       await activate(action("subtitlesSiteAllowEnable"));
       await view.flush();
-      expect(view.link.requests).toEqual(["ted"]);
+      expect(view.link.requests).toEqual([id]);
       expect(view.writes).toHaveLength(0);
       view.link.outcome = "granted";
-      view.link.sync = { ok: true, sites: { ted: { granted: true, registration: "dynamic" } } };
+      view.link.sync = { ok: true, sites: { [id]: { granted: true, registration: "dynamic" } } };
       await activate(action("subtitlesSiteAllowEnable"));
       await view.flush();
-      expect(view.settings.value.sites.ted).toBe(true);
+      expect(view.settings.value.sites[id]).toBe(true);
       view.link.sync = access;
       await activate(action("subtitlesSiteRevoke"));
       await view.flush();
-      expect(view.link.revoked).toBe("ted");
-      expect(view.settings.value.sites).toMatchObject({ netflix: true, youtube: true, bilibili: true, ted: false });
+      expect(view.link.revoked).toBe(id);
+      expect(view.settings.value.sites).toMatchObject({ netflix: true, youtube: true, bilibili: true, [id]: false });
     } finally { view.dispose(); }
   });
 

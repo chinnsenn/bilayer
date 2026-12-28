@@ -3,7 +3,7 @@
 // [POS]: 工具栏与浏览器消息边界的组件回归测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { mountPopup } from "./popupHarness";
-import { test, expect } from "vitest";
+import { describe, test, expect } from "vitest";
 import zhLocale from "../../../extension/locales/zh_CN.json";
 import { siteForUrl } from "../../../extension/src/siteRegistry";
 const youtubeState = (second: unknown, playbackDiagnostics?: unknown) => ({
@@ -201,51 +201,56 @@ test("顶层播放页不查询嵌入播放器", async () => {
   finally { popup.dispose(); }
 });
 
-test.each([false, true])("TED 单次授权并启用后核对注册，失败态 %s", async (registrationFails) => {
-  const popup = await mountPopup(true, false, null, {
-    tabUrl: "https://www.ted.com/talks/demo", authorize: false, registrationFails,
-  });
-  try {
-    expect(popup.statusText()).toBe("popupStatusUnauthorized");
-    popup.click(actionButton(popup)[0]);
-    await popup.flush();
-    expect(popup.writes).toEqual([{ sites: { youtube: false, netflix: true, bilibili: true, ted: true } }]);
-    expect(popup.messages).toEqual([{ type: "BILAYER_SYNC_SITE_ACCESS" }]);
-    expect(popup.switches()[1].props["aria-checked"]).toBe(true);
-    expect(popup.statusText()).toBe(registrationFails ? "subtitlesSiteUnavailable" : "popupStatusUnavailable");
-  } finally { popup.dispose(); }
-});
-
-test("TED 拒绝授权不改站点意愿或发送注册请求", async () => {
-  const popup = await mountPopup(true, true, null, {
-    tabUrl: "https://www.ted.com/talks/demo", authorize: false, request: "deny",
-  });
-  try {
-    popup.click(actionButton(popup)[0]);
-    await popup.flush();
-    expect(popup.writes).toEqual([]);
-    expect(popup.messages).toEqual([]);
-    expect(popup.statusText()).toBe("popupAllowFailed");
-  } finally { popup.dispose(); }
-});
-
-test.each([false, true])("TED 工具栏按授权和启用结果选择抽屉或独立设置，已授权 %s", async granted => {
-  const tabUrl = "https://www.ted.com/talks/demo";
-  const popup = await mountPopup(true, true, null, {
-    tabUrl, authorize: false, backgroundTab: { id: 2, url: "https://www.netflix.com/watch/80000002" },
-  });
-  try {
-    if (granted) {
+describe.each([
+  { siteId: "ted", tabUrl: "https://www.ted.com/talks/demo" },
+  { siteId: "vimeo", tabUrl: "https://player.vimeo.com/video/76979871" },
+])("工具栏逐站授权 $siteId", ({ siteId, tabUrl }) => {
+  test.each([false, true])("单次授权并启用后核对注册，失败态 %s", async (registrationFails) => {
+    const popup = await mountPopup(true, false, null, {
+      tabUrl, authorize: false, registrationFails,
+    });
+    try {
+      expect(popup.statusText()).toBe("popupStatusUnauthorized");
+      expect(popup.checkedPermissions).toEqual([{ origins: [new URL(tabUrl).origin + "/*"] }]);
       popup.click(actionButton(popup)[0]);
       await popup.flush();
-    }
-    popup.click(settingsRow(popup));
-    await popup.flush();
-    expect(popup.isClosed()).toBe(true);
-    expect(popup.delivered.map(({ tabId }) => tabId)).toEqual(granted ? [1] : []);
-    expect(popup.standalone).toHaveLength(granted ? 0 : 1);
-    if (granted) expect(await popup.authorizeDrawer(popup.delivered[0].message.url!)).toMatchObject({ ok: true });
-  } finally { popup.dispose(); }
+      expect(popup.writes).toEqual([{ sites: { youtube: false, netflix: true, bilibili: true, [siteId]: true } }]);
+      expect(popup.messages).toEqual([{ type: "BILAYER_SYNC_SITE_ACCESS" }]);
+      expect(popup.switches()[1].props["aria-checked"]).toBe(true);
+      expect(popup.statusText()).toBe(registrationFails ? "subtitlesSiteUnavailable" : "popupStatusUnavailable");
+    } finally { popup.dispose(); }
+  });
+
+  test("拒绝授权不改站点意愿或发送注册请求", async () => {
+    const popup = await mountPopup(true, true, null, {
+      tabUrl, authorize: false, request: "deny",
+    });
+    try {
+      popup.click(actionButton(popup)[0]);
+      await popup.flush();
+      expect(popup.writes).toEqual([]);
+      expect(popup.messages).toEqual([]);
+      expect(popup.statusText()).toBe("popupAllowFailed");
+    } finally { popup.dispose(); }
+  });
+
+  test.each([false, true])("工具栏按授权和启用结果选择抽屉或独立设置，已授权 %s", async granted => {
+    const popup = await mountPopup(true, true, null, {
+      tabUrl, authorize: false, backgroundTab: { id: 2, url: "https://www.netflix.com/watch/80000002" },
+    });
+    try {
+      if (granted) {
+        popup.click(actionButton(popup)[0]);
+        await popup.flush();
+      }
+      popup.click(settingsRow(popup));
+      await popup.flush();
+      expect(popup.isClosed()).toBe(true);
+      expect(popup.delivered.map(({ tabId }) => tabId)).toEqual(granted ? [1] : []);
+      expect(popup.standalone).toHaveLength(granted ? 0 : 1);
+      if (granted) expect(await popup.authorizeDrawer(popup.delivered[0].message.url!)).toMatchObject({ ok: true });
+    } finally { popup.dispose(); }
+  });
 });
 
 test("任一状态都只有四行：就绪、未授权、读取失败、操作失败", async () => {

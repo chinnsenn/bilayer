@@ -242,11 +242,11 @@ describe("settings import commits", () => {
   it.each(["missing", "lastError"] as const)("verifies a committed import when the reply is lost (%s)", async (dropNextReply) => {
     const providers = [provider("a"), provider("b")];
     const { data, control, pageReads, pageWrites, backgroundWrites } = install({
-      providers, aiProviderId: "a", enabled: true, sites: { ted: true, netflix: false },
+      providers, aiProviderId: "a", enabled: true, sites: { ted: true, vimeo: true, netflix: false },
     });
     const store = createSettingsStore();
     const imported = { enabled: false, aiProviderId: "b", sites: { youtube: false, netflix: true } };
-    const committed = { ...imported, sites: { ...imported.sites, bilibili: true, ted: true } };
+    const committed = { ...imported, sites: { ...imported.sites, bilibili: true, ted: true, vimeo: true } };
     try {
       await store.reload();
       control.dropNextReply = dropNextReply;
@@ -402,10 +402,10 @@ describe("global second subtitle mode normalization", () => {
 
 describe("onSettingsChanged", () => {
   it("外部站点偏好变更与首次加载共用内置默认值，保留可选站点并过滤未知项", async () => {
-    const sites = { ted: true, youtube: false, unknown: true };
+    const sites = { ted: true, vimeo: true, youtube: false, unknown: true };
     install({ sites });
     const patch = valuesFromChanges({ sites: { newValue: sites } });
-    expect(patch.sites).toEqual({ youtube: false, netflix: true, bilibili: true, ted: true });
+    expect(patch.sites).toEqual({ youtube: false, netflix: true, bilibili: true, ted: true, vimeo: true });
     expect(patch.sites).toEqual((await loadSettings()).sites);
     expect(valuesFromChanges({ sites: {} }).sites).toEqual({ netflix: true, youtube: true, bilibili: true });
   });

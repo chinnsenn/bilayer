@@ -1,7 +1,8 @@
-// [INPUT]: 真实工具栏、后台设置导航、Vue 测试渲染器与 WebExtension 桩。
+// [INPUT]: 真实工具栏、站点注册表、后台设置导航、Vue 测试渲染器与 WebExtension 桩。
 // [OUTPUT]: 提供含独立窗口、权限与延迟回包控制的 mountPopup。
 // [POS]: 工具栏组件测试共用的隔离浏览器环境。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { siteForUrl } from "../../../extension/src/siteRegistry";
 import zhLocale from "../../../extension/locales/zh_CN.json";
 import { build } from "vite";
 import vue from "@vitejs/plugin-vue";
@@ -126,7 +127,7 @@ export async function mountPopup(
       sendMessage(message: unknown, callback: (value: unknown) => void) {
         messages.push(structuredClone(message));
         if ((message as { type?: string }).type === "BILAYER_SYNC_SITE_ACCESS") {
-          callback({ ok: true, sites: [{ siteId: "ted", granted: allowed,
+          callback({ ok: true, sites: [{ siteId: siteForUrl(tabUrl)?.siteId, granted: allowed,
             registration: options.registrationFails ? "unavailable" : "dynamic" }] });
           return;
         }
@@ -287,7 +288,7 @@ export async function mountPopup(
     };
     navigation = api.createSettingsNavigation({
       runtime: backgroundRuntime,
-      hasOptionalAccess: async (id: string) => id === "ted" && allowed,
+      hasOptionalAccess: async (id: string) => id === siteForUrl(tabUrl)?.siteId && allowed,
       senderContext: api.createSenderContext({ runtime: backgroundRuntime, bilibiliService: {} }),
       diagnostics: {},
     });
