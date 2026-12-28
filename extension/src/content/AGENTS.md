@@ -69,6 +69,7 @@ L2 · [父级](../AGENTS.md)
 - `youtubeAdapter.ts`　组装 YouTube 播放能力。
 - `youtubeCues.ts`　提取 YouTube 字幕行。
 - `vimeoAdapter.ts`　按播放器轨道交接 CC 控件和原生字幕。
+- `vimeoEmbed.ts`　核验嵌入帧授权，装配帧内原生双轨与精简菜单。
 - `vimeoSubtitles.ts`　校验 Vimeo 文本轨并离屏解析 WebVTT。
 - `youtubeEmbed.ts`　挂载嵌入双轨，按焦点回报状态并同步外观。
 - `youtubeNativeMenu.ts`　按面板遮挡范围布局 YouTube 字幕分栏。

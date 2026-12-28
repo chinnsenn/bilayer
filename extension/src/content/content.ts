@@ -1,5 +1,5 @@
 // [INPUT]: 浏览器运行时、站点适配器、共享设置与播放器事件。
-// [OUTPUT]: 提供内容脚本启动、站点撤权清理与幂等卸载。
+// [OUTPUT]: 提供内容脚本启动、嵌入帧分流、站点撤权清理与幂等卸载。
 // [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、窗口级抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
@@ -8,6 +8,7 @@ import { systemClock } from "../systemClock";
 import { contentEnglishFallback } from "../contentEnglishFallback";
 import * as registry from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
+import { startVimeoEmbed } from "./vimeoEmbed";
 import { startYouTubeEmbed } from "./youtubeEmbed";
 import { createSiteAdapter } from "./siteAdapterRegistry";
 import { createPlayerSettingsButton } from "./playerSettingsButton";
@@ -47,7 +48,12 @@ export function startContent() {
   if (registry.youtubeEmbedId(location.href)) {
     return privateWindow ? { dispose() {} } : startYouTubeEmbed(runtime as typeof chrome);
   }
-  if (window.top && window.top !== window) return { dispose() {} };
+  if (window.top && window.top !== window) {
+    const frame = registry.siteForUrl(location.href);
+    return !privateWindow && frame?.siteId === "vimeo" && frame.isPlaybackPage
+      ? startVimeoEmbed(runtime as typeof chrome)
+      : { dispose() {} };
+  }
   const browserLanguage = navigator.language;
   const state = createPlaybackState(createContentSettings({}, browserLanguage));
   // 失效与卸载只认这两个事实：所有消息边界都经同一传输自检，卸载仍走下面的幂等 dispose。
