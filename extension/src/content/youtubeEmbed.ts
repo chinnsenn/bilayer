@@ -1,5 +1,5 @@
 // [INPUT]: 浏览器私有消息、帧内手势、YouTube 适配器与本地字幕偏好。
-// [OUTPUT]: 提供单帧双语字幕、原生工具栏开关与幂等卸载。
+// [OUTPUT]: 提供单帧双语字幕、实时外观、局部开关与焦点帧状态快照。
 // [POS]: 嵌入页独立组合根。字幕与轨道留在当前文档，后台只仲裁焦点与安装桥。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { youtubeEmbedId } from "../siteRegistry";
@@ -10,8 +10,13 @@ import { createYouTubeAdapter } from "./youtubeAdapter";
 import { createSubtitleOverlay } from "./overlay";
 import { createSubtitleStore } from "./subtitleStore";
 import { activeAt } from "./playbackRendering";
-import type { Cue, Track } from "../runtimeTypes";
-import type { ContentSettings } from "../settingsTypes";
+import type { Cue, MediaContext, Track } from "../runtimeTypes";
+import { STYLE_SUFFIXES, type ContentSettings } from "../settingsTypes";
+
+const presentationKeys = [
+  "translationOnly", "firstSubtitleOnTop",
+  ...STYLE_SUFFIXES.flatMap(suffix => ["primary" + suffix, "secondary" + suffix]),
+];
 
 export function startYouTubeEmbed(api: typeof chrome) {
   const token = crypto.randomUUID().replaceAll("-", "");
@@ -51,6 +56,15 @@ export function startYouTubeEmbed(api: typeof chrome) {
         !("type" in message)) return false;
     if (message.type === "BILAYER_YOUTUBE_EMBED_PROBE" && !suspended &&
         ("token" in message ? message.token === token : active)) respond(location.href);
+    // 只有后台仲裁出的活动帧答复。地址只含受支持的嵌入路径，不带文章地址或查询参数。
+    if (message.type === "BILAYER_GET_YOUTUBE_EMBED_STATE" && active && !suspended) {
+      const videoId = youtubeEmbedId(location.href);
+      if (videoId) respond({
+        url: location.origin + "/embed/" + videoId,
+        siteId: "youtube", mediaId: "youtube:" + videoId, contextKey: "youtube:" + videoId,
+        ...(player?.snapshot(videoId) ?? { subtitleAvailability: "unknown" }),
+      });
+    }
     if (message.type === "BILAYER_YOUTUBE_EMBED_TARGET" && "token" in message) {
       const selected = message.token === token && !suspended;
       if (active !== selected) {
@@ -61,9 +75,16 @@ export function startYouTubeEmbed(api: typeof chrome) {
     }
     return false;
   }
-  function changed(changes: Record<string, unknown>, area: string) {
-    if (active && area === "local" && ["enabled", "sites", "myLanguage", "secondSubtitle", "translationOnly",
-      "firstSubtitleOnTop"].some(key => Object.hasOwn(changes, key))) void refresh();
+  function changed(changes: Record<string, chrome.storage.StorageChange>, area: string) {
+    if (!active || area !== "local") return;
+    if (["enabled", "sites", "myLanguage", "secondSubtitle"].some(key => Object.hasOwn(changes, key))) {
+      void refresh();
+      return;
+    }
+    const keys = presentationKeys.filter(key => Object.hasOwn(changes, key));
+    if (!keys.length) return;
+    if (!player) void refresh();
+    else player.applyPresentation(Object.fromEntries(keys.map(key => [key, changes[key].newValue])));
   }
   const events = ["play", "pointerdown", "keydown", "fullscreenchange"];
   function hide(event: PageTransitionEvent) {
@@ -117,6 +138,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   let media = youtubeEmbedId(location.href);
   let first: readonly Cue[] = [];
   let second: readonly Cue[] = [];
+  let reading = true;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let unbind = () => {};
   function controls() {
@@ -144,6 +166,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   function clear() {
     epoch++;
     clearTimeout(retry);
+    reading = true;
     first = second = [];
     store.clear();
     adapter.clearPlayerContext?.();
@@ -155,6 +178,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     if (!visible || disposed || !media || !video) return;
     adapter.requestTracks({ force: true });
     if (attempt < 3) retry = setTimeout(() => request(attempt + 1), 2200);
+    else retry = setTimeout(() => { reading = false; }, 2200);
   }
   function reset() {
     clear();
@@ -178,6 +202,14 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     if (!visible || !context || context.watchId !== media || !tracks.length) return;
     clearTimeout(retry);
     const generation = ++epoch;
+    reading = true;
+    try {
+      await loadSelection(tracks, context, generation);
+    } finally {
+      if (generation === epoch) reading = false;
+    }
+  }
+  async function loadSelection(tracks: Track[], context: MediaContext, generation: number) {
     const session = createPlaybackSession(context, settings);
     session.nativeSelection = await adapter.nativeSelection.read().catch(() => session.nativeSelection);
     const current = () => generation === epoch && media === youtubeEmbedId(location.href);
@@ -226,7 +258,24 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     if (media !== youtubeEmbedId(location.href)) reset();
     if (!toggle.isConnected) controls();
   }, 300);
-  return { dispose() {
+  function snapshot(videoId: string) {
+    if (!visible) return { embedOff: true };
+    if (media !== videoId || reading) return { subtitleAvailability: "unknown" };
+    if (!first.length) return { subtitleAvailability: "none" };
+    return {
+      subtitleAvailability: "available",
+      resolved: {
+        first: { status: "ready" },
+        second: { status: second.length ? "ready" : settings.secondSubtitle.kind === "off" ? "off" : "unavailable" },
+      },
+    };
+  }
+  function applyPresentation(patch: Record<string, unknown>) {
+    settings = createContentSettings({ ...settings, ...patch }, navigator.language);
+    overlay.applySettings({ ...settings });
+    render();
+  }
+  return { snapshot, applyPresentation, dispose() {
     disposed = true;
     clearInterval(timer);
     clear();

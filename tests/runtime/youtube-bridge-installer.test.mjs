@@ -1,5 +1,5 @@
 // [INPUT]: 后台安装器、嵌入帧消息与隔离播放器样本。
-// [OUTPUT]: 验证媒体身份、安装目标与焦点切换。
+// [OUTPUT]: 验证媒体身份、安装目标、焦点帧快照与字幕外观同步。
 // [POS]: 运行时测试，覆盖主页面和嵌入帧的路由切换。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -223,6 +223,13 @@ test("two embedded players switch focus across origins, reject page claims and u
   });
   const listeners = new Set();
   const owner = { id: "self" };
+  function states(sender = owner) {
+    const replies = [];
+    for (const receive of listeners) {
+      receive({ type: "BILAYER_GET_YOUTUBE_EMBED_STATE" }, sender, value => replies.push(plain(value)));
+    }
+    return replies;
+  }
   function frame(host) {
     const events = new Map();
     const target = {
@@ -230,12 +237,17 @@ test("two embedded players switch focus across origins, reject page claims and u
       removeEventListener(type) { events.delete(type); },
     };
     let mounted = false;
+    let mountCount = 0;
+    let changed;
+    const appearances = [];
     const compact = host === "www.youtube-nocookie.com";
     const element = { setAttribute() {}, remove() { mounted = false; } };
     const toolbar = { firstElementChild: {}, insertBefore(node, before) {
       assert.equal(node.className, compact ? "icon-button" : "ytp-button");
       assert.equal(before, compact ? this.firstElementChild : null);
       mounted = true;
+      node.isConnected = true;
+      mountCount++;
     } };
     const noop = () => {};
     const observe = () => noop;
@@ -245,11 +257,11 @@ test("two embedded players switch focus across origins, reject page claims and u
       setNativeSubtitlesHidden: noop, dispose: noop,
     };
     const { modules } = graph.run({
-      location: new URL(`https://${host}/embed/${videoId}`),
+      location: new URL(`https://${host}/embed/${videoId}?origin=https://example.org`),
       document: { ...target, createElement: () => element, fullscreenElement: element,
         querySelector: selector => compact && selector === ".player-controls-top-right" ? toolbar : null },
       window: target, navigator: { language: "en" }, adapter,
-      overlay: { render: noop, applySettings: noop, unmount: noop },
+      overlay: { render: noop, applySettings(settings) { appearances.push(plain(settings)); }, unmount: noop },
     });
     const controller = modules.embed.startYouTubeEmbed({
       runtime: {
@@ -259,10 +271,14 @@ test("two embedded players switch focus across origins, reject page claims and u
           for (const receive of listeners) receive({ type: "BILAYER_YOUTUBE_EMBED_TARGET", token }, owner, noop);
         },
       },
-      storage: { local: { get: async () => ({}) }, onChanged: { addListener: noop, removeListener: noop } },
+      storage: { local: { get: async () => ({}) }, onChanged: {
+        addListener(listener) { changed = listener; }, removeListener: noop,
+      } },
     });
     return {
-      ...controller, mounted: () => mounted,
+      ...controller, mounted: () => mounted, mountCount: () => mountCount, appearances,
+      change: patch => changed(patch, "local"),
+      toggle: () => element.onclick({ isTrusted: true, stopPropagation: noop }),
       async emit(type, isTrusted = true) {
         events.get(type)({ isTrusted, type });
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -274,12 +290,32 @@ test("two embedded players switch focus across origins, reject page claims and u
   try {
     await first.emit("pointerdown", false);
     assert.equal(first.mounted(), false);
+    assert.deepEqual(states(), []);
     await first.emit("pointerdown");
     assert.deepEqual([first.mounted(), second.mounted()], [true, false]);
+    assert.deepEqual(states(), [{
+      url: "https://www.youtube.com/embed/" + videoId,
+      siteId: "youtube", mediaId: "youtube:" + videoId, contextKey: "youtube:" + videoId,
+      subtitleAvailability: "unknown",
+    }]);
+    assert.deepEqual(states({ id: "self", tab: { id: 7 }, frameId: 1 }), []);
+    assert.deepEqual(states({ id: "other" }), []);
+    first.toggle();
+    first.change({ primaryFontSize: { newValue: 36 }, secondaryCenterY: { newValue: 72 },
+      firstSubtitleOnTop: { newValue: false } });
+    assert.equal(first.appearances.at(-1).primaryFontSize, 36);
+    assert.equal(first.appearances.at(-1).secondaryCenterY, 72);
+    assert.equal(first.appearances.at(-1).firstSubtitleOnTop, false);
+    first.change({ primaryFontSize: { oldValue: 36 } });
+    assert.equal(first.appearances.at(-1).primaryFontSize, 24);
+    assert.equal(first.mountCount(), 1);
+    assert.equal(states()[0].embedOff, true);
     await second.emit("fullscreenchange");
     assert.deepEqual([first.mounted(), second.mounted()], [false, true]);
+    assert.deepEqual(states().map(value => value.url), ["https://www.youtube-nocookie.com/embed/" + videoId]);
     await second.emit("pagehide");
     assert.equal(second.mounted(), false);
+    assert.deepEqual(states(), []);
   } finally {
     first.dispose();
     second.dispose();
