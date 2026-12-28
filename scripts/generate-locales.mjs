@@ -1,3 +1,7 @@
+// [INPUT]: 依赖i18next 提取配置与语言包检查器。
+// [OUTPUT]: 提供 generateLocales、键集合、语言子集和双哈希同步。
+// [POS]: WXT 构建和语言命令共用的资源生成入口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

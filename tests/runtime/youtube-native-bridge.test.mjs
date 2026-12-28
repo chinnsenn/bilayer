@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与原生字幕桥。
+// [OUTPUT]: 验证字幕响应捕获与选轨。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";

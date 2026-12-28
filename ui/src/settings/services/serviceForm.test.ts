@@ -1,3 +1,7 @@
+// [INPUT]: 依赖Vue 挂载环境和服务请求头合同。
+// [OUTPUT]: 验证服务表单、模型发现与错误恢复。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

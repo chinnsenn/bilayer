@@ -1,3 +1,7 @@
+// [INPUT]: 依赖后台、播放页与 IndexedDB 模拟宿主。
+// [OUTPUT]: 验证译文缓存隔离与回读。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { afterEach, test } from "vitest";
 import assert from "node:assert/strict";
 import { sender, settingsSender, createWorker, connectBlock, blockStream, parameterKey } from "./helpers/translationWorkerHarness.mjs";

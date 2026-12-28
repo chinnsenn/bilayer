@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与服务预设。
+// [OUTPUT]: 验证预设只读性与模型选择。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
 import assert from "node:assert/strict";
 import { test } from "vitest";

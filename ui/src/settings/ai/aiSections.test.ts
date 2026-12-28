@@ -1,3 +1,7 @@
+// [INPUT]: 依赖Vue 挂载环境和设置默认值。
+// [OUTPUT]: 验证AI 设置分区交互。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";

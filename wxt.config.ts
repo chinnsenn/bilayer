@@ -1,3 +1,7 @@
+// [INPUT]: 依赖站点清单、语言生成、构建标识和预览隔离检查。
+// [OUTPUT]: 导出 WXT 配置并生成浏览器清单与公开资源。
+// [POS]: 三端构建、主页面与嵌入帧的注入边界。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

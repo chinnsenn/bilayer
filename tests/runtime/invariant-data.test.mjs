@@ -1,3 +1,7 @@
+// [INPUT]: 依赖语言校验、Safari 注册与预览检查脚本。
+// [OUTPUT]: 验证数据不变量与跨模块边界。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";

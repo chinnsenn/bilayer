@@ -1,3 +1,7 @@
+// [INPUT]: 依赖翻译实例与中英文语言包。
+// [OUTPUT]: 验证服务模板与本地化展示。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readFileSync } from "node:fs";
 import { createTranslator } from "../../../../extension/src/i18n";
 import en from "../../../../extension/locales/en.json";

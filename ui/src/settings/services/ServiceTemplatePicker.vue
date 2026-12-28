@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 依赖内置服务预设、端点标签和 BlButton。
+// [OUTPUT]: 展示可选服务并发出 select 事件。
+// [POS]: 添加服务时的模板选择视图。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
 import { providerEndpointLabel, templateList, type TemplateEntry } from "./presets";

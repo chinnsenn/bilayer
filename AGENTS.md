@@ -2,19 +2,19 @@ Use the repository’s existing build, check, and test commands.
 
 ## 项目定位与技术栈
 
-- **Bilayer**：Netflix / YouTube / Bilibili 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
+- **Bilayer**：Netflix / YouTube / Bilibili 与可选 TED 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
 - **技术栈**：WXT + TypeScript + Vue 3 + Tailwind 4 + i18next + Vitest + Playwright。
 
 ## 顶层目录
 
-- `extension/`：运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
+- [extension/](extension/AGENTS.md) 包含运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
 - `ui/`：Vue 3 + Tailwind 4 界面（`settings/`、`onboarding/`、`popup/`、`player-menu/`、`styles/`）。
 - `entrypoints/`：WXT 入口（`background.ts`、`bilayer.content.ts`、`*-page-bridge.ts`、`settings/`、`onboarding/`、`popup/`）。
 - `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店状态与外链在 `site/src/content/stores.ts`，三语文案在 `site/src/content/copy.ts`。
-- `scripts/`：构建审计、多语言校验/生成、打包与 Safari 签名脚本。
-- `tests/`：Vitest 运行时与架构不变量测试（`tests/runtime/`）。
+- [scripts/](scripts/AGENTS.md) 包含构建审计、后台启动探针、多语言生成、打包与 Safari 签名脚本。
+- [tests/](tests/AGENTS.md) 包含 Vitest 运行时与架构不变量测试（`tests/runtime/`）。
 - `dev/ui-preview/`：独立 UI 预览与 Playwright 检查（不进入扩展产物）。
-- `docs/`：架构、开发、多语言、分发与商店文案文档。
+- [docs/](docs/AGENTS.md) 包含架构、开发、公开字幕取样、多语言、分发与商店文案。
 
 ## 常用命令
 
@@ -27,7 +27,9 @@ Use the repository’s existing build, check, and test commands.
 ## 站点适配与播放管线
 
 - 站点清单与可选权限单一真相在 `extension/src/siteManifest.json`，注册解析在 `extension/src/siteRegistry.ts` 与 `extension/src/content/siteAdapterRegistry.ts`。
-- 各站适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
+- 内置站点适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
+- YouTube 嵌入页由 `extension/src/content/youtubeEmbed.ts` 按帧挂载。后台仲裁焦点。
+- TED 的按需适配与字幕读取在 `extension/src/content/tedAdapter.ts` 和 `tedSubtitles.ts`。
 - 播放主控与字幕渲染在 `extension/src/content/content.ts`、`playbackCoordinator.ts`、`overlay.ts`。
 
 ## 多语言（i18n）

@@ -1,3 +1,7 @@
+// [INPUT]: 依赖共享默认值与后台设置。
+// [OUTPUT]: 验证初始设置与服务选择。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {

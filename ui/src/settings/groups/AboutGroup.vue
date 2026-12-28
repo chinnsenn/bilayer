@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 依赖Vue、i18next 与设置页控件。
+// [OUTPUT]: 提供界面语言选择、版本信息与更新检查。
+// [POS]: 设置页的关于分组。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";

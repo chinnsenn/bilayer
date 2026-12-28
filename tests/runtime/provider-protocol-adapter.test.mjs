@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与协议适配器。
+// [OUTPUT]: 验证请求格式与协议回退。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";

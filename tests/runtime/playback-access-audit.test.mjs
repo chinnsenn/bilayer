@@ -1,3 +1,7 @@
+// [INPUT]: 依赖构建检查器的访问范围审计。
+// [OUTPUT]: 验证播放权限的覆盖与隔离。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

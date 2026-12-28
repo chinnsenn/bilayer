@@ -1,3 +1,7 @@
+// [INPUT]: 依赖语言注册表、翻译实例与消息路由。
+// [OUTPUT]: 验证语言切换、资源加载与回退。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

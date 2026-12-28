@@ -1,3 +1,7 @@
+// [INPUT]: 依赖服务对话框状态与模板。
+// [OUTPUT]: 验证添加与编辑服务的步骤。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useServiceDialog } from "./serviceDialog";
 import { draftFromTemplate, templateList } from "./presets";

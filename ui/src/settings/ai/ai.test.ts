@@ -1,3 +1,7 @@
+// [INPUT]: 依赖字幕来源策略、播放会话和设置默认值。
+// [OUTPUT]: 验证翻译指令和 AI 设置。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, expect, it } from "vitest";
 import { resolveSubtitles } from "../../../../extension/src/subtitleSourcePolicy";
 import { createPlaybackSession } from "../../../../extension/src/content/playbackSession";

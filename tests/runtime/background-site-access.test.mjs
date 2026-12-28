@@ -1,3 +1,7 @@
+// [INPUT]: 依赖后台工作线程测试宿主。
+// [OUTPUT]: 验证站点授权与消息来源。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createWorker, plain, settingsSender } from "./helpers/translationWorkerHarness.mjs";

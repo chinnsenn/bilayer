@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与站点清单。
+// [OUTPUT]: 验证站点路由与媒体身份。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 // 站点前缀防止媒体 ID 跨站碰撞。字幕授权必须限制在当前播放上下文。
 import { test } from "vitest";
 import assert from "node:assert/strict";

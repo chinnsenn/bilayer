@@ -1,3 +1,7 @@
+// [INPUT]: 依赖字幕行、共享翻译容量与异步调度接口。
+// [OUTPUT]: 导出 createJapaneseAnnotationScheduler 和 classifyAnnotationFailure。
+// [POS]: 播放页日语注音任务、重试和失效判定。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type {
   AnnotationReadingSpan,
   Cue,

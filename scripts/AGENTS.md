@@ -1,0 +1,34 @@
+# scripts/
+
+L2 · [父级](../AGENTS.md)
+
+- `assert-release-version.sh`　核对发行版本。
+- `audit-safari-app.mjs`　审计 Safari 应用暂存目录。
+- `background-startup.mjs`　在隔离 VM 装载构建后的后台入口。
+- `build-japanese-candidates.mjs`　生成日语注音候选。
+- `build-metadata.mjs`　计算构建标识与时间。
+- `check-architecture.mjs`　检查模块依赖与架构不变量。
+- `check-csp.mjs`　静态检查脚本执行策略。
+- `check-locales.mjs`　校验翻译键、占位符与双哈希。
+- `check-preview.mjs`　检查预览模块边界。
+- `check.mjs`　聚合构建、启动与语言审计。
+- `create-safari-project.sh`　创建 Safari 宿主工程。
+- `generate-locales.mjs`　生成扩展与播放页语言包。
+- `i18next-vue-plugin.mjs`　提取 Vue 模板翻译键。
+- `install-app.sh`　安装本地 Safari 宿主。
+- `model-benchmark.mjs`　运行模型基准样例。
+- `notice-html.mjs`　生成许可声明 HTML。
+- `package-amo-source.mjs`　归档 Firefox 审查源码。
+- `package-chrome.mjs`　暂存 Chromium 扩展并压缩。
+- `package-dmg.sh`　创建 macOS 磁盘映像。
+- `package-firefox.mjs`　归档 Firefox XPI。
+- `release-notes.mjs`　提取版本说明。
+- `safari-app-icon.swift`　绘制 macOS 应用图标。
+- `safari-native/`　Safari 原生宿主文件。
+- `safari-registration.mjs`　解析应用注册信息与路径。
+- `safari-registration.sh`　执行系统应用登记与注销。
+- `sign-app.sh`　签名 Safari 应用和扩展。
+- `versioning.mjs`　读取与校验项目版本。
+- `xcode-env.sh`　选择 Xcode 工具环境。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

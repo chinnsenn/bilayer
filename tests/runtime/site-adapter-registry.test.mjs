@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与站点适配注册表。
+// [OUTPUT]: 验证内置与可选站点解析。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";

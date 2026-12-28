@@ -1,3 +1,7 @@
+// [INPUT]: 依赖翻译实例、设置默认值与播放会话。
+// [OUTPUT]: 验证A 组跨模块合同。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, vi } from 'vitest';

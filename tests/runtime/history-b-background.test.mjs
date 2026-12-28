@@ -1,3 +1,7 @@
+// [INPUT]: 依赖发送方上下文、设置导航与扩展通信。
+// [OUTPUT]: 验证B 组后台与宿主接口。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
