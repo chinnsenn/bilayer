@@ -4,7 +4,7 @@
 
 *Last updated: 2026-12-28*
 
-Bilayer is a browser extension for showing a second subtitle line on Netflix, YouTube desktop and embedded players, regular Bilibili videos (`BV`/`av`), and optionally TED talks. It has **no first-party backend server, no user account system, no analytics, and no telemetry**. All network requests and local storage described below occur directly between your browser and the services you choose to configure or authorize.
+Bilayer is a browser extension for showing a second subtitle line on Netflix, YouTube desktop and embedded players, regular Bilibili videos (`BV`/`av`), and TED talks. It has **no first-party backend server, no user account system, no analytics, and no telemetry**. All network requests and local storage described below occur directly between your browser and the services you choose to configure or authorize.
 
 ## 1. Data Sent Externally
 

@@ -8,7 +8,7 @@
 
 <p>
   Site subtitles first, your own AI service only when a translation is missing.<br />
-  Free, MIT-licensed, and telemetry-free. Netflix, YouTube, and Bilibili are built in. You can also enable TED.
+  Free, MIT-licensed, and telemetry-free. Works on Netflix, YouTube, Bilibili, and TED.
 </p>
 
 <p>
@@ -73,8 +73,8 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
       <p><strong>Player menu</strong> — Swap upper and lower lines, nudge timing in <code>0.1s</code> steps, and pick tracks per video without leaving playback. Adapts density automatically on narrow viewports.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer Frosted Slate in-video appearance drawer adjusting line styles over a paused frame" />
-      <p><strong>Style drawer</strong> — Slide open the Frosted Slate drawer over the paused video to tune upper and lower position, size, width, color, and outline independently while previewing live.</p>
+      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer appearance settings showing changes to both subtitle lines on a paused frame" />
+      <p><strong>Appearance panel</strong> — Outside full screen, settings open at the edge of the browser window. Preview changes to each line’s position, size, width, color, and outline on the video.</p>
     </td>
   </tr>
   <tr>
@@ -97,7 +97,7 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` pages (per-video binding). |
 | **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` and privacy-enhanced `www.youtube-nocookie.com/embed/…` players. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
-| **TED (optional)** | Open the compact panel next to the captions button. TED captions stay visible while Bilayer loads, hide when ready, and return when you disable Bilayer. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
+| **TED** | Click Bilayer in place of TED’s captions button to choose tracks or turn captions off. TED captions stay visible until Bilayer is ready. Disabling Bilayer restores TED’s button and captions. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
 
 **Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 
@@ -126,7 +126,7 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, allow Netflix, YouTube and Bilibili individually or together. TED has its own permission and enable button. You can connect an AI service now or later.
+1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, choose which sites to use. For TED, click **Authorize and enable** to grant access separately. You can connect an AI service now or later.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
 4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED is off by default. Turning it off keeps its permission until you revoke access. Importing settings never grants browser permissions.

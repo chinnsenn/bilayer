@@ -8,7 +8,7 @@
 
 <p>
   优先使用站点自带字幕，缺少译文时才接入你的 AI 服务或本地 Ollama。<br />
-  免费、MIT 开源、零遥测。内置 Netflix、YouTube 与 Bilibili，可选开启 TED。
+  免费、MIT 开源、零遥测。支持 Netflix、YouTube、Bilibili 和 TED。
 </p>
 
 <p>
@@ -73,8 +73,8 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
       <p><strong>播放器菜单</strong> — 不离开视频即可互换上下行顺序、按 <code>0.1s</code> 步进微调时间偏移并切换字幕轨；窄屏播放器自动切换显示密度。</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer 视频内外观设置抽屉实录动图：在暂停视频上方滑出 Frosted Slate 抽屉调整双行样式" />
-      <p><strong>外观抽屉</strong> — 在视频上方滑出 Frosted Slate 抽屉，独立调节上下行位置、字号、最大宽度、颜色与描边，改动实时呈现在画面上。</p>
+      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="在暂停的视频画面上预览 Bilayer 两行字幕的样式变化" />
+      <p><strong>外观面板</strong> — 非全屏时，设置从浏览器窗口侧边打开。可分别调节两行字幕的位置、字号、最大宽度、颜色与描边，在视频上实时预览。</p>
     </td>
   </tr>
   <tr>
@@ -97,7 +97,7 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 | **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 页面（按单视频绑定）。 |
 | **YouTube 嵌入播放器** | 与 YouTube 共用开关。只显示平台字幕，不调用 AI，无需授权嵌入视频的外层网页。 | `www.youtube.com/embed/…` 与增强隐私模式的 `www.youtube-nocookie.com/embed/…`。 |
 | **Bilibili** | 在播放器栏放置轻量 Bilayer 按钮并校验视频与分 P 身份；右键字幕可复制或加入术语表。 | 普通 BV/av 投稿（按单视频绑定）。 |
-| **TED（可选）** | 点击原生字幕按钮旁的 Bilayer 图标打开精简面板。加载时保留原生字幕，双语字幕就绪后隐藏，停用 Bilayer 后恢复。 | `www.ted.com/talks/{slug}` 演讲页，需单独授权。 |
+| **TED** | Bilayer 图标替换原生字幕按钮，点击即可在精简面板选轨或关闭字幕。加载时保留 TED 字幕，就绪后隐藏。停用 Bilayer 后恢复原生按钮和字幕。 | `www.ted.com/talks/{slug}` 演讲页，需单独授权。 |
 
 **支持浏览器：** macOS Ventura 13.3 及以上的 Safari 18 及以上、Chrome 111 及以上、Microsoft Edge 111 及以上、Firefox 140 及以上。
 
@@ -126,7 +126,7 @@ DMG 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。测试版采用
 
 ## 开始使用
 
-1. **欢迎页。** 先选**界面语言**，再用**我的语言**设置第二字幕和默认 AI 翻译目标。第二步可逐个或一起授权 Netflix、YouTube 和 Bilibili。TED 需单独点「授权并启用」。AI 服务可稍后连接。
+1. **欢迎页。** 先选**界面语言**，再用**我的语言**设置第二字幕和默认 AI 翻译目标。第二步在站点列表中选择要使用的网站。使用 TED 时，在该行点「授权并启用」单独授权。AI 服务可稍后连接。
 2. **观看。** 在支持的站点打开视频，照常打开字幕，再从播放器中的 Bilayer 选项选择第二字幕。
 3. **工具栏。** 点击工具栏的 Bilayer 图标，可以开关 Bilayer、在当前站点关闭它、查看当前页面状态，或打开设置。
 4. **设置。** 在**设置 › 字幕**逐站管理开关。TED 默认关闭，停用后保留授权，也可单独撤销权限。导入设置不会自动授予浏览器权限。
