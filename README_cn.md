@@ -107,7 +107,7 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 
 ### Safari（Mac）
 
-DMG 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。测试版采用 ad-hoc 签名，**未经 Apple 公证**。详见 DMG 内的中日英三语指南或 [Safari 安装指南](docs/safari-install.md)。
+DMG 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。测试版采用 ad-hoc 签名，**未经 Apple 公证**。详见 DMG 内的中日英三语指南 `Start Here.txt`或 [Safari 安装指南](docs/safari-install.md)。
 
 1. 从 [Bilayer 发布页](https://github.com/chinnsenn/bilayer/releases)下载并打开 DMG。把 `Bilayer.app` 拖到「应用程序」，然后**推出磁盘映像**。
 2. 从「应用程序」打开一次 **Bilayer**。如 macOS 阻止打开，确认来源可信后，按 [Apple 的说明](https://support.apple.com/zh-cn/102445#openanyway)选择「仍要打开」。
@@ -126,7 +126,7 @@ DMG 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。测试版采用
 
 ## 开始使用
 
-1. **欢迎页。** Safari 与 Firefox 会询问内置站点的访问权限。选择**我的语言**，并按需配置 AI 服务。所有浏览器都可在语言选择页展开**更多网站**，单独授权并启用 TED。
+1. **欢迎页。** Safari 与 Firefox 会询问内置站点的访问权限。选择**我的语言**，并按需配置 AI 服务。所有浏览器都可在语言选择页展开**可选站点 · TED**，单独授权并启用 TED。
 2. **观看。** 在支持的站点打开视频，照常打开字幕，再从播放器中的 Bilayer 选项选择第二字幕。
 3. **工具栏。** 点击工具栏的 Bilayer 图标，可以开关 Bilayer、在当前站点关闭它、查看当前页面状态，或打开设置。
 4. **设置。** 在**设置 › 字幕**逐站管理开关。TED 默认关闭，停用后保留授权，也可单独撤销权限。导入设置不会自动授予浏览器权限。

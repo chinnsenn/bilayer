@@ -107,7 +107,7 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 
 ### Safari (Mac)
 
-The DMG requires macOS Ventura 13.3 or later and Safari 18 or later. This test build is ad-hoc signed and **not notarized**. See the guide inside the DMG or the [Safari installation guide](docs/safari-install.md).
+The DMG requires macOS Ventura 13.3 or later and Safari 18 or later. This test build is ad-hoc signed and **not notarized**. See `Start Here.txt` inside the DMG or the [Safari installation guide](docs/safari-install.md).
 
 1. Open the DMG from [Bilayer releases](https://github.com/chinnsenn/bilayer/releases), drag `Bilayer.app` into **Applications**, then **eject the disk image**.
 2. Launch **Applications › Bilayer** once. If macOS blocks a copy you have verified and trust, follow [Apple’s Open Anyway instructions](https://support.apple.com/en-us/102445#openanyway).
@@ -126,7 +126,7 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** Safari and Firefox ask for access to the built-in sites. Choose **My language** and optionally connect an AI service. On any browser, expand **More sites** on the language step to grant access to TED and enable it.
+1. **Welcome.** Safari and Firefox ask for access to the built-in sites. Choose **My language** and optionally connect an AI service. On any browser, expand **Optional sites · TED** on the language step to grant access to TED and enable it.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
 4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED is off by default. Turning it off keeps its permission until you revoke access. Importing settings never grants browser permissions.
