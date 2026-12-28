@@ -70,14 +70,13 @@ describe("templates", () => {
       .toBe("https://gw.example.test/openai/v1");
   });
 
-  it("prefills template source with name, endpoint and model; OpenAI endpoint stays empty", () => {
+  it("prefills name and endpoint, leaving model selection to the user", () => {
     const byId = Object.fromEntries(templateList(t).map((t) => [t.id, t]));
-    expect(draftFromTemplate(byId.openai)).toEqual({ name: "OpenAI", endpoint: "", model: "gpt-4o-mini", templateId: "openai" });
+    expect(draftFromTemplate(byId.openai)).toEqual({ name: "OpenAI", endpoint: "", model: "", templateId: "openai" });
     expect(draftFromTemplate(byId.deepseek)).toEqual({
-      name: "DeepSeek", endpoint: "https://api.deepseek.com/v1/chat/completions", model: "deepseek-chat", templateId: "deepseek",
+      name: "DeepSeek", endpoint: "https://api.deepseek.com/v1/chat/completions", model: "", templateId: "deepseek",
     });
-    expect(byId.deepseek.models).toContain("deepseek-reasoner");
-
+    expect(byId.deepseek).not.toHaveProperty("models");
   });
 
   it("advanced summary pluralizes each count through i18next count keys", () => {
@@ -98,7 +97,7 @@ describe("templates", () => {
   it("custom source stays explicit and does not carry pricing metadata", () => {
     const custom = templateList(t).find((t) => t.isCustom)!;
     expect(draftFromTemplate(custom)).toEqual({ name: "", endpoint: "", model: "", templateId: "custom" });
-    expect(custom.models).toEqual([]);
+    expect(custom).not.toHaveProperty("models");
     expect(custom).not.toHaveProperty("pricingUrl");
   });
 

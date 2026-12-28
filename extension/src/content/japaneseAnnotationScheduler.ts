@@ -73,6 +73,7 @@ function classifyAnnotationFailure(errorCode: string | undefined, requestCount?:
     case "context_changed": return { kind: "permanent", reason: "cancelled" };
     // 未发生付费请求的配置拒绝是死 nonce（worker 重建 / 到期清理），不是配置错误：
     // 复用 BIL-002 的短期重试预算重新 prepare，避免一次重建把该正文永久判死。
+    case "model_not_found":
     case "configuration": return requestCount === 0
       ? { kind: "transient", reason: "nonce_rejected" }
       : { kind: "permanent", reason: "provider_or_permission" };

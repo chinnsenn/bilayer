@@ -257,7 +257,7 @@ export const DIAGNOSTIC_REASONS: Readonly<Record<string, true | undefined>> = {
   items_mismatch: true, translation_not_json: true, envelope_not_json: true, content_missing: true,
   finish_reason: true, untranslated: true, refusal: true, response_too_large: true, http_error: true,
   worker_interrupted: true, cancelled: true, timeout: true, network_error: true, host_permission_missing: true,
-  credential_missing: true, provider_missing: true, model_invalid: true, endpoint_invalid: true, style_invalid: true,
+  credential_missing: true, provider_missing: true, model_invalid: true, model_not_found: true, endpoint_invalid: true, style_invalid: true,
   ai_disabled: true, storage_unavailable: true, cache_miss: true, annotation_anchor_mismatch: true,
   annotation_text_changed: true, annotation_readings_missing: true, annotation_surface_mismatch: true,
   annotation_reading_invalid: true, annotation_structure_invalid: true, candidate_identity_mismatch: true,

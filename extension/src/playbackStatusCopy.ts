@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: Playback diagnostics state and the caller's translator.
+ * [OUTPUT]: Shared playback status copy and settings actions for provider failures.
+ * [POS]: Maps diagnostics into player and settings status without DOM dependencies.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import type { PlaybackDiagnosticsState } from "./diagnosticsTypes";
 
 export type PlaybackStatusTone = "neutral" | "success" | "warning" | "error" | "pending";
@@ -38,6 +44,7 @@ function failureReasonKey(reason: string): string {
     case "model_invalid":
     case "endpoint_invalid":
     case "ai_disabled": return "playbackStatusReasonConfiguration";
+    case "model_not_found": return "playbackStatusReasonModelNotFound";
     default: return "playbackStatusReasonUnknown";
   }
 }
@@ -54,6 +61,7 @@ function failureTitleKey(reason: string): string {
     case "configuration":
     case "model_invalid":
     case "endpoint_invalid":
+    case "model_not_found":
     case "ai_disabled": return "playbackTranslationConfiguration";
     default: return "playbackStatusNeedsActionTitle";
   }
