@@ -151,6 +151,7 @@
   "playbackStatusRateLimitShortTitle": "AIサービス制限中",
   "playbackStatusReasonAuth": "AIサービスがAPIキーを拒否しました。",
   "playbackStatusReasonConfiguration": "AIサービス設定の確認が必要です。",
+  "playbackStatusReasonModelNotFound": "モデルが見つからないか、アクセス権がありません。AI 設定で別のモデルを選んでテストしてください。",
   "playbackStatusReasonPermission": "Bilayerにサイトへのアクセス権限がありません。",
   "playbackStatusReasonQuota": "AIサービスの利用枠がなくなりました。",
   "playbackStatusReasonUnknown": "AIリクエストに失敗しました。",

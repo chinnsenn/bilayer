@@ -167,6 +167,7 @@
   "playbackStatusRateLimitShortTitle": "Limite du service IA",
   "playbackStatusReasonAuth": "Le service IA a refusé la clé API.",
   "playbackStatusReasonConfiguration": "La configuration du service IA doit être vérifiée.",
+  "playbackStatusReasonModelNotFound": "Modèle introuvable ou accès refusé. Sélectionnez et testez un autre modèle dans les réglages IA.",
   "playbackStatusReasonPermission": "Bilayer a besoin de l'accès au site.",
   "playbackStatusReasonQuota": "Le service IA n'a plus de quota.",
   "playbackStatusReasonUnknown": "La requête IA a échoué.",

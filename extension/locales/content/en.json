@@ -159,6 +159,7 @@
   "playbackStatusRateLimitShortTitle": "AI service rate limit",
   "playbackStatusReasonAuth": "The AI service rejected the API key.",
   "playbackStatusReasonConfiguration": "The AI service configuration needs attention.",
+  "playbackStatusReasonModelNotFound": "The service could not find or grant access to this model. Open AI settings and select and test a replacement.",
   "playbackStatusReasonPermission": "Bilayer needs website access permission.",
   "playbackStatusReasonQuota": "The AI service has no remaining quota.",
   "playbackStatusReasonUnknown": "The AI request failed.",

@@ -151,6 +151,7 @@
   "playbackStatusRateLimitShortTitle": "AI 服務速率限制",
   "playbackStatusReasonAuth": "AI 服務拒絕了 API 金鑰。",
   "playbackStatusReasonConfiguration": "AI 服務設定需要檢查。",
+  "playbackStatusReasonModelNotFound": "找不到模型或沒有存取權。請在 AI 設定中選擇其他模型並測試。",
   "playbackStatusReasonPermission": "Bilayer 缺少網站存取權限。",
   "playbackStatusReasonQuota": "AI 服務已沒有剩餘額度。",
   "playbackStatusReasonUnknown": "AI 請求失敗。",

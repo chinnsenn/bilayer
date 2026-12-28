@@ -151,6 +151,7 @@
   "playbackStatusRateLimitShortTitle": "AI 服务限流",
   "playbackStatusReasonAuth": "AI 服务拒绝了 API 密钥。",
   "playbackStatusReasonConfiguration": "AI 服务配置需要检查。",
+  "playbackStatusReasonModelNotFound": "服务找不到该模型，或当前账号无权访问。请打开 AI 设置，选择并测试新模型。",
   "playbackStatusReasonPermission": "Bilayer 缺少网站访问权限。",
   "playbackStatusReasonQuota": "AI 服务额度已用完。",
   "playbackStatusReasonUnknown": "AI 请求失败。",

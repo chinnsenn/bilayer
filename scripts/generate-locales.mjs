@@ -44,7 +44,7 @@ const DYNAMIC_CONTENT_KEYS = [
   "youtubeSubtitleToggleHide", "youtubeSubtitleToggleShow", "playerQuickMenuButton",
   "playbackLineMenuPrimary", "playbackLineMenuSecondary",
   "playbackContextCopyFirst", "playbackContextCopySecond", "playbackContextCopyBoth", "playbackContextViewRequest",
-  "playbackStatusReasonAuth", "playbackStatusReasonQuota", "playbackStatusReasonPermission",
+  "playbackStatusReasonAuth", "playbackStatusReasonModelNotFound", "playbackStatusReasonQuota", "playbackStatusReasonPermission",
   "playbackStatusReasonConfiguration", "playbackStatusReasonUnknown",
   "playbackTranslationAuth", "playbackTranslationQuota", "playbackTranslationPermission",
   "playbackTranslationConfiguration", "playbackStatusNeedsActionTitle", "promptAiDemand",

@@ -605,7 +605,7 @@
   "cacheLimitUnlimited": "不限",
   "cacheKibibytesUnit": "千二进制字节",
   "cacheMebibytesUnit": "兆二进制字节",
-  "aiContextSummary_other": "前后 {{p1}} 句上下文",
+  "aiContextSummary_other": "前 {{p1}} 句字幕",
   "aiWaitSummaryOn": "开启首句等待",
   "aiWaitSummaryOff": "关闭首句等待",
   "aiStyleSummaryDefault": "默认字幕风格",

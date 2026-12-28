@@ -159,6 +159,7 @@
   "playbackStatusRateLimitShortTitle": "KI-Dienst drosselt",
   "playbackStatusReasonAuth": "Der KI-Dienst hat den API-Schlüssel abgelehnt.",
   "playbackStatusReasonConfiguration": "Die Konfiguration des KI-Dienstes muss geprüft werden.",
+  "playbackStatusReasonModelNotFound": "Modell nicht gefunden oder Zugriff verweigert. In den KI-Einstellungen ein anderes Modell auswählen und testen.",
   "playbackStatusReasonPermission": "Bilayer benötigt Website-Zugriff.",
   "playbackStatusReasonQuota": "Der KI-Dienst hat kein Kontingent mehr.",
   "playbackStatusReasonUnknown": "Die KI-Anfrage ist fehlgeschlagen.",

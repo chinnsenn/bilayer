@@ -167,6 +167,7 @@
   "playbackStatusRateLimitShortTitle": "Límite de tasa del servicio IA",
   "playbackStatusReasonAuth": "El servicio IA rechazó la clave API.",
   "playbackStatusReasonConfiguration": "Revisa la configuración del servicio IA.",
+  "playbackStatusReasonModelNotFound": "Modelo no encontrado o sin acceso. Selecciona y prueba otro modelo en los ajustes de IA.",
   "playbackStatusReasonPermission": "Bilayer necesita permiso de acceso al sitio.",
   "playbackStatusReasonQuota": "El servicio IA no tiene cuota restante.",
   "playbackStatusReasonUnknown": "Falló la solicitud de IA.",
