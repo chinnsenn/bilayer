@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖源码、三端 WXT 构建目录、语言包与后台冷启动探针。
+// [OUTPUT]: 导出产物审计函数，提供 npm run check 入口。
+// [POS]: scripts/ 的构建后审计入口。按清单执行产物与后台生命周期检查。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -80,6 +83,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 }
 
 async function main() {
+  const { probeBackgroundStartup } = await import("../tests/runtime/background-startup.probe.mjs");
   const allowNonStrictGaps = process.env.BILAYER_ALLOW_LOCALE_GAPS === "1";
   const localeResult = checkLocales(undefined, { allowNonStrictGaps });
   await checkLocaleUsage({ allowNonStrictGaps });
@@ -92,6 +96,7 @@ async function main() {
       throw new Error(`.output/${target.browser}-mv3 is missing; run "wxt build -b ${target.browser}" before npm run check`);
     }
     auditBuildOutput(target);
+    await probeBackgroundStartup(target);
   }
   const csp = spawnSync(process.execPath, [join(root, "scripts/check-csp.mjs")], { stdio: "inherit" });
   if (csp.status !== 0) process.exit(csp.status ?? 1);
