@@ -1,12 +1,19 @@
 <script setup lang="ts">
+// [INPUT]: 引导环境、内置站点许可、可选站点访问状态、语言与完成标记。
+// [OUTPUT]: 提供内置站点授权、可跳过的单站启用、语言选择和翻译服务入口。
+// [POS]: 欢迎页根组件。所有浏览器在语言页发现可选站点。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlThemeRoot from "../components/soft/BlThemeRoot.vue";
 import BlBrandMark from "../components/soft/BlBrandMark.vue";
 import BlButton from "../components/soft/BlButton.vue";
 import BlCard from "../components/soft/BlCard.vue";
+import BlDisclosure from "../components/soft/BlDisclosure.vue";
+import BlSettingRow from "../components/soft/BlSettingRow.vue";
 import BlSelect from "../components/soft/BlSelect.vue";
 import BlTag from "../components/soft/BlTag.vue";
+import { useSiteAccess } from "../settings/useSiteAccess";
 import ServiceDialog from "../settings/services/ServiceDialog.vue";
 import { writeSettings } from "../lib/storage";
 import type { TargetLanguage } from "../../../extension/src/settingsTypes";
@@ -33,6 +40,11 @@ const access = ref<Record<string, boolean>>({});
 /* 已发起过授权：仍未获得的站点如实显示“未授权”，未发起前显示“待授权” */
 const attempted = ref(false);
 const busy = ref(false);
+const {
+  optionalSites, STATUS, statusOf, pending, authorize, toggle, error: siteError, readAccess: checkOptional,
+} = useSiteAccess();
+const optionalNames = optionalSites.map((site) => site.label).join(", ");
+const inProgress = computed(() => busy.value || !!pending.value);
 /* 权限结果说明：部分站点缺失 / 全部缺失 */
 const notice = ref<"" | "welcomePartialAccess" | "welcomeAccessFailed">("");
 /* 保存语言与完成欢迎的失败说明 */
@@ -297,6 +309,36 @@ async function saved(): Promise<void> {
                 <span class="welcome-preview-line1">{{ previewLines.line1 }}</span>
                 <span class="welcome-preview-line2">{{ previewLines.line2 }}</span>
               </div>
+              <BlCard v-if="optionalSites.length">
+                <BlDisclosure :label="t('subtitlesOptionalSites') + ' · ' + optionalNames" :hint="t('subtitlesOptionalHint')">
+                  <BlSettingRow v-for="site in optionalSites" :key="site.id" :label="site.label" :hint="site.hosts">
+                    <template #badge>
+                      <BlTag :variant="STATUS[statusOf(site.id)].variant" role="status">
+                        {{ t(STATUS[statusOf(site.id)].key) }}
+                      </BlTag>
+                    </template>
+                    <template #control="{ describedBy }">
+                      <BlButton v-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
+                        :aria-describedby="describedBy" :disabled="inProgress" @click="authorize(site.id)">
+                        {{ t("subtitlesSiteAllowEnable") }}
+                      </BlButton>
+                      <BlButton v-else-if="statusOf(site.id) === 'disabled'" size="sm" variant="secondary"
+                        :aria-describedby="describedBy" :disabled="inProgress" @click="toggle(site.id, true)">
+                        {{ t("subtitlesSiteEnable") }}
+                      </BlButton>
+                      <BlButton v-else-if="statusOf(site.id) === 'unavailable'" size="sm" variant="secondary"
+                        :aria-describedby="describedBy" :disabled="inProgress" @click="checkOptional(true)">
+                        {{ t("popupRetry") }}
+                      </BlButton>
+                      <BlButton v-else-if="statusOf(site.id) === 'unknown' || statusOf(site.id) === 'read-failure'"
+                        size="sm" variant="text" :disabled="inProgress" @click="checkOptional()">
+                        {{ t("subtitlesSiteReread") }}
+                      </BlButton>
+                      <p v-if="siteError?.id === site.id" class="welcome-error" role="alert">{{ t(siteError.key) }}</p>
+                    </template>
+                  </BlSettingRow>
+                </BlDisclosure>
+              </BlCard>
               <div class="welcome-ai-card">
                 <div class="welcome-ai-copy">
                   <p class="welcome-ai-title">{{ t("welcomeAiIntro") }}</p>
@@ -308,6 +350,7 @@ async function saved(): Promise<void> {
                   variant="secondary"
                   size="sm"
                   :busy="busy"
+                  :disabled="!!pending"
                   @click="connect"
                 >
                   {{ t("welcomeConnect") }}
@@ -315,7 +358,7 @@ async function saved(): Promise<void> {
               </div>
               <p v-if="flowError" class="welcome-error" role="alert">{{ flowError }}</p>
               <footer class="welcome-actions">
-                <BlButton v-if="authorized" class="welcome-back" variant="secondary" :disabled="busy" @click="step = 1">
+                <BlButton v-if="authorized" class="welcome-back" variant="secondary" :disabled="inProgress" @click="step = 1">
                   {{ t('commonBack') }}
                 </BlButton>
                 <BlButton
@@ -324,6 +367,7 @@ async function saved(): Promise<void> {
                   class="welcome-actions-primary"
                   variant="primary"
                   :busy="busy"
+                  :disabled="!!pending"
                   @click="finish(false)"
                 >
                   {{ t('welcomeRetryFinish', { defaultValue: 'Retry finish' }) }}
@@ -332,7 +376,7 @@ async function saved(): Promise<void> {
                   v-else
                   class="welcome-actions-primary"
                   variant="primary"
-                  :disabled="busy"
+                  :disabled="inProgress"
                   @click="finish(true)"
                 >
                   {{ t("welcomeLater") }}

@@ -1,3 +1,7 @@
+// [INPUT]: 引导环境、权限 API、语言存储与完成标记。
+// [OUTPUT]: 验证内置站点授权边界、语言回退与完成流程。
+// [POS]: 欢迎页浏览器适配层与完成逻辑测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hasSiteAccess,
@@ -11,6 +15,12 @@ import type { StoredSettings } from "../../../extension/src/settingsTypes";
 import { writeSettings } from "../lib/storage";
 afterEach(() => vi.unstubAllGlobals());
 describe("欢迎页网站授权", () => {
+  it("一键授权仅覆盖内置站点，可选站点单独申请", async () => {
+    const request = vi.fn(async () => true);
+    vi.stubGlobal("browser", { permissions: { request } });
+    await expect(requestSiteAccess()).resolves.toBe(true);
+    expect(request).toHaveBeenCalledWith({ origins: ["netflix", "youtube", "bilibili"].flatMap(siteOrigins) });
+  });
   it("拒绝授权保持未授权，不写本地布尔值", async () => {
     const storage = vi.fn();
     vi.stubGlobal("chrome", {

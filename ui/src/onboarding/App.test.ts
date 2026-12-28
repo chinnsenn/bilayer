@@ -1,3 +1,7 @@
+// [INPUT]: 引导页组件、站点访问桥与模拟浏览器权限。
+// [OUTPUT]: 覆盖内置站点引导、可选站点授权和语言设置。
+// [POS]: 欢迎页交互测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -5,6 +9,7 @@ import { compileScript, parse } from "vue/compiler-sfc";
 import ts from "typescript";
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import { useSiteAccess } from "../settings/useSiteAccess";
 
 class Host {
   props: Record<string, unknown> = {};
@@ -72,8 +77,18 @@ function press(node: Host): void {
 }
 
 async function flush(): Promise<void> {
-  for (let i = 0; i < 6; i += 1) await Vue.nextTick();
+  for (let i = 0; i < 24; i += 1) await Vue.nextTick();
 }
+
+const siteRow = Vue.defineComponent({
+  props: ["label", "hint"],
+  setup(props, { slots }) {
+    return () => Vue.h("div", [
+      String(props.label), String(props.hint), ...(slots.default?.() ?? []),
+      ...(slots.badge?.() ?? []), ...(slots.control?.({}) ?? []),
+    ]);
+  },
+});
 
 const pass = Vue.defineComponent({
   setup(_props, { slots }) {
@@ -181,6 +196,7 @@ function buildApp(harness: Harness): Vue.Component {
       };
     }
     if (id === "./environment") return mockEnv;
+    if (id === "../settings/useSiteAccess") return { useSiteAccess };
     if (id === "./exit") return { returnToSettings: harness.returnToSettings ?? vi.fn() };
     if (id.includes("completion")) {
       return {
@@ -206,6 +222,9 @@ function buildApp(harness: Harness): Vue.Component {
     }
     if (id.endsWith("BlButton.vue")) {
       return { __esModule: true, default: buttonStub };
+    }
+    if (id.endsWith("BlSettingRow.vue") || id.endsWith("BlDisclosure.vue")) {
+      return { __esModule: true, default: siteRow };
     }
     if (id.endsWith(".vue")) {
       return { __esModule: true, default: pass };
@@ -353,6 +372,61 @@ describe("欢迎页权限屏（UI-04）", () => {
     expect(busy).toBeDefined();
     expect(busy!.props["data-busy"]).toBe(true);
     app.unmount();
+  });
+});
+
+describe("欢迎页可选站点", () => {
+  function optionalSite(initiallyGranted = false, allow = false) {
+    let granted = initiallyGranted;
+    let sites: Record<string, boolean> = { youtube: false };
+    const request = vi.fn(async () => (granted = allow));
+    const set = vi.fn(async (update: { sites: Record<string, boolean> }) => { sites = update.sites; });
+    vi.stubGlobal("browser", {
+      runtime: {
+        async sendMessage() {
+          const registration = !granted ? "permission_denied" : sites.ted ? "dynamic" : "disabled";
+          return { ok: true, sites: [{ siteId: "ted", granted, registration }] };
+        },
+      },
+      storage: { local: { get: async () => ({ sites }), set } },
+      permissions: { request },
+    });
+    return { request, set };
+  }
+
+  it.each([false, true])("无论是否先授权内置站点（%s），可选站点都能发现、拒绝和跳过", async (needsAuthorization) => {
+    const { request, set } = optionalSite();
+    const { app, root, mocks } = await mount({ needsAuthorization });
+    try {
+      if (needsAuthorization) {
+        expect(nodeText(root)).not.toContain("TED");
+        press(byText(root, "button", "commonContinue")!);
+        await flush();
+      }
+      expect(nodeText(root)).toContain("subtitlesOptionalSites · TED");
+      expect(nodeText(root)).toContain("www.ted.com");
+      expect(request).not.toHaveBeenCalled();
+      press(byText(root, "button", "subtitlesSiteAllowEnable")!);
+      expect(request).toHaveBeenCalledWith({ origins: ["https://www.ted.com/*"] });
+      await flush();
+      expect(nodeText(root)).toContain("subtitlesSiteDenied");
+      expect(set).not.toHaveBeenCalled();
+      press(byText(root, "button", "welcomeLater")!);
+      await flush();
+      expect(mocks.completeWelcome).toHaveBeenCalledOnce();
+    } finally { app.unmount(); }
+  });
+
+  it.each([false, true])("仅在缺少许可时申请权限，确认已注册后显示启用（原许可 %s）", async (granted) => {
+    const { request, set } = optionalSite(granted, true);
+    const { app, root } = await mount({ needsAuthorization: false });
+    try {
+      press(byText(root, "button", granted ? "subtitlesSiteEnable" : "subtitlesSiteAllowEnable")!);
+      await flush();
+      expect(request).toHaveBeenCalledTimes(granted ? 0 : 1);
+      expect(set).toHaveBeenCalledWith({ sites: { netflix: true, youtube: false, bilibili: true, ted: true } });
+      expect(nodeText(root)).toContain("subtitlesSiteEnabled");
+    } finally { app.unmount(); }
   });
 });
 
