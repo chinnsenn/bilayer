@@ -1,0 +1,47 @@
+/* [INPUT]: 系统色彩偏好、引导页状态。
+ * [OUTPUT]: 亮暗配色与窗口自适应布局。
+ * [POS]: Safari 安装窗口样式。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md */
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  --ink: #192435;
+  --muted: #526479;
+  --surface: #fff;
+  --base: #f4f7fb;
+  --border: #d6dee9;
+  --accent: #a4520a;
+  --ready: #16735e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #edf3fb; --muted: #b2bed1; --surface: #202735;
+    --base: #171d28; --border: #394559; --accent: #ffbd77; --ready: #79e1c1;
+  }
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; color: var(--ink); background: var(--base); display: flex; min-height: 100vh; flex-direction: column }
+header, footer { display: flex; gap: 12px; align-items: center; padding: 19px 26px }
+header { padding-bottom: 8px }
+strong { font-size: 17px }
+#build { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
+button, select { font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--border); border-radius: 9px }
+select { margin-left: auto; padding: 5px 8px; font-size: 13px }
+main { padding: 10px 26px 18px; flex: 1 }
+h1 { font-size: 23px; line-height: 1.24; margin: 0 0 7px; letter-spacing: -.35px }
+p { margin: 0; color: var(--muted) }
+code { display: block; margin-top: 7px; color: var(--accent); font-size: 12px; overflow-wrap: anywhere }
+ol { list-style: none; padding: 0 17px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); margin: 17px 0 12px }
+li { counter-increment: step; display: flex; gap: 12px; padding: 13px 0; font-size: 13px }
+li + li { border-top: 1px solid var(--border) }
+li::before { content: counter(step); text-align: center; border-radius: 50%; border: 1px solid var(--border); font-weight: 650; background: var(--base); flex: 0 0 23px; height: 23px; line-height: 23px }
+b { display: block; font-size: 14px; margin-bottom: 2px }
+summary { font-size: 13px; cursor: pointer; font-weight: 600; padding: 3px 0 }
+details p { font-size: 13px; margin: 4px 0 8px }
+footer { justify-content: flex-end; position: sticky; bottom: 0; background: var(--base); border-top: 1px solid var(--border); padding-block: 14px }
+button { padding: 8px 14px; font-size: 13px; font-weight: 550 }
+button:active { opacity: .72 }
+#open { color: white; background: #233752; border-color: #40577a }
+body[data-state="enabled"] h1 { color: var(--ready) }
+@media (prefers-color-scheme: dark) { #open { color: #172132; background: #dce8fa } }

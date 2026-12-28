@@ -12,7 +12,7 @@ L2 · [父级](../AGENTS.md)
 - `check-locales.mjs`　校验翻译键、占位符与双哈希。
 - `check-preview.mjs`　检查预览模块边界。
 - `check.mjs`　聚合构建、启动与语言审计。
-- `create-safari-project.sh`　创建 Safari 宿主工程。
+- `create-safari-project.sh`　生成 Safari 工程并注入安装向导和原生诊断。
 - `generate-locales.mjs`　生成扩展与播放页语言包。
 - `i18next-vue-plugin.mjs`　提取 Vue 模板翻译键。
 - `install-app.sh`　安装本地 Safari 宿主。
@@ -24,7 +24,7 @@ L2 · [父级](../AGENTS.md)
 - `package-firefox.mjs`　归档 Firefox XPI。
 - `release-notes.mjs`　提取版本说明。
 - `safari-app-icon.swift`　绘制 macOS 应用图标。
-- `safari-native/`　Safari 原生宿主文件。
+- `safari-native/`　Safari 安装向导、状态检测与原生诊断文件。
 - `safari-registration.mjs`　解析应用注册信息与路径。
 - `safari-registration.sh`　执行系统应用登记与注销。
 - `sign-app.sh`　签名 Safari 应用和扩展。

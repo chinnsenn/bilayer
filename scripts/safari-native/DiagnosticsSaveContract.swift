@@ -1,3 +1,7 @@
+// [INPUT]: 系统共享容器、诊断分片和文件名。
+// [OUTPUT]: 提供共享组标识、交接路径与数据校验。
+// [POS]: 宿主和扩展共用的诊断交接合同。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import Foundation
 
 enum DiagnosticsSaveContract {
