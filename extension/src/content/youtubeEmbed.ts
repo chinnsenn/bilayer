@@ -49,7 +49,8 @@ export function startYouTubeEmbed(api: typeof chrome) {
   function receive(message: unknown, sender: chrome.runtime.MessageSender, respond: (value: unknown) => void) {
     if (disposed || sender.id !== api.runtime.id || sender.tab || !message || typeof message !== "object" ||
         !("type" in message)) return false;
-    if (message.type === "BILAYER_YOUTUBE_EMBED_PROBE" && active && !suspended) respond(location.href);
+    if (message.type === "BILAYER_YOUTUBE_EMBED_PROBE" && !suspended &&
+        ("token" in message ? message.token === token : active)) respond(location.href);
     if (message.type === "BILAYER_YOUTUBE_EMBED_TARGET" && "token" in message) {
       const selected = message.token === token && !suspended;
       if (active !== selected) {

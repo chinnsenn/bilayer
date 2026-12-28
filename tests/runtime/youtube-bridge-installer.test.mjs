@@ -1,3 +1,7 @@
+// [INPUT]: 后台安装器、嵌入帧消息与隔离播放器样本。
+// [OUTPUT]: 验证媒体身份、安装目标与焦点切换。
+// [POS]: 运行时测试，覆盖主页面和嵌入帧的路由切换。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -174,15 +178,37 @@ test("embedded players in one unprivileged tab probe only their own frame and ne
   assert.equal(h.calls.length, 2);
 });
 
+test("an embed can change video in place only when the live frame confirms its path and origin", async () => {
+  const h = harness();
+  const url = "https://www.youtube-nocookie.com/embed/" + videoId;
+  const frame = { id: "extension-id", tab: { id: 7 }, frameId: 6, documentId: "same-document", url };
+  const nextUrl = url.replace(videoId, otherId);
+  let current = nextUrl;
+  h.runtime.tabs.sendMessage = async () => current;
+  assert.deepEqual(plain(await h.install(message(otherId), frame)), { ok: true, videoId: otherId });
+  assert.deepEqual(h.calls[0].target, { tabId: 7, documentIds: ["same-document"] });
+  for (current of [url, nextUrl.replace("-nocookie", ""), pageUrl(otherId), undefined]) {
+    assert.equal((await h.install(message(otherId), frame)).errorCode, "context_changed");
+  }
+  assert.equal(h.calls.length, 1);
+});
+
 test("focus switches disclose no subtitles or URLs to siblings and ignore parent claims", async () => {
   const h = harness();
   const broadcasts = [];
   const token = "a".repeat(32);
   const claim = { type: "BILAYER_FOCUS_YOUTUBE_EMBED", token, videoId };
-  h.runtime.tabs.sendMessage = async (...args) => { broadcasts.push(plain(args)); };
-  assert.equal((await h.install(claim, sender())).ok, false);
   const frame = { ...sender(), frameId: 4, url: "https://www.youtube.com/embed/" + videoId };
-  assert.equal((await h.install(claim, frame)).ok, true);
+  h.runtime.tabs.sendMessage = async (...args) => {
+    if (args[2]) {
+      assert.deepEqual(plain(args), [7, { type: "BILAYER_YOUTUBE_EMBED_PROBE", token }, { frameId: 4 }]);
+      return frame.url.replace(videoId, otherId);
+    }
+    broadcasts.push(plain(args));
+  };
+  assert.equal((await h.install(claim, sender())).ok, false);
+  assert.equal((await h.install(claim, frame)).errorCode, "context_changed");
+  assert.equal((await h.install({ ...claim, videoId: otherId }, frame)).ok, true);
   assert.deepEqual(broadcasts, [[7, { type: "BILAYER_YOUTUBE_EMBED_TARGET", token }]]);
   assert.deepEqual(h.calls, []);
 });

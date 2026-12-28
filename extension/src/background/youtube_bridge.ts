@@ -1,6 +1,6 @@
 // [INPUT]: 浏览器发送方身份、固定桥文件与当前媒体路由。
 // [OUTPUT]: 提供按文档隔离的桥安装和嵌入帧焦点切换。
-// [POS]: 后台核验标签与子帧，焦点广播仅携带随机标识。
+// [POS]: 后台核验标签与子帧的实时路由，焦点广播仅携带随机标识。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { siteForUrl, youtubeEmbedId } from "../siteRegistry";
 import { isRecord } from "./types";
@@ -44,7 +44,11 @@ export function createInstaller({ runtime }: { runtime: ExtensionApi }) {
     if (!intent) return { ok: false, errorCode: "configuration" };
 
     if (focus && isRecord(message)) {
-      if (!intent.embedOrigin || !runtime.tabs?.sendMessage) return { ok: false, errorCode: "configuration" };
+      if (!intent.embedOrigin || !runtime.tabs?.sendMessage || typeof message.token !== "string") {
+        return { ok: false, errorCode: "configuration" };
+      }
+      const current = await currentContext(intent, runtime, message.token);
+      if (current?.mediaId !== intent.mediaId) return { ok: false, errorCode: "context_changed" };
       try {
         await runtime.tabs.sendMessage(intent.tabId, { type: "BILAYER_YOUTUBE_EMBED_TARGET", token: message.token });
         return { ok: true, videoId: intent.videoId };
@@ -77,24 +81,23 @@ function validateIntent(message: unknown, sender: unknown, runtime: ExtensionApi
   const focus = message.type === "BILAYER_FOCUS_YOUTUBE_EMBED";
   if (focus ? (Object.keys(message).length !== 3 || typeof message.token !== "string" || !/^[a-f0-9]{32}$/.test(message.token))
     : (message.type !== "BILAYER_INSTALL_YOUTUBE_BRIDGE" || Object.keys(message).length !== 2)) return null;
-  const context = youtubeContext(sender.url);
-  if (context?.mediaId !== `youtube:${message.videoId}`) return null;
-  const intent = { tabId: sender.tab.id, frameId: sender.frameId, videoId: message.videoId, mediaId: context.mediaId };
+  const intent = { tabId: sender.tab.id, frameId: sender.frameId, videoId: message.videoId, mediaId: `youtube:${message.videoId}` };
+  // Chrome 在帧内 pushState 后仍可报告初始地址。由发送方限定来源，再向原帧核验当前片号。
   if (youtubeEmbedId(sender.url)) {
     const embedOrigin = new URL(sender.url).origin;
     if (sender.origin !== undefined && sender.origin !== embedOrigin) return null;
     return { ...intent, embedOrigin, ...(typeof sender.documentId === "string" ? { documentId: sender.documentId } : {}) };
   }
   if (focus || sender.frameId !== 0 || typeof sender.tab.url !== "string" ||
-      youtubeContext(sender.tab.url)?.mediaId !== context.mediaId) return null;
+      youtubeContext(sender.url)?.mediaId !== intent.mediaId || youtubeContext(sender.tab.url)?.mediaId !== intent.mediaId) return null;
   return intent;
 }
 
-async function currentContext(intent: Intent, runtime: ExtensionApi) {
+async function currentContext(intent: Intent, runtime: ExtensionApi, token?: string) {
   if (!intent.embedOrigin) return youtubeContext(await currentTabUrl(runtime, intent.tabId));
   try {
-    const url = await runtime.tabs?.sendMessage?.(intent.tabId, { type: "BILAYER_YOUTUBE_EMBED_PROBE" },
-      { frameId: intent.frameId });
+    const probe = { type: "BILAYER_YOUTUBE_EMBED_PROBE", ...(token ? { token } : {}) };
+    const url = await runtime.tabs?.sendMessage?.(intent.tabId, probe, { frameId: intent.frameId });
     if (typeof url !== "string" || youtubeEmbedId(url) !== intent.videoId || new URL(url).origin !== intent.embedOrigin) return null;
     return youtubeContext(url);
   } catch { return null; }
