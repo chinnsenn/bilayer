@@ -86,6 +86,7 @@ export function createMessageRouter(handlers: MessageHandlers, privateWindow = f
       case "BILAYER_GET_SITE_ACCESS":
       case "BILAYER_SYNC_SITE_ACCESS":
         return respond(handlers.siteAccess(message, sender));
+      case "BILAYER_FOCUS_YOUTUBE_EMBED":
       case "BILAYER_INSTALL_YOUTUBE_BRIDGE":
         return respond(handlers.installYouTubeBridge(message, sender));
       case "BILAYER_TEST_PROVIDER":

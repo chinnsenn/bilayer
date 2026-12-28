@@ -152,3 +152,37 @@ test("another video in the same tab waits for the old flight and revalidates the
   assert.deepEqual(plain(await next), { ok: true, videoId: otherId });
   assert.equal(h.calls.length, 2);
 });
+
+test("embedded players in one unprivileged tab probe only their own frame and never coalesce across documents", async () => {
+  const h = harness();
+  const url = "https://www.youtube-nocookie.com/embed/" + videoId;
+  const from = { id: "extension-id", frameId: 3, url, tab: { id: 7 } };
+  const probes = [];
+  h.runtime.tabs.sendMessage = async (tabId, request, target) => {
+    probes.push([tabId, request.type, target.frameId]);
+    return url;
+  };
+  const replies = await Promise.all([h.install(message(), from),
+    h.install(message(), { ...from, frameId: 6, documentId: "document-six" })]);
+  assert.ok(replies.every((result) => result.ok));
+  assert.deepEqual(h.reads, []);
+  assert.deepEqual(h.calls.map(call => call.target), [{ tabId: 7, frameIds: [3] }, { tabId: 7, documentIds: ["document-six"] }]);
+  assert.deepEqual(probes.map(([, , id]) => id).sort(), [3, 3, 6, 6]);
+  h.runtime.tabs.sendMessage = async () => url.replace(videoId, otherId);
+  assert.equal((await h.install(message(), from)).errorCode, "context_changed");
+  assert.equal((await h.install(message(), { ...from, origin: "null" })).errorCode, "configuration");
+  assert.equal(h.calls.length, 2);
+});
+
+test("focus switches disclose no subtitles or URLs to siblings and ignore parent claims", async () => {
+  const h = harness();
+  const broadcasts = [];
+  const token = "a".repeat(32);
+  const claim = { type: "BILAYER_FOCUS_YOUTUBE_EMBED", token, videoId };
+  h.runtime.tabs.sendMessage = async (...args) => { broadcasts.push(plain(args)); };
+  assert.equal((await h.install(claim, sender())).ok, false);
+  const frame = { ...sender(), frameId: 4, url: "https://www.youtube.com/embed/" + videoId };
+  assert.equal((await h.install(claim, frame)).ok, true);
+  assert.deepEqual(broadcasts, [[7, { type: "BILAYER_YOUTUBE_EMBED_TARGET", token }]]);
+  assert.deepEqual(h.calls, []);
+});
