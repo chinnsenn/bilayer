@@ -1,0 +1,132 @@
+// [INPUT]: 依赖 TED 适配器、合成 HLS 数据与运行时模块加载器。
+// [OUTPUT]: 覆盖双语清单、片头校时、跨片去重、来源隔离与原生字幕恢复。
+// [POS]: TED 公开演讲的离线回归用例。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { test } from "vitest";
+import assert from "node:assert/strict";
+import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
+
+const graph = await prepareModuleGraph({
+  modules: { ted: new URL("../../extension/src/content/tedAdapter.ts", import.meta.url) },
+});
+
+const base = "https://hls.ted.com/project_masters/1253/";
+const master = base + "manifest.m3u8?intro_master_id=9294";
+const languages = ["en", "zh-cn"];
+const manifest = ["#EXTM3U", ...languages.map(lang =>
+  '#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",LANGUAGE="' + lang + '",NAME="' + lang +
+  '",URI="subtitles/' + lang + '.m3u8?intro_master_id=9294"')].join("\n");
+
+function media(lang) {
+  return [
+    "#EXTM3U", "#EXTINF:3.5040,", lang + ".vtt?segment=-2&duration=30", "#EXT-X-DISCONTINUITY",
+    "#EXTINF:30,", lang + ".vtt?segment=0&duration=30",
+    "#EXTINF:30,", lang + ".vtt?segment=1&duration=30", "#EXT-X-ENDLIST",
+  ].join("\n");
+}
+
+function fixture() {
+  const { modules } = graph.run({});
+  const reports = [];
+  const requests = [];
+  const attrs = new Set();
+  const video = { setAttribute: key => attrs.add(key), removeAttribute: key => attrs.delete(key) };
+  const source = { slug: "example", hlsUrl: master, language: "en" };
+  const pageWindow = { location: { href: "https://www.ted.com/talks/example" } };
+  const pageDocument = {
+    documentElement: { lang: "en" }, head: { append() {} },
+    getElementById: () => ({ textContent: JSON.stringify({ props: { pageProps: { videoData: source } } }) }),
+    querySelector: () => video, createElement: () => ({ remove() {} }),
+  };
+  const registry = {
+    siteForUrl(url) {
+      const mediaId = "ted:" + url.split("/").pop();
+      return { siteId: "ted", mediaId, contextKey: mediaId, active: true, isPlaybackPage: true };
+    },
+  };
+  const data = new Map([[master, manifest]]);
+  for (const lang of languages) {
+    const path = base + "subtitles/" + lang;
+    data.set(path + ".m3u8?intro_master_id=9294", media(lang));
+    const crossing = "00:00:28.491 --> 00:00:31.200\n" + lang + " crossing\n\n";
+    data.set(path + ".vtt?segment=-2&duration=30", "WEBVTT\n\n00:00:00.000 --> 00:00:00.001\n\u00a0\n");
+    data.set(path + ".vtt?segment=0&duration=30",
+      "WEBVTT\n\n00:00:02.103 --> 00:00:04.678\n" + lang + " first\n\n" + crossing);
+    data.set(path + ".vtt?segment=1&duration=30", "WEBVTT\n\n" + crossing + "00:00:32.000 --> 00:00:33.900\nend");
+  }
+  async function fetcher(url, options) {
+    requests.push({ url, options });
+    if (!data.has(url)) return new Response(null, { status: 404 });
+    return new Response(await data.get(url));
+  }
+  const adapter = modules.ted.createTedAdapter({ registry, pageWindow, pageDocument, fetcher });
+  adapter.observePageData(report => reports.push(report));
+  return { adapter, reports, requests, source, pageWindow, data, attrs };
+}
+
+test("TED preserves both renditions, offsets only at intro discontinuity and deduplicates crossing cues", async () => {
+  const { adapter, reports, requests } = fixture();
+  await adapter.requestTracks();
+  const [report] = reports;
+  assert.equal(report.contextKey, "ted:example");
+  assert.equal(JSON.stringify(report).includes("https:"), false);
+  assert.deepEqual(Array.from(report.tracks, track => track.language), languages);
+  for (const track of report.tracks) {
+    const cues = await adapter.getSubtitleCues(track);
+    assert.deepEqual(Array.from(cues, cue => cue.startMs), [5607, 31995, 35504]);
+    assert.equal(cues[1].text, track.language + " crossing");
+    assert.equal((await adapter.nativeSelection.select(track.key, { signal: new AbortController().signal })).ok, true);
+    assert.equal((await adapter.nativeSelection.read()).trackKey, track.key);
+  }
+  assert.ok(requests.every(({ options }) => options.credentials === "omit" && options.redirect === "error" &&
+    options.referrerPolicy === "no-referrer" && options.mode === "cors"));
+  adapter.dispose();
+});
+
+test("TED rejects cross-origin, wrong-project and stale talk inputs before requesting them", async () => {
+  const { adapter, data, requests, source } = fixture();
+  source.hlsUrl = master.replace("hls.ted.com", "hls.ted.com.example.org");
+  await adapter.requestTracks();
+  source.hlsUrl = master;
+  source.slug = "previous";
+  await adapter.requestTracks();
+  assert.equal(requests.length, 0);
+  source.slug = "example";
+  data.set(master, manifest.replaceAll("subtitles/", "/project_masters/999/subtitles/"));
+  assert.equal(await adapter.requestTracks(), false);
+  data.set(master, manifest);
+  await adapter.requestTracks();
+  data.set(base + "subtitles/en.m3u8?intro_master_id=9294", media("en").replace("en.vtt", "https://example.org/en.vtt"));
+  await assert.rejects(adapter.getSubtitleCues({ key: "ted:example:en" }));
+  assert.ok(requests.every(({ url }) => url.startsWith(base) && !url.includes(".vtt")));
+  adapter.dispose();
+});
+
+test("TED ignores late manifest after navigation, restores native captions on failed read and dispose", async () => {
+  const { adapter, data, reports, pageWindow, source, attrs } = fixture();
+  let release;
+  data.set(master, new Promise(resolve => { release = resolve; }));
+  const pending = adapter.requestTracks();
+  pageWindow.location.href = "https://www.ted.com/talks/second";
+  source.slug = "second";
+  adapter.clearPlayerContext();
+  release(manifest);
+  await pending;
+  assert.equal(reports.length, 0);
+  await adapter.requestTracks();
+  const track = reports[0].tracks[0];
+  adapter.setNativeSubtitlesHidden(true);
+  assert.equal(attrs.size, 0);
+  await adapter.getSubtitleCues(track);
+  assert.equal(attrs.size, 1);
+  const key = base + "subtitles/en.vtt?segment=1&duration=30";
+  const saved = data.get(key);
+  data.delete(key);
+  await assert.rejects(adapter.getSubtitleCues(track));
+  assert.equal(attrs.size, 0);
+  data.set(key, saved);
+  await adapter.getSubtitleCues(track);
+  assert.equal(attrs.size, 1);
+  adapter.dispose();
+  assert.equal(attrs.size, 0);
+});
