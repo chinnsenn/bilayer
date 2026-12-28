@@ -1,9 +1,10 @@
 /**
- * [INPUT]: 依赖设置类型、默认范围与外观编辑范围。
+ * [INPUT]: 依赖活动站点、设置类型、默认范围与外观编辑范围。
  * [OUTPUT]: 提供非秘密设置导出、导入校验及提交合同。
  * [POS]: 设置页与后台之间的设置转移边界。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
+import { listSites } from "./siteRegistry";
 import { EDIT_RANGES, POSITION_EDIT_RANGE } from "./appearanceEdit";
 import { GLOSSARY_SOURCES, isGlossarySource } from "./glossary";
 import { isRegisteredLocale } from "./localeRegistry";
@@ -62,7 +63,7 @@ export const NON_SECRET_SETTING_KEYS: readonly (keyof ContentSettings)[] = Objec
 const NON_SECRET_KEY_SET: ReadonlySet<string> = new Set(NON_SECRET_SETTING_KEYS);
 const ROOT_KEYS: ReadonlySet<string> = new Set(["format", "schemaVersion", "exportedAt", "settings"]);
 const TARGET_LANGUAGE_SET: ReadonlySet<string> = new Set(TARGET_LANGUAGE_CODES);
-const ALLOWED_SITE_KEYS: ReadonlySet<string> = new Set(["netflix", "youtube", "bilibili"]);
+const ALLOWED_SITE_KEYS: ReadonlySet<string> = new Set(listSites().map((site) => site.id));
 const ALLOWED_FONT_FAMILIES: ReadonlySet<string> = new Set(["system", "sans", "serif", "rounded"]);
 const ALLOWED_FONT_WEIGHTS: ReadonlySet<number> = new Set([500, 600, 700, 800]);
 const ALLOWED_CACHE_MODES: ReadonlySet<string> = new Set(["session", "local"]);

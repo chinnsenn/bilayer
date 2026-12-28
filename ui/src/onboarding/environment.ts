@@ -1,4 +1,8 @@
-import { activeMatchPatterns, listSites, siteMatchPatterns } from "../../../extension/src/siteRegistry";
+// [INPUT]: 站点注册表、宿主权限与用户语言。
+// [OUTPUT]: 提供内置站点授权和引导语言。
+// [POS]: 引导页浏览器适配层。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { listSites, siteMatchPatterns } from "../../../extension/src/siteRegistry";
 import { TARGET_LANGUAGE_CODES } from "../../../extension/src/settingsDefaults";
 import type { TargetLanguage } from "../../../extension/src/settingsTypes";
 import { welcomeLanguage } from "./completion";
@@ -25,7 +29,7 @@ export function hasSiteAccess(id: string): Promise<boolean> {
 }
 
 export function requestSiteAccess(id?: string): Promise<boolean> {
-  const permissions = { origins: id ? siteOrigins(id) : activeMatchPatterns() };
+  const permissions = { origins: id ? siteOrigins(id) : SITES.flatMap((site) => siteOrigins(site.id)) };
   return callExtension<boolean>(
     rt => rt.permissions.request(permissions),
     (rt, done) => rt.permissions.request(permissions, done),

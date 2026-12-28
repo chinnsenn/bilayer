@@ -1,3 +1,7 @@
+// [INPUT]: 站点注册表、站点启用意愿和宿主权限。
+// [OUTPUT]: 协调动态脚本、既有标签与内容脚本授权。
+// [POS]: 后台站点访问入口，按站点串行核对权限。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import * as siteRegistry from "../siteRegistry";
 import { type JsonObject } from "./types";
 import type { Sender } from "./sender_context";
@@ -12,20 +16,35 @@ export function matchPatternCoveredBy(matchPattern: string, approvedPermissions:
   return false;
 }
 
-export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, optionalSites = [] }: {
+export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, optionalSites = [], readEnabled }: {
   runtime: typeof chrome;
   isAllowedSender: (sender: Sender) => boolean;
   currentTabUrl: (tabId: number) => Promise<string>;
+  readEnabled?: () => Promise<Record<string, unknown>>;
   optionalSites?: readonly OptionalSiteAccess[];
 }) {
   const prefix = "bilayer-site-";
-  const staticMatches = siteRegistry.activeMatchPatterns();
+  const staticMatches = siteRegistry.staticSiteIds().flatMap(siteRegistry.siteMatchPatterns);
   let queue: Promise<unknown> = Promise.resolve();
   const contains = (matches: readonly string[]) => new Promise<boolean>((resolve, reject) => {
+    if (globalThis.browser && runtime === globalThis.browser) {
+      runtime.permissions.contains({ origins: [...matches] }).then(resolve, reject);
+      return;
+    }
     runtime.permissions.contains({ origins: [...matches] }, (allowed) => {
       if (runtime.runtime.lastError) reject(new Error("permission_unavailable")); else resolve(allowed);
     });
   });
+  // 已打开的页面不触发 document_start。仅补装刚注册的站点，页面端再核验权限和实例。
+  async function attachOpenTabs(matches: readonly string[], files: string[]) {
+    if (!runtime.tabs?.query || !runtime.scripting.executeScript) return;
+    const tabs = await runtime.tabs.query({ url: [...matches] });
+    await Promise.allSettled(tabs.map(async ({ id, url }) => {
+      if (id === undefined || !url || !matches.includes(new URL(url).origin + "/*")) return;
+      if (!await contains(matches)) return;
+      await runtime.scripting.executeScript({ target: { tabId: id, frameIds: [0] }, files });
+    }));
+  }
   async function reconcile() {
     const manifest = runtime.runtime.getManifest();
     const approved = new Set<string>(
@@ -35,7 +54,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
       /^[a-z][a-z0-9-]*$/.test(site.id)
       && siteRegistry.getSite(site.id)?.registration !== "static"
       && site.matches.length > 0
-      && site.matches.every((match) => matchPatternCoveredBy(match, approved) && !staticMatches.includes(match)),
+      && site.matches.every((match) => STRICT_HTTPS_SINGLE_HOST_PATTERN.test(match) && matchPatternCoveredBy(match, approved) && !staticMatches.includes(match)),
     );
     const states: Array<{ siteId: string; granted: boolean; registration: string }> = [];
     for (const siteId of siteRegistry.staticSiteIds()) {
@@ -43,24 +62,36 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
       states.push({ siteId, granted: await contains(matches), registration: "static" });
     }
     const scripting = runtime.scripting;
-    if (!sites.length && !scripting?.getRegisteredContentScripts) return { ok: true, sites: states };
-    const registered = await scripting.getRegisteredContentScripts();
+    const supported = !!scripting?.getRegisteredContentScripts && !!scripting.registerContentScripts && !!scripting.unregisterContentScripts;
+    const registered = supported ? await scripting.getRegisteredContentScripts() : [];
+    const enabled = sites.length && readEnabled ? await readEnabled() : null;
     const granted = new Map<string, boolean>();
     for (const site of sites) granted.set(site.id, await contains(site.matches));
+    const content = manifest.content_scripts?.find((script) =>
+      script.world !== "MAIN" && script.js?.length && script.matches?.some((match) => staticMatches.includes(match)));
+    const active = (id: string) => granted.get(id) && (!enabled || enabled[id] === true);
     const remove = registered.filter((script) => script.id.startsWith(prefix) && !sites.some((site) =>
-      script.id === prefix + site.id && granted.get(site.id) && JSON.stringify(script.matches) === JSON.stringify(site.matches)))
-      .map((script) => script.id);
+      script.id === prefix + site.id && active(site.id) && content?.js?.length &&
+      !script.allFrames && script.world !== "MAIN" &&
+      JSON.stringify(script.js) === JSON.stringify(content.js) &&
+      JSON.stringify(script.matches) === JSON.stringify(site.matches))).map((script) => script.id);
     if (remove.length) await scripting.unregisterContentScripts({ ids: remove });
-    const content = manifest.content_scripts?.find((script) => script.matches?.some((match) => staticMatches.includes(match)));
     for (const site of sites) {
       const allowed = granted.get(site.id) === true;
-      let registration = allowed ? "unavailable" : "permission_denied";
-      if (allowed && content?.js?.length) {
+      let registration = !allowed ? "permission_denied" : !active(site.id) ? "disabled" : "unavailable";
+      if (supported && active(site.id) && content?.js?.length) {
         const id = prefix + site.id;
         const present = registered.some((script) => script.id === id && !remove.includes(id));
-        if (!present) await scripting.registerContentScripts([{ id, matches: [...site.matches], js: [...content.js],
-          ...(content.css?.length ? { css: [...content.css] } : {}), runAt: content.run_at ?? "document_start", allFrames: false, persistAcrossSessions: false }]);
-        registration = "dynamic";
+        try {
+          if (!present) {
+            await scripting.registerContentScripts([{ id, matches: [...site.matches], js: [...content.js],
+              ...(content.css?.length ? { css: [...content.css] } : {}), runAt: content.run_at ?? "document_start", allFrames: false, persistAcrossSessions: false }]);
+            await attachOpenTabs(site.matches, [...content.js]).catch(() => undefined);
+          }
+          registration = "dynamic";
+        } catch {
+          registration = "unavailable";
+        }
       }
       states.push({ siteId: site.id, granted: allowed, registration });
     }
@@ -86,7 +117,9 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     if (!matchesSenderOrigin(sender.tab?.url ?? "") || !matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
-    const granted = await contains([`${origin}/*`]);
+    const optional = optionalSites.find((site) => site.id === route.siteId);
+    const enabled = !optional || !readEnabled || (await readEnabled())[optional.id] === true;
+    const granted = enabled && await contains(optional?.matches ?? [`${origin}/*`]);
     if (!matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
@@ -119,6 +152,11 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     const onChanged = () => { void onPermissionChanged().catch(() => undefined); };
     runtime.permissions.onAdded.addListener(onChanged);
     runtime.permissions.onRemoved.addListener(onChanged);
+    if (optionalSites.length) {
+      runtime.storage?.onChanged?.addListener((changes, area) => {
+        if (area === "local" && changes.sites) onChanged();
+      });
+    }
     runtime.runtime.onStartup?.addListener(() => { void refresh(); });
     void refresh();
   }

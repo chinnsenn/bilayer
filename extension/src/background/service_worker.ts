@@ -74,6 +74,10 @@ export function installBackground() {
     currentTabUrl: senderContext.currentTabUrl,
     isAllowedSender: senderContext.isOwnUiSender,
     optionalSites: siteRegistry.optionalSiteSpecs(),
+    readEnabled: async () => {
+      const { sites } = await settings.read(["sites"]);
+      return sites && typeof sites === "object" ? sites as Record<string, unknown> : {};
+    },
   });
   siteAccess.install();
   void provider.initializeTransport().catch(() => { /* 请求仍须通过初始化屏障，失败在实际派发处返回。 */ });

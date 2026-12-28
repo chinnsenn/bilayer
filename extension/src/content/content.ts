@@ -1,5 +1,5 @@
 // [INPUT]: 浏览器运行时、站点适配器、共享设置与播放器事件。
-// [OUTPUT]: 提供内容脚本启动与幂等卸载。
+// [OUTPUT]: 提供内容脚本启动、可选站点撤权清理与幂等卸载。
 // [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、按绑定粒度定位的抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
@@ -56,12 +56,17 @@ export function startContent() {
     lost: () => dispose(),
   });
   const site = registry.siteForUrl(location.href);
+  const optional = !!site && registry.getSite(site.siteId)?.registration === "optional";
+  // 动态注册与已打开页面补装可并发到达。隔离世界中仅保留一份活动实例。
+  const scope = globalThis as typeof globalThis & { bilayerOptionalDispose?: () => void };
+  if (optional && scope.bilayerOptionalDispose) return { dispose: scope.bilayerOptionalDispose };
   const options = { runtime: contentRuntime, registry };
   const resolvedAdapter = createSiteAdapter(site?.siteId ?? "", options);
   if (!resolvedAdapter) return { dispose() {} };
   const adapter: SiteAdapter = resolvedAdapter;
   // 桥与 CC 早期门卫先安装，存储 / 本地化初始化不阻塞页面数据观察。
-  void adapter.injectBridge();
+  if (optional) scope.bilayerOptionalDispose = dispose;
+  else void adapter.injectBridge();
   const disposers: (() => void)[] = [];
   const store = createSubtitleStore(adapter, contentRuntime);
   const overlay = createSubtitleOverlay({
@@ -460,6 +465,10 @@ export function startContent() {
     const granted = response?.ok === true && response.granted === true;
     if (state.disposal.disposed) return;
     state.disposal.permissionGranted = granted;
+    if (optional && !granted) {
+      dispose();
+      return;
+    }
     if (!granted) {
       state.selectionController?.abort();
       translation.cancelWait();
@@ -535,6 +544,10 @@ export function startContent() {
     if (state.disposal.disposed) return;
     await refreshPermission();
     if (state.disposal.disposed) return;
+    if (optional) {
+      if (!state.disposal.permissionGranted) return dispose();
+      void adapter.injectBridge();
+    }
     await Promise.race([i18nCompletion, new Promise<void>((resolve) => { setTimeout(resolve, 150); })]);
     if (state.disposal.disposed) return;
     coordinator.syncContext();
@@ -571,6 +584,7 @@ export function startContent() {
       }
     }, 500);
     settings.subscribe((providersChanged) => {
+      if (optional && state.settings.sites[adapter.siteId] !== true) return dispose();
       adapter.setTranslationLanguage?.(state.session?.targetLanguageOverride ?? state.settings.myLanguage);
       glossary.sync();
       if (providersChanged) {
@@ -599,6 +613,7 @@ export function startContent() {
   function dispose() {
     if (state.disposal.disposed) return;
     state.disposal.disposed = true;
+    if (optional && scope.bilayerOptionalDispose === dispose) delete scope.bilayerOptionalDispose;
     state.disposal.initialized = false;
     nativeCopyInjected = null;
     uiTranslator.setNativeCopyLocale(null);
@@ -625,22 +640,25 @@ export function startContent() {
     // 覆盖层在这里整层移除；render 只会清空字幕却把 host 留在页面里。
     overlay.unmount();
   }
+  const lifecycle = new AbortController();
+  disposers.push(() => lifecycle.abort());
   window.addEventListener("pagehide", (event) => {
     if (!event.persisted) dispose();
-  });
-  window.addEventListener("pageshow", (event) => {
+  }, { signal: lifecycle.signal });
+  window.addEventListener("pageshow", async (event) => {
     if (event.persisted && !state.disposal.disposed) {
-      void refreshPermission();
+      await refreshPermission();
+      if (state.disposal.disposed) return;
       coordinator.syncContext();
       button.refresh();
       coordinator.readSelection();
       guides.evaluate();
       playbackLoop.renderOnce();
     }
-  });
+  }, { signal: lifecycle.signal });
   document.addEventListener("visibilitychange", () => {
     playbackLoop.renderOnce();
-  });
+  }, { signal: lifecycle.signal });
   contentRuntime.runtime.onMessage.addListener(onRuntimeMessage);
   void boot();
   return { dispose };
