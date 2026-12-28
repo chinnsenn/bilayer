@@ -1,3 +1,7 @@
+// [INPUT]: Vite 预览、扩展界面和浏览器测试数据。
+// [OUTPUT]: 验证设置、引导、原生权限与播放器交互。
+// [POS]: B 组真实浏览器回归入口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -447,12 +451,15 @@ browserTest("D056 7b5fd43d 4d538b54 14942d1f old settings acknowledgement cannot
   });
 });
 
-browserTest("D064 0aa8fe21 2d428189 granting the missing site turns welcome authorization into Continue", async ({ inPage }) => {
+browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TED opt-in", async ({ inPage }) => {
   for (const width of [390, 940]) await inPage(width, async (page) => {
-    const url = `${base}/surface-frame.html?surface=onboarding&language=en&onboarding=`;
-    await page.goto(`${url}two-step`);
+    const url = `${base}/surface-frame.html?surface=onboarding&language=en&access=`;
+    await page.goto(`${url}partial`);
+    const proceed = page.getByRole("button", { name: "Continue", exact: true });
+    const ted = page.getByRole("button", { name: "Authorize and enable", exact: true });
+    await proceed.click();
     const allow = page.getByRole("button", { name: "Allow Bilibili", exact: true });
-    const authorize = page.getByRole("button", { name: "Allow website access", exact: true });
+    const authorize = page.getByRole("button", { name: "Allow the sites above", exact: true });
     await allow.waitFor({ state: "visible" });
     assert.equal(await authorize.isVisible(), true);
     const requests = await page.evaluateHandle(() => {
@@ -468,22 +475,24 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing site turns welcome auth
     await expect.poll(() => requests.evaluate((items) => items.length)).toBe(1);
     await expect.poll(() => allow.isDisabled()).toBe(true);
     await requests.evaluate(([pending]) => pending.complete());
-    const proceed = page.getByRole("button", { name: "Continue", exact: true });
-    await proceed.waitFor({ state: "visible" });
-    await proceed.click();
-    await page.getByRole("heading", { name: "My language", exact: true }).waitFor({ state: "visible" });
+    await expect(allow).toBeHidden();
+    await expect(authorize).toBeHidden();
+    await expect(ted).toBeVisible();
     const grants = await requests.evaluate((items) => items.map(({ origins }) => origins));
     assert.equal(grants.length, 1);
     assert.ok(grants[0].every((origin) => /bilibili\.com/.test(origin)));
-    await page.goto(`${url}one-step`);
+    await page.goto(`${url}granted`);
     await page.getByRole("heading", { name: "My language", exact: true }).waitFor({ state: "visible" });
+    await proceed.click();
+    await expect(ted).toBeVisible();
+    await expect(page.getByText("Authorized", { exact: true })).toHaveCount(3);
     assert.equal(await authorize.count(), 0);
   });
 });
 
 browserTest("D070 480f3d18 welcome keeps the screen and language selection after a failed skip write", async ({ inPage }) => {
   for (const width of [390, 940]) await inPage(width, async (page) => {
-    await page.goto(`${base}/surface-frame.html?surface=onboarding&language=en&onboarding=one-step`);
+    await page.goto(`${base}/surface-frame.html?surface=onboarding&language=en&access=granted`);
     const language = page.getByRole("combobox", { name: "My language", exact: true });
     await language.click();
     const [code, label] = width < 500 ? ["ja", "Japanese"] : ["es", "Spanish"];
@@ -503,11 +512,15 @@ browserTest("D070 480f3d18 welcome keeps the screen and language selection after
       };
       return events;
     });
+    const proceed = page.getByRole("button", { name: "Continue", exact: true });
+    await proceed.click();
     const skip = page.locator(".welcome-actions-primary");
     await skip.click();
     await page.getByRole("alert").waitFor({ state: "visible" });
     assert.ok(await skip.isEnabled());
+    await page.locator(".welcome-back").click();
     assert.match(await language.textContent(), new RegExp(label));
+    await proceed.click();
     await skip.click();
     const expected = { myLanguage: code, onboardingCompleted: true };
     await expect.poll(() => operations.jsonValue()).toEqual([expected, expected]);

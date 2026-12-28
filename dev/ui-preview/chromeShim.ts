@@ -6,7 +6,7 @@
  */
 import { createDefaultSettings, CACHE_DEFAULTS } from "../../extension/src/settingsDefaults";
 import { prepareImportedSettingsUpdate, validateSettingsImportPatch } from "../../extension/src/settingsTransfer";
-import { siteForUrl } from "../../extension/src/siteRegistry";
+import { getSite, listSites, siteForUrl } from "../../extension/src/siteRegistry";
 import type { Provider, ProviderMutation } from "../../extension/src/settingsTypes";
 import type { DailyUsageRow } from "../../extension/src/diagnosticsTypes";
 import { GLOSSARY_SOURCE_ORIGINS, type GlossaryMessage } from "../../extension/src/glossary";
@@ -27,7 +27,7 @@ const PSEUDO_DATA_URL = `data:application/json;charset=utf-8,${encodeURIComponen
 export interface PreviewShimOptions {
   language: string;
   theme: "light" | "dark";
-  onboardingTwoStep?: boolean;
+  partialSiteAccess?: boolean;
   live?: LiveFixture;
   reducedMotion?: boolean;
 }
@@ -326,11 +326,10 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
     providers: sampleProviders(),
     guidance: { ...defaults.guidance, settingsSeen: new URL(location.href).searchParams.get("settings-guide") !== "1", entrySeen: true, panelSeen: true },
   };
-  const grantedSites: Record<string, boolean> = {
-    netflix: true,
-    youtube: true,
-    bilibili: false,
-  };
+  const grantedSites: Record<string, boolean> = Object.fromEntries(listSites().map((site) => [
+    site.id,
+    site.registration === "static" && (site.id !== "bilibili" || options.partialSiteAccess === false),
+  ]));
 
   let diagnosticsEnabled = playbackScenario === null;
   let diagnosticsGeneration = 1;
@@ -536,7 +535,6 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
       getManifest: () => ({
         version: "0.3.0",
         version_name: "0.3.0 · preview",
-        ...(options.onboardingTwoStep ? { browser_specific_settings: { gecko: { id: "bilayer@preview" } } } : {}),
       }),
       getURL: (path: string) => {
         if (options.language === "pseudo" && /locales\/en\.json$/.test(path)) return PSEUDO_DATA_URL;
@@ -635,7 +633,10 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
             sites: Object.entries(grantedSites).map(([siteId, granted]) => ({
               siteId,
               granted,
-              registration: granted ? "registered" : "not_registered",
+              registration: !granted ? "permission_denied"
+                : getSite(siteId)?.registration === "optional"
+                  ? (store.sites as Record<string, boolean>)[siteId] ? "dynamic" : "disabled"
+                  : "static",
             })),
           };
         } else if (type === "BILAYER_MUTATE_PROVIDER") {
@@ -743,6 +744,14 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
           if (o === tmdbOrigin) previewTmdbPermission = true;
           const id = siteForUrl(o.replace("*", ""))?.siteId;
           if (id) grantedSites[id] = true;
+        }
+        return reply(true, cb);
+      },
+      remove: (req: { origins?: string[] }, cb?: (removed: boolean) => void) => {
+        for (const origin of req.origins ?? []) {
+          const id = siteForUrl(origin.replace("*", ""))?.siteId;
+          if (id) grantedSites[id] = false;
+          if (origin === tmdbOrigin) previewTmdbPermission = false;
         }
         return reply(true, cb);
       },

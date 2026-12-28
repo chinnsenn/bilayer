@@ -25,6 +25,38 @@ const LOCALES = [
 
 const THEMES = ["light", "dark"] as const;
 
+for (const theme of THEMES) {
+  test(`language-first onboarding keeps subtitles independent and TED optional / ${theme}`, async ({ page }) => {
+    const ja = readBundle("ja");
+    const zh = readBundle("zh_CN");
+    await page.setViewportSize({ width: theme === "light" ? 960 : 360, height: 800 });
+    await page.goto(`/surface-frame.html?surface=onboarding&language=ja&theme=${theme}&access=partial`);
+    const subtitle = page.locator(".welcome-preview-line2");
+    await expect(subtitle).toHaveAttribute("lang", "ja");
+    const sample = await subtitle.innerText();
+    await page.getByRole("combobox", { name: ja.uiLanguageAria, exact: true }).click();
+    await page.getByRole("option", { name: "简体中文", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(zh.welcomeHeadline!);
+    await expect(subtitle).toHaveText(sample);
+    await expect(page.getByRole("combobox", { name: zh.uiLanguageAria, exact: true })).toContainText("简体中文");
+    const continueButton = page.getByRole("button", { name: zh.commonContinue, exact: true });
+    await continueButton.click();
+    const names = page.locator(".permission-row b");
+    await expect(names).toHaveText(["Netflix", "YouTube", "Bilibili", /TED.*www\.ted\.com/]);
+    await page.getByRole("button", { name: zh.welcomeAllow, exact: true }).click();
+    await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
+    await page.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true }).click();
+    const enabled = page.getByText(zh.subtitlesSiteEnabled!, { exact: true });
+    await expect(enabled).toBeVisible();
+    await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator(".welcome-back").click();
+    await expect(subtitle).toHaveText(sample);
+    await continueButton.click();
+    await expect(enabled).toBeVisible();
+  });
+}
+
 interface Surface {
   name: string;
   viewport: { width: number; height: number };
@@ -51,7 +83,7 @@ const SURFACES: readonly Surface[] = [
   {
     name: "onboarding",
     viewport: { width: 960, height: 760 },
-    url: (lang: string, theme: string) => `/surface-frame.html?surface=onboarding&language=${lang}&theme=${theme}&onboarding=two-step`,
+    url: (lang: string, theme: string) => `/surface-frame.html?surface=onboarding&language=${lang}&theme=${theme}&access=partial`,
     checkLangFont: true,
   },
   {

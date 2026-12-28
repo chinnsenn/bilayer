@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 语言注册表、共享主题与预览路由。
+// [OUTPUT]: 切换界面、语言、主题和站点授权场景。
+// [POS]: 独立预览的外层工作区。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import BlThemeRoot from "@/components/soft/BlThemeRoot.vue";
 import BlBrandMark from "@/components/soft/BlBrandMark.vue";
@@ -54,7 +58,7 @@ const drawerMotionStyle = computed(() => ({
   "--drawer-motion-easing": SETTINGS_DRAWER_MOTION_EASING,
 }));
 const drawerLeaveGenerations = new WeakMap<Element, number>();
-const onboardingTwoStep = ref(true);
+const partialSiteAccess = ref(true);
 
 function toggleDrawer(event: MouseEvent): void {
   const inputMode = settingsDrawerInputModeFromClick(event);
@@ -92,7 +96,7 @@ const drawerUrl = computed(
 );
 const onboardingUrl = computed(
   () =>
-    `/surface-frame.html?surface=onboarding&language=${language.value}&theme=${theme.value}&onboarding=${onboardingTwoStep.value ? "two-step" : "one-step"}`,
+    `/surface-frame.html?surface=onboarding&language=${language.value}&theme=${theme.value}&access=${partialSiteAccess.value ? "partial" : "granted"}`,
 );
 const popupUrl = computed(
   () => `/surface-frame.html?surface=popup&language=${language.value}&theme=${theme.value}`,
@@ -267,18 +271,18 @@ onBeforeUnmount(() => drawerMotion.dispose());
           <button
             type="button"
             class="sub-btn"
-            :aria-pressed="onboardingTwoStep"
-            @click="onboardingTwoStep = true"
+            :aria-pressed="partialSiteAccess"
+            @click="partialSiteAccess = true"
           >
-            {{ language === "zh_CN" ? "两步流（Safari / Firefox 授权 → 语言）" : "2-step (Safari / Firefox)" }}
+            {{ language === "zh_CN" ? "内置站点部分授权" : "Some built-in sites allowed" }}
           </button>
           <button
             type="button"
             class="sub-btn"
-            :aria-pressed="!onboardingTwoStep"
-            @click="onboardingTwoStep = false"
+            :aria-pressed="!partialSiteAccess"
+            @click="partialSiteAccess = false"
           >
-            {{ language === "zh_CN" ? "一步流（Chrome 直达语言）" : "1-step (Chrome)" }}
+            {{ language === "zh_CN" ? "内置站点已授权" : "All built-in sites allowed" }}
           </button>
         </div>
         <div class="stage-box stage-onboarding">
