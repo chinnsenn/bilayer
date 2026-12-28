@@ -1,6 +1,10 @@
-import { siteMatchPatterns } from "../../../extension/src/siteRegistry";
+// [INPUT]: 活动站点注册表、扩展权限与后台消息。
+// [OUTPUT]: 提供单站授权、可选站点撤权、权限变更订阅与字幕来源。
+// [POS]: 设置页与宿主权限之间的适配层。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { getSite, siteMatchPatterns } from "../../../extension/src/siteRegistry";
 import type { GuidanceMark } from "../../../extension/src/onboardingPolicy";
-import { getSettingsSource, getTabState, reloadTab } from "../lib/runtime";
+import { callExtension, getSettingsSource, getTabState, reloadTab } from "../lib/runtime";
 import { deriveFirstSubtitleStatus, type FirstSubtitleStatus } from "./firstSubtitle";
 export type { FirstSubtitleOrigin, FirstSubtitleStatus } from "./firstSubtitle";
 
@@ -26,36 +30,22 @@ function api(): RuntimeApi | undefined {
   return scope.browser ?? scope.chrome;
 }
 
-function lastErrorMessage(rt: RuntimeApi): string | null {
-  const error = rt?.runtime?.lastError;
-  return error ? String(error.message ?? error) : null;
-}
-
 /** 逐站 origin 匹配模式；与 onboarding/environment 同一来源，不另写站点表 */
 export function siteOrigins(id: string): string[] {
-  return siteMatchPatterns(id);
+  return getSite(id)?.active ? siteMatchPatterns(id) : [];
 }
 
 /* 保持 Chrome 111 / Safari 18 支持，不用 Promise.withResolvers。 */
-function send(message: Record<string, unknown>): Promise<Record<string, unknown>> {
-  return new Promise((resolve) => {
-    const rt = api();
-    if (!rt?.runtime?.sendMessage) {
-      resolve({ ok: false, errorCode: "unavailable" });
-      return;
-    }
-    try {
-      rt.runtime.sendMessage(message, (response: Record<string, unknown> | undefined) => {
-        if (lastErrorMessage(rt)) {
-          resolve({ ok: false, errorCode: "unavailable" });
-          return;
-        }
-        resolve(response ?? { ok: false, errorCode: "unavailable" });
-      });
-    } catch {
-      resolve({ ok: false, errorCode: "unavailable" });
-    }
-  });
+async function send(message: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const unavailable = { ok: false, errorCode: "unavailable" };
+  try {
+    return await callExtension<Record<string, unknown> | undefined>(
+      rt => rt.runtime.sendMessage(message),
+      (rt, done) => rt.runtime.sendMessage(message, done),
+    ) ?? unavailable;
+  } catch {
+    return unavailable;
+  }
 }
 
 /** 后台 reconcile 后的真实许可快照；不缓存，每次进组重读 */
@@ -91,29 +81,37 @@ function parseAccess(response: Record<string, unknown>): SiteAccessResult {
  * 在用户手势内申请单站 origins 权限。Safari/Chrome 走回调、Firefox 走 Promise，两种形态都接；
  * 只有宿主返回 true 且无 lastError 才算授权成功。
  */
-export function requestSiteAccess(id: string): Promise<"granted" | "denied" | "unsupported"> {
-  return new Promise((resolve) => {
-    const rt = api();
-    if (!rt?.permissions?.request) {
-      resolve("unsupported");
-      return;
-    }
-    let settled = false;
-    const finish = (granted: boolean | undefined): void => {
-      if (settled) return;
-      settled = true;
-      resolve(!lastErrorMessage(rt) && granted === true ? "granted" : "denied");
-    };
-    try {
-      // Chrome 回调形态返回 void，Firefox 的 browser.* 返回 Promise；用 unknown 接住两种形态
-      const returned: unknown = rt.permissions.request({ origins: siteOrigins(id) }, finish);
-      if (returned && typeof (returned as { then?: unknown }).then === "function") {
-        (returned as Promise<boolean>).then(finish, () => finish(false));
-      }
-    } catch {
-      finish(false);
-    }
-  });
+export async function requestSiteAccess(id: string): Promise<"granted" | "denied" | "unsupported"> {
+  const origins = siteOrigins(id);
+  if (!origins.length || !api()?.permissions?.request) return "unsupported";
+  try {
+    const granted = await callExtension<boolean>(
+      rt => rt.permissions.request({ origins }),
+      (rt, done) => rt.permissions.request({ origins }, done),
+    );
+    return granted === true ? "granted" : "denied";
+  } catch {
+    return "denied";
+  }
+}
+
+export async function revokeSiteAccess(id: string): Promise<boolean> {
+  const origins = siteOrigins(id);
+  if (!origins.length || getSite(id)?.registration !== "optional") return false;
+  return callExtension<boolean>(
+    rt => rt.permissions.remove({ origins }),
+    (rt, done) => rt.permissions.remove({ origins }, done),
+  ).catch(() => false);
+}
+
+export function watchSiteAccess(refresh: () => void): () => void {
+  const permissions = api()?.permissions;
+  permissions?.onAdded?.addListener(refresh);
+  permissions?.onRemoved?.addListener(refresh);
+  return () => {
+    permissions?.onAdded?.removeListener(refresh);
+    permissions?.onRemoved?.removeListener(refresh);
+  };
 }
 
 /** 引导标记由后台串行读改写；保存失败如实返回 false，调用方不得宣称已记住 */
