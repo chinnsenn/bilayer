@@ -13,6 +13,7 @@ const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime(
 
 /** 现有 manifest 的站点范围：全部源自 extension/src/siteManifest.json，避免多处硬编码漂移 */
 const siteManifest = JSON.parse(readFileSync(join(extensionDir, "src/siteManifest.json"), "utf8")) as {
+  youtubeEmbedHosts: string[];
   staticSites: Array<{
     id: string;
     name: string;
@@ -30,6 +31,7 @@ const HOST_PERMISSIONS = [
     ...site.hosts.map((host) => `https://${host}/*`),
     ...site.subtitleHostPermissions,
   ]),
+  ...siteManifest.youtubeEmbedHosts.map(host => `https://${host}/*`).filter(match => !SITE_MATCHES.includes(match)),
   ...siteManifest.defaultAiHostPermissions,
 ];
 const OPTIONAL_HOST_PERMISSIONS = [...siteManifest.optionalHostPermissions];
@@ -147,6 +149,13 @@ export default defineConfig({
     },
   }),
   hooks: {
+    "build:manifestGenerated": (_wxt, manifest) => {
+      const playback = manifest.content_scripts?.find(script => script.js?.includes("content-scripts/bilayer.js"));
+      if (!playback || !manifest.content_scripts) return;
+      const matches = siteManifest.youtubeEmbedHosts.map(host => `https://${host}/embed/*`);
+      manifest.content_scripts.push({ ...playback, matches, all_frames: true });
+      playback.exclude_matches = matches.filter(match => SITE_MATCHES.includes(new URL(match).origin + "/*"));
+    },
     "build:publicAssets": async (wxt, files) => {
       files.push(...await publicAssets(wxt.config.browser));
     },
