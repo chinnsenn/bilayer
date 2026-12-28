@@ -1,5 +1,5 @@
 // [INPUT]: 依赖 TED 适配器、合成 HLS 数据与运行时模块加载器。
-// [OUTPUT]: 覆盖 CC 原位替换与恢复、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
+// [OUTPUT]: 覆盖多栏 CC 交接、广告隔离、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
 // [POS]: TED 公开演讲的离线回归用例。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -157,17 +157,26 @@ function playerFixture() {
     if (events.get(name) === fn) events.delete(name);
   };
   const observers = new Set();
+  const styleObservers = new Map();
   pageWindow.MutationObserver = class {
-    constructor(fn) { this.callback = fn; }
-    observe(_, options) { if (options.childList) observers.add(this.callback); }
-    disconnect() { observers.delete(this.callback); }
+    constructor(fn) { this.callback = records => fn(records, this); }
+    observe(target, options) {
+      if (options.childList) observers.add(this.callback);
+      if (options.attributeFilter?.includes("style")) styleObservers.set(this.callback, target);
+    }
+    disconnect() { observers.delete(this.callback); styleObservers.delete(this.callback); }
   };
   const anchor = { querySelector: () => ({ getAttribute: () => "Subtitles" }) };
-  const root = { parentElement: null, querySelector: selector =>
-    selector === "#controls-container #media-control-bar" ? bar : null };
+  const root = {
+    parentElement: null,
+    querySelectorAll: selector => selector === "#controls-container #media-control-bar" ? bars : [],
+    querySelector: selector => root.querySelectorAll(selector)[0] ?? null,
+  };
   const newBar = () => ({ parentElement: root, querySelector: selector =>
     selector.includes("#settings-control") ? anchor : null });
   let bar = newBar();
+  let bars = [bar];
+  video.style = { visibility: "visible" };
   video.parentElement = root;
   video.closest = selector => selector.includes("media-controller") ? root : null;
   function choose(name, dialog = "Subtitles") {
@@ -177,12 +186,47 @@ function playerFixture() {
     };
     events.get("click")?.({ target: { closest: () => radio } });
   }
-  return { ...setup, anchor, choose, events, observers, bar, remount() {
+  return { ...setup, anchor, choose, events, observers, styleObservers, bar, remount(narrow = false) {
     bar = newBar();
+    bars = narrow ? [{ querySelector: () => null }, { querySelector: () => null }, bar] : [bar];
     for (const sync of observers) sync();
     return bar;
   } };
 }
+
+test("TED follows the caption row when the narrow layout adds central and top controls", async () => {
+  const { adapter, remount, anchor } = playerFixture();
+  adapter.observeVideos(() => {});
+  await adapter.requestTracks();
+  for (const narrow of [true, false]) {
+    const bar = remount(narrow);
+    assert.equal(adapter.controls.getMount().host, bar);
+    assert.equal(adapter.controls.getMount().before, anchor);
+  }
+  adapter.dispose();
+});
+
+test("TED detaches during a pre-roll and rebinds the same talk on visibility changes alone", async () => {
+  const { adapter, video, styleObservers, attrs, reports, pageDocument } = playerFixture();
+  const ad = {};
+  pageDocument.querySelector = selector => selector === "main video#video" ? video : ad;
+  const videos = [];
+  adapter.observeVideos(current => videos.push(current));
+  await adapter.requestTracks();
+  await adapter.getSubtitleCues(reports[0].tracks[0]);
+  adapter.setNativeSubtitlesHidden(true);
+  for (const visibility of ["hidden", "visible"]) {
+    video.style.visibility = visibility;
+    for (const [sync, target] of styleObservers) if (target === video) sync([{ target }]);
+    const visible = visibility === "visible";
+    assert.equal(adapter.findVideo(), visible ? video : null);
+    assert.equal(Boolean(adapter.controls.getMount()), visible);
+    assert.equal(attrs.size, Number(visible));
+  }
+  assert.deepEqual(videos, [video, null, video]);
+  adapter.dispose();
+  assert.equal(styleObservers.size, 0);
+});
 
 test("TED replaces only the adjacent CC after discovery and rebinds only controls when the bar changes", async () => {
   const { adapter, bar, anchor, observers, remount } = playerFixture();

@@ -1,6 +1,6 @@
 // [INPUT]: 依赖站点注册表、TED 的 Next 页面数据、tedSubtitles、tedPlayer 与播放器几何观察器。
 // [OUTPUT]: 导出 createTedAdapter，按演讲身份提供 L1 文本轨选择、原生联动与 CC 原位接管。
-// [POS]: content/ 的 TED 播放会话边界。按轨道读取状态分别交接字幕控件与字幕正文。
+// [POS]: content/ 的 TED 播放会话边界。隔离片头广告，按轨道读取状态交接字幕控件与正文。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTypes";
 import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
@@ -42,11 +42,14 @@ export function createTedAdapter({
     return context?.siteId === "ted" && context.active && context.isPlaybackPage ? context : null;
   }
 
+  const talkVideo = () => pageDocument.querySelector<HTMLVideoElement>("main video#video");
+
   function findVideo() {
     if (!mediaContext()) return null;
-    // TED 在正片前挂载两个隐藏的预载视频，逗号选择器按文档顺序命中。
-    return pageDocument.querySelector<HTMLVideoElement>("main video#video")
-      ?? pageDocument.querySelector<HTMLVideoElement>("#talk-player video, [data-testid='video-player'] video")
+    // 片头广告隐藏正片。此时回退选择器会命中广告或预载视频。
+    const talk = talkVideo();
+    if (talk) return talk.style?.visibility === "hidden" ? null : talk;
+    return pageDocument.querySelector<HTMLVideoElement>("#talk-player video, [data-testid='video-player'] video")
       ?? pageDocument.querySelector<HTMLVideoElement>("main video")
       ?? pageDocument.querySelector("video");
   }
@@ -267,7 +270,14 @@ export function createTedAdapter({
       let previousRoot: Element | null | undefined;
       let previousBar: Element | null = null;
       let previousAnchor: Element | null = null;
+      let observedTalk: HTMLVideoElement | null = null;
       const sync = (mutations: MutationRecord[] = []) => {
+        const talk = talkVideo();
+        if (observedTalk !== talk) {
+          visibility.disconnect();
+          observedTalk = talk;
+          if (talk) visibility.observe(talk, { attributes: true, attributeFilter: ["style"] });
+        }
         const video = findVideo();
         const root = player();
         const bar = tedControlBar(root);
@@ -285,10 +295,11 @@ export function createTedAdapter({
         for (const refresh of controlsListeners) refresh();
         if (mediaChanged) listener(video);
       };
+      const visibility = new pageWindow.MutationObserver(sync);
       const observer = new pageWindow.MutationObserver(sync);
       observer.observe(pageDocument.documentElement, { childList: true, subtree: true });
       sync();
-      return own(() => observer.disconnect());
+      return own(() => { observer.disconnect(); visibility.disconnect(); });
     },
     bindPlayback(video, handlers = {}) {
       const events = ["timeupdate", "seeked", "ratechange", "play", "pause"] as const;

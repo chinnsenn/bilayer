@@ -1,6 +1,6 @@
 // [INPUT]: 依赖 AdapterControlsBehavior、TED 正片控制栏、字幕菜单和播放器语言偏好。
 // [OUTPUT]: 导出 TED_CONTROLS_BEHAVIOR、tedControlBar、tedControlAnchor、tedSubtitlePreference 与 observeTedSubtitleMenu。
-// [POS]: TED 的宿主界面边界。定位字幕控件并声明原位替换策略，读取站点选择。
+// [POS]: TED 的宿主界面边界。从多行控制栏定位字幕槽，声明替换策略并读取站点选择。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { AdapterControlsBehavior } from "./siteAdapter";
 
@@ -16,13 +16,21 @@ export const TED_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({
   hideNativeStyle: `[data-bilayer-player-settings] + ${CAPTIONS_CONTROL}{display:none!important}`,
 });
 
+function captionSlot(bar: Element | null) {
+  return bar?.querySelector(`:scope > ${CAPTIONS_CONTROL}`) ?? null;
+}
+
 export function tedControlBar(root: Element | null): Element | null {
-  return root?.querySelector("#controls-container #media-control-bar")
-    ?? root?.querySelector(".vjs-control-bar, media-controls, [role='toolbar']") ?? null;
+  if (!root) return null;
+  // 窄屏的播放、音量、字幕三行共用同一 ID。
+  const bars = root.querySelectorAll("#controls-container #media-control-bar");
+  if (bars.length === 1) return bars[0]!;
+  if (bars.length) return Array.from(bars).find(captionSlot) ?? null;
+  return root.querySelector(".vjs-control-bar, media-controls, [role='toolbar']");
 }
 
 export function tedControlAnchor(bar: Element | null): Element | null {
-  return bar?.querySelector(`:scope > ${CAPTIONS_CONTROL}`)
+  return captionSlot(bar)
     ?? bar?.querySelector(":scope > .vjs-fullscreen-control, :scope > media-fullscreen-button") ?? null;
 }
 
