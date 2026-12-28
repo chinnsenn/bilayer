@@ -58,7 +58,8 @@ L2 · [父级](../AGENTS.md)
 - `subtitleParser.ts`　解析字幕数据。
 - `subtitleStore.ts`　存放当前字幕轨和时间轴。
 - `subtitleTimelineIndex.ts`　按播放时间查找字幕。
-- `tedAdapter.ts`　绑定 TED 主视频、选轨与入口。
+- `tedAdapter.ts`　绑定 TED 主视频、选轨、字幕接管与入口。
+- `tedPlayer.ts`　定位正片控制栏并读取 TED 原生字幕菜单。
 - `tedSubtitles.ts`　读取 TED HLS 清单并校准 WebVTT。
 - `translationBlockMessages.ts`　传送翻译块消息。
 - `translation_dispatch_capacity.ts`　分配翻译与注音请求容量。

@@ -1,5 +1,5 @@
-// [INPUT]: 依赖站点注册表、TED 的 Next 页面数据、tedSubtitles 与播放器几何观察器。
-// [OUTPUT]: 导出 createTedAdapter，按演讲身份提供 L1 文本轨选择与轻量入口。
+// [INPUT]: 依赖站点注册表、TED 的 Next 页面数据、tedSubtitles、tedPlayer 与播放器几何观察器。
+// [OUTPUT]: 导出 createTedAdapter，按演讲身份提供 L1 文本轨选择、原生联动与控制栏入口。
 // [POS]: content/ 的 TED 播放会话边界。字幕读取与选轨留在隔离世界。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTypes";
@@ -7,6 +7,7 @@ import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
 import { bindFullscreenChange } from "./fullscreenMount";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
 import type { SiteAdapterFactoryOptions } from "./siteAdapterRegistry";
+import { observeTedSubtitleMenu, tedControlAnchor, tedControlBar, tedSubtitlePreference } from "./tedPlayer";
 import { readTedCues, readTedSource, readTedTracks, type TedTrack } from "./tedSubtitles";
 
 interface TedOptions extends SiteAdapterFactoryOptions {
@@ -29,7 +30,7 @@ export function createTedAdapter({
   let mediaId = "";
   let lifetime = new AbortController();
   let pending: Promise<boolean> | null = null;
-  let slot: HTMLElement | null = null;
+  const controlsListeners = new Set<() => void>();
   let hiddenVideo: HTMLVideoElement | null = null;
   let hiddenStyle: HTMLStyleElement | null = null;
   let hideRequested = false;
@@ -59,24 +60,20 @@ export function createTedAdapter({
     const full = pageDocument.fullscreenElement;
     if (full && fullscreenTarget(full)) return full;
     const video = findVideo();
-    return video?.closest("media-player, .video-js, #talk-player, [data-testid='video-player']")
+    return video?.closest("media-controller, media-player, .video-js, #talk-player, [data-testid='video-player']")
       ?? video?.parentElement ?? null;
   }
 
+  const controlBar = () => tedControlBar(player());
+  const getAnchor = () => tedControlAnchor(controlBar());
   const geometry = createBilibiliAdapterGeometry({
     pageWindow, pageDocument, findVideo, getPlayerRoot: player, getOverlayMountTarget: player,
-    getControlsRoot: () => player()?.querySelector(".vjs-control-bar, media-controls, [role='toolbar']") ?? null,
+    getControlsRoot: controlBar,
   });
 
   function getMount() {
-    const root = player();
-    if (!root) return null;
-    if (!slot) {
-      slot = pageDocument.createElement("div");
-      slot.style.cssText = "position:absolute;top:12px;right:12px;z-index:50;display:flex;align-items:center;height:36px";
-    }
-    if (slot.parentElement !== root) root.append(slot);
-    return { host: slot, before: null };
+    const host = controlBar();
+    return host ? { host, before: tedControlAnchor(host) } : null;
   }
 
   function syncHidden() {
@@ -90,6 +87,7 @@ export function createTedAdapter({
     video.setAttribute("data-bilayer-ted-hidden", "");
     hiddenStyle = pageDocument.createElement("style");
     hiddenStyle.textContent = [
+      "media-controller > video[data-bilayer-ted-hidden] ~ #subtitles-container {visibility:hidden!important}",
       "video[data-bilayer-ted-hidden]::cue {color:transparent!important;background:transparent!important;text-shadow:none!important}",
       ":is(.video-js,media-player,#talk-player):has(video[data-bilayer-ted-hidden]) :is(.vjs-text-track-display,media-captions) {visibility:hidden!important}",
     ].join("\n");
@@ -106,8 +104,6 @@ export function createTedAdapter({
     readyTracks.clear();
     hideRequested = false;
     syncHidden();
-    slot?.remove();
-    slot = null;
   }
 
   function snapshot(): NativeSelectionSnapshot {
@@ -121,9 +117,9 @@ export function createTedAdapter({
     return ready ? { ...base, state: "selected", trackKey: selected } : { ...base, state: "unknown", trackKey: null };
   }
 
-  function publishSelection() {
+  function publishSelection(cause: NativeSelectionEvent["cause"] = "extension") {
     revision++;
-    const event = { snapshot: snapshot(), cause: "extension" as const };
+    const event = { snapshot: snapshot(), cause };
     for (const listener of selections) listener(event);
   }
 
@@ -149,7 +145,13 @@ export function createTedAdapter({
       if (!current()) return false;
       tracks = entries;
       language = source.language;
-      if (!tracks.has(selected)) selected = tracks.get(mediaId + ':' + language)?.track.key ?? [...tracks.keys()][0]!;
+      if (!tracks.has(selected)) {
+        const preference = tedSubtitlePreference(pageWindow);
+        const preferred = preference ? tracks.get(mediaId + ":" + preference) : undefined;
+        selected = preferred?.track.key
+          ?? tracks.get(mediaId + ":" + language)?.track.key ?? [...tracks.keys()][0]!;
+      }
+      syncHidden();
       for (const listener of reports) listener(report());
       publishSelection();
       return true;
@@ -225,24 +227,59 @@ export function createTedAdapter({
       }
     },
     setNativeSubtitlesHidden(hidden) { hideRequested = hidden; syncHidden(); },
+    controlsBehavior: { pinBeforeAnchor: true, omitSlotMargin: true },
     controls: {
-      getMount, getAnchor: () => slot,
-      observe(listener) { return geometry.observe(listener); },
+      getMount, getAnchor,
+      observe(listener) {
+        controlsListeners.add(listener);
+        const stop = geometry.observe(listener);
+        return own(() => { controlsListeners.delete(listener); stop(); });
+      },
+    },
+    subtitleToggle: {
+      bind({ onToggleVisibility }) {
+        let active = false;
+        let visible = true;
+        const stop = observeTedSubtitleMenu(pageDocument, getAnchor, label => {
+          if (!mediaId || mediaId !== mediaContext()?.mediaId) return;
+          if (label) {
+            const matches = [...tracks.values()].filter(entry => entry.track.label === label);
+            if (matches.length !== 1) return;
+            const key = matches[0]!.track.key;
+            if (key !== selected) {
+              selected = key;
+              syncHidden();
+              publishSelection("external");
+            }
+          }
+          if (active && visible !== Boolean(label)) onToggleVisibility();
+        });
+        return {
+          update(state) { active = state.active; visible = state.visible; },
+          dispose: own(stop),
+        };
+      },
     },
     observeVideos(listener) {
       let previous: HTMLVideoElement | null | undefined;
       let previousRoot: Element | null | undefined;
+      let previousBar: Element | null = null;
+      let previousAnchor: Element | null = null;
       const sync = () => {
         const video = findVideo();
         const root = player();
-        if (previous === video && previousRoot === root && (!slot || slot.isConnected)) return;
+        const bar = tedControlBar(root);
+        const anchor = tedControlAnchor(bar);
+        const mediaChanged = previous !== video || previousRoot !== root;
+        if (!mediaChanged && previousBar === bar && previousAnchor === anchor) return;
         previous = video;
         previousRoot = root;
-        if (slot && root && slot.parentElement !== root) root.append(slot);
-        if (!root) { slot?.remove(); slot = null; }
+        previousBar = bar;
+        previousAnchor = anchor;
         syncHidden();
         geometry.syncTargets();
-        listener(video);
+        for (const refresh of controlsListeners) refresh();
+        if (mediaChanged) listener(video);
       };
       const observer = new pageWindow.MutationObserver(sync);
       observer.observe(pageDocument.documentElement, { childList: true, subtree: true });

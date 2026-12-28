@@ -1,3 +1,7 @@
+// [INPUT]: 依赖播放菜单状态、字幕轨、语言注册表与翻译函数。
+// [OUTPUT]: 提供精简面板模型、提示和字幕轨标签。
+// [POS]: 播放器精简面板与原生第二字幕列共享的显示逻辑。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { TFunction } from "i18next";
 import type {
   PlayerMenuAction,
@@ -200,7 +204,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     connectService: ai && !state.providerReadiness.configured,
     translationOnly: state.session.translationOnly,
     visible: state.session.subtitlesVisible,
-    showVisibility: state.siteId === "bilibili" || state.siteId === "youtube",
+    showVisibility: state.siteId === "bilibili" || state.siteId === "youtube" || state.siteId === "ted",
     offset: state.session.timingOffsetMs,
     notice,
     blocking: state.readiness !== null && BLOCKING[state.readiness] === true,

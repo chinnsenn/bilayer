@@ -194,7 +194,7 @@ L2 · [父级](../AGENTS.md)
 - `subtitle-source-policy.test.mjs`　字幕来源策略。
 - `subtitle-store.test.mjs`　字幕存储。
 - `system-clock.test.mjs`　系统时钟。
-- `ted-adapter.test.mjs`　TED 选轨、校时、去重与恢复。
+- `ted-adapter.test.mjs`　TED 控制栏重挂、原生联动、校时、去重与恢复。
 - `translation-block-content-messages.test.mjs`　播放页翻译块通信。
 - `translation-block-executor.test.mjs`　翻译块执行。
 - `translation-block-messages.test.mjs`　后台翻译块通信。

@@ -1,5 +1,5 @@
 // [INPUT]: 依赖 TED 适配器、合成 HLS 数据与运行时模块加载器。
-// [OUTPUT]: 覆盖双语清单、片头校时、跨片去重、来源隔离与原生字幕恢复。
+// [OUTPUT]: 覆盖正片控件、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
 // [POS]: TED 公开演讲的离线回归用例。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -30,7 +30,7 @@ function fixture() {
   const reports = [];
   const requests = [];
   const attrs = new Set();
-  const video = { setAttribute: key => attrs.add(key), removeAttribute: key => attrs.delete(key) };
+  const video = { parentElement: null, setAttribute: key => attrs.add(key), removeAttribute: key => attrs.delete(key) };
   const source = { slug: "example", hlsUrl: master, language: "en" };
   const pageWindow = { location: { href: "https://www.ted.com/talks/example" } };
   const pageDocument = {
@@ -61,7 +61,7 @@ function fixture() {
   }
   const adapter = modules.ted.createTedAdapter({ registry, pageWindow, pageDocument, fetcher });
   adapter.observePageData(report => reports.push(report));
-  return { adapter, reports, requests, source, pageWindow, pageDocument, data, attrs };
+  return { adapter, reports, requests, source, pageWindow, pageDocument, data, attrs, video };
 }
 
 test("TED binds to the talk before preload videos and falls back on older players", () => {
@@ -146,4 +146,102 @@ test("TED ignores late manifest after navigation, restores native captions on fa
   assert.equal(attrs.size, 1);
   adapter.dispose();
   assert.equal(attrs.size, 0);
+});
+
+function playerFixture() {
+  const setup = fixture();
+  const { pageDocument, pageWindow, video } = setup;
+  const events = new Map();
+  pageDocument.addEventListener = (name, fn) => events.set(name, fn);
+  pageDocument.removeEventListener = (name, fn) => {
+    if (events.get(name) === fn) events.delete(name);
+  };
+  const observers = new Set();
+  pageWindow.MutationObserver = class {
+    constructor(fn) { this.callback = fn; }
+    observe(_, options) { if (options.childList) observers.add(this.callback); }
+    disconnect() { observers.delete(this.callback); }
+  };
+  const anchor = { querySelector: () => ({ getAttribute: () => "Subtitles" }) };
+  const root = { parentElement: null, querySelector: selector =>
+    selector === "#controls-container #media-control-bar" ? bar : null };
+  const newBar = () => ({ parentElement: root, querySelector: selector =>
+    selector.includes("#settings-control") ? anchor : null });
+  let bar = newBar();
+  video.parentElement = root;
+  video.closest = selector => selector.includes("media-controller") ? root : null;
+  function choose(name, dialog = "Subtitles") {
+    const radio = {
+      closest: () => ({ getAttribute: () => dialog, querySelector: () => radio }),
+      querySelectorAll: () => name ? [{ textContent: "本地名称" }, { textContent: name }] : [],
+    };
+    events.get("click")?.({ target: { closest: () => radio } });
+  }
+  return { ...setup, anchor, choose, events, observers, bar, remount() {
+    bar = newBar();
+    for (const sync of observers) sync();
+    return bar;
+  } };
+}
+
+test("TED places the button next to main captions and rebinds only controls when the bar changes", () => {
+  const { adapter, bar, anchor, observers, remount } = playerFixture();
+  let videos = 0;
+  let controls = 0;
+  adapter.observeVideos(() => videos++);
+  adapter.controls.observe(() => controls++);
+  assert.equal(adapter.controls.getMount().host, bar);
+  assert.equal(adapter.controls.getMount().before, anchor);
+  const before = controls;
+  const replacement = remount();
+  assert.equal(adapter.controls.getMount().host, replacement);
+  assert.ok(controls > before);
+  assert.equal(videos, 1);
+  adapter.dispose();
+  assert.equal(observers.size, 0);
+});
+
+test("TED follows native preferences, language and disable even without HTML textTracks", async () => {
+  const { adapter, choose, pageWindow, pageDocument, attrs, events } = playerFixture();
+  pageWindow.localStorage = { getItem: () => JSON.stringify({ isEnabled: true, language: "zh-CN" }) };
+  let css = "";
+  pageDocument.head.append = style => { css = style.textContent; };
+  await adapter.requestTracks();
+  assert.equal((await adapter.nativeSelection.read()).trackKey, "ted:example:zh-cn");
+  const changes = [];
+  adapter.nativeSelection.observe(event => {
+    if (event.cause === "external") changes.push(event.snapshot.trackKey);
+  });
+  let visible = true;
+  let toggles = 0;
+  const binding = adapter.subtitleToggle.bind({ onToggleVisibility() {
+    toggles++;
+    visible = !visible;
+    binding.update({ active: true, visible });
+  } });
+  binding.update({ active: true, visible });
+  adapter.setNativeSubtitlesHidden(true);
+  await adapter.getSubtitleCues({ key: "ted:example:zh-cn" });
+  assert.match(css, /video\[data-bilayer-ted-hidden\] ~ #subtitles-container \{visibility:hidden!important\}/);
+  choose("en", "Settings");
+  choose("unknown");
+  assert.equal(attrs.size, 1);
+  choose("en");
+  choose("en");
+  assert.deepEqual(changes, ["ted:example:en"]);
+  assert.equal(attrs.size, 0, "keep the host visible until replacement cues are available");
+  await adapter.getSubtitleCues({ key: "ted:example:en" });
+  assert.equal(attrs.size, 1);
+  choose(null);
+  choose(null);
+  assert.equal(visible, false);
+  choose("en");
+  assert.equal(visible, true);
+  binding.update({ active: false, visible });
+  choose(null);
+  assert.equal(toggles, 2);
+  adapter.setNativeSubtitlesHidden(false);
+  assert.equal(attrs.size, 0);
+  adapter.dispose();
+  assert.equal(events.has("click"), false);
 });

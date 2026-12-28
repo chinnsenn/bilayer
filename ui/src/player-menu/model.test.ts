@@ -1,3 +1,7 @@
+// [INPUT]: 依赖播放会话、菜单模型与多语言文案。
+// [OUTPUT]: 验证各站字幕入口、选轨、提示与面板状态。
+// [POS]: 播放器精简面板的模型测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, it, expect, vi } from "vitest";
 import { createTranslator } from "../../../extension/src/i18n";
 import englishCopy from "../../../extension/locales/en.json";
@@ -282,7 +286,7 @@ describe("本片菜单", () => {
     );
   });
 
-  it.each(["bilibili", "youtube", "netflix"])("%s 的本片显示入口", (siteId) => {
+  it.each(["bilibili", "youtube", "ted", "netflix"])("%s 的本片显示入口", (siteId) => {
     const input = state();
     input.siteId = siteId;
     input.session.subtitlesVisible = false;
