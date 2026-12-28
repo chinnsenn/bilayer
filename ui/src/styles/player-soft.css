@@ -1,3 +1,9 @@
+/*
+ * [INPUT]: 依赖 soft-theme、soft-controls 与播放页组件结构。
+ * [OUTPUT]: 提供字幕菜单、提示与引导在视频浮层中的布局和交互样式。
+ * [POS]: 播放页 Shadow DOM 的共享样式入口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
@@ -45,9 +51,10 @@
 .bl2-quick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-inline: 0; padding: 4px 12px; border: 0; border-top: 1px solid rgb(186 212 240 / 10%); color: var(--bl2-fg); background: transparent; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: start; }
 .bl2-quick-row:first-child { border-top: 0; }
 .bl2-video-panel.is-compact .bl2-quick-row { min-height: 32px; padding-block: 2px; white-space: nowrap; }
-.bl2-quick-label { min-width: 0; }
+.bl2-quick-select { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
+.bl2-quick-label { min-width: 0; overflow-wrap: anywhere; }
 .bl2-video-panel.is-compact .bl2-quick-label { overflow: hidden; text-overflow: ellipsis; }
-.bl2-quick-value { display: inline-flex; align-items: center; justify-content: flex-end; justify-self: end; gap: 4px; min-width: 0; min-height: 28px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgb(186 212 240 / 18%); background: rgb(186 212 240 / 10%); color: #eef3f8; font-size: 12px; font-weight: 700; transition: background-color var(--bl2-duration) var(--bl2-ease), border-color var(--bl2-duration) var(--bl2-ease); }
+.bl2-quick-value { display: inline-flex; max-width: 100%; align-items: center; justify-content: flex-end; justify-self: end; gap: 4px; min-width: 0; min-height: 28px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgb(186 212 240 / 18%); background: rgb(186 212 240 / 10%); color: #eef3f8; font-size: 12px; font-weight: 700; transition: background-color var(--bl2-duration) var(--bl2-ease), border-color var(--bl2-duration) var(--bl2-ease); }
 @media (hover: hover) and (pointer: fine) {
   .bl2-quick-select:hover .bl2-quick-value { background: rgb(186 212 240 / 16%); }
 }
