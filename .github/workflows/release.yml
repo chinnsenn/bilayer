@@ -82,7 +82,7 @@ jobs:
       - name: Build and package the ad-hoc release DMG
         env:
           CODE_SIGN_IDENTITY: "-"
-        run: npm run package:dmg
+        run: npm run package:safari
 
       - name: Verify the DMG matches package.json version and build time
         run: |

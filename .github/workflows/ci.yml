@@ -74,6 +74,11 @@ jobs:
           BILAYER_ALLOW_LOCALE_GAPS: "1"
         run: npm run package:chrome
 
+      - name: Build Edge extension package
+        env:
+          BILAYER_ALLOW_LOCALE_GAPS: "1"
+        run: npm run package:edge
+
       - name: Build Firefox extension package
         env:
           BILAYER_ALLOW_LOCALE_GAPS: "1"
@@ -86,6 +91,7 @@ jobs:
           name: bilayer-browser-packages-${{ github.sha }}
           path: |
             dist/*-chrome.zip
+            dist/*-edge.zip
             dist/*-firefox.xpi
           retention-days: 3
           if-no-files-found: error

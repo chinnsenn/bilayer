@@ -21,7 +21,7 @@ L2 · [父级](../AGENTS.md)
 - `bilibili-page-bridge.test.mjs`　B 站主世界桥。
 - `build-metadata.test.mjs`　构建元数据。
 - `check-preview.test.mjs`　预览隔离。
-- `chrome-package.test.mjs`　Chrome 压缩包。
+- `chrome-package.test.mjs`　按浏览器打包与 Chrome、Edge 归档隔离。
 - `content-context-loss.test.mjs`　扩展失效。
 - `content-context-menu.test.mjs`　右键菜单。
 - `content-guidance.test.mjs`　播放引导。

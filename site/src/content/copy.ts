@@ -1,3 +1,7 @@
+// [INPUT]: 依赖官网三语文案与浏览器打包命令。
+// [OUTPUT]: 导出界面语言、演示标识、文案合同和 COPY。
+// [POS]: 官网多语言内容源，供安装说明与功能演示使用。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 export type Locale = "en" | "zh" | "ja";
 export type PlatformId = "netflix" | "youtube" | "bilibili";
 export type DemoId = "playerMenu" | "appearance" | "glossary" | "liveStatus";
@@ -451,7 +455,7 @@ export const COPY: Record<Locale, SiteCopy> = {
         storeCta: "Add to Chrome",
         storeStatus: "Pending review",
         command: "npm ci && npm run package:chrome",
-        note: "Works on Chrome, Edge, and other Chromium browsers. Source builds require Node.js 22.12+, 24, or 26+ and system zip.",
+        note: "For Edge, run npm ci && npm run package:edge. Source builds require Node.js 22.12+, 24, or 26+ and system zip.",
       },
       edge: {
         storeLabel: "Edge Add-ons",
@@ -767,7 +771,7 @@ export const COPY: Record<Locale, SiteCopy> = {
         storeCta: "从 Chrome Web Store 安装",
         storeStatus: "待上架 · 审核中",
         command: "npm ci && npm run package:chrome",
-        note: "同时支持其他基于 Chromium 的浏览器；源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
+        note: "Edge 请运行 npm ci && npm run package:edge。源码构建需要 Node.js 22.12+ / 24 / 26+ 与系统 zip。",
       },
       edge: {
         storeLabel: "Edge 商店",
@@ -1083,7 +1087,7 @@ export const COPY: Record<Locale, SiteCopy> = {
         storeCta: "Chrome Web Store で入手",
         storeStatus: "公開待ち・審査中",
         command: "npm ci && npm run package:chrome",
-        note: "その他の Chromium 系ブラウザでも利用可能。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
+        note: "Edge では npm ci && npm run package:edge を実行します。ソースビルドには Node.js 22.12+ / 24 / 26+ と zip が必要です。",
       },
       edge: {
         storeLabel: "Edge アドオン",

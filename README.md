@@ -116,7 +116,7 @@ If you are moving from a build with a different Safari app identity, enable the 
 
 ### Chrome & Edge
 
-Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) on Chrome/Edge 111 or later (and other Chromium-based browsers). To build locally and load `.output/chrome-mv3/` as an unpacked extension instead, see [Build from source](#build-from-source).
+Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) on Chrome/Edge 111 or later (and other Chromium-based browsers). For local builds of either browser, see [Build from source](#build-from-source).
 
 ### Firefox
 
@@ -199,7 +199,7 @@ Bilayer is a beta. Real-site testing so far covers Safari most closely. Chrome h
 You'll need:
 
 - Node.js 22.x (22.12 or later), 24.x, or 26 or later
-- `zip`, for the Chrome and Firefox packages
+- `zip`, for the Chrome, Edge, and Firefox packages
 - A Mac with full Xcode, for the Safari app
 
 ```sh
@@ -214,7 +214,15 @@ npm ci
 npm run package:chrome
 ```
 
-Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select `.output/chrome-mv3/`.
+Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select `build/chrome-extension/`.
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+Open `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/edge-extension/`.
 
 ### Firefox
 
@@ -227,7 +235,7 @@ Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, 
 ### Safari
 
 ```sh
-npm run package:dmg
+npm run package:safari
 ```
 
 This builds an ad-hoc-signed DMG in `dist/` without mounting or installing it. Open the DMG, drag Bilayer to Applications, then follow the [Safari install steps](#safari-mac).

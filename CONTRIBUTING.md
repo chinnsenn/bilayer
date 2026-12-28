@@ -8,7 +8,7 @@ The [developer guide](docs/development.md) ([简体中文](docs/development_cn.m
 
 - Node.js 22.x (22.12 or later), 24.x, or 26 or later for checks, tests, and the UI build.
 - Full Xcode only for generating and building the Safari app.
-- System `zip` for Chrome and Firefox packages.
+- System `zip` for Chrome, Edge, and Firefox packages.
 - All dependencies are installed from the root lockfile. `npm ci` runs `postinstall: wxt prepare` to generate `.wxt/tsconfig.json`, so a clean checkout can run `npm test` immediately after installation; `typecheck` remains a separate required check.
 
 ```sh
@@ -22,9 +22,12 @@ npm run build:safari
 npm run check
 npm test
 npm run package:chrome
+npm run package:edge
 npm run package:firefox
-npm run safari:project
+npm run package:safari
 ```
+
+Chrome and Edge use the same Chromium build directory. Run the commands in sequence. Each writes a separate ZIP in `dist/` and an unpacked copy in `build/chrome-extension/` or `build/edge-extension/`. Run `npm run safari:project` to generate just the Safari host project.
 
 ### UI preview browsers
 
@@ -34,9 +37,9 @@ Run `npm run ui:preview` for the independent development gallery and `npm run ui
 
 ### Safari staging verification
 
-`npm run package:dmg` builds a local ad-hoc DMG and does not mount or install it. For a developer-signed staging app, use `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`; this requires the existing Apple Development certificate and TeamIdentifier `8QJCGXA7JR`, and does not call `pluginkit` or `lsregister`. Run `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` to compare the signed appex resources, manifest/version, bundle identities, team, and macOS 13.3 deployment target.
+`npm run package:safari` builds a local ad-hoc DMG and does not mount or install it. For a developer-signed staging app, use `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`; this requires the existing Apple Development certificate and TeamIdentifier `8QJCGXA7JR`, and does not call `pluginkit` or `lsregister`. Run `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` to compare the signed appex resources, manifest/version, bundle identities, team, and macOS 13.3 deployment target.
 
-`npm run install:app` is the maintainer-only path that copies to `/Applications/Bilayer.app`. Before replacing the installed app, it reads the extension ID from the built appex and queries `pluginkit -m -v -A -D -i <id>` to include all versions and duplicate copies. It attempts to remove the current build copy and every other registered copy of that ID outside the installation target from pluginkit and LaunchServices, including copies from other checkouts or worktrees; those app files remain in place. Both removal commands can fail when a copy is already unregistered. All removal failures retain the original diagnostics and log a warning with the exit code and path, then installation continues. Query or parsing errors stop before the installed app is replaced. The script then copies the new app, signs it, registers its host with `lsregister -f`, refreshes its appex with `pluginkit -a`, and opens the host. The final step remains strict: it prints the actual appex paths and fails unless they resolve only to `/Applications/Bilayer.app/Contents/PlugIns/Bilayer Extension.appex`. Copying, signing, registration, and final query or verification errors stop installation; the success message appears only after the path check. Real-system validation of this cleanup remains with the integrator.
+`npm run install:safari` is the maintainer-only path that copies to `/Applications/Bilayer.app`. Before replacing the installed app, it reads the extension ID from the built appex and queries `pluginkit -m -v -A -D -i <id>` to include all versions and duplicate copies. It attempts to remove the current build copy and every other registered copy of that ID outside the installation target from pluginkit and LaunchServices, including copies from other checkouts or worktrees; those app files remain in place. Both removal commands can fail when a copy is already unregistered. All removal failures retain the original diagnostics and log a warning with the exit code and path, then installation continues. Query or parsing errors stop before the installed app is replaced. The script then copies the new app, signs it, registers its host with `lsregister -f`, refreshes its appex with `pluginkit -a`, and opens the host. The final step remains strict: it prints the actual appex paths and fails unless they resolve only to `/Applications/Bilayer.app/Contents/PlugIns/Bilayer Extension.appex`. Copying, signing, registration, and final query or verification errors stop installation; the success message appears only after the path check. Real-system validation of this cleanup remains with the integrator.
 
 ## Project map
 

@@ -116,7 +116,7 @@ Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 D
 
 ### Chrome / Edge
 
-在 Chrome / Edge 111 及以上（或其他基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 或 [Microsoft Edge 外接程序商店](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) 一键安装。如需本地编译并以未打包扩展方式加载 `.output/chrome-mv3/`，详见[从源码编译](#从源码编译)。
+在 Chrome / Edge 111 及以上（或其他基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 或 [Microsoft Edge 外接程序商店](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) 一键安装。如需从源码构建 Chrome 或 Edge 扩展，详见[从源码编译](#从源码编译)。
 
 ### Firefox
 
@@ -199,7 +199,7 @@ Bilayer 仍是 beta 版。目前实站测试以 Safari 最完整，Chrome 经过
 需要准备：
 
 - Node.js 22.x（最低 22.12）、24.x，或 26 及以上
-- 系统 `zip`，用于打包 Chrome 与 Firefox 版
+- 系统 `zip`，用于打包 Chrome、Edge 与 Firefox 版
 - 装有完整 Xcode 的 Mac，用于构建 Safari App
 
 ```sh
@@ -214,7 +214,15 @@ npm ci
 npm run package:chrome
 ```
 
-打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `.output/chrome-mv3/`。
+打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `build/chrome-extension/`。
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+打开 `edge://extensions`，启用**开发人员模式**，选择**加载解压缩的扩展**，然后选中 `build/edge-extension/`。
 
 ### Firefox
 
@@ -227,7 +235,7 @@ npm run package:firefox
 ### Safari
 
 ```sh
-npm run package:dmg
+npm run package:safari
 ```
 
 这会在 `dist/` 生成 ad-hoc 签名的 DMG，不会自动挂载或安装。打开 DMG，把 Bilayer 拖进「应用程序」，再按 [Safari 安装步骤](#safarimac)操作。

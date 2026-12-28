@@ -19,7 +19,7 @@ L2 · [父级](../AGENTS.md)
 - `model-benchmark.mjs`　运行模型基准样例。
 - `notice-html.mjs`　生成许可声明 HTML。
 - `package-amo-source.mjs`　归档 Firefox 审查源码。
-- `package-chrome.mjs`　暂存 Chromium 扩展并压缩。
+- `package-chrome.mjs`　独立暂存 Chrome 与 Edge，提供通用归档器。
 - `package-dmg.sh`　创建 macOS 磁盘映像。
 - `package-firefox.mjs`　归档 Firefox XPI。
 - `release-notes.mjs`　提取版本说明。

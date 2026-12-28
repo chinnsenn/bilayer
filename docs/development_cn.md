@@ -14,7 +14,15 @@
 npm run package:chrome
 ```
 
-打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `.output/chrome-mv3/`。按提示授予站点权限。
+打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `build/chrome-extension/`。按提示授予站点权限。
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+打开 `edge://extensions`，启用**开发人员模式**，选择**加载解压缩的扩展**，然后选中 `build/edge-extension/`。
 
 ### Firefox（临时附加组件）
 
@@ -93,9 +101,10 @@ npm run check
 npm test                 # runtime + ui + preview Vitest projects
 npm run benchmark:models -- --offline --output /tmp/bilayer-benchmark
 npm run package:chrome
+npm run package:edge
 npm run package:firefox
 npm run safari:project
-npm run package:dmg      # 本地 ad-hoc DMG；不挂载、不安装
+npm run package:safari      # 仅生成本地 ad-hoc DMG
 ```
 
 离线模型基准使用合成样例生成 JSON 与 Markdown 报告，不会连接服务。报告包含服务返回的 token 用量；只有联网候选配置有效的每百万 token 单价时才会估算费用。联网限制与盲评流程见[基准说明](../CONTRIBUTING.md#model-benchmark)。
@@ -114,6 +123,6 @@ npm run ui:verify            # 三引擎运行组件、可访问性和视觉行�
 
 原先针对已退役设置页与旧播放器夹具的零像素比较随那些表面一并删除；`ui:verify` 现在是唯一的浏览器检查。CI 已通过 `.github/workflows/ui-verify.yml` 在 `ubuntu-24.04` 自动运行 Chromium 校验；Firefox 与 WebKit 覆盖请在执行 `npm run ui:browsers` 后于本地运行 `npm run ui:verify`。路径与人工验证边界见[检查模块地图](../dev/ui-preview/checks/)，三端商店上架与 Safari 公证清单见[分发与发布指南](distribution.md)。WXT 来源、产物和归档守卫会拒绝开发预览文件。
 
-staging app 可使用 `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register` 签名，再用 `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` 审计。该路径不会安装 app 或启用扩展。`npm run install:app` 是维护者专用路径，会在覆盖安装前查询登记，并尝试撤销构建副本及其他同扩展 ID 副本的 pluginkit 与 LaunchServices 登记。撤销失败保留诊断并记录警告，避免原本未登记的副本阻断安装。随后复制到 `/Applications/Bilayer.app`，签名并注册安装目标的宿主和 appex，再激活宿主。最终检查会打印全部版本和副本的实际登记路径，登记缺失、无法解析或存在安装目标 appex 以外的路径时仍以非零状态退出。具体顺序见[安装说明](../CONTRIBUTING.md#safari-staging-verification)。
+staging app 可使用 `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register` 签名，再用 `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` 审计。该路径不会安装 app 或启用扩展。`npm run install:safari` 是维护者专用路径，会在覆盖安装前查询登记，并尝试撤销构建副本及其他同扩展 ID 副本的 pluginkit 与 LaunchServices 登记。撤销失败保留诊断并记录警告，避免原本未登记的副本阻断安装。随后复制到 `/Applications/Bilayer.app`，签名并注册安装目标的宿主和 appex，再激活宿主。最终检查会打印全部版本和副本的实际登记路径，登记缺失、无法解析或存在安装目标 appex 以外的路径时仍以非零状态退出。具体顺序见[安装说明](../CONTRIBUTING.md#safari-staging-verification)。
 
 官方图标源图为 `extension/icons/icon-source.png`；仓库中已有各尺寸 PNG，直接使用，不提供图标生成命令。`package.json` 是所有生成清单的唯一版本源。Safari bundle identifier `com.chinnsenn.bilayer` 关联应用设置和站点权限，不得更改。提交前请阅读 [CONTRIBUTING.md](../CONTRIBUTING.md)。

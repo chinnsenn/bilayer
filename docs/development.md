@@ -14,7 +14,15 @@ For regular installation, use the [Chrome Web Store listing](https://chromewebst
 npm run package:chrome
 ```
 
-Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `.output/chrome-mv3/`. Grant the requested site permissions.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/chrome-extension/`. Grant the requested site permissions.
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+Open `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/edge-extension/`.
 
 ### Firefox (temporary add-on)
 
@@ -93,9 +101,10 @@ npm run check
 npm test                 # runtime + ui + preview Vitest projects
 npm run benchmark:models -- --offline --output /tmp/bilayer-benchmark
 npm run package:chrome
+npm run package:edge
 npm run package:firefox
 npm run safari:project
-npm run package:dmg      # local ad-hoc DMG; does not mount or install it
+npm run package:safari      # build a local ad-hoc DMG without installing it
 ```
 
 The offline model benchmark writes JSON and Markdown reports from synthetic fixtures without contacting a provider. Reports include provider-reported token usage; estimated cost is shown only when valid per-million prices are supplied for a live candidate. See [the benchmark guide](../CONTRIBUTING.md#model-benchmark) for live-run limits and blind review.
@@ -114,6 +123,6 @@ npm run ui:verify            # components, accessibility and visual behavior, al
 
 The previous zero-pixel comparison against the retired settings pages and player fixture was removed together with those surfaces; `ui:verify` is now the only browser check. CI runs the Chromium `UI Verify` suite automatically on `ubuntu-24.04` (`.github/workflows/ui-verify.yml`); run `npm run ui:verify` locally after `npm run ui:browsers` for Firefox and WebKit coverage. See [the check map](../dev/ui-preview/checks/) for paths and manual verification limits, and [the distribution checklist](distribution.md) for Chrome Web Store, Firefox AMO, and Safari notarization readiness. WXT source, output and archive guards reject development preview files.
 
-For a staging app, sign with `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`, then audit it with `node scripts/audit-safari-app.mjs <app> .output/safari-mv3`. This path does not install the app or enable the extension. `npm run install:app` is the explicit maintainer-only path. Before replacing the installed app, it queries registrations and attempts to remove pluginkit and LaunchServices registrations for the build copy and other copies of the same extension ID. Removal failures retain diagnostics and log warnings so an already unregistered copy does not abort installation. It then copies to `/Applications/Bilayer.app`, signs and registers the installed host and appex, and opens the host. The final check prints paths across all versions and copies, and still exits with an error if registration is missing, cannot be parsed, or includes any path other than the installed appex. See [the installation sequence](../CONTRIBUTING.md#safari-staging-verification) for details.
+For a staging app, sign with `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`, then audit it with `node scripts/audit-safari-app.mjs <app> .output/safari-mv3`. This path does not install the app or enable the extension. `npm run install:safari` is the explicit maintainer-only path. Before replacing the installed app, it queries registrations and attempts to remove pluginkit and LaunchServices registrations for the build copy and other copies of the same extension ID. Removal failures retain diagnostics and log warnings so an already unregistered copy does not abort installation. It then copies to `/Applications/Bilayer.app`, signs and registers the installed host and appex, and opens the host. The final check prints paths across all versions and copies, and still exits with an error if registration is missing, cannot be parsed, or includes any path other than the installed appex. See [the installation sequence](../CONTRIBUTING.md#safari-staging-verification) for details.
 
 The official icon artwork is maintained at `extension/icons/icon-source.png`; the checked-in PNG sizes are used directly. There is no icon-generation command. `package.json` is the version source for all generated manifests. Safari bundle identifier `com.chinnsenn.bilayer` anchors app settings and site permissions and must not change. See [CONTRIBUTING.md](../CONTRIBUTING.md) before submitting a change.
