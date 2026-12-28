@@ -141,9 +141,10 @@ function harness({ responses = [], contextCount, maxInFlight = 1 } = {}) {
     resolveContext: async (block) => ({ mediaId: block.mediaId, sourceTrackKey: block.sourceTrackKey, sourceVersion: block.sourceVersion, subtitleRange: null }),
     transport: {
       async request(endpoint, method, snapshot, options) {
-        requests.push({ endpoint, body: options.body, method });
         await options.beforeDispatch?.();
         options.onDispatch?.();
+        // 按实际派发顺序登记请求，让等待者拿到同一轮创建的响应句柄。
+        requests.push({ endpoint, body: options.body, method });
         const next = responses.shift() ?? [];
         if (Array.isArray(next)) return sse(next);
         if (!next.deferred) return stalled(next.lines);
