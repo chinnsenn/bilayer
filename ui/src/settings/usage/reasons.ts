@@ -42,7 +42,7 @@ export type RecordBadge = "accepted" | "pending" | "request" | "format" | "untra
 
 const REQUEST_REASONS: Readonly<Record<string, true | undefined>> = {
   http_error: true, timeout: true, network_error: true, worker_interrupted: true, cancelled: true,
-  host_permission_missing: true, credential_missing: true, provider_missing: true, model_invalid: true,
+  host_permission_missing: true, credential_missing: true, provider_missing: true, model_invalid: true, model_not_found: true,
   endpoint_invalid: true, style_invalid: true, ai_disabled: true, storage_unavailable: true, cache_miss: true,
   worker_exception: true, prepare_timeout: true, first_line_timeout: true, idle_timeout: true, guard_timeout: true,
   port_disconnected: true, body_missing: true, authentication: true, quota: true, rate_limit: true,

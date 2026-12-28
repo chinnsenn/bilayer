@@ -62,6 +62,7 @@ function added(browser: "safari" | "other" = "other") {
   editor.open();
   editor.pickTemplate(templateList()[0]);
   editor.update("credential", "private-key");
+  editor.update("model", "configured-model");
   return editor;
 }
 async function flush() {
@@ -72,7 +73,7 @@ async function flush() {
 describe("three-step add flow", () => {
   it("preserves an existing current service when adding a tested alternative", async () => {
     const saved: Provider = {
-      ...draftFromTemplate(templateList()[0]), id: "current", credential: "synthetic-key", headers: [],
+      ...draftFromTemplate(templateList()[0]), id: "current", credential: "synthetic-key", headers: [], model: "current-model",
       apiKind: "chat_completions", streamMode: "auto",
       modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
     };
@@ -102,6 +103,8 @@ describe("three-step add flow", () => {
     expect(pending).toEqual([]);
     editor.update("credential", "private-key");
     expect(editor.credentialMissing.value).toBe(false);
+    expect(editor.valid.value).toBe(false);
+    editor.update("model", "manually-entered-model");
     expect(editor.valid.value).toBe(true);
   });
 
@@ -111,6 +114,8 @@ describe("three-step add flow", () => {
     editor.pickTemplate(templateList()[5]);
     expect(templateList()[5].id).toBe("ollama");
     expect(editor.credentialMissing.value).toBe(false);
+    expect(editor.valid.value).toBe(false);
+    editor.update("model", "manually-entered-model");
     expect(editor.valid.value).toBe(true);
     editor.update("endpoint", "http://127.0.0.1:11434/v1");
     expect(editor.credentialMissing.value).toBe(true);
@@ -120,7 +125,7 @@ describe("three-step add flow", () => {
 describe("private service editor", () => {
   it("tests edited credentials, headers and parameters without creating a stored provider", async () => {
     const saved: Provider = {
-      ...draftFromTemplate(templateList()[0]), id: "saved", credential: "old-key", headers: [],
+      ...draftFromTemplate(templateList()[0]), id: "saved", credential: "old-key", headers: [], model: "saved-model",
       apiKind: "chat_completions", streamMode: "auto",
       modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
     };
@@ -212,6 +217,7 @@ describe("private service editor", () => {
     expect(editor.draft.value.credential).toBe("");
     expect(editor.draft.value.headers).toEqual([]);
     editor.update("credential", "retained");
+    editor.update("model", "replacement-model");
     const testing = editor.runTest();
     await flush();
     pending[0].reply({ ok: false, errorCode: "headers_unsupported" });

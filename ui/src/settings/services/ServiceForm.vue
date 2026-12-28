@@ -1,3 +1,9 @@
+<!--
+[INPUT]: Service wizard state, provider fields and shared settings components.
+[OUTPUT]: Credentials, model selection, connection details and test controls.
+[POS]: Shared editor for the add wizard, saved services and model replacement.
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+-->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useTranslation } from "i18next-vue";
@@ -40,11 +46,8 @@ function touch(): void {
 }
 const isCustomTemplate = computed(() => draft.value.templateId === "custom");
 const advancedOpen = ref(false);
-// 自定义模板已把端点和模型提升到顶部主表单，详细区只放可选协议项，默认收起
-const detailsOpen = ref(
-  state.apiKindMismatch.value
-  || (!isCustomTemplate.value && (state.endpoint.value === null || !isValidModel(draft.value.model))),
-);
+const detailsOpen = ref(state.apiKindMismatch.value || (!isCustomTemplate.value && state.endpoint.value === null));
+const modelRequired = ref(false);
 function setDetailsOpen(open: boolean): void {
   detailsOpen.value = open;
 }
@@ -73,9 +76,9 @@ const endpointError = computed(() => state.endpointIssue.value ? t(ISSUE_KEYS[st
 const endpointHint = computed(() => draft.value.templateId === "openai" && !draft.value.endpoint ? t("providerEndpointHint_openai") : undefined);
 const endpointDisplay = computed(() => providerEndpointLabel(draft.value.endpoint, draft.value.templateId) || "—");
 const presetSummary = computed(() => {
-  if (isCustomTemplate.value || detailsOpen.value || state.endpoint.value === null || !isValidModel(draft.value.model)) return "";
+  if (isCustomTemplate.value || detailsOpen.value || state.endpoint.value === null) return "";
   const endpoint = providerEndpointLabel(draft.value.endpoint, draft.value.templateId);
-  return endpoint ? t("servicePresetSummary", { p1: endpoint, p2: draft.value.model }) : "";
+  return endpoint ? t("servicePresetSummary", { p1: endpoint }) : "";
 });
 // 计数用 i18next 复数键（_one/_other），中英各一支；中文不受单复数影响
 const advancedLabel = computed(() => t("serviceAdvancedSummary", {
@@ -101,11 +104,12 @@ function update<K extends keyof ServiceDraft>(key: K, value: ServiceDraft[K]): v
 function validate(requireModel = true): boolean {
   touched.value = true;
   const advancedValid = state.headerValidation.value.ok && state.parameterValidation.value.ok && state.safariUaRow.value === -1;
+  if (requireModel) modelRequired.value = true;
   const modelValid = !requireModel || isValidModel(draft.value.model);
   const detailsValid = state.endpoint.value !== null && !state.apiKindMismatch.value && !state.credentialMissing.value;
   if (advancedValid && detailsValid && modelValid) return true;
   if (!advancedValid) advancedOpen.value = true;
-  if (state.apiKindMismatch.value || (!isCustomTemplate.value && (state.endpoint.value === null || !modelValid))) {
+  if (state.apiKindMismatch.value || (!isCustomTemplate.value && state.endpoint.value === null)) {
     detailsOpen.value = true;
   }
   void nextTick(() => {
@@ -205,9 +209,10 @@ defineExpose({ validate, focusName, focusTest });
         </template>
       </BlField>
       <ServiceModelField
-        v-if="!modelOnly && isCustomTemplate"
         :state="state"
         :touched="touched"
+        :model-required="modelRequired"
+        :model-only="modelOnly"
         :restricted-draft="restrictedDraft"
         :discovery-epoch="discoveryEpoch"
         :validate-for-discover="() => validate(false)"
@@ -217,9 +222,6 @@ defineExpose({ validate, focusName, focusTest });
       <p v-if="!modelOnly && presetSummary" class="service-note service-preset-summary" data-preset-summary>{{ presetSummary }}</p>
       <BlCard v-if="!modelOnly" class="service-disclosure-card">
         <BlDisclosure :open="detailsOpen" :label="t('serviceDialogDetails')" @update:open="setDetailsOpen">
-          <template #summary>
-            <BlTag v-if="!isCustomTemplate && draft.model" variant="mono">{{ draft.model }}</BlTag>
-          </template>
           <div class="service-details">
             <BlField
               v-if="!isCustomTemplate"
@@ -267,31 +269,9 @@ defineExpose({ validate, focusName, focusTest });
                 />
               </template>
             </BlField>
-            <ServiceModelField
-              v-if="!isCustomTemplate"
-              :state="state"
-              :touched="touched"
-              :restricted-draft="restrictedDraft"
-              :discovery-epoch="discoveryEpoch"
-              :validate-for-discover="() => validate(false)"
-              @update:model="update('model', $event)"
-              @touch="touch"
-            />
           </div>
         </BlDisclosure>
       </BlCard>
-      <div v-else class="service-details">
-        <ServiceModelField
-          :state="state"
-          :touched="touched"
-          :restricted-draft="restrictedDraft"
-          :model-only="true"
-          :discovery-epoch="discoveryEpoch"
-          :validate-for-discover="() => validate(false)"
-          @update:model="update('model', $event)"
-          @touch="touch"
-        />
-      </div>
       <BlCard v-if="!modelOnly" class="service-disclosure-card">
         <BlDisclosure v-model:open="advancedOpen" :label="advancedLabel">
           <ServiceHeaders

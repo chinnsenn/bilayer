@@ -1,3 +1,9 @@
+<!--
+[INPUT]: Service draft, model catalog and shared settings components.
+[OUTPUT]: Manual model ID input, discovery action and searchable model picker.
+[POS]: Edits the model explicitly and surfaces catalog evidence alongside it.
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+-->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
@@ -7,13 +13,14 @@ import BlInput from "@/components/soft/BlInput.vue";
 import BlNotice from "@/components/soft/BlNotice.vue";
 import FailureLog from "../FailureLog.vue";
 import { filterModels } from "./diagnostics";
-import { templateList } from "./presets";
+import { isKeylessEndpoint } from "./presets";
 import { isValidModel } from "./providerOps";
 import type { ServiceFormState } from "./serviceDialog";
 
 const props = withDefaults(defineProps<{
   state: ServiceFormState;
   touched: boolean;
+  modelRequired?: boolean;
   restrictedDraft?: boolean;
   modelOnly?: boolean;
   discoveryEpoch: number;
@@ -26,20 +33,22 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useTranslation();
-const { draft, busy, discovery } = props.state;
+const { draft, busy, discovery, endpoint, credentialMissing, catalogMissingSavedModel } = props.state;
+const modelError = computed(() => {
+  if (draft.value.model === "") return props.modelRequired ? t("providerModelRequired") : undefined;
+  return props.touched && !isValidModel(draft.value.model) ? t("providerModelInvalid") : undefined;
+});
 const root = ref<HTMLElement>();
 const modelCombobox = ref<HTMLElement>();
-const recommendedModelsByTemplate = new Map(templateList().map((entry) => [entry.id, entry.models]));
-const recommendedModels = computed(() => recommendedModelsByTemplate.get(draft.value.templateId ?? "") ?? []);
-const models = computed(() => [...new Set([...recommendedModels.value, ...discovery.models.value])]);
-// 已获取模型状态独立于候选菜单开合，避免选中模型关闭弹层后误回退为“尚未获取模型列表”
-const hasFetchedModels = computed(() => discovery.completed.value || discovery.models.value.length > 0);
+const models = discovery.models;
+const MODEL_PAGE_SIZE = 100;
+const visibleLimit = ref(MODEL_PAGE_SIZE);
 const modelMenuOpen = ref(false);
 const modelSearch = ref("");
 const activeModelIndex = ref(-1);
 let discoveryActionId = 0;
 let discoveryAction: Promise<void> | null = null;
-const filteredModels = computed(() => filterModels(models.value, modelSearch.value));
+const filteredModels = computed(() => filterModels(models.value, modelSearch.value, visibleLimit.value));
 const modelCountLabel = computed(() => filteredModels.value.total === models.value.length
   ? String(models.value.length)
   : `${filteredModels.value.total} / ${models.value.length}`);
@@ -64,7 +73,7 @@ function syncActiveModelIndex(): void {
     return;
   }
   const current = list.indexOf(draft.value.model);
-  activeModelIndex.value = current >= 0 ? current : 0;
+  activeModelIndex.value = current;
 }
 
 async function scrollActiveModelIntoView(): Promise<void> {
@@ -89,6 +98,7 @@ async function focusModelSearch(scrollPopover = false): Promise<void> {
 function openModelMenu(scrollPopover = false): void {
   if (models.value.length === 0) return;
   modelSearch.value = "";
+  visibleLimit.value = MODEL_PAGE_SIZE;
   modelMenuOpen.value = true;
   syncActiveModelIndex();
   void focusModelSearch(scrollPopover);
@@ -121,6 +131,7 @@ function toggleModelMenu(): void {
 
 function onModelSearchInput(value: string): void {
   modelSearch.value = value;
+  visibleLimit.value = MODEL_PAGE_SIZE;
   syncActiveModelIndex();
   void scrollActiveModelIntoView();
 }
@@ -209,7 +220,7 @@ onBeforeUnmount(() => {
     <BlField
       id="service-model"
       :label="t('providerModel')"
-      :error="touched && !isValidModel(draft.model) ? t('providerModelInvalid') : undefined"
+      :error="modelError"
     >
       <template #default="{ control }">
         <div class="service-model-row">
@@ -311,6 +322,15 @@ onBeforeUnmount(() => {
               <p v-else class="service-model-empty">
                 {{ t("providerModelNoMatch") }}
               </p>
+              <BlButton
+                v-if="filteredModels.shown.length < filteredModels.total"
+                type="button"
+                variant="text"
+                size="sm"
+                @click="visibleLimit += MODEL_PAGE_SIZE"
+              >
+                {{ t("providerModelsShowMore") }}
+              </BlButton>
             </div>
           </div>
           <BlButton
@@ -342,20 +362,25 @@ onBeforeUnmount(() => {
           </BlButton>
         </template>
       </BlNotice>
+      <p class="service-note">{{ t("providerModelManualHint") }}</p>
       <FailureLog
         v-if="discovery.failureTrace.value"
         :trace="discovery.failureTrace.value"
       />
     </template>
-    <p v-else-if="discovery.completed.value && models.length === 0" class="service-note">
-      {{ t("providerModelsEmpty") }}
-    </p>
     <p v-else-if="discovery.fetching.value" class="service-note" role="status" aria-live="polite">
       {{ t("providerModelsRefreshing") }}
     </p>
-    <p v-else-if="!hasFetchedModels && !discovery.fetching.value" class="service-note">
-      {{ t("providerModelsNotFetched") }}
+    <p v-else-if="discovery.completed.value && discovery.partial.value" class="service-note" role="status">
+      {{ t("providerModelsPartial") }}
     </p>
+    <p v-else-if="discovery.completed.value && models.length === 0" class="service-note" role="status">
+      {{ t(isKeylessEndpoint(endpoint ?? "") ? "providerModelsEmptyOllama" : "providerModelsEmpty") }}
+    </p>
+    <p v-else-if="!discovery.completed.value" class="service-note">
+      {{ t(credentialMissing ? "providerModelsNeedCredential" : "providerModelsNotFetched") }}
+    </p>
+    <BlNotice v-if="catalogMissingSavedModel" state="warning" :message="t('providerModelMissingFromCatalog')" />
   </div>
 </template>
 

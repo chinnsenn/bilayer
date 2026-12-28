@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: Provider protocol paths and built-in service addresses.
+ * [OUTPUT]: Endpoint-only presets, blank drafts, endpoint display and pricing helpers.
+ * [POS]: Shared service template identity for settings and the background runtime.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { API_KINDS, apiKindEndpointSuffix } from "./providerProtocol";
 
 export interface ProviderPreset {
@@ -5,8 +11,6 @@ export interface ProviderPreset {
   nameKey: string | null;
   name: string;
   endpoint: string;
-  model: string;
-  models: readonly string[];
 }
 
 export interface ProviderDraft {
@@ -25,53 +29,41 @@ const PRESETS = Object.freeze({
     nameKey: null,
     name: "OpenAI",
     endpoint: "",
-    model: "gpt-4o-mini",
-    models: Object.freeze(["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "chatgpt-4o-latest"]),
   }),
   deepseek: Object.freeze({
     id: "deepseek",
     nameKey: null,
     name: "DeepSeek",
     endpoint: "https://api.deepseek.com/v1/chat/completions",
-    model: "deepseek-chat",
-    models: Object.freeze(["deepseek-chat", "deepseek-reasoner"]),
   }),
   openrouter: Object.freeze({
     id: "openrouter",
     nameKey: null,
     name: "OpenRouter",
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    model: "google/gemini-2.5-flash",
-    models: Object.freeze(["google/gemini-2.5-flash", "anthropic/claude-3.5-haiku", "openai/gpt-4o-mini", "deepseek/deepseek-chat"]),
   }),
   groq: Object.freeze({
     id: "groq",
     nameKey: null,
     name: "Groq",
     endpoint: "https://api.groq.com/openai/v1/chat/completions",
-    model: "llama-3.3-70b-versatile",
-    models: Object.freeze(["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]),
   }),
   siliconflow: Object.freeze({
     id: "siliconflow",
     nameKey: null,
     name: "SiliconFlow",
     endpoint: "https://api.siliconflow.cn/v1/chat/completions",
-    model: "deepseek-ai/DeepSeek-V3",
-    models: Object.freeze(["deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1", "Qwen/Qwen2.5-7B-Instruct"]),
   }),
   ollama: Object.freeze({
     id: "ollama",
     nameKey: null,
     name: "Ollama",
     endpoint: "http://localhost:11434/v1/chat/completions",
-    model: "qwen2.5:7b",
-    models: Object.freeze(["qwen2.5:7b", "llama3.2", "deepseek-r1:8b"]),
   })
 });
 
 // 模板选择器的展示顺序；自定义永远排在最后
-const PRESET_ORDER = Object.freeze(["openai", "deepseek", "openrouter", "groq", "siliconflow", "ollama"]);
+const PRESET_ORDER = Object.freeze(["openai", "deepseek", "openrouter", "groq", "siliconflow", "ollama"] as const);
 
 // 自定义不预填任何内容：名称由用户填，端点必填
 const CUSTOM_PRESET = Object.freeze({
@@ -79,8 +71,6 @@ const CUSTOM_PRESET = Object.freeze({
   nameKey: "presetCustom",
   name: "",
   endpoint: "",
-  model: "",
-  models: Object.freeze([]),
 });
 
 const OPENAI_DEFAULT_ENDPOINT = "https://api.openai.com/v1/chat/completions";
@@ -136,7 +126,7 @@ function createProviderFromPreset(preset: ProviderPreset, translate?: (key: stri
   return {
     name: presetName(preset, translate),
     endpoint: preset.endpoint,
-    model: preset.model,
+    model: "",
     credential: "",
     templateId: preset.id
   };

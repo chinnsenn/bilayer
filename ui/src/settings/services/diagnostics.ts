@@ -84,6 +84,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   permission_denied: "providerErrorPermissionDenied",
   headers_unsupported: "providerErrorHeadersUnsupported",
   configuration: "providerErrorConfiguration",
+  model_not_found: "providerErrorModelNotFound",
   unavailable: "providerErrorUnavailable",
   invalid_response: "providerErrorInvalidResponse",
 };

@@ -21,7 +21,7 @@ import { addProvider, patchProvider, commitProviders, isValidModel } from "./pro
 import { draftFromTemplate, type TemplateEntry } from "./presets";
 import { useModelDiscovery } from "./useModelDiscovery";
 
-import { describeConnectionTest, type ConnectionTestCopy, type FailureTrace } from "./diagnostics";
+import { describeConnectionTest, type ConnectionTestCopy } from "./diagnostics";
 
 export type ParameterInputs = Record<keyof ModelParameters, string>;
 export interface ServiceDraft {
@@ -55,13 +55,8 @@ export interface ServiceFormState {
   apiKindMismatch: Readonly<Ref<boolean>>;
   credentialMissing: Readonly<Ref<boolean>>;
   safariUaRow: Readonly<Ref<number>>;
-  discovery: {
-    models: Ref<string[]>;
-    fetching: Ref<boolean>;
-    completed: Ref<boolean>;
-    failureKey: Ref<string>;
-    failureTrace: Ref<FailureTrace | null>;
-  };
+  discovery: Pick<ReturnType<typeof useModelDiscovery>, "models" | "fetching" | "completed" | "partial" | "failureKey" | "failureTrace">;
+  catalogMissingSavedModel: Readonly<Ref<boolean>>;
   update: <K extends keyof ServiceDraft>(key: K, value: ServiceDraft[K]) => void;
   discover: () => Promise<boolean>;
   goTo: (step: ServiceStep) => void;
@@ -91,8 +86,12 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   const result = shallowRef<ConnectionTestCopy | null>(null);
   const errorKey = ref("");
   const saveError = ref("");
+  const savedModel = ref<string | null>(null);
   const modelDiscovery = useModelDiscovery();
   const discovery = { ...modelDiscovery, fetching: ref(false) };
+  const catalogMissingSavedModel = computed(() => savedModel.value !== null && draft.value.model === savedModel.value
+    && !discovery.fetching.value && discovery.completed.value && !discovery.partial.value
+    && !discovery.models.value.includes(savedModel.value));
   const headerValidation = computed(() => normalizeProviderHeaders(draft.value.headers));
   const parameterValidation = computed(() => normalizeModelParameters(draft.value.parameters));
   const endpointCheck = computed(() => inspectEndpointInput(draft.value.endpoint, draft.value.apiKind));
@@ -114,7 +113,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   let editing = false;
   let discoveryAttempt = 0;
   let discoveryPromise: Promise<boolean> | null = null;
-  let discoverySnapshot: { models: string[]; completed: boolean; failureKey: string; failureTrace: typeof modelDiscovery.failureTrace.value } | null = null;
+  let discoverySnapshot: { models: string[]; completed: boolean; partial: boolean; failureKey: string; failureTrace: typeof modelDiscovery.failureTrace.value } | null = null;
 
   function cancelDiscovery(keepDiscovery: boolean): void {
     const pending = discoveryPromise !== null;
@@ -136,6 +135,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     if (snapshot) {
       modelDiscovery.models.value = snapshot.models;
       modelDiscovery.completed.value = snapshot.completed;
+      modelDiscovery.partial.value = snapshot.partial;
       modelDiscovery.failureKey.value = snapshot.failureKey;
       modelDiscovery.failureTrace.value = snapshot.failureTrace;
     }
@@ -155,6 +155,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     invalidate();
     active = true;
     editing = provider !== undefined;
+    savedModel.value = provider?.model ?? null;
     draft.value = provider ? {
       id: provider.id,
       apiKind: provider.apiKind,
@@ -172,6 +173,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   }
   function close(): void {
     active = false;
+    savedModel.value = null;
     invalidate();
     draft.value = emptyDraft();
     step.value = 1;
@@ -260,6 +262,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     discoverySnapshot = {
       models: modelDiscovery.models.value,
       completed: modelDiscovery.completed.value,
+      partial: modelDiscovery.partial.value,
       failureKey: modelDiscovery.failureKey.value,
       failureTrace: modelDiscovery.failureTrace.value,
     };
@@ -269,6 +272,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
         const allowed = await authorize(provider);
         if (!active || mine !== generation || attempt !== discoveryAttempt) return false;
         if (!allowed) {
+          modelDiscovery.reset();
           errorKey.value = "providerErrorPermissionDenied";
           return false;
         }
@@ -309,7 +313,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     }
   }
   return {
-    draft, step, busy, testing, saving, tested, result, errorKey, saveError, discovery, headerValidation, parameterValidation,
+    draft, step, busy, testing, saving, tested, result, errorKey, saveError, discovery, catalogMissingSavedModel, headerValidation, parameterValidation,
     endpoint, endpointIssue, apiKindMismatch, credentialMissing, safariUaRow, valid, open, close, goTo, pickTemplate, update,
     runTest, discover, save,
   };
