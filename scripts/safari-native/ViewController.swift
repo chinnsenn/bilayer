@@ -35,7 +35,8 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         super.viewDidAppear()
         if let window = view.window {
             let available = window.screen?.visibleFrame.height ?? 740
-            window.setContentSize(NSSize(width: 558, height: min(622, available - 64)))
+            // Match the welcome page's 560 pt column with 24 pt side margins.
+            window.setContentSize(NSSize(width: 608, height: min(672, available - 64)))
             window.center()
         }
     }

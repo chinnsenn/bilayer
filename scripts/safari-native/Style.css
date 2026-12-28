@@ -1,47 +1,139 @@
-/* [INPUT]: 系统色彩偏好、引导页状态。
- * [OUTPUT]: 亮暗配色与窗口自适应布局。
- * [POS]: Safari 安装窗口样式。
+/* [INPUT]: 编译后的 Frosted Slate 主题、字体和 Safari 状态。
+ * [OUTPUT]: 与 Bilayer 欢迎页同构的安装引导布局。
+ * [POS]: Safari 宿主安装页的最后一层窗口布局。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md */
-:root {
-  color-scheme: light dark;
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
-  --ink: #192435;
-  --muted: #526479;
-  --surface: #fff;
-  --base: #f4f7fb;
-  --border: #d6dee9;
-  --accent: #a4520a;
-  --ready: #16735e;
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body[data-bl2-root] {
+  min-height: 100vh;
+  padding: 24px 24px 16px;
+  display: block;
+  color: var(--bl2-fg);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #edf3fb; --muted: #b2bed1; --surface: #202735;
-    --base: #171d28; --border: #394559; --accent: #ffbd77; --ready: #79e1c1;
-  }
+main {
+  width: min(560px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
 }
-* { box-sizing: border-box }
-[hidden] { display: none !important }
-body { margin: 0; color: var(--ink); background: var(--base); display: flex; min-height: 100vh; flex-direction: column }
-header, footer { display: flex; gap: 12px; align-items: center; padding: 19px 26px }
-header { padding-bottom: 8px }
-strong { font-size: 17px }
-#build { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums }
-button, select { font: inherit; color: inherit; cursor: pointer; background: var(--surface); border: 1px solid var(--border); border-radius: 9px }
-select { margin-left: auto; padding: 5px 8px; font-size: 13px }
-main { padding: 10px 26px 18px; flex: 1 }
-h1 { font-size: 23px; line-height: 1.24; margin: 0 0 7px; letter-spacing: -.35px }
-p { margin: 0; color: var(--muted) }
-code { display: block; margin-top: 7px; color: var(--accent); font-size: 12px; overflow-wrap: anywhere }
-ol { list-style: none; padding: 0 17px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); margin: 17px 0 12px }
-li { counter-increment: step; display: flex; gap: 12px; padding: 13px 0; font-size: 13px }
-li + li { border-top: 1px solid var(--border) }
-li::before { content: counter(step); text-align: center; border-radius: 50%; border: 1px solid var(--border); font-weight: 650; background: var(--base); flex: 0 0 23px; height: 23px; line-height: 23px }
-b { display: block; font-size: 14px; margin-bottom: 2px }
-summary { font-size: 13px; cursor: pointer; font-weight: 600; padding: 3px 0 }
-details p { font-size: 13px; margin: 4px 0 8px }
-footer { justify-content: flex-end; position: sticky; bottom: 0; background: var(--base); border-top: 1px solid var(--border); padding-block: 14px }
-button { padding: 8px 14px; font-size: 13px; font-weight: 550 }
-button:active { opacity: .72 }
-#open { color: white; background: #233752; border-color: #40577a }
-body[data-state="enabled"] h1 { color: var(--ready) }
-@media (prefers-color-scheme: dark) { #open { color: #172132; background: #dce8fa } }
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+header strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+header img { display: block; border-radius: 7px; box-shadow: 0 2px 8px rgb(9 12 22 / 42%); }
+.language { position: relative; width: 132px; }
+.language svg {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+#language {
+  appearance: none;
+  padding-right: 36px;
+  color: var(--bl2-fg);
+  cursor: pointer;
+}
+h1 {
+  font-size: 32px;
+  font-weight: var(--bl2-ref-display-weight);
+  letter-spacing: -.025em;
+  line-height: var(--bl2-welcome-leading);
+  text-wrap: balance;
+}
+.bl2-card {
+  display: grid;
+  gap: 18px;
+  padding: 26px;
+  overflow: visible;
+}
+/* The extra signing instructions and help disclosure share the same window. */
+.bl2-card:has(#steps > :nth-child(3)) {
+  padding-block: 20px;
+  gap: 14px;
+}
+.track { display: flex; gap: 6px; }
+.track i {
+  height: 3px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--bl2-inset);
+  box-shadow: inset 0 1px 1px rgb(15 28 46 / 12%);
+}
+body[data-step="1"] .track i:nth-child(1),
+body[data-step="2"] .track i:nth-child(-n+2),
+body[data-step="3"] .track i {
+  background: linear-gradient(90deg, var(--bl2-ref-amber-bot), var(--bl2-ref-amber-top));
+  box-shadow: none;
+}
+.intro { display: grid; gap: 8px; }
+.heading { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+#progress, #build {
+  color: var(--bl2-muted);
+  font-family: var(--bl2-font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+#summary { color: var(--bl2-fg-2); font-size: 13px; line-height: 1.55; }
+#error { display: block; color: var(--bl2-status-error-fg); font: 12px/1.5 var(--bl2-font-mono); overflow-wrap: anywhere; }
+#steps {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+#steps li {
+  display: flex;
+  gap: 12px;
+  padding: 11px 16px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#steps li + li { border-top: 1px solid var(--bl2-rule); }
+#steps li::before {
+  content: counter(step);
+  counter-increment: step;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--bl2-control-border);
+  border-radius: 50%;
+  background: var(--bl2-surface);
+  color: var(--bl2-fg);
+  text-align: center;
+  font: 700 12px/22px var(--bl2-font-mono);
+}
+#steps b { display: block; margin-bottom: 2px; font-size: 14px; }
+#steps p { margin: 0; color: var(--bl2-muted); }
+summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+#troubleshoot { margin-top: 8px; color: var(--bl2-muted); font-size: 12px; line-height: 1.55; }
+footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--bl2-rule);
+  padding-top: 16px;
+}
+#build { font-size: 11px; text-align: right; }
+@media (max-width: 520px) {
+  body[data-bl2-root] { padding: 24px 16px; }
+  h1 { font-size: 26px; }
+  .bl2-card { padding: 20px 16px; }
+  footer { flex-direction: column-reverse; }
+  footer button, footer .bl2-button-face { width: 100%; }
+}

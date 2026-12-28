@@ -179,7 +179,7 @@ L2 · [父级](../AGENTS.md)
 - `provider-protocol-adapter.test.mjs`　协议请求与响应。
 - `provider-sse.test.mjs`　流式事件解析。
 - `release-notes.test.mjs`　发布说明提取。
-- `safari-install.test.mjs`　Safari 状态查询的主执行器边界、三语引导与宿主操作。
+- `safari-install.test.mjs`　Safari 主执行器边界、离线主题打包、三语引导与宿主操作。
 - `safari-registration.test.mjs`　Safari 应用注册。
 - `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
 - `settings-defaults.test.mjs`　设置默认值。

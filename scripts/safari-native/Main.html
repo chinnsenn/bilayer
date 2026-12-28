@@ -1,44 +1,60 @@
 <!doctype html>
 <!--
-[INPUT]: 宿主的状态快照、本地图标和安装脚本。
-[OUTPUT]: 三语安装步骤、诊断提示和操作入口。
+[INPUT]: 宿主的状态快照、本地图标、欢迎页主题和安装脚本。
+[OUTPUT]: 三语安装进度、分步操作和诊断入口。
 [POS]: macOS 宿主的离线安装页。
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src data:; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bilayer · Safari</title>
   <link rel="stylesheet" href="../Style.css">
   <script src="../Script.js" defer></script>
 </head>
-<body>
-  <header>
-    <img src="../Icon.png" height="46" width="46" alt="">
-    <div><strong>Bilayer</strong><div id="build">Safari</div></div>
-    <select id="language" aria-label="Language · 语言 · 言語">
-      <option value="en">English</option>
-      <option value="zh">简体中文</option>
-      <option value="ja">日本語</option>
-    </select>
-  </header>
+<body data-bl2-root data-bl2-surface="page" data-bl2-theme="light">
   <main>
-    <section aria-live="polite">
-      <h1 id="title">Bilayer for Safari</h1>
-      <p id="summary"></p>
-      <code id="error" hidden></code>
+    <header>
+      <strong><img src="../Icon.png" height="28" width="28" alt="">Bilayer</strong>
+      <div class="language">
+        <select class="bl2-select-face" id="language" aria-label="Language · 语言 · 言語">
+          <option value="en">English</option>
+          <option value="zh">简体中文</option>
+          <option value="ja">日本語</option>
+        </select>
+        <svg aria-hidden="true" class="bl2-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </div>
+    </header>
+    <h1 id="title" aria-live="polite">Bilayer for Safari</h1>
+    <section class="bl2-card" aria-labelledby="stage">
+      <div class="track" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="intro">
+        <div class="heading">
+          <h2 id="stage"></h2>
+          <span id="progress"></span>
+        </div>
+        <p id="summary"></p>
+        <code id="error" hidden></code>
+      </div>
+      <ol class="bl2-well" id="steps" hidden></ol>
+      <details hidden>
+        <summary id="help"></summary>
+        <p id="troubleshoot"></p>
+      </details>
+      <footer hidden>
+        <button type="button" id="refresh" data-bl2-part="button" data-variant="secondary">
+          <span class="bl2-button-face" id="refreshLabel"></span>
+        </button>
+        <button type="button" id="open" data-bl2-part="button" data-variant="primary">
+          <span class="bl2-button-face" id="openLabel"></span>
+        </button>
+      </footer>
     </section>
-    <ol id="steps"></ol>
-    <details>
-      <summary id="help"></summary>
-      <p id="troubleshoot"></p>
-    </details>
+    <small id="build"></small>
   </main>
-  <footer hidden>
-    <button type="button" id="refresh"></button>
-    <button type="button" id="open"></button>
-  </footer>
 </body>
 </html>

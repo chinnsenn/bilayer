@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# [INPUT]: WXT Safari 产物、宿主模板和 converter。
+# [INPUT]: WXT Safari 扩展与欢迎页资源、宿主模板和 converter。
 # [OUTPUT]: 写入版本、扩展标识及原生资源的 Xcode 工程。
 # [POS]: Safari 宿主工程的确定性生成入口。
 # [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -134,7 +134,11 @@ for relative in ViewController.swift Resources/Base.lproj/Main.html Resources/Sc
     echo "converter 缺少宿主安装页文件 $relative" >&2
     exit 1
   fi
-  cp "$NATIVE_DIR/${relative##*/}" "$target"
+  if [[ "$relative" == "Resources/Style.css" ]]; then
+    node "$NATIVE_DIR/guideStyles.mjs" "$EXTENSION_DIR" "$target"
+  else
+    cp "$NATIVE_DIR/${relative##*/}" "$target"
+  fi
 done
 
 NATIVE_APP_DELEGATE="$PROJECT_DIR/$APP_NAME/$APP_NAME/AppDelegate.swift"

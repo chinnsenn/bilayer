@@ -1,10 +1,12 @@
-// [INPUT]: ViewController 传入的安装位置、签名和 Safari 状态。
-// [OUTPUT]: 本地化步骤和仅由用户触发的刷新及设置请求。
+// [INPUT]: 系统外观、ViewController 传入的安装位置、签名和 Safari 状态。
+// [OUTPUT]: 三语安装阶段、欢迎页主题和用户触发的刷新及设置请求。
 // [POS]: 宿主安装页的只读状态投影。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 "use strict";
 const copy = {
   zh: {
+    stages: ["安装应用", "扩展设置", "网站访问权限"],
+    progress: (step) => `第 ${step} 步，共 3 步`,
     image: "请先从磁盘映像安装",
     translocated: "macOS 正在临时位置运行 Bilayer",
     outside: "请从「应用程序」打开 Bilayer",
@@ -19,20 +21,22 @@ const copy = {
     install: ["复制应用", "把 Bilayer.app 拖到「应用程序」文件夹，然后推出 Bilayer 磁盘映像。"],
     launch: ["运行已安装的副本", "在访达中按 ⇧⌘A，打开 Bilayer，再按这里的提示设置。"],
     replace: "请退出 Bilayer，重新复制完整的 Bilayer.app。不要单独移动内置扩展。",
-    installed: "已从「应用程序」启动。先查看 Safari 设置中的「扩展」。",
+    installed: "已从「应用程序」启动。打开 Safari 设置，选择「扩展」。",
     manual: "在 Safari 按 ⌘, 打开设置。看不到 Bilayer 时，按下方步骤检查。",
     test: "此测试版使用临时签名。仅在测试可信扩展时开启下方选项，完全退出 Safari 后需要重新勾选。",
     developer: ["显示开发者选项", "Safari → 设置 → 高级 → 勾选「显示网页开发者功能」。"],
     unsigned: ["允许未签名的扩展", "切到「开发者」，勾选「允许未签名的扩展」，按系统提示验证身份。"],
-    enable: ["启用扩展", "在「扩展」中勾选 Bilayer。打开视频页，仅允许需要的网站，然后刷新页面。"],
-    access: "Safari 已确认扩展开启。每个网站的访问许可需单独确认。",
+    enable: ["启用扩展", "在「扩展」中勾选 Bilayer，然后回到此窗口。"],
+    access: "选择要使用双语字幕的网站，再逐个允许 Safari 访问。",
     site: ["允许访问视频页", "打开视频页，点 Safari 工具栏中的 Bilayer，允许此网站并刷新。"],
-    sites: ["选择视频网站", "欢迎页第二步和设置 → 字幕列出 Netflix、YouTube、Bilibili 和 TED。使用 TED 时，在该行点「授权并启用」。"],
+    sites: ["选择视频网站", "在欢迎页第二步或「设置 → 字幕」选择 Netflix、YouTube、Bilibili 或 TED。需要授权时，点「授权并启用」。"],
     help: "扩展列表里仍然没有 Bilayer？",
     fix: "退出 Bilayer，推出所有 Bilayer 磁盘映像，确认只从「应用程序」打开。关闭再打开 Safari 设置。若重启 Safari，临时签名包需再次允许未签名扩展。仍未显示时，按 DMG 中的 Start Here.txt 添加临时扩展。",
     open: "打开 Safari 扩展设置", refresh: "重新检查",
   },
   ja: {
+    stages: ["アプリのインストール", "機能拡張の設定", "サイトへのアクセス"],
+    progress: (step) => `ステップ ${step} / 3`,
     image: "ディスクイメージからインストール",
     translocated: "一時的な場所から起動しています",
     outside: "「アプリケーション」から開いてください",
@@ -50,17 +54,19 @@ const copy = {
     installed: "「アプリケーション」から起動しました。Safari の設定で「機能拡張」を確認します。",
     manual: "Safari で ⌘, を押して設定を開きます。Bilayer が見つからない場合は以下を確認してください。",
     test: "テスト用の署名です。信頼できる機能拡張のテスト中だけ許可してください。Safari を終了すると設定はリセットされます。",
-    developer: ["デベロッパ用の機能を表示", "Safari → 設定 → 詳細で「Webデベロッパ用の機能を表示」をオンにします。"],
+    developer: ["デベロッパ用の機能を表示", "「詳細」で「Webデベロッパ用の機能を表示」をオンにします。"],
     unsigned: ["未署名の機能拡張を許可", "「デベロッパ」で「未署名の機能拡張を許可」を選び、認証します。"],
-    enable: ["機能拡張を有効にする", "「機能拡張」で Bilayer をオンにします。動画ページで必要なサイトへのアクセスを許可し、再読み込みします。"],
+    enable: ["機能拡張を有効にする", "「機能拡張」で Bilayer をオンにして、この画面に戻ります。"],
     access: "Safari で有効になっています。Web サイトごとにアクセス許可を確認してください。",
     site: ["動画ページでアクセスを許可", "Safari ツールバーで Bilayer を選び、このサイトを許可して再読み込みします。"],
-    sites: ["動画サイトを選ぶ", "初期設定のステップ 2 と設定 → 字幕に Netflix、YouTube、Bilibili、TED が並びます。TED では「許可して有効にする」を押します。"],
+    sites: ["動画サイトを選ぶ", "初期設定のステップ 2 または「設定 → 字幕」で Netflix、YouTube、Bilibili、TED を選びます。必要に応じて「許可して有効にする」を押します。"],
     help: "一覧に Bilayer が表示されない場合",
     fix: "Bilayer を終了し、ディスクイメージを取り出します。「アプリケーション」から起動し直し、Safari の設定を開き直してください。Safari 再起動後、アドホック署名の場合は再度許可します。表示されなければ DMG の Start Here.txt にある一時版の手順をお試しください。",
     open: "Safari の機能拡張設定を開く", refresh: "再確認",
   },
   en: {
+    stages: ["Install the app", "Extension settings", "Website access"],
+    progress: (step) => `Step ${step} of 3`,
     image: "Install from the disk image first",
     translocated: "Bilayer is running from a temporary location",
     outside: "Open Bilayer from Applications",
@@ -78,12 +84,12 @@ const copy = {
     installed: "Running from Applications. Check the Extensions tab in Safari settings.",
     manual: "Press ⌘, in Safari to open Settings. If Bilayer is missing, follow these steps.",
     test: "This is an ad hoc build. Allow unsigned extensions only for trusted tests. Safari resets this option when you quit.",
-    developer: ["Show developer settings", "In Safari → Settings → Advanced, select “Show features for web developers”."],
-    unsigned: ["Allow unsigned extensions", "In Developer, select “Allow unsigned extensions” and authenticate if asked."],
-    enable: ["Turn on the extension", "In Extensions, select Bilayer. Allow access on the video sites you use and reload the page."],
+    developer: ["Show developer settings", "In Advanced, select “Show features for web developers”."],
+    unsigned: ["Allow unsigned extensions", "In Developer, turn on this option and authenticate if asked."],
+    enable: ["Turn on the extension", "In Extensions, select Bilayer and return to this window."],
     access: "Safari confirms the extension is on. Check access for each website separately.",
     site: ["Allow the video site", "Open a video, click Bilayer in the Safari toolbar, allow this site and reload."],
-    sites: ["Choose video sites", "Find Netflix, YouTube, Bilibili and TED in setup step 2 or Settings → Subtitles. For TED, click “Authorize and enable” in its row."],
+    sites: ["Choose video sites", "Find Netflix, YouTube, Bilibili and TED in setup step 2 or Settings → Subtitles. Click “Authorize and enable” where needed."],
     help: "Still missing from Extensions?",
     fix: "Quit Bilayer, eject all Bilayer disk images, then launch only the copy in Applications. Reopen Safari settings. After restarting Safari, allow unsigned extensions again for ad hoc builds only. If still missing, see Start Here.txt on the disk image for the temporary option.",
     open: "Open Safari Extension Settings", refresh: "Check again",
@@ -97,6 +103,13 @@ const initial = navigator.language.split("-")[0];
 language.value = Object.hasOwn(copy, initial) ? initial : "en";
 let current = { location: "installed", signature: "unknown", status: "checking" };
 
+const appearance = window.matchMedia("(prefers-color-scheme: dark)");
+function applyAppearance({ matches }) {
+  document.body.dataset.bl2Theme = matches ? "dark" : "light";
+}
+applyAppearance(appearance);
+appearance.addEventListener("change", applyAppearance);
+
 function render() {
   const strings = copy[language.value];
   const { location, signature, status, error, build } = current;
@@ -105,9 +118,14 @@ function render() {
   const testing = signature === "adhoc";
   const ready = state === "enabled";
   const actions = installed && state !== "missing" && state !== "checking";
-  document.documentElement.lang = language.value;
+  const step = !installed || state === "missing" ? 1 : ready ? 3 : 2;
+  document.documentElement.lang = language.value === "zh" ? "zh-Hans" : language.value;
   document.body.dataset.state = state;
-  byId("build").textContent = ["Safari", build, signature === "unknown" ? strings.unchecked : strings[signature]].filter(Boolean).join(" · ");
+  document.body.dataset.step = String(step);
+  byId("stage").textContent = strings.stages[step - 1];
+  byId("progress").textContent = strings.progress(step);
+  const signatureLabel = signature === "unknown" ? strings.unchecked : strings[signature];
+  byId("build").textContent = ["Safari", build, signature === "missing" ? "" : signatureLabel].filter(Boolean).join(" · ");
   byId("title").textContent = strings[state];
   byId("error").hidden = !error;
   byId("error").textContent = error || "";
@@ -145,8 +163,8 @@ function render() {
   byId("troubleshoot").textContent = strings.fix;
   document.querySelector("details").hidden = !actions || ready;
   document.querySelector("footer").hidden = !actions || !bridge();
-  byId("open").textContent = strings.open;
-  byId("refresh").textContent = strings.refresh;
+  byId("openLabel").textContent = strings.open;
+  byId("refreshLabel").textContent = strings.refresh;
 }
 window.installState = (info) => { current = info; render(); };
 language.addEventListener("change", render);
