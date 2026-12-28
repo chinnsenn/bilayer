@@ -1,4 +1,7 @@
-// 在微任务中触发存储回调，以暴露读写交错。
+// [INPUT]: 模拟存储微任务、UI 设置桥、后台服务写入与导入。
+// [OUTPUT]: 覆盖设置读写、站点偏好合并与导入回包丢失。
+// [POS]: 设置存储边界与后台消息集成测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadSettings, onSettingsChanged, valuesFromChanges, writeSettings, type Provider, type SettingsPatch } from "./storage";
 import { createSettingsStore } from "../composables/useSettingsStore";
@@ -238,18 +241,21 @@ describe("settings import commits", () => {
 
   it.each(["missing", "lastError"] as const)("verifies a committed import when the reply is lost (%s)", async (dropNextReply) => {
     const providers = [provider("a"), provider("b")];
-    const { data, control, pageReads, pageWrites, backgroundWrites } = install({ providers, aiProviderId: "a", enabled: true });
+    const { data, control, pageReads, pageWrites, backgroundWrites } = install({
+      providers, aiProviderId: "a", enabled: true, sites: { ted: true, netflix: false },
+    });
     const store = createSettingsStore();
     const imported = { enabled: false, aiProviderId: "b", sites: { youtube: false, netflix: true } };
+    const committed = { ...imported, sites: { ...imported.sites, bilibili: true, ted: true } };
     try {
       await store.reload();
       control.dropNextReply = dropNextReply;
       expect(await store.importSettings(imported)).toEqual({ ok: true, verified: true });
       expect(pageReads.at(-1)).toEqual(["enabled", "aiProviderId", "sites"]);
-      expect(data).toEqual({ providers, ...imported });
-      expect(store.settings.value).toMatchObject(imported);
+      expect(data).toEqual({ providers, ...committed });
+      expect(store.settings.value).toMatchObject(committed);
       expect(await store.retryPending()).toBe(false);
-      expect(backgroundWrites).toEqual([imported]);
+      expect(backgroundWrites).toEqual([committed]);
       expect(pageWrites).toEqual([]);
     } finally { store.stop(); }
   });
@@ -395,6 +401,14 @@ describe("global second subtitle mode normalization", () => {
 });
 
 describe("onSettingsChanged", () => {
+  it("外部站点偏好变更与首次加载共用内置默认值，保留可选站点并过滤未知项", async () => {
+    const sites = { ted: true, youtube: false, unknown: true };
+    install({ sites });
+    const patch = valuesFromChanges({ sites: { newValue: sites } });
+    expect(patch.sites).toEqual({ youtube: false, netflix: true, bilibili: true, ted: true });
+    expect(patch.sites).toEqual((await loadSettings()).sites);
+    expect(valuesFromChanges({ sites: {} }).sites).toEqual({ netflix: true, youtube: true, bilibili: true });
+  });
   it("忽略非 local 区域，返回取消订阅函数", () => {
     const { listeners } = install({});
     const seen: string[] = [];
