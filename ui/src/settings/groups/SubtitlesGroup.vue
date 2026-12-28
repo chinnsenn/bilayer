@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// [INPUT]: 字幕偏好、站点注册表和宿主授权状态。
-// [OUTPUT]: 提供字幕设置和可选站点授权入口。
+// [INPUT]: 字幕偏好、站点授权与动态注册状态。
+// [OUTPUT]: 提供字幕设置、可选站点启停与独立撤权。
 // [POS]: 设置页字幕分组。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
 import BlCard from "@/components/soft/BlCard.vue";
@@ -15,20 +15,14 @@ import BlTag from "@/components/soft/BlTag.vue";
 import GroupHeader from "../GroupHeader.vue";
 import { AI_GROUP } from "../groups";
 import type { TargetLanguage } from "../../../../extension/src/settingsTypes";
-import { listSites } from "../../../../extension/src/siteRegistry";
+import { useSiteAccess } from "../useSiteAccess";
 import { useSettingsContext } from "../context";
 import { languageLabelKey, targetLanguages } from "../ai/languages";
 import {
   readFirstSubtitleStatus,
-  readSiteAccess,
   reloadFirstSubtitle,
-  requestSiteAccess,
-  revokeSiteAccess,
-  watchSiteAccess,
-  syncSiteAccess,
   type FirstSubtitleOrigin,
   type PlaybackFirstSubtitleSnapshot,
-  type SiteAccessResult,
 } from "../settingsBridge";
 import { previewLine } from "./subtitlePreview";
 const { t } = useTranslation();
@@ -51,7 +45,7 @@ const secondDefault = computed(() => settings.value?.secondSubtitle.kind ?? "aut
 const firstOnTop = computed(() => settings.value?.firstSubtitleOnTop ?? true);
 const translationOnly = computed(() => settings.value?.translationOnly ?? false);
 const japaneseRuby = computed(() => settings.value?.aiJapaneseRuby ?? false);
-const siteEnabled = (id: string): boolean => settings.value?.sites[id] !== false;
+const siteEnabled = (id: string): boolean => settings.value?.sites[id] === true;
 const languages = computed(() => targetLanguages().map((value) => ({
   value,
   label: t(languageLabelKey(value) ?? value, { defaultValue: value }),
@@ -76,84 +70,10 @@ const previewLines = computed(() => {
   return firstOnTop.value ? [first, second] : [second, first];
 });
 
-/* ---- 真实站点许可：逐站状态机，读取中 / 未知 / 已授权 / 未授权 / 读取失败 ---- */
-type SiteStatus = "loading" | "unknown" | "allowed" | "denied" | "read-failure";
-
-const sites = listSites({ registration: "static" }).map((site) => ({ id: site.id, label: site.name }));
-const optionalSites = listSites({ registration: "optional" }).map((site) => ({
-  id: site.id, label: site.name, hosts: site.matches.map((match) => new URL(match).hostname).join(", "),
-}));
-const allSites = [...sites, ...optionalSites];
-const registrations = ref<Record<string, string>>({});
-const pending = ref<string | null>(null);
-let revision = 0;
-const initialSiteStatus = (): Record<string, SiteStatus> =>
-  Object.fromEntries(allSites.map((site) => [site.id, "loading" as SiteStatus]));
-
-const SITE_STATUS: Record<SiteStatus, { key: string; variant: "success" | "warning" | "error" }> = {
-  allowed: { key: "subtitlesSiteAllowed", variant: "success" },
-  denied: { key: "subtitlesSiteDenied", variant: "warning" },
-  unknown: { key: "subtitlesSiteUnknown", variant: "warning" },
-  loading: { key: "subtitlesSiteLoading", variant: "warning" },
-  "read-failure": { key: "subtitlesSiteReadFailure", variant: "error" },
-};
-
-const status = ref<Record<string, SiteStatus>>(initialSiteStatus());
-const statusOf = (id: string): SiteStatus => status.value[id] ?? "unknown";
-const granted = (id: string): boolean => statusOf(id) === "allowed";
-
-/* 后台回包缺某站条目时是“未知”，读取整体失败时是“读取失败”，都不写成已授权 */
-function statusFrom(result: SiteAccessResult): Record<string, SiteStatus> {
-  const next: Record<string, SiteStatus> = {};
-  for (const site of allSites) {
-    const entry = result.ok ? result.sites[site.id] : undefined;
-    registrations.value[site.id] = entry?.registration ?? "unknown";
-    next[site.id] = !result.ok ? "read-failure" : !entry ? "unknown" : entry.granted ? "allowed" : "denied";
-  }
-  return next;
-}
-
-async function readAccess(sync = false): Promise<void> {
-  const token = ++revision;
-  const result = await (sync ? syncSiteAccess() : readSiteAccess());
-  if (token === revision) status.value = statusFrom(result);
-}
-
-async function allow(id: string, optional = false): Promise<void> {
-  if (pending.value) return;
-  pending.value = id;
-  revision++;
-  status.value = { ...status.value, [id]: "loading" };
-  try {
-    const outcome = await requestSiteAccess(id);
-    if (outcome !== "granted") {
-      status.value = { ...status.value, [id]: "denied" };
-      return;
-    }
-    if (optional) await setSite(id, true);
-    await readAccess(true);
-  } finally {
-    pending.value = null;
-  }
-}
-
-async function revoke(id: string): Promise<void> {
-  if (pending.value) return;
-  pending.value = id;
-  revision++;
-  try {
-    await revokeSiteAccess(id);
-    await setSite(id, false);
-    await readAccess(true);
-  } finally {
-    pending.value = null;
-  }
-}
-
-const stopWatching = watchSiteAccess(() => {
-  if (!pending.value) void readAccess();
-});
-onUnmounted(stopWatching);
+const {
+  sites, optionalSites, pending, error: siteError, STATUS: SITE_STATUS, statusOf, granted,
+  readAccess, allow, authorize, toggle, revoke,
+} = useSiteAccess(setSite);
 
 const firstSubtitle = ref<PlaybackFirstSubtitleSnapshot | null>(null);
 
@@ -182,10 +102,7 @@ function firstSubtitleOriginLabel(source: FirstSubtitleOrigin): string {
   return t("playerMenuTrackHuman");
 }
 
-onMounted(() => {
-  void readAccess();
-  void readFirstSubtitle();
-});
+onMounted(readFirstSubtitle);
 function setLanguage(value: string): void {
   void store.apply({ myLanguage: value as TargetLanguage });
 }
@@ -421,23 +338,37 @@ function setSite(id: string, value: boolean) {
       <BlCard>
         <BlSettingRow v-for="site in optionalSites" :key="site.id" :label="site.label" :hint="site.hosts">
           <template #badge>
-            <BlTag v-if="granted(site.id) && registrations[site.id] === 'unavailable'" variant="error">
-              {{ t("subtitlesSiteUnavailable") }}
-            </BlTag>
-            <BlTag v-else :variant="SITE_STATUS[statusOf(site.id)].variant">
+            <BlTag :variant="SITE_STATUS[statusOf(site.id)].variant" role="status">
               {{ t(SITE_STATUS[statusOf(site.id)].key) }}
             </BlTag>
           </template>
-          <template #control>
-            <BlButton v-if="!granted(site.id) || registrations[site.id] !== 'dynamic'"
-              :disabled="!!pending || statusOf(site.id) === 'loading'" variant="secondary" size="sm"
-              @click="allow(site.id, true)">
-              {{ t(granted(site.id) ? "subtitlesSiteEnable" : "subtitlesSiteAllow") }}
+          <template #control="{ describedBy }">
+            <BlButton v-if="statusOf(site.id) === 'denied'" :disabled="!!pending" variant="secondary"
+              size="sm" :aria-describedby="describedBy" @click="authorize(site.id)">
+              {{ t("subtitlesSiteAllowEnable") }}
             </BlButton>
-            <BlButton v-if="granted(site.id)" :disabled="!!pending" variant="text" size="sm"
-              @click="revoke(site.id)">
-              {{ t("subtitlesSiteRevoke") }}
+            <template v-else-if="granted(site.id)">
+              <BlButton v-if="statusOf(site.id) === 'unavailable'" :disabled="!!pending" variant="secondary"
+                size="sm" @click="readAccess(true)">
+                {{ t("popupRetry") }}
+              </BlButton>
+              <BlButton :disabled="!!pending" variant="text" size="sm" :aria-describedby="describedBy"
+                @click="revoke(site.id)">
+                {{ t("subtitlesSiteRevoke") }}
+              </BlButton>
+              <BlSwitch
+                :model-value="siteEnabled(site.id)"
+                :disabled="!!pending"
+                :aria-label="siteSwitchLabel(site)"
+                :aria-describedby="describedBy"
+                @update:model-value="(value: boolean) => toggle(site.id, value)"
+              />
+            </template>
+            <BlButton v-else-if="statusOf(site.id) !== 'loading'" :disabled="!!pending"
+              variant="text" size="sm" @click="readAccess()">
+              {{ t("subtitlesSiteReread") }}
             </BlButton>
+            <span v-if="siteError?.id === site.id" class="site-error" role="alert">{{ t(siteError.key) }}</span>
           </template>
         </BlSettingRow>
       </BlCard>
@@ -461,6 +392,11 @@ function setSite(id: string, value: boolean) {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+.site-error {
+  color: var(--bl2-status-error-fg);
+  font-size: 12px;
 }
 
 .section-label {
