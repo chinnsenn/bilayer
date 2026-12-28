@@ -48,7 +48,7 @@ L2 · [父级](../AGENTS.md)
 - `playerPrompts.ts`　播放提示与操作。
 - `playerSettingsButton.ts`　播放器设置按钮。
 - `ports.ts`　播放依赖接口。
-- `secondarySubtitleColumn.ts`　第二字幕列投影。
+- `secondarySubtitleColumn.ts`　投影第二字幕列与译轨来源。
 - `settingsDrawer.ts`　设置抽屉与编辑通知。
 - `siteAdapter.ts`　站点适配能力合同。
 - `siteAdapterRegistry.ts`　选择和创建站点适配器。

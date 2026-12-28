@@ -1,3 +1,7 @@
+// [INPUT]: 依赖字幕轨、播放会话与设置。
+// [OUTPUT]: 提供语言匹配、首选轨和双语来源解析。
+// [POS]: 字幕来源优先级与站点译文配对策略。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Track } from "./runtimeTypes";
 import type { PlaybackSession, ContentSettings, SecondSubtitleChoice } from "./settingsTypes";
 import type { ResolvedSubtitle } from "../../ui/src/contracts/view";
@@ -64,6 +68,11 @@ export function resolveSubtitles(settings: ContentSettings, session: PlaybackSes
   const text = tracks.filter((track) => track.format === "text");
   const preferred = (language: string, origin: Track["origin"]): Track | null => {
     const candidates = text.filter((track) => track.origin === origin && languageMatches(track.language, language));
+    if (origin === "site-translation") {
+      const sourceKey = firstTrack.origin === "site-translation" ? firstTrack.baseTrackKey : firstTrack.key;
+      const paired = candidates.find(track => track.origin === "site-translation" && track.baseTrackKey === sourceKey);
+      if (paired) return paired;
+    }
     return candidates.find((track) => track.key === selection.recommendedTrackKey) ?? candidates[0] ?? null;
   };
   const base = (track: Track | null): Track | null => track?.origin === "site-translation"

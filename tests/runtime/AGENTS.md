@@ -180,7 +180,7 @@ L2 · [父级](../AGENTS.md)
 - `provider-sse.test.mjs`　流式事件解析。
 - `release-notes.test.mjs`　发布说明提取。
 - `safari-registration.test.mjs`　Safari 应用注册。
-- `secondary-subtitle-column.test.mjs`　第二字幕列。
+- `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
 - `settings-defaults.test.mjs`　设置默认值。
 - `settings-drawer-navigation.test.mjs`　抽屉导航。
 - `settings-drawer.test.mjs`　设置抽屉。
@@ -191,7 +191,7 @@ L2 · [父级](../AGENTS.md)
 - `storage-schema.test.mjs`　存储结构。
 - `subtitle-position.test.mjs`　字幕位置。
 - `subtitle-protocol-parsers.test.mjs`　字幕协议解析。
-- `subtitle-source-policy.test.mjs`　字幕来源策略。
+- `subtitle-source-policy.test.mjs`　字幕来源优先级与译轨配对。
 - `subtitle-store.test.mjs`　字幕存储。
 - `system-clock.test.mjs`　系统时钟。
 - `ted-adapter.test.mjs`　TED 控制栏重挂、原生联动、校时、去重与恢复。
@@ -223,7 +223,7 @@ L2 · [父级](../AGENTS.md)
 - `versioning.test.mjs`　版本规则。
 - `youtube-adapter.test.mjs`　YouTube 适配。
 - `youtube-bridge-installer.test.mjs`　YouTube 注入、焦点与换片。
-- `youtube-native-bridge.test.mjs`　YouTube 原生桥。
+- `youtube-native-bridge.test.mjs`　YouTube 轨道身份、正文捕获和原生选轨恢复。
 - `youtube-native-menu.test.mjs`　YouTube 原生菜单。
 - `youtube-navigation.test.mjs`　YouTube 导航。
 - `youtube-player-geometry.test.mjs`　YouTube 播放器几何。

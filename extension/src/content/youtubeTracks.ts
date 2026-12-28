@@ -1,4 +1,9 @@
-
+// [INPUT]: 依赖 YouTube 字幕身份、目标语言表、字幕解析器与时间轴索引。
+// [OUTPUT]: 提供轨道清单、选轨映射和字幕行规范化。
+// [POS]: YouTube 的平台轨道与内部字幕合同之间的转换层。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { sameTrackIdentity, type YouTubeTrackIdentity } from "../youtubeCaptionIdentity";
+export { sameTrackIdentity, type YouTubeTrackIdentity } from "../youtubeCaptionIdentity";
 import { normalizeAsrCues, parseSubtitle, stripSrtMetadata } from "./subtitleParser";
 import { CueEndIndex } from "./subtitleTimelineIndex";
 import { TARGET_LANGUAGE_CODES } from "../settingsDefaults";
@@ -19,15 +24,6 @@ export interface YouTubeCaptionTrackPayload {
   vssId?: unknown;
   kind?: unknown;
   isTranslatable?: unknown;
-}
-
-/** native cue 身份：languageCode 必填，其余字段只参与精确匹配。 */
-export interface YouTubeTrackIdentity {
-  languageCode: string;
-  vssId: string;
-  kind: string;
-  translationLanguageCode: string;
-  name: string;
 }
 
 /** 轨道私有记录：公共 Track 不再携带站点字段，身份与下载细节只留在此处。 */
@@ -224,13 +220,6 @@ export function selectionTrackKeyFor(
     if (sameTrackIdentity(record.identity, identity)) return record.key;
   }
   return null;
-}
-
-/** 与页面桥一致的身份比较：tlang 必须严格相等，缺 vssId 时才比较名称。 */
-export function sameTrackIdentity(left: YouTubeTrackIdentity, right: YouTubeTrackIdentity): boolean {
-  return left.languageCode === right.languageCode && left.vssId === right.vssId &&
-    left.kind === right.kind && left.translationLanguageCode === right.translationLanguageCode &&
-    Boolean(right.vssId || !right.name || !left.name || left.name === right.name);
 }
 
 export function trackIdentityForRecord(record: YouTubeTrackRecord): YouTubeTrackIdentity {

@@ -119,7 +119,15 @@ export function languageLabel(t: TFunction, code: string): string {
 }
 
 /** 语言名按界面语言显示；来源后缀区分人工 / ASR / 站点翻译。 */
-export function trackLabel(track: Track, t: TFunction): string {
+export function trackLabel(track: Track, t: TFunction, tracks: readonly Track[] = []): string {
+  if (track.origin === "site-translation") {
+    const base = tracks.find(item => item.key === track.baseTrackKey && item.origin !== "site-translation");
+    if (base) return `${sourceLabel(base, t)} → ${languageLabel(t, track.language)}`;
+  }
+  return sourceLabel(track, t);
+}
+
+function sourceLabel(track: Track, t: TFunction): string {
   const key = languageLabelKey(track.language);
   const language = key ? t(key) : track.label || track.language;
   const origin = track.origin === "asr"
@@ -144,7 +152,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
 
   const first = tracks.map((track) => ({
     value: track.key,
-    label: trackLabel(track, t),
+    label: trackLabel(track, t, tracks),
     action: { type: "firstSubtitle", trackKey: track.key } as PlayerMenuAction,
   }));
   const second: Choice[] = [
@@ -160,7 +168,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     },
     ...tracks.map((track) => ({
       value: `track:${track.key}`,
-      label: trackLabel(track, t),
+      label: trackLabel(track, t, tracks),
       action: { type: "secondSubtitle", value: { kind: "track", trackKey: track.key } } as PlayerMenuAction,
     })),
   ];
@@ -179,7 +187,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     { value: "first", label: t("playerMenuFirst"), action: { type: "aiSource", value: { kind: "first" } } },
     ...tracks.map((track) => ({
       value: track.key,
-      label: trackLabel(track, t),
+      label: trackLabel(track, t, tracks),
       action: { type: "aiSource", value: { kind: "track", trackKey: track.key } } as PlayerMenuAction,
     })),
   ];

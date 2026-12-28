@@ -1,12 +1,11 @@
-
-// [INPUT]: YouTube 页面桥正文回包、轨道身份与当前播放世代。
+// [INPUT]: 依赖 YouTube 页面桥正文、共享轨道身份比较与当前播放世代。
 // [OUTPUT]: 提供串行正文读取与取消，失败附带白名单诊断。
 // [POS]: YouTube 适配器的正文传输边界。等原生选择恢复后释放读取队列。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Track } from "../runtimeTypes";
 import type { SubtitleResponse } from "./siteAdapter";
 import type { SubtitleParseError } from "./types";
-import type { YouTubeTrackIdentity } from "./youtubeTracks";
+import { sameTrackIdentity, type YouTubeTrackIdentity } from "../youtubeCaptionIdentity";
 import { createDeferred } from "./deferred";
 
 const CUE_READ_TIMEOUT_MS = 9500;
@@ -143,14 +142,14 @@ export function createYouTubeCueReader(deps: YouTubeCueReaderDeps): YouTubeCueRe
       const status = typeof payload.status === "string" ? payload.status : "";
       const terminal = status === "ok" || CUE_FAILURE_CODES.has(status);
       if (payload.videoId !== pending.videoId || !replyIdentity ||
-          !sameIdentity(replyIdentity, pending.identity) || !terminal) return true;
+          !sameTrackIdentity(replyIdentity, pending.identity) || !terminal) return true;
       finish(pending, null, false);
       return true;
     }
     const context = deps.context();
     if (!context || payload.videoId !== pending.videoId || context.watchId !== pending.videoId ||
         context.contextKey !== pending.contextKey || pending.generation !== deps.generation() ||
-        !replyIdentity || !sameIdentity(replyIdentity, pending.identity)) return true;
+        !replyIdentity || !sameTrackIdentity(replyIdentity, pending.identity)) return true;
     const status = typeof payload.status === "string" ? payload.status : "";
     if (status !== "ok") {
       const reason = status === "body_too_large" ? "subtitle_too_large"
@@ -241,10 +240,4 @@ export function identityFrom(value: unknown): YouTubeTrackIdentity | null {
       typeof candidate.translationLanguageCode === "string" ? candidate.translationLanguageCode : "",
     name: typeof candidate.name === "string" ? candidate.name : ""
   };
-}
-
-function sameIdentity(left: YouTubeTrackIdentity, right: YouTubeTrackIdentity): boolean {
-  return left.languageCode === right.languageCode && left.vssId === right.vssId &&
-    left.kind === right.kind && left.translationLanguageCode === right.translationLanguageCode &&
-    Boolean(right.vssId || !right.name || !left.name || left.name === right.name);
 }

@@ -1,3 +1,7 @@
+// [INPUT]: 依赖字幕来源策略、设置和播放会话。
+// [OUTPUT]: 验证第一轨、第二轨、站点译文与 AI 来源选择。
+// [POS]: 播放字幕来源的策略测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { resolveSubtitles, languageMatches, effectiveAiTarget } from "../../extension/src/subtitleSourcePolicy";
@@ -18,6 +22,18 @@ test("auto ranks target human, target ASR, site translation, then AI",()=>{
   const ai=resolve([first,translated],{secondSubtitle:{kind:"ai"}});assert.equal(ai.second.source.kind,"ai");assert.equal(ai.placeholder.key,"machine");
   assert.equal(resolve([first,asr,translated],{},{},false).secondTrack.key,"asr");
   assert.equal(resolve([first,translated],{},{},false).secondTrack.key,"machine");
+});
+test("platform translations follow the first source unless a different track is explicitly selected", () => {
+  const other = { ...translated, key: "other-zh", baseTrackKey: "other" };
+  const tracks = [track("other", "pt-BR"), other, first, translated];
+  for (const kind of ["auto", "native"]) {
+    assert.equal(resolve(tracks, { secondSubtitle: { kind } }).secondTrack.key, translated.key);
+    assert.equal(resolve([...tracks, human], { secondSubtitle: { kind } }).secondTrack.key, human.key);
+  }
+  assert.equal(resolve(tracks, { secondSubtitle: { kind: "track", trackKey: other.key } }).secondTrack.key, other.key);
+  const fromTranslated = [{...first, origin: "site-translation", language: "en", baseTrackKey: "ja"},
+    track("ja", "ja"), other, { ...translated, baseTrackKey: "ja" }];
+  assert.equal(resolve(fromTranslated).secondTrack.key, translated.key);
 });
 test("explicit AI remains selectable alongside a target human track and missing provider",()=>{
   const value=resolve([first,human],{secondSubtitle:{kind:"ai"}},{},false);

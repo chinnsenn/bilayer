@@ -30,10 +30,11 @@ L2 · [父级](../AGENTS.md)
 - `siteRegistry.ts`　解析站点地址、路由和媒体身份。
 - `subtitleGeometry.ts`　字幕几何计算。
 - `subtitlePosition.ts`　字幕位置与边界。
-- `subtitleSourcePolicy.ts`　字幕来源优先级。
+- `subtitleSourcePolicy.ts`　字幕来源优先级与站点译轨配对。
 - `systemClock.ts`　可替换的系统时钟。
 - `translationBlockContract.ts`　字幕块消息和状态合同。
 - `translationBlockLimits.ts`　翻译块大小与请求限制。
 - `translationCacheKey.ts`　翻译缓存身份计算。
+- `youtubeCaptionIdentity.ts`　比对选轨和正文回包的字幕身份。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

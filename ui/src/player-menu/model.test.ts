@@ -52,6 +52,18 @@ function state(): PlayerMenuState {
   };
 }
 describe("本片菜单", () => {
+  it("第一字幕、第二字幕和 AI 来源均标明站点译文的来源轨", () => {
+    const input = state();
+    input.tracks = [...input.tracks, {
+      key: "en-zh", label: "English → Chinese", language: "zh-Hans", type: "translated",
+      format: "text", origin: "site-translation", baseTrackKey: "en",
+    }];
+    const model = buildPanelModel(input, t);
+    const expected = `${t("langEn")} · ${t("playerMenuTrackHuman")} → ${t("langZhHans")}`;
+    expect(model.first[1].label).toBe(expected);
+    expect(model.second.find(choice => choice.value === "track:en-zh")?.label).toBe(expected);
+    expect(model.sources.find(choice => choice.value === "en-zh")?.label).toBe(expected);
+  });
   it("本片目标语言与只显示译文优先于共用默认，不改输入设置", () => {
     const input = state();
     input.settings.translationOnly = true;

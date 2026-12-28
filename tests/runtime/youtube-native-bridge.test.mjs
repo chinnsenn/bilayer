@@ -227,6 +227,16 @@ test("synchronous manual JSON3 response is captured before loadend and restores 
   assert.equal(JSON.stringify(result).includes("signedUrl"), false);
 });
 
+test("YouTube CC short names and localized display names identify the same VSS track", async () => {
+  const harness = makeMainBridge({ initialSelection: "off" });
+  harness.nativeTracks[0] = { ...MANUAL, name: "CC", displayName: "英语 - CC" };
+  harness.dispatch(cueRequest({ ...manualIdentity(), name: "英语 - CC" }));
+  const result = await waitForResult(harness, "youtube-cue:abcdefgh:1");
+  assert.equal(result.status, "ok");
+  assert.equal(result.identity.vssId, ".en");
+  assert.equal(JSON.stringify(harness.selectedTrack()), "{}");
+});
+
 test("auto-translate JSON3 uses exact ASR+tlang identity and restores the prior manual track", async () => {
   const harness = makeMainBridge({ initialSelection: "manual" });
   harness.dispatch(cueRequest(translatedAsrIdentity()));
