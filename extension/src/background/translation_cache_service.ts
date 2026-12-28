@@ -1,6 +1,13 @@
+/**
+ * [INPUT]: 依赖已验证的播放身份、有效风格指令与缓存策略。
+ * [OUTPUT]: 提供字幕缓存读写、统计与清理的消息入口。
+ * [POS]: 后台消息与缓存持久层之间的身份核验层。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import * as siteRegistry from "../siteRegistry";
 import * as translationCacheStore from "./translation_cache_store";
-import { createBackgroundSettings, customStyleGuide } from "./background_settings";
+import { DEFAULT_SETTINGS, resolveTranslationStyleGuide } from "../settingsDefaults";
+import { createBackgroundSettings } from "./background_settings";
 import { CACHE_POLICY_DEFAULTS, completeTranslationIdentity, createCachePolicy,
   type CachePolicyReader, type TranslationCacheCommitService } from "./translation_cache_commit";
 import { isTranslationCacheIdentity } from "../runtimeTypes";
@@ -31,7 +38,7 @@ export function createTranslationCacheService({ runtime, context, store = transl
   const policy = policyReader ?? createCachePolicy({ read: () => settings.read(CACHE_POLICY_DEFAULTS) });
   async function handleTranslationCacheMessage(message: JsonObject, sender: Sender): Promise<JsonObject> {
     const preferences = await new Promise<JsonObject>((resolve, reject) => runtime.storage.local.get({
-      aiProviderId: settings.defaultProviderId, providers: [], aiStyleGuide: "", ...CACHE_POLICY_DEFAULTS
+      aiProviderId: settings.defaultProviderId, providers: [], aiStyleGuide: DEFAULT_SETTINGS.aiStyleGuide, ...CACHE_POLICY_DEFAULTS
     }, (stored: JsonObject) => {
       if (runtime.runtime.lastError) reject(new Error("storage_unavailable")); else resolve(stored);
     }));
@@ -74,7 +81,7 @@ export function createTranslationCacheService({ runtime, context, store = transl
         || message.cacheIdentity.modelParametersKey !== identity.modelParametersKey) return { ok: false, errorCode: "context_changed" };
       // 风格指南与来源时间线版本同样进身份：改了指南或源字幕就必须读不到旧正文。
       const identityForKey = await completeTranslationIdentity({ mediaId, sourceTrackKey, sourceVersion, sourceLanguage, targetLanguage,
-        styleGuide: customStyleGuide(preferences.aiStyleGuide) }, provider);
+        styleGuide: resolveTranslationStyleGuide(preferences.aiStyleGuide) }, provider);
       const rows = await cues.read(identityForKey, resolved);
       if (rows.length && usage) {
         void usage.recordCacheHits({ providerId: provider.id, providerName: typeof provider.name === "string" ? provider.name.trim() || null : null,

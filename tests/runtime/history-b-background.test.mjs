@@ -6,10 +6,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, test, vi } from "vitest";
 import { createSenderContext } from "../../extension/src/background/sender_context";
 import { createSettingsNavigation } from "../../extension/src/background/settings_navigation";
-import { customStyleGuide } from "../../extension/src/background/background_settings";
 import { createContextTransport } from "../../extension/src/content/extensionTransport";
 import { availableLanguages, createTranslator } from "../../extension/src/i18n";
-import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
+import { createDefaultSettings, DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide } from "../../extension/src/settingsDefaults";
 import { systemClock } from "../../extension/src/systemClock";
 import { translationCacheSourceId } from "../../extension/src/translationCacheKey";
 import { describeConnectionTest } from "../../ui/src/settings/services/diagnostics";
@@ -538,11 +537,7 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
       assert.ok(text(code, copy.key, copy.args[0]).includes(seconds));
     }
     assert.equal(i18n.t("historicalMissingCopyKey"), "historicalMissingCopyKey");
-    for (const tag of code.startsWith("zh") ? ["zh_CN", "zh-CN", "zh-Hant"] : ["en", "en-GB", "en_US", "ja"]) {
-      const prompt = defaultTranslationPrompt(tag);
-      assert.equal(/\p{Script=Han}/u.test(prompt), code.startsWith("zh"));
-      assert.equal(customStyleGuide(` ${prompt} `), "");
-      assert.equal(customStyleGuide(`${prompt} + personal`), `${prompt} + personal`);
-    }
+    const guide = createDefaultSettings(i18n.language).aiStyleGuide;
+    assert.equal(resolveTranslationStyleGuide(guide), DEFAULT_TRANSLATION_PROMPT);
   }
 });

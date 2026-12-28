@@ -1,5 +1,5 @@
 <!--
-[INPUT]: 共享风格指南、当前界面语言与设置写入反馈。
+[INPUT]: 共享风格指令解析、界面译文与设置写入反馈。
 [OUTPUT]: 折叠的风格草稿编辑器、字节校验和保存/恢复行为。
 [POS]: AI 默认偏好中的上下文/风格折叠区；不拥有术语表设置。
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -14,13 +14,14 @@ import BlDisclosure from "@/components/soft/BlDisclosure.vue";
 import BlTag from "@/components/soft/BlTag.vue";
 import BlTextarea from "@/components/soft/BlTextarea.vue";
 import { useSettingsContext } from "../context";
-import { editorText, isFollowingDefault, STYLE_GUIDE_MAX, storedValueFor, styleBytes } from "./styleGuide";
+import { resolveTranslationStyleGuide } from "../../../../extension/src/settingsDefaults";
+import { isFollowingDefault, STYLE_GUIDE_MAX, storedValueFor, styleBytes } from "./styleGuide";
 
 defineProps<{ embedded?: boolean; label?: string; hint?: string }>();
-const { t, i18next } = useTranslation();
+const { t } = useTranslation();
 const { store } = useSettingsContext();
 const stored = computed(() => store.settings.value?.aiStyleGuide ?? "");
-const text = ref(editorText(stored.value, i18next.language));
+const text = ref(resolveTranslationStyleGuide(stored.value));
 const bytes = computed(() => styleBytes(text.value));
 const invalid = computed(() => bytes.value > STYLE_GUIDE_MAX);
 const atDefault = computed(() => isFollowingDefault(stored.value) && storedValueFor(text.value) === "");
@@ -30,7 +31,7 @@ let local = false;
 let pendingCommit: Promise<void> | null = null;
 let pendingText = "";
 watch(stored, (value) => {
-  if (!local) text.value = editorText(value, i18next.language);
+  if (!local) text.value = resolveTranslationStyleGuide(value);
 });
 
 function update(value: string): void {
@@ -50,11 +51,15 @@ async function commit(): Promise<void> {
   if (next === null) return;
   if (next === stored.value) {
     local = false;
+    text.value = resolveTranslationStyleGuide(next);
     return;
   }
   pendingText = draft;
   pendingCommit = store.apply({ aiStyleGuide: next }).then((saved) => {
-    if (saved && text.value === draft) local = false;
+    if (saved && text.value === draft) {
+      local = false;
+      text.value = resolveTranslationStyleGuide(next);
+    }
   }).finally(() => { pendingCommit = null; pendingText = ""; });
   return pendingCommit;
 }
@@ -80,7 +85,7 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
 }
 function restoreDefault(): void {
   local = false;
-  text.value = editorText("", i18next.language);
+  text.value = resolveTranslationStyleGuide("");
   void store.apply({ aiStyleGuide: "" });
 }
 onMounted(() => {

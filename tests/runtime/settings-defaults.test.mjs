@@ -14,6 +14,8 @@ import {
   createDefaultSettings,
   createContentSettings,
   normalizeAiTargetLanguage,
+  normalizeStoredStyleGuide,
+  resolveTranslationStyleGuide,
   withDefaults
 } from "../../extension/src/settingsDefaults";
 import { createBackgroundSettings } from "../../extension/src/background/background_settings";
@@ -22,6 +24,16 @@ test("fresh settings contain no AI service or current selection", () => {
   assert.deepEqual(settings.providers, []);
   assert.equal(settings.aiProviderId, "");
 });
+test("unconfigured and legacy stored styles resolve to the same default instruction", () => {
+  const legacy = "你是一位专业的影视字幕翻译员，也是目标语言的母语使用者。保留人名、专有名词和既有译名；结合上下文处理代词、时态、人物关系和语气。使用自然、简洁、适合屏幕阅读的字幕表达，不添加解释、注释或额外说明。";
+  for (const saved of [undefined, null, "", "  ", DEFAULT_TRANSLATION_PROMPT, ` ${legacy} `]) {
+    assert.equal(normalizeStoredStyleGuide(saved), "");
+    assert.equal(resolveTranslationStyleGuide(saved), DEFAULT_TRANSLATION_PROMPT);
+  }
+  const custom = `${legacy} 保持口语化。`;
+  assert.equal(resolveTranslationStyleGuide(custom), custom);
+});
+
 test("installation keeps missing and explicitly empty provider lists empty", async () => {
   for (const stored of [{}, { providers: [], aiProviderId: "" }]) {
     const writes = [];

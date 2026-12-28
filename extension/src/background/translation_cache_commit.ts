@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖已确认的字幕、服务快照与实际发送的风格指令。
+ * [OUTPUT]: 提供缓存身份、缓存策略与译文提交入口。
+ * [POS]: 后台翻译块与字幕缓存持久层之间的接受行边界。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { boundedInteger, type Provider } from "./background_settings";
 import { providerSnapshot } from "./provider_headers_transport";
 import { defaultEndpoint } from "../providerProtocol";
@@ -15,7 +21,7 @@ export interface PlaybackTranslationIdentity {
   sourceVersion: string;
   sourceLanguage: string;
   targetLanguage: string;
-  /** 归一后的自定义风格指南：只进摘要，正文不进身份。 */
+  /** 实际发送的风格指令。缓存身份保存其摘要。 */
   styleGuide: string;
 }
 export type CompleteTranslationIdentity = store.CueIdentity;

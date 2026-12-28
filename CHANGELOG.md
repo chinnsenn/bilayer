@@ -2,6 +2,12 @@
 
 Version numbering restarts at 0.1.0. The new Safari app identity requires enabling the extension again and re-entering provider credentials.
 
+## Unreleased
+
+### Fixed
+
+- Send the default subtitle translation style shown in AI settings. On-device subtitles cached with the previous default may be translated again once, which can incur provider charges.
+
 ## 0.4.0 (2026-12-22)
 
 ### Added
