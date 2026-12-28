@@ -68,7 +68,7 @@ L2 · [父级](../AGENTS.md)
 - `types.ts`　播放与渲染共享类型。
 - `youtubeAdapter.ts`　组装 YouTube 播放能力。
 - `youtubeCues.ts`　提取 YouTube 字幕行。
-- `youtubeEmbed.ts`　按目标帧挂载嵌入页双语和开关。
+- `youtubeEmbed.ts`　挂载嵌入双轨，按焦点回报状态并同步外观。
 - `youtubeNativeMenu.ts`　读取 YouTube 原生字幕菜单。
 - `youtubeSelection.ts`　同步 YouTube 选轨。
 - `youtubeSubtitleToggle.ts`　操作 YouTube 原生字幕开关。

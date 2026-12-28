@@ -11,6 +11,7 @@ L2 · [父级](../AGENTS.md)
 - `live-site-acceptance.md`　实站验证步骤与判定条件。
 - `localization.md`　语言包生成与缺失键检查。
 - `public-subtitle-sampling.md`　番剧与公开课程的字幕轨样本。
+- `safari-install.md`　DMG 与官网共用的三语安装和排查步骤。
 - `screenshots/`　界面截图。
 - `store-listings-i18n.md`　商店多语文案。
 - `third-party-licenses.md`　第三方许可英文清单。

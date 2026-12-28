@@ -222,7 +222,7 @@ L2 · [父级](../AGENTS.md)
 - `translation-worker.test.mjs`　翻译后台集成。
 - `versioning.test.mjs`　版本规则。
 - `youtube-adapter.test.mjs`　YouTube 适配。
-- `youtube-bridge-installer.test.mjs`　YouTube 注入、焦点与换片。
+- `youtube-bridge-installer.test.mjs`　YouTube 注入、焦点、状态读取与外观同步。
 - `youtube-native-bridge.test.mjs`　YouTube 轨道身份、正文捕获和原生选轨恢复。
 - `youtube-native-menu.test.mjs`　YouTube 原生菜单。
 - `youtube-navigation.test.mjs`　YouTube 导航。
