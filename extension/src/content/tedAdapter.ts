@@ -33,7 +33,7 @@ export function createTedAdapter({
   let hiddenVideo: HTMLVideoElement | null = null;
   let hiddenStyle: HTMLStyleElement | null = null;
   let hideRequested = false;
-  let cuesReady = false;
+  const readyTracks = new Set<string>();
 
   function mediaContext(url = pageWindow.location.href) {
     if (disposed) return null;
@@ -77,7 +77,7 @@ export function createTedAdapter({
   }
 
   function syncHidden() {
-    const video = hideRequested && cuesReady && mediaId === mediaContext()?.mediaId ? findVideo() : null;
+    const video = hideRequested && readyTracks.has(selected) && mediaId === mediaContext()?.mediaId ? findVideo() : null;
     if (hiddenVideo === video) return;
     hiddenVideo?.removeAttribute("data-bilayer-ted-hidden");
     hiddenStyle?.remove();
@@ -100,7 +100,8 @@ export function createTedAdapter({
     tracks.clear();
     selected = language = mediaId = "";
     revision++;
-    cuesReady = hideRequested = false;
+    readyTracks.clear();
+    hideRequested = false;
     syncHidden();
     slot?.remove();
     slot = null;
@@ -151,7 +152,7 @@ export function createTedAdapter({
       return true;
     }, () => {
       if (current()) {
-        cuesReady = false;
+        readyTracks.clear();
         syncHidden();
         tracks.clear();
         for (const listener of reports) listener(report());
@@ -188,6 +189,7 @@ export function createTedAdapter({
         if (mediaId !== mediaContext()?.mediaId) return { ok: false, reason: "context_changed" };
         if (!tracks.has(key)) return { ok: false, reason: "track_unavailable" };
         selected = key;
+        syncHidden();
         publishSelection();
         return { ok: true };
       },
@@ -205,14 +207,12 @@ export function createTedAdapter({
         const cues = await readTedCues(entry, fetcher, read.signal);
         read.signal.throwIfAborted();
         if (mediaId !== mediaContext()?.mediaId || !cues.length) throw new Error("TED cues unavailable");
-        if (selected === track.key) {
-          cuesReady = true;
-          syncHidden();
-        }
+        readyTracks.add(track.key);
+        syncHidden();
         return cues;
       } catch (error) {
-        if (!read.signal.aborted && selected === track.key) {
-          cuesReady = false;
+        if (!read.signal.aborted) {
+          readyTracks.delete(track.key);
           syncHidden();
         }
         throw error;
