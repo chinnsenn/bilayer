@@ -8,6 +8,7 @@ import { systemClock } from "../systemClock";
 import { contentEnglishFallback } from "../contentEnglishFallback";
 import * as registry from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
+import { startYouTubeEmbed } from "./youtubeEmbed";
 import { createSiteAdapter } from "./siteAdapterRegistry";
 import { createPlayerSettingsButton } from "./playerSettingsButton";
 import { createSecondarySubtitleColumn } from "./secondarySubtitleColumn";
@@ -43,6 +44,10 @@ export function startContent() {
   const runtime = globalThis.browser ?? globalThis.chrome;
   // 隐身 / 隐私窗口只认扩展自身上下文：storage.local 在隐身窗口是另一套快照，不能拿它判断。
   const privateWindow = (runtime as unknown as ContentRuntime).extension?.inIncognitoContext === true;
+  if (registry.youtubeEmbedId(location.href)) {
+    return privateWindow ? { dispose() {} } : startYouTubeEmbed(runtime as typeof chrome);
+  }
+  if (window.top && window.top !== window) return { dispose() {} };
   const browserLanguage = navigator.language;
   const state = createPlaybackState(createContentSettings({}, browserLanguage));
   // 失效与卸载只认这两个事实：所有消息边界都经同一传输自检，卸载仍走下面的幂等 dispose。

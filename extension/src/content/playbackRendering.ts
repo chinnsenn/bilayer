@@ -1,3 +1,7 @@
+// [INPUT]: 字幕时间线、播放时钟与显示偏好。
+// [OUTPUT]: 提供当前字幕区间查询和播放器渲染。
+// [POS]: 顶层播放与嵌入播放共用的字幕区间选择。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Cue } from "../runtimeTypes";
 import type { PlaybackSession, ContentSettings } from "../settingsTypes";
 import type { SubtitleResolution } from "../subtitleSourcePolicy";
@@ -119,7 +123,7 @@ function firstActiveWindow(timeline: readonly Cue[], timeMs: number): ActiveWind
   return { checkedAt: timeMs, nextStart, earliestEnd, indices };
 }
 
-function activeAt<T extends Cue>(timeline: readonly T[], timeMs: number, positions?: SourcePositions): T[] {
+export function activeAt<T extends Cue>(timeline: readonly T[], timeMs: number, positions?: SourcePositions): T[] {
   if (!timeline.length) return [];
   // 保持调用方数组所在 realm。
   const active = timeline.slice(0, 0) as T[];
