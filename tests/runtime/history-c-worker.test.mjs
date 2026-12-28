@@ -160,8 +160,8 @@ test('D084 worker classifies Retry-After against the dispatch clock and leaves a
 
 test('D087 worker rejects malformed context and projects only provider input fields', async () => {
   const pair = { source:'文脈', translation:'上下文' };
-  const inputs = [null, {}, [null], [{source:'x'}], [{source:5,translation:'y'}], [{source:'x',translation:''}],
-    [{source:'',translation:'y'}], Array(5).fill(pair), [pair], Array(4).fill(pair)];
+  const inputs = [null, {}, [null], [{source:'x',translation:null}], [{source:5,translation:'y'}], [{source:'x',translation:''}],
+    [{source:'',translation:'y'}], Array(5).fill(pair), [pair], Array(4).fill(pair), [{source:'x'}]];
   for (const [index, contextBefore] of inputs.entries()) {
     const requests = [];
     const {worker} = timedWorker(async (_url, options) => {
@@ -176,7 +176,7 @@ test('D087 worker rejects malformed context and projects only provider input fie
       assert.equal(terminal(channel).reason, 'invalid_block');
     } else {
       assert.deepEqual(requests, [{sourceLanguage:'en', targetLanguage:'zh-Hans', items:[{id:'0',text:'全句😀'}],
-        contextBefore:Array(contextBefore.length).fill({source:'文脈',translation:'上下文'})}]);
+        contextBefore}]);
       assert.equal(terminal(channel).type, 'block.completed');
     }
   }
