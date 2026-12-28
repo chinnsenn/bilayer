@@ -1,10 +1,13 @@
 /**
- * [INPUT]: 依赖预览页面、界面语言注册表、语言包与伪本地化转换。
+ * [INPUT]: 依赖预览页面、Safari 安装页、语言注册表、语言包与伪本地化转换。
  * [OUTPUT]: 提供多语言布局、键盘操作与资源回退的 Playwright 用例。
- * [POS]: 连接设置页、播放器菜单和提示场景的浏览器回归检查。
+ * [POS]: 安装引导、设置页、播放器菜单和提示场景的浏览器回归检查。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { pseudoText } from "../pseudoLocale";
 
@@ -24,6 +27,67 @@ const LOCALES = [
 ] as const;
 
 const THEMES = ["light", "dark"] as const;
+
+test("Safari installation guide keeps its controls visible in the host window", async ({ page, request }, testInfo) => {
+  // Reuse the host bundler with Vite's welcome styles, without requiring Xcode or a WXT build.
+  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const host = join(root, "scripts/safari-native");
+  const assets = testInfo.outputPath("assets");
+  mkdirSync(assets, { recursive: true });
+  const theme = await request.get("/@fs/" + join(root, "ui/src/styles/app-soft.css") + "?direct");
+  expect(theme.ok()).toBe(true);
+  writeFileSync(testInfo.outputPath("onboarding.html"), '<link rel="stylesheet" href="/assets/welcome.css">');
+  writeFileSync(join(assets, "welcome.css"), await theme.body());
+  for (const font of ["plus-jakarta-sans-500", "plus-jakarta-sans-700", "geist-mono-500"]) {
+    copyFileSync(join(root, "ui/src/assets/fonts", font + ".woff2"), join(assets, font + "-test.woff2"));
+  }
+  const style = testInfo.outputPath("Style.css");
+  execFileSync(process.execPath, [join(host, "guideStyles.mjs"), testInfo.outputDir, style]);
+  await page.route("**/Base.lproj/Main.html", route => route.fulfill({ path: join(host, "Main.html") }));
+  await page.route("**/Script.js", route => route.fulfill({ path: join(host, "Script.js") }));
+  await page.route("**/Style.css", route => route.fulfill({ path: style }));
+  await page.route("**/Icon.png", route => route.fulfill({ path: join(root, "extension/icons/icon-128.png") }));
+  await page.addInitScript(() => {
+    Object.assign(window, { webkit: { messageHandlers: { controller: { postMessage() {} } } } });
+  });
+  await page.setViewportSize({ width: 608, height: 672 });
+  await page.goto("/Base.lproj/Main.html");
+  const scenarios = [
+    { location: "image", signature: "development", status: "unknown" },
+    { location: "installed", signature: "adhoc", status: "disabled" },
+    { location: "installed", signature: "development", status: "disabled" },
+    { location: "installed", signature: "development", status: "enabled" },
+    { location: "installed", signature: "adhoc", status: "unknown", error: "SafariServices 1" },
+  ];
+  for (const theme of THEMES) {
+    await page.emulateMedia({ colorScheme: theme });
+    await expect(page.locator("body")).toHaveAttribute("data-bl2-theme", theme);
+    for (const language of ["zh", "ja", "en"]) {
+      await page.selectOption("#language", language);
+      for (const scenario of scenarios) {
+        const layout = await page.evaluate(async (scenario) => {
+          const guide = window as unknown as { installState(info: typeof scenario & { build: string }): void };
+          guide.installState({ ...scenario, build: "202612280000" });
+          await document.fonts.ready;
+          const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+          return {
+            gap: rect(".bl2-card").top - rect("h1").bottom,
+            languageHeight: rect("#language").height,
+            fits: document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight,
+          };
+        }, scenario);
+        const label = [theme, language, scenario.location, scenario.signature, scenario.status].join(" / ");
+        expect(layout, label).toEqual({ gap: 20, languageHeight: 36, fits: true });
+        if (scenario.location === "image") {
+          await expect(page.locator("footer")).toBeHidden();
+        } else {
+          await expect(page.locator("#open")).toBeInViewport({ ratio: 1 });
+          await expect(page.locator("#refresh")).toBeInViewport({ ratio: 1 });
+        }
+      }
+    }
+  }
+});
 
 for (const theme of THEMES) {
   test(`language-first onboarding lists peer sites and requests TED separately / ${theme}`, async ({ page }) => {
