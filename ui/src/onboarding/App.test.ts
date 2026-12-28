@@ -9,6 +9,10 @@ import { compileScript, parse } from "vue/compiler-sfc";
 import ts from "typescript";
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
+import * as aboutModel from "../settings/about/aboutModel";
+import * as preview from "../settings/groups/subtitlePreview";
+import * as locales from "../../../extension/src/localeRegistry";
+import { onSettingsChanged } from "../lib/storage";
 import { useSiteAccess } from "../settings/useSiteAccess";
 
 class Host {
@@ -80,16 +84,6 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 24; i += 1) await Vue.nextTick();
 }
 
-const siteRow = Vue.defineComponent({
-  props: ["label", "hint"],
-  setup(props, { slots }) {
-    return () => Vue.h("div", [
-      String(props.label), String(props.hint), ...(slots.default?.() ?? []),
-      ...(slots.badge?.() ?? []), ...(slots.control?.({}) ?? []),
-    ]);
-  },
-});
-
 const pass = Vue.defineComponent({
   setup(_props, { slots }) {
     return () => Vue.h("div", slots.default?.());
@@ -141,7 +135,8 @@ const require = createRequire(import.meta.url);
 
 interface Harness {
   hasSiteAccess?: (id: string) => Promise<boolean>;
-  needsAuthorization?: boolean;
+  writeSettings?: (update: unknown) => Promise<void>;
+  changeLanguage?: (value: string) => Promise<void>;
   requestSiteAccess?: (id?: string) => Promise<boolean>;
   readWelcomeLanguage?: () => Promise<string>;
   saveWelcomeLanguage?: (storage: unknown, language: string) => Promise<boolean>;
@@ -177,10 +172,9 @@ function buildApp(harness: Harness): Vue.Component {
       { id: "youtube", name: "YouTube" },
       { id: "bilibili", name: "Bilibili" },
     ],
-    needsAuthorization: () => harness.needsAuthorization ?? true,
     hasSiteAccess: harness.hasSiteAccess ?? (() => Promise.resolve(true)),
     requestSiteAccess: harness.requestSiteAccess ?? (() => Promise.resolve(true)),
-    readWelcomeLanguage: harness.readWelcomeLanguage ?? (() => Promise.resolve("zh_CN")),
+    readWelcomeLanguage: harness.readWelcomeLanguage ?? (() => Promise.resolve("zh-Hans")),
   };
 
   const load = (id: string): unknown => {
@@ -195,6 +189,10 @@ function buildApp(harness: Harness): Vue.Component {
         }),
       };
     }
+    if (id.endsWith("/i18n")) return { translator: { preference: "auto", changeLanguage: harness.changeLanguage ?? vi.fn() } };
+    if (id.endsWith("/localeRegistry")) return locales;
+    if (id.endsWith("/aboutModel")) return aboutModel;
+    if (id.endsWith("/subtitlePreview")) return preview;
     if (id === "./environment") return mockEnv;
     if (id === "../settings/useSiteAccess") return { useSiteAccess };
     if (id === "./exit") return { returnToSettings: harness.returnToSettings ?? vi.fn() };
@@ -202,17 +200,17 @@ function buildApp(harness: Harness): Vue.Component {
       return {
         completeWelcome: harness.completeWelcome ?? vi.fn().mockResolvedValue(true),
         saveWelcomeLanguage: harness.saveWelcomeLanguage ?? vi.fn().mockResolvedValue(true),
-        welcomeLanguage: () => "zh_CN",
+        welcomeLanguage: () => "zh-Hans",
       };
     }
     if (id.includes("settingsDefaults")) {
-      return { TARGET_LANGUAGE_CODES: ["zh", "en", "ja"] };
+      return { TARGET_LANGUAGE_CODES: ["zh-Hans", "en", "ja"] };
     }
     if (id.includes("languages")) {
       return { languageLabelKey: (k: string) => k };
     }
     if (id.includes("storage")) {
-      return { writeSettings: vi.fn() };
+      return { writeSettings: harness.writeSettings ?? vi.fn(), onSettingsChanged };
     }
     if (id.endsWith("ServiceDialog.vue")) {
       return { __esModule: true, default: dialogStub };
@@ -222,9 +220,6 @@ function buildApp(harness: Harness): Vue.Component {
     }
     if (id.endsWith("BlButton.vue")) {
       return { __esModule: true, default: buttonStub };
-    }
-    if (id.endsWith("BlSettingRow.vue") || id.endsWith("BlDisclosure.vue")) {
-      return { __esModule: true, default: siteRow };
     }
     if (id.endsWith(".vue")) {
       return { __esModule: true, default: pass };
@@ -263,72 +258,113 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("欢迎页权限屏（UI-04）", () => {
-  it("全部已授权时主动作显示继续并隐藏暂时跳过，点击进入语言屏并显示 Step 2 of 2", async () => {
-    const { app, root } = await mount({ hasSiteAccess: () => Promise.resolve(true) });
+async function goToSites(root: Host) {
+  press(byText(root, "button", "commonContinue")!);
+  await flush();
+}
+
+function selects(root: Host) {
+  return descendants(root).filter((node) => node.tag === "select");
+}
+
+async function choose(node: Host, value: string) {
+  (node.props.onChange as (value: string) => void)(value);
+  await flush();
+}
+
+describe("欢迎页语言与站点", () => {
+  it.each(["Safari", "Firefox", "Chrome", "Edg"])("%s 先选语言，下一步显示全部站点并聚焦标题", async (userAgent) => {
+    vi.stubGlobal("navigator", { userAgent, language: "ja-JP" });
+    const hasSiteAccess = vi.fn(async () => true);
+    const { app, root } = await mount({ hasSiteAccess });
     expect(headerText(root)).toContain("Step 1 of 2");
-    expect(byText(root, "button", "welcomeSkipForNow")).toBeUndefined();
-    const primary = byText(root, "button", "commonContinue");
-    expect(primary).toBeDefined();
-    press(primary!);
-    await flush();
+    expect(selects(root).map((s) => s.props.value)).toEqual(["auto", "zh-Hans"]);
+    expect(hasSiteAccess).not.toHaveBeenCalled();
+    await goToSites(root);
     expect(headerText(root)).toContain("Step 2 of 2");
-    expect(nodeText(root)).toContain("welcomeAiIntro");
-    expect(descendants(root).find((node) => node.tag === "h1" && node.props.tabindex === "-1")?.focused).toBe(true);
+    for (const text of ["Netflix", "YouTube", "Bilibili", "TED", "www.ted.com", "welcomeAiIntro"]) {
+      expect(nodeText(root)).toContain(text);
+    }
+    expect(byText(root, "button", "welcomeAllow")).toBeUndefined();
+    expect(byText(root, "h1", "welcomeAccessTitle")?.focused).toBe(true);
     press(byText(root, "button", "commonBack")!);
     await flush();
-    expect(headerText(root)).toContain("Step 1 of 2");
-    expect(descendants(root).find((node) => node.tag === "h1" && node.props.tabindex === "-1")?.focused).toBe(true);
+    expect(byText(root, "h1", "welcomeHeadline")?.focused).toBe(true);
     app.unmount();
   });
 
-  it("Chrome 直接进入语言屏并省略进度", async () => {
-    const { app, root } = await mount({ needsAuthorization: false });
-    expect(headerText(root)).toBe("Bilayer");
-    expect(nodeText(root)).not.toContain("welcomeAccessTitle");
-    expect(nodeText(root)).toContain("commonMyLanguage");
-    app.unmount();
-  });
-
-  it("读取未完成前不渲染标题与卡片，只显示读取状态", async () => {
-    const { promise, resolve } = Promise.withResolvers<boolean>();
-    const { app, root } = await mount({ hasSiteAccess: () => promise });
-    expect(nodeText(root)).toContain("welcomeReadingAccess");
-    expect(nodeText(root)).not.toContain("welcomeAccessTitle");
-    const nodes = descendants(root);
-    expect(nodes.indexOf(nodes.find((node) => node.tag === "header")!))
-      .toBeLessThan(nodes.indexOf(nodes.find((node) => node.props.role === "status")!));
-    resolve(true);
+  it("界面语言即时单独保存，字幕样本与返回后的选择互相独立", async () => {
+    const writeSettings = vi.fn();
+    const changeLanguage = vi.fn();
+    const { app, root, mocks } = await mount({ writeSettings, changeLanguage });
+    const [ui, subtitle] = selects(root);
+    await choose(ui, "ja");
+    expect(writeSettings).toHaveBeenCalledWith({ uiLanguage: "ja" });
+    expect(changeLanguage).toHaveBeenCalledWith("ja");
+    expect(subtitle.props.value).toBe("zh-Hans");
+    expect(nodeText(root)).toContain("火车六点半出发。");
+    await choose(subtitle, "en");
+    expect(writeSettings).toHaveBeenCalledOnce();
+    expect(nodeText(root)).not.toContain("火车六点半出发。");
+    await goToSites(root);
+    press(byText(root, "button", "commonBack")!);
     await flush();
-    expect(nodeText(root)).toContain("welcomeAccessTitle");
+    expect(selects(root).map((s) => s.props.value)).toEqual(["ja", "en"]);
+    await goToSites(root);
+    press(byText(root, "button", "welcomeLater")!);
+    await flush();
+    expect(mocks.completeWelcome).toHaveBeenCalledWith(expect.anything(), { language: "en", skipped: true });
     app.unmount();
   });
 
-  it("读取失败如实报错并可重新读取，重读成功后回到就绪", async () => {
-    const hasSiteAccess = vi.fn()
-      .mockRejectedValueOnce(new Error("permission failed"))
-      .mockRejectedValueOnce(new Error("permission failed"))
-      .mockRejectedValueOnce(new Error("permission failed"))
-      .mockResolvedValue(true);
+  it("界面语言写入失败保留原显示，允许重试", async () => {
+    const writeSettings = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValueOnce(undefined);
+    const changeLanguage = vi.fn();
+    const { app, root } = await mount({ writeSettings, changeLanguage });
+    await choose(selects(root)[0], "ja");
+    expect(changeLanguage).not.toHaveBeenCalled();
+    expect(selects(root)[0].props.value).toBe("auto");
+    expect(nodeText(root)).toContain("commonActionFailed");
+    await choose(selects(root)[0], "ja");
+    expect(selects(root)[0].props.value).toBe("ja");
+    expect(nodeText(root)).not.toContain("commonActionFailed");
+    app.unmount();
+  });
+
+  it("语言读取中只显示品牌和加载状态，失败后可重试", async () => {
+    const { promise, reject } = Promise.withResolvers<string>();
+    const readWelcomeLanguage = vi.fn().mockReturnValueOnce(promise).mockResolvedValue("ja");
+    const { app, root } = await mount({ readWelcomeLanguage });
+    expect(nodeText(root)).toContain("commonLoading");
+    expect(nodeText(root)).not.toContain("welcomeHeadline");
+    expect(headerText(root)).toBe("Bilayer");
+    reject(new Error("read failed"));
+    await flush();
+    press(byText(root, "button", "popupRetry")!);
+    await flush();
+    expect(selects(root)[1].props.value).toBe("ja");
+    app.unmount();
+  });
+
+  it("权限读取失败仍展示四站，可以重读或直接完成", async () => {
+    const hasSiteAccess = vi.fn().mockRejectedValueOnce(new Error("failed")).mockResolvedValue(true);
     const { app, root } = await mount({ hasSiteAccess });
+    await goToSites(root);
     expect(nodeText(root)).toContain("welcomeReadAccessFailed");
-    expect(nodeText(root)).not.toContain("welcomeAccessTitle");
+    expect(nodeText(root)).toContain("TED");
+    expect(nodeText(root)).toContain("Netflix");
+    expect(byText(root, "button", "welcomeLater")?.props["data-disabled"]).toBe(false);
     press(byText(root, "button", "welcomeRereadAccess")!);
     await flush();
-    expect(nodeText(root)).toContain("welcomeAccessTitle");
     expect(nodeText(root)).not.toContain("welcomeReadAccessFailed");
-    app.unmount();
-  });
-
-  it("权限屏次要动作是墨色 quiet 变体", async () => {
-    const { app, root } = await mount({ hasSiteAccess: () => Promise.resolve(false) });
-    expect(byText(root, "button", "welcomeSkipForNow")!.props["data-variant"]).toBe("quiet");
+    expect(nodeText(root)).toContain("subtitlesSiteAllowed");
     app.unmount();
   });
 
   it("部分授权后逐站显示已授权与未授权，并说明各站独立", async () => {
     const hasSiteAccess = vi.fn().mockImplementation((id: string) => Promise.resolve(id === "netflix"));
     const { app, root } = await mount({ hasSiteAccess });
+    await goToSites(root);
     press(byText(root, "button", "welcomeAllow")!);
     await flush();
     const text = nodeText(root);
@@ -336,7 +372,7 @@ describe("欢迎页权限屏（UI-04）", () => {
     expect(text.split("welcomeDenied")).toHaveLength(3);
     expect(text).toContain("welcomePartialAccess");
     expect(byText(root, "button", "commonContinue")).toBeUndefined();
-    expect(headerText(root)).toContain("Step 1 of 2");
+    expect(headerText(root)).toContain("Step 2 of 2");
     app.unmount();
   });
 
@@ -350,6 +386,7 @@ describe("欢迎页权限屏（UI-04）", () => {
       hasSiteAccess: (id) => Promise.resolve(granted.has(id)),
       requestSiteAccess,
     });
+    await goToSites(root);
     const siteButton = descendants(root).find((node) => node.tag === "button"
       && nodeText(node) === "welcomeAllowSite"
       && node.parent !== null && nodeText(node.parent).includes("YouTube"));
@@ -358,6 +395,8 @@ describe("欢迎页权限屏（UI-04）", () => {
     await flush();
     expect(requestSiteAccess).toHaveBeenCalledWith("youtube");
     expect(descendants(root).filter((node) => node.tag === "button" && nodeText(node) === "welcomeAllowSite")).toHaveLength(1);
+    expect(nodeText(root)).not.toContain("welcomeDenied");
+    app.unmount();
   });
 
   it("授权忙态显示检查文案且按钮不可用", async () => {
@@ -366,6 +405,7 @@ describe("欢迎页权限屏（UI-04）", () => {
       hasSiteAccess: () => Promise.resolve(false),
       requestSiteAccess: () => promise,
     });
+    await goToSites(root);
     press(byText(root, "button", "welcomeAllow")!);
     await flush();
     const busy = byText(root, "button", "welcomeChecking");
@@ -394,16 +434,12 @@ describe("欢迎页可选站点", () => {
     return { request, set };
   }
 
-  it.each([false, true])("无论是否先授权内置站点（%s），可选站点都能发现、拒绝和跳过", async (needsAuthorization) => {
+  it.each([false, true])("内置站点已授权 %s，TED 仍单独申请、拒绝和跳过", async (allowed) => {
     const { request, set } = optionalSite();
-    const { app, root, mocks } = await mount({ needsAuthorization });
+    const { app, root, mocks } = await mount({ hasSiteAccess: async () => allowed });
     try {
-      if (needsAuthorization) {
-        expect(nodeText(root)).not.toContain("TED");
-        press(byText(root, "button", "commonContinue")!);
-        await flush();
-      }
-      expect(nodeText(root)).toContain("subtitlesOptionalSites · TED");
+      await goToSites(root);
+      expect(nodeText(root)).toContain("TED");
       expect(nodeText(root)).toContain("www.ted.com");
       expect(request).not.toHaveBeenCalled();
       press(byText(root, "button", "subtitlesSiteAllowEnable")!);
@@ -419,7 +455,8 @@ describe("欢迎页可选站点", () => {
 
   it.each([false, true])("仅在缺少许可时申请权限，确认已注册后显示启用（原许可 %s）", async (granted) => {
     const { request, set } = optionalSite(granted, true);
-    const { app, root } = await mount({ needsAuthorization: false });
+    const { app, root } = await mount({});
+    await goToSites(root);
     try {
       press(byText(root, "button", granted ? "subtitlesSiteEnable" : "subtitlesSiteAllowEnable")!);
       await flush();
@@ -430,14 +467,15 @@ describe("欢迎页可选站点", () => {
   });
 });
 
-describe("欢迎页语言屏", () => {
+describe("欢迎页完成与服务连接", () => {
   it("语言保存失败留在当前屏并报告未保存，不离开页面", async () => {
     const saveWelcomeLanguage = vi.fn().mockResolvedValue(false);
-    const { app, root, mocks } = await mount({ needsAuthorization: false, saveWelcomeLanguage });
+    const { app, root, mocks } = await mount({ saveWelcomeLanguage });
+    await goToSites(root);
     press(byText(root, "button", "welcomeConnect")!);
     await flush();
     expect(nodeText(root)).toContain("commonActionFailed");
-    expect(nodeText(root)).toContain("commonMyLanguage");
+    expect(nodeText(root)).toContain("welcomeAccessTitle");
     expect(mocks.saveWelcomeLanguage).toHaveBeenCalled();
     expect(mocks.returnToSettings).not.toHaveBeenCalled();
     app.unmount();
@@ -445,12 +483,13 @@ describe("欢迎页语言屏", () => {
 
   it("以后再说保存所选语言并完成欢迎，不打开服务对话框", async () => {
     const completeWelcome = vi.fn().mockResolvedValue(true);
-    const { app, root, mocks } = await mount({ needsAuthorization: false, completeWelcome });
+    const { app, root, mocks } = await mount({ completeWelcome });
+    await goToSites(root);
     press(byText(root, "button", "welcomeLater")!);
     await flush();
     expect(mocks.completeWelcome).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ skipped: true, language: "zh_CN" }),
+      expect.objectContaining({ skipped: true, language: "zh-Hans" }),
     );
     expect(mocks.returnToSettings).toHaveBeenCalled();
     expect(descendants(root).some((n) => n.props["data-dialog"] !== undefined)).toBe(false);
@@ -460,7 +499,8 @@ describe("欢迎页语言屏", () => {
   it("服务保存成功但完成欢迎失败时提供不重新连接的直接重试", async () => {
     const completeWelcome = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const saveWelcomeLanguage = vi.fn().mockResolvedValue(true);
-    const { app, root, mocks } = await mount({ needsAuthorization: false, completeWelcome, saveWelcomeLanguage });
+    const { app, root, mocks } = await mount({ completeWelcome, saveWelcomeLanguage });
+    await goToSites(root);
     press(byText(root, "button", "welcomeConnect")!);
     await flush();
     press(descendants(root).find((node) => node.props["data-dialog-saved"] !== undefined)!);
@@ -475,19 +515,9 @@ describe("欢迎页语言屏", () => {
     app.unmount();
   });
 
-  it("手动修改我的语言后立即隐藏浏览器预填提示", async () => {
-    const { app, root } = await mount({ needsAuthorization: false });
-    expect(nodeText(root)).toContain("welcomePrefilled");
-    const select = descendants(root).find((node) => node.tag === "select");
-    expect(select).toBeDefined();
-    (select!.props.onChange as (value: string) => void)("en");
-    await flush();
-    expect(nodeText(root)).not.toContain("welcomePrefilled");
-    app.unmount();
-  });
-
   it("关闭服务对话框后焦点回到连接按钮", async () => {
-    const { app, root } = await mount({ needsAuthorization: false });
+    const { app, root } = await mount({});
+    await goToSites(root);
     expect(byText(root, "button", "welcomeLater")!.props["data-variant"]).toBe("primary");
     expect(nodeText(root)).toContain("welcomeAiOptionalNote");
     press(byText(root, "button", "welcomeConnect")!);

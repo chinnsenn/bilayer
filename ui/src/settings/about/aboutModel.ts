@@ -1,6 +1,6 @@
 // [INPUT]: 语言注册表与扩展运行时。
 // [OUTPUT]: 浏览器版本、语言选项与页面导航。
-// [POS]: 关于页的展示模型。
+// [POS]: 关于页的展示模型。引导和字幕设置共用界面语言选项。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { openOnboardingPage } from "../../lib/runtime";
 import { LOCALE_ENTRIES, normalizePreference, type UiLanguage } from "../../../../extension/src/localeRegistry";
@@ -27,6 +27,17 @@ export const LANGUAGE_OPTIONS: readonly LanguageOption[] = Object.freeze([
     machineTranslated: entry.machineTranslated === true,
   })),
 ]);
+
+export function interfaceLanguageOptions(t: (key: string) => string) {
+  return LANGUAGE_OPTIONS.map((option) => ({
+    value: option.code,
+    label: option.key
+      ? t(option.key)
+      : option.machineTranslated
+        ? `${option.autonym ?? option.code} (${t("uiLanguageMachineTranslated")})`
+        : option.autonym ?? option.code,
+  }));
+}
 
 export const BROWSER_MIN_VERSIONS = {
   safari: { version: "18", os: "macOS 13.3+" },

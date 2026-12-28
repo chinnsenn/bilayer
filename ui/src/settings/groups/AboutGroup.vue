@@ -13,7 +13,7 @@ import BlSettingRow from "@/components/soft/BlSettingRow.vue";
 import { isRegisteredLocale, translator } from "../../../../extension/src/i18n";
 import GroupHeader from "../GroupHeader.vue";
 import {
-  LANGUAGE_OPTIONS,
+  interfaceLanguageOptions,
   browserCompatParams,
   openOnboarding,
   readLanguagePreference,
@@ -163,14 +163,7 @@ defineExpose({ parseNoticePre });
 const availableLabel = computed(() => update.value?.status === "available"
   ? t("aboutUpdateAvailable", { p1: update.value.version }) : "");
 const compatParams = computed(() => browserCompatParams(i18next.language));
-const languageOptions = computed(() => LANGUAGE_OPTIONS.map((option) => ({
-  value: option.code,
-  label: option.key
-    ? t(option.key)
-    : option.machineTranslated
-      ? `${option.autonym ?? option.code} (${t("uiLanguageMachineTranslated")})`
-      : option.autonym ?? option.code,
-})));
+const languageOptions = computed(() => interfaceLanguageOptions(t));
 
 /* setLanguage 成功会整页重载；失败（非法码）把选择恢复到原值 */
 function changeLanguage(code: string): void {

@@ -7,7 +7,6 @@ import {
   hasSiteAccess,
   requestSiteAccess,
   siteOrigins,
-  needsAuthorization,
   readWelcomeLanguage,
 } from "./environment";
 import { completeWelcome, saveWelcomeLanguage, welcomeLanguage } from "./completion";
@@ -83,20 +82,6 @@ describe("欢迎页网站授权", () => {
 });
 
 describe("两屏欢迎页", () => {
-  it.each([
-    ["Mozilla/5.0 Safari/605.1.15", {}, true],
-    [
-      "Mozilla/5.0 Firefox/157.0",
-      { browser_specific_settings: { gecko: { id: "bilayer" } } },
-      true,
-    ],
-    ["Mozilla/5.0 Chrome/150.0 Safari/537.36", {}, false],
-  ])("按实际浏览器决定是否先授权：%s", (userAgent, manifest, expected) => {
-    vi.stubGlobal("navigator", { userAgent });
-    vi.stubGlobal("chrome", { runtime: { getManifest: () => manifest } });
-    expect(needsAuthorization()).toBe(expected);
-  });
-
   it.each([
     [undefined, "zh-TW", "zh-Hant"],
     [undefined, "zh-CN", "zh-Hans"],

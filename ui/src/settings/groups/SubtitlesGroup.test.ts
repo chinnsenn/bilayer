@@ -9,6 +9,7 @@ import { useSiteAccess } from "../useSiteAccess";
 import { listSites } from "../../../../extension/src/siteRegistry";
 import { createDefaultSettings } from "../../../../extension/src/settingsDefaults";
 import type { StoredSettings } from "../../../../extension/src/settingsTypes";
+import * as aboutModel from "../about/aboutModel";
 import * as groups from "../groups";
 import * as languages from "../ai/languages";
 import * as preview from "./subtitlePreview";
@@ -119,6 +120,7 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
   const load = (id: string): unknown => {
     if (id === "vue") return Vue;
     if (id === "i18next-vue") return { useTranslation: () => ({ t: (key: string) => key, i18next: { language: "en" } }) };
+    if (id === "../about/aboutModel") return aboutModel;
     if (id === "../context") return { useSettingsContext: () => ({ store, selectGroup: (value: string) => link.selected.push(value) }) };
     if (id === "../ai/languages") return languages;
     if (id === "../groups") return groups;
@@ -165,6 +167,18 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
 }
 
 describe("第二字幕共享默认", () => {
+  it("界面语言与字幕目标分别保存", async () => {
+    const view = mount({ uiLanguage: "auto", myLanguage: "ja" });
+    try {
+      await view.choose("uiLanguageAria", "zh_CN");
+      expect(view.writes).toEqual([{ uiLanguage: "zh_CN" }]);
+      expect(view.find("subtitlesMyLanguage")?.props.value).toBe("ja");
+      await view.choose("subtitlesMyLanguage", "en");
+      expect(view.writes.at(-1)).toEqual({ myLanguage: "en" });
+      expect(view.find("uiLanguageAria")?.props.value).toBe("zh_CN");
+    } finally { view.dispose(); }
+  });
+
   it("offers and persists four mode-only defaults", async () => {
     const view = mount();
     const modes = ["auto", "native", "ai", "off"] as const;

@@ -17,7 +17,7 @@ import { systemClock } from "../../extension/src/systemClock";
 import { translationCacheSourceId } from "../../extension/src/translationCacheKey";
 import { describeConnectionTest } from "../../ui/src/settings/services/diagnostics";
 import { browserCompatParams } from "../../ui/src/settings/about/aboutModel";
-import { hasSiteAccess, needsAuthorization, requestSiteAccess } from "../../ui/src/onboarding/environment";
+import { hasSiteAccess, requestSiteAccess } from "../../ui/src/onboarding/environment";
 import { loadSettings, readStoredSettings, writeSettings } from "../../ui/src/lib/storage";
 import wxt from "../../wxt.config";
 import { auditSafariApp } from "../../scripts/audit-safari-app.mjs";
@@ -301,8 +301,8 @@ test("D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 About interpolation agrees with l
   for (const code of Object.keys(locales)) {
     const i18n = await localized(code);
     const result = i18n.t("aboutCompatSupported", browserCompatParams(code));
-    const badges = Object.fromEntries([...result.matchAll(/(Safari|Chrome|Firefox) (\d+)/g)].map(([, browser, number]) => [browser, Number(number)]));
-    assert.deepEqual(badges, { Safari: major(safari), Chrome: major(chrome), Firefox: major(firefox) });
+    const badges = Object.fromEntries([...result.matchAll(/(Safari|Chrome \/ Edge|Firefox) (\d+)/g)].map(([, browser, number]) => [browser, Number(number)]));
+    assert.deepEqual(badges, { Safari: major(safari), "Chrome / Edge": major(chrome), Firefox: major(firefox) });
     assert.match(result, /macOS 13\.3\+/);
     assert.doesNotMatch(result, /{{|\$[123]/);
   }
@@ -340,7 +340,7 @@ test("D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 Safari app audit enforces the adv
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("D064 0aa8fe21 2d428189 onboarding keeps per-site grant state and browser authorization mode independent", async () => {
+test("D064 0aa8fe21 2d428189 onboarding reads per-site grants consistently across browsers", async () => {
   const supported = ["netflix", "youtube", "bilibili"];
   for (const engine of ["chrome", "firefox", "safari"]) for (let mask = 0; mask < 8; mask++) {
     const granted = new Set(supported.filter((_site, index) => mask & (1 << index)));
@@ -361,7 +361,6 @@ test("D064 0aa8fe21 2d428189 onboarding keeps per-site grant state and browser a
     vi.stubGlobal("navigator", { userAgent: engine === "safari" ? "Mac Safari" : engine === "chrome" ? "Chrome Safari" : "Firefox" });
     vi.stubGlobal("browser", engine === "firefox" ? api : undefined);
     vi.stubGlobal("chrome", api);
-    assert.equal(needsAuthorization(), engine !== "chrome");
     assert.deepEqual(await Promise.all(supported.map(hasSiteAccess)), supported.map((site) => granted.has(site)));
     const missing = supported.filter((site) => !granted.has(site));
     for (const site of missing) {

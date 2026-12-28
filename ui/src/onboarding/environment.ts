@@ -9,16 +9,8 @@ import { welcomeLanguage } from "./completion";
 import { callExtension } from "../lib/runtime";
 import { readStoredSettings } from "../lib/storage";
 export const SITES = listSites({ registration: "static" }).map((site) => ({ id: site.id, name: site.name }));
-const api = () => globalThis.browser ?? globalThis.chrome;
 export function siteOrigins(id: string): string[] {
   return siteMatchPatterns(id);
-}
-export function needsAuthorization(): boolean {
-  const manifest = api().runtime.getManifest();
-  return (
-    Boolean(manifest.browser_specific_settings?.gecko) ||
-    (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent))
-  );
 }
 export function hasSiteAccess(id: string): Promise<boolean> {
   const permissions = { origins: siteOrigins(id) };

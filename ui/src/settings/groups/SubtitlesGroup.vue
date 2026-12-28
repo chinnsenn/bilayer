@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// [INPUT]: 字幕偏好、站点授权与动态注册状态。
-// [OUTPUT]: 提供字幕设置、可选站点启停与独立撤权。
+// [INPUT]: 界面语言选项、字幕偏好、站点授权与动态注册状态。
+// [OUTPUT]: 提供界面语言、字幕设置、可选站点启停与独立撤权。
 // [POS]: 设置页字幕分组。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, onMounted, ref } from "vue";
@@ -15,6 +15,7 @@ import BlTag from "@/components/soft/BlTag.vue";
 import GroupHeader from "../GroupHeader.vue";
 import { AI_GROUP } from "../groups";
 import type { TargetLanguage } from "../../../../extension/src/settingsTypes";
+import { interfaceLanguageOptions } from "../about/aboutModel";
 import { useSiteAccess } from "../useSiteAccess";
 import { useSettingsContext } from "../context";
 import { languageLabelKey, targetLanguages } from "../ai/languages";
@@ -33,6 +34,11 @@ const loaded = computed(() => settings.value !== null);
 
 /* 逐项取值：模板槽位里不依赖 v-if 的类型收窄，缺省值即共享默认 */
 const enabled = computed(() => settings.value?.enabled ?? true);
+const interfaceLanguages = computed(() => interfaceLanguageOptions(t));
+function setInterfaceLanguage(code: string): void {
+  const selected = interfaceLanguages.value.find((option) => option.value === code);
+  if (selected) void store.apply({ uiLanguage: selected.value });
+}
 const myLanguage = computed(() => settings.value?.myLanguage ?? "en");
 const myLanguageLabel = computed(() => t(languageLabelKey(myLanguage.value) ?? myLanguage.value, { defaultValue: myLanguage.value }));
 const aiTargetLanguage = computed(() => settings.value?.aiTargetLanguage ?? "inherit");
@@ -152,6 +158,17 @@ function setSite(id: string, value: boolean) {
               :aria-label="t('subtitlesEnabled')"
               :aria-describedby="describedBy"
               @update:model-value="(value: boolean) => store.apply({ enabled: value })"
+            />
+          </template>
+        </BlSettingRow>
+        <BlSettingRow :label="t('uiLanguageLabel')" :hint="t('aboutLanguageHint')">
+          <template #control="{ describedBy }">
+            <BlSelect
+              :model-value="settings?.uiLanguage ?? 'auto'"
+              :aria-label="t('uiLanguageAria')"
+              :aria-describedby="describedBy"
+              :options="interfaceLanguages"
+              @update:model-value="setInterfaceLanguage"
             />
           </template>
         </BlSettingRow>
