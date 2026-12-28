@@ -43,7 +43,10 @@ export function createTedAdapter({
 
   function findVideo() {
     if (!mediaContext()) return null;
-    return pageDocument.querySelector<HTMLVideoElement>("main video, #talk-player video, [data-testid='video-player'] video")
+    // TED 在正片前挂载两个隐藏的预载视频，逗号选择器按文档顺序命中。
+    return pageDocument.querySelector<HTMLVideoElement>("main video#video")
+      ?? pageDocument.querySelector<HTMLVideoElement>("#talk-player video, [data-testid='video-player'] video")
+      ?? pageDocument.querySelector<HTMLVideoElement>("main video")
       ?? pageDocument.querySelector("video");
   }
 

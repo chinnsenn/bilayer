@@ -61,8 +61,25 @@ function fixture() {
   }
   const adapter = modules.ted.createTedAdapter({ registry, pageWindow, pageDocument, fetcher });
   adapter.observePageData(report => reports.push(report));
-  return { adapter, reports, requests, source, pageWindow, data, attrs };
+  return { adapter, reports, requests, source, pageWindow, pageDocument, data, attrs };
 }
+
+test("TED binds to the talk before preload videos and falls back on older players", () => {
+  const { adapter, pageDocument } = fixture();
+  const talk = { id: "video" };
+  const legacy = { id: "legacy" };
+  const preload = { id: "" };
+  const matches = new Map([
+    ["main video#video", talk],
+    ["#talk-player video, [data-testid='video-player'] video", legacy],
+    ["main video", preload],
+  ]);
+  pageDocument.querySelector = selector => matches.get(selector) ?? null;
+  assert.equal(adapter.findVideo(), talk);
+  matches.delete("main video#video");
+  assert.equal(adapter.findVideo(), legacy);
+  adapter.dispose();
+});
 
 test("TED preserves both renditions, offsets only at intro discontinuity and deduplicates crossing cues", async () => {
   const { adapter, reports, requests } = fixture();
