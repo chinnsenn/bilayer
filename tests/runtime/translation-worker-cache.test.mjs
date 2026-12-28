@@ -4,6 +4,8 @@ import { sender, settingsSender, createWorker, connectBlock, blockStream, parame
 import { createIndexedDBHarness } from "./helpers/indexeddb-harness.mjs";
 import { chinese, cues, disposeAll, english, flush, french, identity, page, waitFor } from "./helpers/contentHarness.mjs";
 import { createSubtitleStore } from "../../extension/src/content/subtitleStore.ts";
+import { DEFAULT_TRANSLATION_PROMPT } from "../../extension/src/settingsDefaults";
+import { LINE_PROMPT_CONTRACT } from "../../extension/src/background/translation_line_contract";
 
 afterEach(disposeAll);
 
@@ -137,20 +139,45 @@ for (const aiCacheMode of ["local", "session"]) {
   });
 }
 
-test("changing the style guide misses the old accepted text under the same media and provider", async () => {
-  const provider = { id: "openai", name: "OpenAI 官方", endpoint: "", model: "gpt-4o-mini", credential: "private-key" };
-  const worker = createWorker(async () => blockStream(["0\t你好"]));
-  const port = worker.connectBlock();
-  port.open();
-  await flushUntil(() => port.messages.some((value) => value?.type === "block.completed"), "block completed");
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider)))), { ok: true, rows: [{ id: "0", text: "你好" }] });
+test.each(["chat_completions", "responses"])("%s sends and caches the exact default, custom, and reset style instructions", async (apiKind) => {
+  const responses = apiKind === "responses";
+  const provider = { id: "openai", endpoint: "", model: "gpt-4o-mini", apiKind, streamMode: responses ? "never" : "auto", credential: "private-key" };
+  const requests = [];
+  let translation = "默认译文";
+  const worker = createWorker(async (_url, { body }) => {
+    const request = JSON.parse(body);
+    requests.push(responses ? request.instructions : request.messages[0].content);
+    const output = `0\t${translation}`;
+    return responses ? Response.json({ output_text: output }) : blockStream([output]);
+  }, { aiCacheMode: "local", providers: [provider], uiLanguage: "en" });
+  const base = `${LINE_PROMPT_CONTRACT}\n源语言：en\n目标语言：zh-Hans`;
+  const readRows = async () => structuredClone((await worker(readRequest(provider))).rows);
+  async function translate(blockId, style, overrides = {}) {
+    const port = worker.connectBlock();
+    assert.equal(port.open({ blockId, ...overrides }).ok, true);
+    await flushUntil(() => port.disconnected, `${blockId} finished`);
+    const terminal = port.messages.at(-1);
+    assert.equal(terminal?.type, "block.completed", terminal?.reason);
+    assert.deepEqual(requests.splice(0), [`${base}\n${style}`]);
+  }
 
-  // 风格指南改的是译文语义：同一片同一服务必须读不到旧正文。
-  worker.fireStorageChanged("aiStyleGuide", "更口语一点，尽量短");
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider)))), { ok: true, rows: [] });
-  // 指南改回原值时旧正文仍然在（按身份复用，不按时间失效）。
+  await translate("default-style", DEFAULT_TRANSLATION_PROMPT);
+  assert.deepEqual(await readRows(), [{ id: "0", text: "默认译文" }]);
+
+  worker.fireStorageChanged("uiLanguage", "zh_CN");
+  assert.deepEqual(await readRows(), [{ id: "0", text: "默认译文" }]);
+  assert.deepEqual(requests, []);
+
+  const custom = "更口语一点，尽量短";
+  worker.fireStorageChanged("aiStyleGuide", custom);
+  assert.deepEqual(await readRows(), []);
+  translation = "自定义译文";
+  await translate("custom-style", custom);
+  assert.deepEqual(await readRows(), [{ id: "0", text: "自定义译文" }]);
+
   worker.fireStorageChanged("aiStyleGuide", "");
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider)))), { ok: true, rows: [{ id: "0", text: "你好" }] });
+  assert.deepEqual(await readRows(), [{ id: "0", text: "默认译文" }]);
+  await translate("restored-style", DEFAULT_TRANSLATION_PROMPT, { sourceTrackKey: "en-sdh" });
 });
 
 test("playback target precedence scopes AI cache hydration while retaining loaded platform subtitles", async () => {

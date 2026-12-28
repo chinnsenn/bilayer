@@ -7,7 +7,6 @@ import { createTranslator, resolveLocale } from "../../extension/src/i18n";
 import { matchBrowserLocale, resolveNativeCopyLocale } from "../../extension/src/localeRegistry";
 import { createMessageRouter } from "../../extension/src/background/message_router";
 import { parseAndValidateSettingsImport } from "../../extension/src/settingsTransfer";
-import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
 import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceRecord, extractUsedKeys, updateSourceHashes } from "../../scripts/check-locales.mjs";
 import { auditContentLocaleKeys } from "../../scripts/check.mjs";
 import { extractContentKeys } from "../../scripts/generate-locales.mjs";
@@ -421,17 +420,6 @@ test("settings import coerces unknown uiLanguage strings to auto while rejecting
   }));
   assert.equal(nonString.ok, false);
   assert.equal(nonString.errorCode, "invalid_value");
-});
-
-test("defaultTranslationPrompt returns Chinese only for zh* and English for all other languages", () => {
-  assert.ok(defaultTranslationPrompt("zh_CN").includes("专业"));
-  assert.ok(defaultTranslationPrompt("zh-TW").includes("专业"));
-  assert.ok(defaultTranslationPrompt("zh").includes("专业"));
-  assert.ok(defaultTranslationPrompt("en").includes("professional"));
-  assert.ok(defaultTranslationPrompt("ja").includes("professional"));
-  assert.ok(defaultTranslationPrompt("ko").includes("professional"));
-  assert.ok(defaultTranslationPrompt("es").includes("professional"));
-  assert.ok(defaultTranslationPrompt().includes("professional"));
 });
 
 test("CLDR plural checker, stale hash tracker, and two-tier strict gate enforce invariants", () => {
