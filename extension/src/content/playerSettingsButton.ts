@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖站点控制栏策略、播放器快捷菜单与多语言文案。
+// [OUTPUT]: 导出 createPlayerSettingsButton 和按钮控制器契约。
+// [POS]: content/ 控制栏入口。协调原生控件的替换、尺寸、焦点与菜单开合。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { t } from "../i18n";
 import { createPlayerQuickMenu } from "../../../ui/src/player-menu/controller";
 import type { PanelGuideStep } from "../../../ui/src/player-menu/promptView";
@@ -67,7 +70,7 @@ export interface PlayerSettingsButtonOptions {
   onMenuOpenChange?: (opened: boolean) => void;
   /** 未读状态下的细分诊断文案键（如 Bilibili 登录要求）。 */
   getUnreadNoticeKey?: () => string | null;
-  /** YouTube 接管五门控；其他站点继续使用既有入口策略。 */
+  /** 由播放会话判断当前是否接管原生控件。 */
   isTakeoverActive?: () => boolean;
 }
 
@@ -151,7 +154,7 @@ function createPlayerSettingsButton({
   }
 
   // L2 站点的配置入口在原生菜单列：Netflix 在列挂载成功时隐藏 glyph，未注入或显式兜底时恢复；
-  // YouTube 在有效接管期间始终保留 CC 位按钮（原生菜单已挂载时为显示开关，回退时为快捷面板入口）。
+  // YouTube 与 TED 仅在有效接管期间替换 CC。配置入口由各站原生菜单能力决定。
   function glyphWanted(): boolean {
     if (controlsBehavior.keepButtonWithNativeMenu) return isTakeoverActive();
     if (!adapter.nativeMenu) return true;
@@ -195,11 +198,13 @@ function createPlayerSettingsButton({
     const anchorMoved = Boolean(controlsBehavior.pinBeforeAnchor) && slot?.nextElementSibling !== before;
     if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || anchorMoved) {
       quickMenu?.close();
+      // 样式随插槽生效。在原生按钮隐藏前记住键盘焦点，包括由容器包裹的按钮。
+      const takeFocus = controlsBehavior.pinBeforeAnchor && before?.contains(pageDocument.activeElement);
       removeFromParent(slot);
       target.host.insertBefore(requireSlot(), before);
       mountedHost = target.host;
       mountedBefore = before;
-      if (controlsBehavior.pinBeforeAnchor && pageDocument.activeElement === before) requireButton().focus();
+      if (takeFocus) requireButton().focus({ preventScroll: true });
     }
     refreshLabels();
     applyMetrics(target.host, before);
@@ -225,7 +230,7 @@ function createPlayerSettingsButton({
   function neighborOf(before: Element | null): Element | null {
     let node: Element | null = before;
     for (let hops = 0; node && hops < 3; hops += 1, node = node.nextElementSibling) {
-      if (node !== slot && node.querySelector?.("svg, img")) return node;
+      if (node !== slot && node.querySelector?.("svg, img") && sizeOf(node).width > 0) return node;
     }
     return before;
   }
@@ -406,9 +411,11 @@ function createPlayerSettingsButton({
   function removeSlot(): void {
     if (!slot) return;
     const restoreFocus = Boolean(controlsBehavior.pinBeforeAnchor) && pageDocument.activeElement === button;
-    const nativeButton = mountedBefore as HTMLElement | null;
     removeFromParent(slot);
-    if (restoreFocus && nativeButton?.isConnected) nativeButton.focus();
+    if (restoreFocus && mountedBefore?.isConnected) {
+      const target = mountedBefore.querySelector("button") ?? (mountedBefore as HTMLElement);
+      target.focus({ preventScroll: true });
+    }
     mountedHost = null;
     mountedBefore = null;
   }

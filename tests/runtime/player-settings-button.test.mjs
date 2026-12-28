@@ -1,3 +1,7 @@
+// [INPUT]: 依赖播放器设置按钮、TED 控制栏策略与快捷菜单桩。
+// [OUTPUT]: 覆盖站点接管、焦点往返、键盘开合与图标测量。
+// [POS]: 控制栏插槽生命周期的离线回归用例。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -5,7 +9,7 @@ import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
 const root = new URL("../../extension/src/", import.meta.url);
 // 菜单面板属于 ui 测试域：这里只复现 createPlayerQuickMenu 的合同（开合、aria-expanded、调用记录）。
 const buttonGraph = await prepareModuleGraph({
-  modules: { button: new URL("content/playerSettingsButton.ts", root) },
+  modules: { button: new URL("content/playerSettingsButton.ts", root), ted: new URL("content/tedPlayer.ts", root) },
   stubs: [{
     specifier: "../../../ui/src/player-menu/controller",
     code: "export function createPlayerQuickMenu(options) { return globalThis.__createPlayerQuickMenu(options); }\n"
@@ -204,6 +208,7 @@ function makeButtonHarness({ siteId = "youtube", nativeMenu = null, menuStatus, 
     window: { location: pageWindow.location, addEventListener() {}, removeEventListener() {} },
     document: pageDocument, __createPlayerQuickMenu: createPlayerQuickMenu
   });
+  if (siteId === "ted") adapter.controlsBehavior = modules.ted.TED_CONTROLS_BEHAVIOR;
   const created = modules.button.createPlayerSettingsButton({ adapter, openSettings, pageWindow, pageDocument,
     iconUrl: "chrome-extension://self/icons/icon-128.png",
     getState: () => state, onAction,
@@ -301,6 +306,48 @@ test("YouTube phase-four entry hides the native CC without a pressed state", () 
   const style = slot.children.find((node) => node.tagName === "style");
   assert.match(style.textContent, /\.ytp-subtitles-button\{display:none!important\}/);
   assert.equal(slot.nextElementSibling, h.nativeAnchor, "入口占 CC 原位");
+  h.first.dispose();
+});
+
+test("TED takes keyboard focus from the nested CC, opens the panel and returns focus on release", () => {
+  const h = makeButtonHarness({ siteId: "ted" });
+  h.setTakeover(false);
+  h.nativeAnchor.tagName = "div";
+  const cc = h.pageDocument.createElement("button");
+  cc.selectors = ["button"];
+  h.nativeAnchor.append(cc);
+  h.addMeasuredAnchor({ width: 0, height: 0, icon: 0 });
+  const settings = h.pageDocument.createElement("button");
+  settings.rect = { width: 42, height: 40 };
+  const svg = h.pageDocument.createElement("svg");
+  svg.selectors = ["svg"];
+  svg.rect = { width: 22, height: 22 };
+  settings.append(svg);
+  h.targetHost.append(settings);
+  cc.focus();
+  h.setTakeover(true);
+  const button = h.currentButton();
+  assert.equal(h.pageDocument.activeElement, button);
+  assert.equal(button.parentElement.nextElementSibling, h.nativeAnchor);
+  assert.equal(button.style.width, "42px");
+  assert.equal(button.children[0].style.width, "22px");
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
+  for (const key of ["Enter", " "]) {
+    const event = button.dispatch("keydown", { key });
+    assert.equal(event.propagationStopped, true);
+    assert.equal(event.defaultPrevented, false);
+    button.dispatch("click");
+    assert.equal(button.attributes["aria-expanded"], "true");
+    button.dispatch("click");
+  }
+  assert.deepEqual(h.actions, []);
+  h.state.session.subtitlesVisible = false;
+  h.first.update();
+  assert.equal(h.currentButton(), button, "keep the panel available to turn captions back on");
+  h.setTakeover(false);
+  assert.equal(h.pageDocument.activeElement, cc);
+  assert.equal(h.currentButton(), null);
+  assert.equal(settings.isConnected, true);
   h.first.dispose();
 });
 
