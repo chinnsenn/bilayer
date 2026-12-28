@@ -120,7 +120,11 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   let unbind = () => {};
   function controls() {
     const mount = adapter.controls.getMount();
-    if (mount && toggle.parentElement !== mount.host) mount.host.insertBefore(toggle, mount.before);
+    // 紧凑版嵌入播放器把右侧按钮放在 #movie_player 的同级控件层。
+    const host = mount?.host ?? document.querySelector(".player-controls-top-right");
+    if (!host || toggle.parentElement === host) return;
+    toggle.className = mount ? "ytp-button" : "icon-button";
+    host.insertBefore(toggle, mount ? mount.before : host.firstElementChild);
   }
   function render() {
     if (disposed) return;
@@ -219,6 +223,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   controls();
   const timer = setInterval(() => {
     if (media !== youtubeEmbedId(location.href)) reset();
+    if (!toggle.isConnected) controls();
   }, 300);
   return { dispose() {
     disposed = true;

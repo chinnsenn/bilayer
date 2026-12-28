@@ -204,17 +204,24 @@ test("two embedded players switch focus across origins, reject page claims and u
       removeEventListener(type) { events.delete(type); },
     };
     let mounted = false;
+    const compact = host === "www.youtube-nocookie.com";
     const element = { setAttribute() {}, remove() { mounted = false; } };
+    const toolbar = { firstElementChild: {}, insertBefore(node, before) {
+      assert.equal(node.className, compact ? "icon-button" : "ytp-button");
+      assert.equal(before, compact ? this.firstElementChild : null);
+      mounted = true;
+    } };
     const noop = () => {};
     const observe = () => noop;
     const adapter = {
-      controls: { observe, getMount: () => ({ host: { insertBefore() { mounted = true; } }, before: null }) },
+      controls: { observe, getMount: () => compact ? null : { host: toolbar, before: null } },
       geometry: { observe }, setTranslationLanguage: noop, observePageData: observe, observeVideos: observe,
       setNativeSubtitlesHidden: noop, dispose: noop,
     };
     const { modules } = graph.run({
       location: new URL(`https://${host}/embed/${videoId}`),
-      document: { ...target, createElement: () => element, fullscreenElement: element },
+      document: { ...target, createElement: () => element, fullscreenElement: element,
+        querySelector: selector => compact && selector === ".player-controls-top-right" ? toolbar : null },
       window: target, navigator: { language: "en" }, adapter,
       overlay: { render: noop, applySettings: noop, unmount: noop },
     });
