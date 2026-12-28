@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖预览页面、界面语言注册表、语言包与伪本地化转换。
+ * [OUTPUT]: 提供多语言布局、键盘操作与资源回退的 Playwright 用例。
+ * [POS]: 连接设置页、播放器菜单和提示场景的浏览器回归检查。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { pseudoText } from "../pseudoLocale";
@@ -167,3 +173,104 @@ for (const locale of LOCALES) {
     }
   }
 }
+
+const registry: readonly { id: string; bcp47: string; autonym: string; machineTranslated?: boolean }[] =
+  JSON.parse(readFileSync(new URL("../../../extension/locales/index.json", import.meta.url), "utf8"));
+
+test.describe("i18n interaction", () => {
+  for (const locale of [...registry, { id: "pseudo", bcp47: "en", autonym: "English" }]) {
+    const bundle = locale.id === "pseudo" ? english : readBundle(locale.id);
+    const copy = (key: string) => locale.id === "pseudo" ? pseudoText(english[key]!) : bundle[key]!;
+
+    test(`${locale.id} / narrow settings language picker and automatic fallback`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 700 });
+      await page.goto(`/surface-frame.html?surface=settings&tab=about&language=${locale.id}&theme=dark`);
+      const trigger = page.getByRole("combobox", { name: copy("uiLanguageAria"), exact: true });
+      await expect(trigger).toContainText(locale.autonym);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale.bcp47);
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.press("Enter");
+      const list = page.locator('[data-bl2-part="select-content"]');
+      await expect(list).toBeVisible();
+      const items = list.getByRole("option");
+      await expect(items).toHaveText([
+        copy("uiLanguageAuto"),
+        ...registry.map((entry) => entry.machineTranslated
+          ? `${entry.autonym} (${copy("uiLanguageMachineTranslated")})` : entry.autonym),
+      ]);
+      await expect.poll(() => list.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.left >= -1 && rect.right <= window.innerWidth + 1;
+      })).toBe(true);
+      const clipped = await items.evaluateAll((options) => options.filter((el) =>
+        el.scrollWidth > el.clientWidth + 2 || el.scrollHeight > el.clientHeight + 2,
+      ).map((el) => el.textContent));
+      expect(clipped, "long language option text").toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toContainText(locale.autonym);
+
+      // 模拟另一扩展页面恢复自动模式。预览宿主没有 getUILanguage，回落英文。
+      if (locale.id === "pseudo") return;
+      await page.evaluate(() => chrome.storage.local.set({ uiLanguage: "auto" }));
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await expect(page.getByRole("combobox", { name: english.uiLanguageAria!, exact: true }))
+        .toContainText(english.uiLanguageAuto!);
+      await page.evaluate((uiLanguage) => chrome.storage.local.set({ uiLanguage }), locale.id);
+      await expect(page.locator("html")).toHaveAttribute("lang", locale.bcp47);
+      await expect(trigger).toContainText(locale.autonym);
+    });
+
+    test(`${locale.id} / compact menu switches and timing remain operable`, async ({ page }) => {
+      await page.goto(`/player-menu.html?shadow=open&state=ai&size=narrow&density=compact&language=${locale.id}`);
+      const panel = page.locator('[data-instance="real"] .bl2-video-panel.is-compact');
+      const toggle = panel.getByRole("switch", { name: copy("playerMenuTranslationOnly"), exact: true });
+      await expect(toggle).not.toBeChecked();
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+      await panel.getByRole("button", { name: copy("playerMenuDecrease"), exact: true }).click();
+      await expect(panel.locator(".bl2-quick-timing output")).toHaveText("-0.1s");
+      const collisions = await panel.locator(".bl2-quick-row").evaluateAll((rows) => rows.flatMap((row) => {
+        const label = row.querySelector(".bl2-quick-label");
+        const control = label?.nextElementSibling;
+        if (!label || !control) return [];
+        const text = label.getBoundingClientRect();
+        const field = control.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        // 紧凑模式允许省略号，左侧至少保留四个全宽字符。
+        return text.width < 52 || field.left < text.right - 1 || field.right > bounds.right + 1
+          ? [label.textContent] : [];
+      }));
+      expect(collisions, "labels and controls fit on one row").toEqual([]);
+      await panel.getByRole("button", { name: copy("playerMenuResetTiming"), exact: true }).click();
+      await expect(panel.locator(".bl2-quick-timing output")).toHaveText("0.0s");
+    });
+  }
+
+  test("missing settings bundle and partial player bundle fall back independently", async ({ page }) => {
+    const german = readBundle("de");
+    let missing = false;
+    let partial = false;
+    await page.route(/\/locales\/(content\/)?de\.json(?:\?.*)?$/, async (route) => {
+      // Vite 也会请求 ?url 模块，只拦截运行时语言包读取。
+      if (route.request().resourceType() !== "fetch") return route.continue();
+      if (route.request().url().includes("/content/")) {
+        partial = true;
+        const { playerMenuFirst: omitted, ...rest } = readBundle("content/de");
+        expect(omitted).toBe(german.playerMenuFirst);
+        return route.fulfill({ json: rest });
+      }
+      missing = true;
+      return route.fulfill({ status: 404, body: "" });
+    });
+    await page.goto("/surface-frame.html?surface=settings&tab=about&language=de");
+    await expect(page.getByRole("combobox", { name: english.uiLanguageAria!, exact: true })).toContainText("Deutsch");
+    expect(missing).toBe(true);
+    await page.goto("/player-menu.html?shadow=open&state=ai&language=de");
+    const panel = page.locator('[data-instance="real"] .bl2-video-panel');
+    await expect(panel.locator('[data-guide="first"] .bl2-quick-label')).toHaveText(english.playerMenuFirst!);
+    await expect(panel.locator('[data-fid="settings"]')).toHaveAccessibleName(german.playerMenuSettings!);
+    expect(partial).toBe(true);
+  });
+});
