@@ -2,7 +2,7 @@ Use the repository’s existing build, check, and test commands.
 
 ## 项目定位与技术栈
 
-- **Bilayer**：Netflix / YouTube / Bilibili / TED 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
+- **Bilayer**：Netflix / YouTube / Bilibili / TED / Vimeo 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
 - **技术栈**：WXT + TypeScript + Vue 3 + Tailwind 4 + i18next + Vitest + Playwright。
 
 ## 顶层目录
@@ -30,6 +30,7 @@ Use the repository’s existing build, check, and test commands.
 - 内置站点适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
 - YouTube 嵌入页由 `extension/src/content/youtubeEmbed.ts` 按帧挂载。后台仲裁焦点。
 - TED 的按需适配与字幕读取在 `extension/src/content/tedAdapter.ts` 和 `tedSubtitles.ts`。
+- Vimeo 独立与嵌入播放器共用 `extension/src/content/vimeoAdapter.ts` 与 `vimeoSubtitles.ts`。
 - 播放主控与字幕渲染在 `extension/src/content/content.ts`、`playbackCoordinator.ts`、`overlay.ts`。
 
 ## 多语言（i18n）

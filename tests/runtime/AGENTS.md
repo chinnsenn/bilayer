@@ -195,6 +195,7 @@ L2 · [父级](../AGENTS.md)
 - `subtitle-source-policy.test.mjs`　字幕来源优先级与译轨配对。
 - `subtitle-store.test.mjs`　字幕存储。
 - `system-clock.test.mjs`　系统时钟。
+- `vimeo-adapter.test.mjs`　验证 Vimeo 字幕来源、选轨、控件交接与失效清理。
 - `ted-adapter.test.mjs`　TED 多栏控件替换、广告隔离、主轨失败恢复与选轨联动。
 - `translation-block-content-messages.test.mjs`　播放页翻译块通信。
 - `translation-block-executor.test.mjs`　翻译块执行。
