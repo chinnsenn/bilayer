@@ -68,7 +68,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     const granted = new Map<string, boolean>();
     for (const site of sites) granted.set(site.id, await contains(site.matches));
     const content = manifest.content_scripts?.find((script) =>
-      script.world !== "MAIN" && script.js?.length && script.matches?.some((match) => staticMatches.includes(match)));
+      !("world" in script && script.world === "MAIN") && !script.all_frames && script.js?.length && script.matches?.some((match) => staticMatches.includes(match)));
     const active = (id: string) => granted.get(id) && (!enabled || enabled[id] === true);
     const remove = registered.filter((script) => script.id.startsWith(prefix) && !sites.some((site) =>
       script.id === prefix + site.id && active(site.id) && content?.js?.length &&

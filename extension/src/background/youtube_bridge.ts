@@ -13,7 +13,7 @@ interface ExtensionApi {
   };
   scripting?: {
     executeScript?(injection: {
-      target: { tabId: number; frameIds?: number[]; documentIds?: string[] };
+      target: chrome.scripting.InjectionTarget;
       world: "MAIN";
       files: string[];
     }): Promise<unknown>;
