@@ -1,3 +1,7 @@
+// [INPUT]: 依赖仓库 Markdown、许可证文本与官网语言标识。
+// [OUTPUT]: 提供文档索引、本地化章节、链接解析与安全渲染。
+// [POS]: 官网阅读器的数据边界，连接仓库文件和文档导航。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Locale } from "../content/copy";
 import licenseRaw from "../../../LICENSE?raw";
 import changelogRaw from "../../../CHANGELOG.md?raw";
@@ -9,8 +13,9 @@ import betaRaw from "../../../BETA.md?raw";
 import betaZhRaw from "../../../BETA_cn.md?raw";
 import readmeRaw from "../../../README.md?raw";
 import readmeZhRaw from "../../../README_cn.md?raw";
+import safariInstallRaw from "../../../docs/safari-install.md?raw";
 
-export type DocKey = "license" | "changelog" | "privacy" | "security" | "notices" | "beta" | "readme" | "readme-zh";
+export type DocKey = "license" | "changelog" | "privacy" | "security" | "notices" | "beta" | "readme" | "readme-zh" | "safari-install";
 
 export interface DocMeta {
   key: DocKey;
@@ -32,6 +37,7 @@ const DOC_CONTENT: Record<DocKey, string> = {
   beta: betaRaw,
   readme: readmeRaw,
   "readme-zh": readmeZhRaw,
+  "safari-install": safariInstallRaw,
 };
 
 const DOC_CONTENT_ZH: Partial<Record<DocKey, string>> = {
@@ -50,17 +56,18 @@ const BUNDLED_FILENAME_TO_KEY: Record<string, DocKey> = {
   "third-party-licenses_cn.md": "notices",
   "README.md": "readme",
   "README_cn.md": "readme-zh",
+  "safari-install.md": "safari-install",
 };
 
 export function isDocKey(value: string): value is DocKey {
-  return value === "license"
-    || value === "changelog"
-    || value === "privacy"
-    || value === "security"
-    || value === "notices"
-    || value === "beta"
-    || value === "readme"
-    || value === "readme-zh";
+  return Object.prototype.hasOwnProperty.call(DOC_CONTENT, value);
+}
+
+function safariGuide(locale: Locale): string {
+  const heading = { zh: "简体中文", ja: "日本語", en: "English" }[locale];
+  const sections = safariInstallRaw.split(/^## (简体中文|日本語|English)\s*$/m);
+  const index = sections.indexOf(heading);
+  return (index > 0 && sections[index + 1]?.trim()) || safariInstallRaw;
 }
 
 export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
@@ -68,6 +75,7 @@ export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
   if (key === "changelog") filePath = "CHANGELOG.md";
   else if (key === "privacy") filePath = "PRIVACY.md";
   else if (key === "security") filePath = "SECURITY.md";
+  else if (key === "safari-install") filePath = "docs/safari-install.md";
   else if (key === "notices") {
     filePath = locale === "zh" ? "docs/third-party-licenses_cn.md" : "docs/third-party-licenses.md";
   } else if (key === "beta") {
@@ -78,7 +86,9 @@ export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
     filePath = "README_cn.md";
   }
 
-  const content = (locale === "zh" ? DOC_CONTENT_ZH[key] : undefined) ?? DOC_CONTENT[key];
+  const content = key === "safari-install"
+    ? safariGuide(locale)
+    : (locale === "zh" ? DOC_CONTENT_ZH[key] : undefined) ?? DOC_CONTENT[key];
   return {
     key,
     filePath,

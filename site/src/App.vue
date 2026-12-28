@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 依赖浏览器发布状态、三语文案、内嵌文档与演示组件。
+// [OUTPUT]: 提供官网页面、下载入口与按语言打开的安装指南。
+// [POS]: 官网根组件，协调语言、主题、导航与文档阅读器。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   Activity,
@@ -60,6 +64,7 @@ const activeDocTitle = computed(() => {
   if (key === "privacy") return t.value.footer.privacy;
   if (key === "security") return t.value.footer.security;
   if (key === "notices") return t.value.footer.notices;
+  if (key === "safari-install") return t.value.install.safari.guide;
   if (key === "readme") return "README";
   if (key === "readme-zh") return "README（中文）";
   return t.value.privacy.links.beta;
@@ -540,6 +545,10 @@ onBeforeUnmount(() => {
                 >
                   <StoreBadgeIcon store="safari" :size="17" />
                   <span>{{ t.install.safari.downloadPrefix }} v{{ latestVersion }}</span>
+                </a>
+                <a class="text-link" :href="docHref('safari-install')" @click.prevent="openDoc('safari-install')">
+                  <BookOpen :size="14" :stroke-width="2.2" aria-hidden="true" />
+                  <span>{{ t.install.safari.guide }}</span>
                 </a>
                 <a class="text-link" :href="RELEASES_PAGE" target="_blank" rel="noopener noreferrer">
                   <span>{{ t.install.safari.releasesLink }}</span>
