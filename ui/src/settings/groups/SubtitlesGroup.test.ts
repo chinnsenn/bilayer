@@ -1,5 +1,5 @@
 // [INPUT]: 字幕设置组件与模拟站点授权。
-// [OUTPUT]: 覆盖字幕设置及可选站点启停。
+// [OUTPUT]: 覆盖字幕设置、平级站点列表和逐站授权、启停。
 // [POS]: 字幕分组组件回归测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { Host, createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
@@ -224,7 +224,7 @@ describe("站点授权的逐站状态", () => {
     sites: Object.fromEntries(Object.entries(entries).map(([id, granted]) => [id, { granted, registration: "static" }])),
   });
 
-  it("可选站点拒绝不写入，授权后启用，撤权关闭且保留内置站点", async () => {
+  it("四站同一列表，拒绝不写入，授权后启用，撤权不影响其他站点", async () => {
     const access = sites({ netflix: true, youtube: true, bilibili: true, ted: false });
     const view = mount({}, { access, outcome: "denied" });
     const action = (key: string) => descendants(view.root).find(
@@ -232,6 +232,10 @@ describe("站点授权的逐站状态", () => {
     );
     try {
       await view.flush();
+      const names = ["Netflix", "YouTube", "Bilibili", "TED"];
+      const rows = descendants(view.root).filter((node) => node.tag === "div" && names.includes(String(node.props.label)));
+      expect(rows.map((node) => node.props.label)).toEqual(names);
+      expect(new Set(rows.map((node) => node.parent)).size).toBe(1);
       await activate(action("subtitlesSiteAllowEnable"));
       await view.flush();
       expect(view.link.requests).toEqual(["ted"]);

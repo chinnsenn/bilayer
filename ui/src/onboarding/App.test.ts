@@ -1,5 +1,5 @@
 // [INPUT]: 引导页组件、站点访问桥与模拟浏览器权限。
-// [OUTPUT]: 覆盖内置站点引导、可选站点授权和语言设置。
+// [OUTPUT]: 覆盖语言优先引导、平级站点列表与批量授权范围。
 // [POS]: 欢迎页交互测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readFileSync } from "node:fs";
@@ -182,9 +182,11 @@ function buildApp(harness: Harness): Vue.Component {
     if (id === "i18next-vue") {
       return {
         useTranslation: () => ({
-          t: (key: string, options?: Record<string, unknown>) => key === "welcomeProgress"
-            ? `Step ${String(options?.p1)} of 2`
-            : key,
+          t: (key: string, options?: Record<string, unknown>) => {
+            if (key === "welcomeProgress") return `Step ${String(options?.p1)} of 2`;
+            if (key === "welcomeAllowSite") return `Allow ${String(options?.p1)}`;
+            return key;
+          },
           i18next: { language: "zh_CN" },
         }),
       };
@@ -282,10 +284,12 @@ describe("欢迎页语言与站点", () => {
     expect(hasSiteAccess).not.toHaveBeenCalled();
     await goToSites(root);
     expect(headerText(root)).toContain("Step 2 of 2");
-    for (const text of ["Netflix", "YouTube", "Bilibili", "TED", "www.ted.com", "welcomeAiIntro"]) {
-      expect(nodeText(root)).toContain(text);
-    }
-    expect(byText(root, "button", "welcomeAllow")).toBeUndefined();
+    const lists = descendants(root).filter((node) => String(node.props.class).includes("permission-list"));
+    expect(lists).toHaveLength(1);
+    expect(descendants(lists[0]!).filter((node) => node.tag === "b").map(nodeText))
+      .toEqual(["Netflix", "YouTube", "Bilibili", "TED"]);
+    expect(nodeText(root)).toContain("welcomeAiIntro");
+    expect(byText(root, "button", "Allow Netflix / YouTube / Bilibili")).toBeUndefined();
     expect(byText(root, "h1", "welcomeAccessTitle")?.focused).toBe(true);
     press(byText(root, "button", "commonBack")!);
     await flush();
@@ -365,7 +369,7 @@ describe("欢迎页语言与站点", () => {
     const hasSiteAccess = vi.fn().mockImplementation((id: string) => Promise.resolve(id === "netflix"));
     const { app, root } = await mount({ hasSiteAccess });
     await goToSites(root);
-    press(byText(root, "button", "welcomeAllow")!);
+    press(byText(root, "button", "Allow Netflix / YouTube / Bilibili")!);
     await flush();
     const text = nodeText(root);
     expect(text).toContain("subtitlesSiteAllowed");
@@ -387,14 +391,13 @@ describe("欢迎页语言与站点", () => {
       requestSiteAccess,
     });
     await goToSites(root);
-    const siteButton = descendants(root).find((node) => node.tag === "button"
-      && nodeText(node) === "welcomeAllowSite"
-      && node.parent !== null && nodeText(node.parent).includes("YouTube"));
+    const siteButton = byText(root, "button", "Allow YouTube");
     expect(siteButton).toBeDefined();
     press(siteButton!);
     await flush();
     expect(requestSiteAccess).toHaveBeenCalledWith("youtube");
-    expect(descendants(root).filter((node) => node.tag === "button" && nodeText(node) === "welcomeAllowSite")).toHaveLength(1);
+    expect(byText(root, "button", "Allow YouTube")).toBeUndefined();
+    expect(byText(root, "button", "Allow Bilibili")).toBeDefined();
     expect(nodeText(root)).not.toContain("welcomeDenied");
     app.unmount();
   });
@@ -406,16 +409,17 @@ describe("欢迎页语言与站点", () => {
       requestSiteAccess: () => promise,
     });
     await goToSites(root);
-    press(byText(root, "button", "welcomeAllow")!);
+    press(byText(root, "button", "Allow Netflix / YouTube / Bilibili")!);
     await flush();
     const busy = byText(root, "button", "welcomeChecking");
+    expect(nodeText(root)).not.toContain("welcomeDenied");
     expect(busy).toBeDefined();
     expect(busy!.props["data-busy"]).toBe(true);
     app.unmount();
   });
 });
 
-describe("欢迎页可选站点", () => {
+describe("欢迎页逐站授权", () => {
   function optionalSite(initiallyGranted = false, allow = false) {
     let granted = initiallyGranted;
     let sites: Record<string, boolean> = { youtube: false };
@@ -434,18 +438,18 @@ describe("欢迎页可选站点", () => {
     return { request, set };
   }
 
-  it.each([false, true])("内置站点已授权 %s，TED 仍单独申请、拒绝和跳过", async (allowed) => {
+  it.each([false, true])("批量授权范围内的站点已授权 %s，TED 仍单独申请、拒绝和跳过", async (allowed) => {
     const { request, set } = optionalSite();
     const { app, root, mocks } = await mount({ hasSiteAccess: async () => allowed });
     try {
       await goToSites(root);
       expect(nodeText(root)).toContain("TED");
-      expect(nodeText(root)).toContain("www.ted.com");
+      expect(nodeText(root)).toContain("welcomeNeedsAccess");
       expect(request).not.toHaveBeenCalled();
       press(byText(root, "button", "subtitlesSiteAllowEnable")!);
       expect(request).toHaveBeenCalledWith({ origins: ["https://www.ted.com/*"] });
       await flush();
-      expect(nodeText(root)).toContain("subtitlesSiteDenied");
+      expect(nodeText(root)).toContain("welcomeDenied");
       expect(set).not.toHaveBeenCalled();
       press(byText(root, "button", "welcomeLater")!);
       await flush();

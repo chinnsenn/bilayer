@@ -26,7 +26,7 @@ const LOCALES = [
 const THEMES = ["light", "dark"] as const;
 
 for (const theme of THEMES) {
-  test(`language-first onboarding keeps subtitles independent and TED optional / ${theme}`, async ({ page }) => {
+  test(`language-first onboarding lists peer sites and requests TED separately / ${theme}`, async ({ page }) => {
     const ja = readBundle("ja");
     const zh = readBundle("zh_CN");
     await page.setViewportSize({ width: theme === "light" ? 960 : 360, height: 800 });
@@ -41,11 +41,15 @@ for (const theme of THEMES) {
     await expect(page.getByRole("combobox", { name: zh.uiLanguageAria, exact: true })).toContainText("简体中文");
     const continueButton = page.getByRole("button", { name: zh.commonContinue, exact: true });
     await continueButton.click();
-    const names = page.locator(".permission-row b");
-    await expect(names).toHaveText(["Netflix", "YouTube", "Bilibili", /TED.*www\.ted\.com/]);
-    await page.getByRole("button", { name: zh.welcomeAllow, exact: true }).click();
+    const sites = page.locator(".permission-list");
+    await expect(sites).toHaveCount(1);
+    await expect(sites.locator(".permission-row b")).toHaveText(["Netflix", "YouTube", "Bilibili", "TED"]);
+    const batch = zh.welcomeAllowSite!.replace("{{p1}}", "Netflix / YouTube / Bilibili");
+    await page.getByRole("button", { name: batch, exact: true }).click();
     await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
-    await page.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true }).click();
+    const allowTED = page.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true });
+    await expect(allowTED).toBeVisible();
+    await allowTED.click();
     const enabled = page.getByText(zh.subtitlesSiteEnabled!, { exact: true });
     await expect(enabled).toBeVisible();
     await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);

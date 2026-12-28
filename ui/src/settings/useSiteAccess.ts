@@ -1,5 +1,5 @@
 // [INPUT]: 站点注册表、宿主授权、动态注册结果与站点偏好写入器。
-// [OUTPUT]: 提供站点列表、真实授权与启用状态、单站操作及失败提示。
+// [OUTPUT]: 按同一清单提供逐站授权、启用状态、操作与失败提示。
 // [POS]: 引导和字幕设置共用站点状态。后台回包决定状态标签。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { onMounted, onUnmounted, ref, shallowRef } from "vue";
@@ -21,10 +21,8 @@ const STATUS = {
 } as const;
 
 export function useSiteAccess(setEnabled = setOptionalSiteEnabled) {
-  const sites = listSites({ registration: "static" }).map(({ id, name }) => ({ id, label: name }));
-  const optionalSites = listSites({ registration: "optional" }).map(({ id, name, matches }) => ({
-    id, label: name, hosts: matches.map((match) => new URL(match).hostname).join(", "),
-  }));
+  const sites = [...listSites({ registration: "static" }), ...listSites({ registration: "optional" })]
+    .map(({ id, name, registration }) => ({ id, label: name, registration }));
   const snapshot = shallowRef<SiteAccessResult>();
   const pending = ref<string | null>(null);
   const error = ref<{ id: string; key: string } | null>(null);
@@ -35,7 +33,7 @@ export function useSiteAccess(setEnabled = setOptionalSiteEnabled) {
     const entry = snapshot.value.sites[id];
     if (!entry) return "unknown";
     if (!entry.granted) return "denied";
-    if (sites.some((site) => site.id === id)) return "allowed";
+    if (sites.some((site) => site.id === id && site.registration === "static")) return "allowed";
     if (entry.registration === "dynamic" || entry.registration === "disabled") return entry.registration;
     return "unavailable";
   }
@@ -113,5 +111,5 @@ export function useSiteAccess(setEnabled = setOptionalSiteEnabled) {
     stopWatching?.();
     revision++;
   });
-  return { sites, optionalSites, pending, error, STATUS, statusOf, granted, readAccess, allow, authorize, toggle, revoke };
+  return { sites, pending, error, STATUS, statusOf, granted, readAccess, allow, authorize, toggle, revoke };
 }

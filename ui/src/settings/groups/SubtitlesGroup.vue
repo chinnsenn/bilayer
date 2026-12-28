@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // [INPUT]: 界面语言选项、字幕偏好、站点授权与动态注册状态。
-// [OUTPUT]: 提供界面语言、字幕设置、可选站点启停与独立撤权。
+// [OUTPUT]: 提供界面语言、字幕设置和逐站授权、启停与撤权。
 // [POS]: 设置页字幕分组。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, onMounted, ref } from "vue";
@@ -77,9 +77,20 @@ const previewLines = computed(() => {
 });
 
 const {
-  sites, optionalSites, pending, error: siteError, STATUS: SITE_STATUS, statusOf, granted,
+  sites, pending, error: siteError, STATUS: SITE_STATUS, statusOf, granted,
   readAccess, allow, authorize, toggle, revoke,
 } = useSiteAccess(setSite);
+
+const siteRows = computed(() => sites.map((site) => {
+  const status = statusOf(site.id);
+  const hasAccess = granted(site.id);
+  const isStatic = site.registration === "static";
+  return {
+    ...site, status, hasAccess, isStatic,
+    canRequest: isStatic ? !hasAccess && status !== "loading" : status === "denied",
+    canReread: status === "read-failure" || status === "unknown" || (isStatic && status === "denied"),
+  };
+}));
 
 const firstSubtitle = ref<PlaybackFirstSubtitleSnapshot | null>(null);
 
@@ -310,35 +321,42 @@ function setSite(id: string, value: boolean) {
             </BlButton>
           </template>
         </BlSettingRow>
-        <BlSettingRow v-for="site in sites" :key="site.id" :label="site.label">
+        <BlSettingRow v-for="site in siteRows" :key="site.id" :label="site.label">
           <template #badge>
-            <BlTag :variant="SITE_STATUS[statusOf(site.id)].variant">
-              {{ t(SITE_STATUS[statusOf(site.id)].key) }}
+            <BlTag :variant="SITE_STATUS[site.status].variant" role="status">
+              {{ t(SITE_STATUS[site.status].key) }}
             </BlTag>
           </template>
           <template #control>
             <BlButton
-              v-if="!granted(site.id) && statusOf(site.id) !== 'loading'"
-              variant="secondary"
-              size="sm"
-              :disabled="!!pending"
-              @click="allow(site.id)"
+              v-if="site.canRequest"
+              variant="secondary" size="sm" :disabled="!!pending"
+              @click="site.isStatic ? allow(site.id) : authorize(site.id)"
             >
-              {{ t("subtitlesSiteAllow") }}
+              {{ site.isStatic ? t("subtitlesSiteAllow") : t("subtitlesSiteAllowEnable") }}
+            </BlButton>
+            <BlButton v-if="site.status === 'unavailable'" :disabled="!!pending" variant="secondary"
+              size="sm" @click="readAccess(true)">
+              {{ t("popupRetry") }}
             </BlButton>
             <BlButton
-              v-if="statusOf(site.id) === 'denied' || statusOf(site.id) === 'read-failure'"
-              variant="text"
-              size="sm"
-              @click="readAccess()"
+              v-if="site.canReread"
+              variant="text" size="sm" :disabled="!!pending" @click="readAccess()"
             >
               {{ t("subtitlesSiteReread") }}
             </BlButton>
+            <BlButton v-if="!site.isStatic && site.hasAccess" :disabled="!!pending"
+              variant="text" size="sm" @click="revoke(site.id)">
+              {{ t("subtitlesSiteRevoke") }}
+            </BlButton>
             <BlSwitch
+              v-if="site.isStatic || site.hasAccess"
               :model-value="siteEnabled(site.id)"
+              :disabled="site.isStatic ? undefined : !!pending"
               :aria-label="siteSwitchLabel(site)"
-              @update:model-value="(value: boolean) => setSite(site.id, value)"
+              @update:model-value="(value: boolean) => site.isStatic ? setSite(site.id, value) : toggle(site.id, value)"
             />
+            <span v-if="siteError?.id === site.id" class="site-error" role="alert">{{ t(siteError.key) }}</span>
           </template>
         </BlSettingRow>
       </BlCard>
@@ -348,47 +366,6 @@ function setSite(id: string, value: boolean) {
       <p class="section-note">
         {{ t("subtitlesTrackRule") }}
       </p>
-    </section>
-
-    <section v-if="optionalSites.length" class="section" aria-labelledby="optional-sites-title">
-      <h2 id="optional-sites-title" class="section-label">{{ t("subtitlesOptionalSites") }}</h2>
-      <BlCard>
-        <BlSettingRow v-for="site in optionalSites" :key="site.id" :label="site.label" :hint="site.hosts">
-          <template #badge>
-            <BlTag :variant="SITE_STATUS[statusOf(site.id)].variant" role="status">
-              {{ t(SITE_STATUS[statusOf(site.id)].key) }}
-            </BlTag>
-          </template>
-          <template #control="{ describedBy }">
-            <BlButton v-if="statusOf(site.id) === 'denied'" :disabled="!!pending" variant="secondary"
-              size="sm" :aria-describedby="describedBy" @click="authorize(site.id)">
-              {{ t("subtitlesSiteAllowEnable") }}
-            </BlButton>
-            <template v-else-if="granted(site.id)">
-              <BlButton v-if="statusOf(site.id) === 'unavailable'" :disabled="!!pending" variant="secondary"
-                size="sm" @click="readAccess(true)">
-                {{ t("popupRetry") }}
-              </BlButton>
-              <BlButton :disabled="!!pending" variant="text" size="sm" :aria-describedby="describedBy"
-                @click="revoke(site.id)">
-                {{ t("subtitlesSiteRevoke") }}
-              </BlButton>
-              <BlSwitch
-                :model-value="siteEnabled(site.id)"
-                :disabled="!!pending"
-                :aria-label="siteSwitchLabel(site)"
-                :aria-describedby="describedBy"
-                @update:model-value="(value: boolean) => toggle(site.id, value)"
-              />
-            </template>
-            <BlButton v-else-if="statusOf(site.id) !== 'loading'" :disabled="!!pending"
-              variant="text" size="sm" @click="readAccess()">
-              {{ t("subtitlesSiteReread") }}
-            </BlButton>
-            <span v-if="siteError?.id === site.id" class="site-error" role="alert">{{ t(siteError.key) }}</span>
-          </template>
-        </BlSettingRow>
-      </BlCard>
     </section>
   </section>
 </template>

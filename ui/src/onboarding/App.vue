@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // [INPUT]: 语言注册表、共享字幕样本、站点访问状态和设置存储。
-// [OUTPUT]: 提供界面与字幕语言选择、分站授权及翻译服务入口。
+// [OUTPUT]: 提供界面与字幕语言选择、统一站点列表与分站授权、翻译服务入口。
 // [POS]: 欢迎页根组件。先选语言，再按站点授权。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from "vue";
@@ -22,7 +22,7 @@ import type { TargetLanguage } from "../../../extension/src/settingsTypes";
 import { TARGET_LANGUAGE_CODES } from "../../../extension/src/settingsDefaults";
 import { languageLabelKey } from "../settings/ai/languages";
 import {
-  SITES,
+  SITES as batchSites,
   hasSiteAccess,
   requestSiteAccess,
   readWelcomeLanguage,
@@ -41,7 +41,7 @@ const attempted = ref(new Set<string>());
 const requesting = ref(false);
 const busy = ref(false);
 const {
-  optionalSites, STATUS, statusOf, pending, authorize, toggle, error: siteError, readAccess: checkOptional,
+  sites, STATUS, statusOf, pending, authorize, toggle, error: siteError, readAccess,
 } = useSiteAccess();
 const inProgress = computed(() => busy.value || requesting.value || !!pending.value);
 /* 权限结果说明：部分站点缺失 / 全部缺失 */
@@ -86,14 +86,21 @@ const languages = computed(() =>
 );
 const firstLine = computed(() => previewLine("first", language.value, false));
 const secondLine = computed(() => previewLine("second", language.value, false));
-const allAllowed = computed(
-  () => SITES.length > 0 && SITES.every((site) => access.value[site.id] === true),
+const batchNames = batchSites.map((site) => site.name).join(" / ");
+const batchAllowed = computed(
+  () => batchSites.length > 0 && batchSites.every((site) => access.value[site.id] === true),
 );
 
-function siteTag(id: string): { key: string; variant: "success" | "warning" | "error" } {
-  if (access.value[id]) return { key: "subtitlesSiteAllowed", variant: "success" };
-  if (attempted.value.has(id)) return { key: "welcomeDenied", variant: "error" };
-  return { key: "welcomeNeedsAccess", variant: "warning" };
+function siteTag({ id, registration }: (typeof sites)[number]) {
+  if (registration === "static") {
+    if (accessState.value !== "ready") return STATUS[accessState.value === "loading" ? "loading" : "read-failure"];
+    if (access.value[id]) return STATUS.allowed;
+  } else {
+    const status = statusOf(id);
+    if (status !== "denied") return STATUS[status];
+  }
+  if (attempted.value.has(id)) return { key: "welcomeDenied", variant: "error" } as const;
+  return { key: "welcomeNeedsAccess", variant: "warning" } as const;
 }
 
 let accessRevision = 0;
@@ -103,7 +110,7 @@ async function refreshAccess(): Promise<void> {
   notice.value = "";
   try {
     const permissions = await Promise.all(
-      SITES.map(async (site) => [site.id, await hasSiteAccess(site.id)] as const),
+      batchSites.map(async (site) => [site.id, await hasSiteAccess(site.id)] as const),
     );
     if (revision !== accessRevision) return;
     access.value = Object.fromEntries(permissions);
@@ -127,7 +134,7 @@ watch(step, async () => {
   flowError.value = "";
   if (step.value === 2) {
     void refreshAccess();
-    void checkOptional();
+    void readAccess();
   }
   await nextTick();
   stepHeading.value?.focus({ preventScroll: true });
@@ -138,19 +145,24 @@ async function requestAccess(id?: string): Promise<void> {
   requesting.value = true;
   notice.value = "";
   try {
-    for (const site of SITES) {
+    await requestSiteAccess(id);
+    for (const site of batchSites) {
       if (!id || site.id === id) attempted.value.add(site.id);
     }
-    await requestSiteAccess(id);
     await refreshAccess();
-    if (accessState.value === "ready" && !(id ? access.value[id] : allAllowed.value)) {
-      notice.value = SITES.some((site) => access.value[site.id]) ? "welcomePartialAccess" : "welcomeAccessFailed";
+    if (accessState.value === "ready" && !(id ? access.value[id] : batchAllowed.value)) {
+      notice.value = batchSites.some((site) => access.value[site.id]) ? "welcomePartialAccess" : "welcomeAccessFailed";
     }
   } catch {
     notice.value = "welcomeAccessFailed";
   } finally {
     requesting.value = false;
   }
+}
+
+async function authorizeSite(id: string) {
+  await authorize(id);
+  attempted.value.add(id);
 }
 
 function allowSiteLabel(siteName: string): string {
@@ -274,18 +286,34 @@ async function saved(): Promise<void> {
             <template v-else>
               <p class="welcome-hint">{{ t("welcomeAccessHint") }}</p>
               <div class="bl2-well permission-list">
-                <div v-for="site in SITES" :key="site.id" class="bl2-well-row static permission-row">
-                  <b>{{ site.name }}</b>
-                  <template v-if="accessState === 'ready'">
-                    <BlTag :variant="siteTag(site.id).variant">{{ t(siteTag(site.id).key) }}</BlTag>
-                    <BlButton v-if="!access[site.id]" variant="secondary" size="sm"
+                <div v-for="site in sites" :key="site.id" class="bl2-well-row static permission-row">
+                  <b :id="'name-' + site.id">{{ site.label }}</b>
+                  <BlTag :variant="siteTag(site).variant" role="status">{{ t(siteTag(site).key) }}</BlTag>
+                  <template v-if="site.registration === 'static'">
+                    <BlButton v-if="accessState === 'ready' && !access[site.id]" variant="secondary" size="sm"
                       :disabled="inProgress" @click="requestAccess(site.id)">
-                      {{ allowSiteLabel(site.name) }}
+                      {{ allowSiteLabel(site.label) }}
                     </BlButton>
                   </template>
-                  <BlTag v-else variant="neutral">{{ t("subtitlesSiteUnknown") }}</BlTag>
+                  <BlButton v-else-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
+                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="authorizeSite(site.id)">
+                    {{ t("subtitlesSiteAllowEnable") }}
+                  </BlButton>
+                  <BlButton v-else-if="statusOf(site.id) === 'disabled'" size="sm" variant="secondary"
+                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="toggle(site.id, true)">
+                    {{ t("subtitlesSiteEnable") }}
+                  </BlButton>
+                  <BlButton v-else-if="statusOf(site.id) === 'unavailable'" size="sm" variant="secondary"
+                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="readAccess(true)">
+                    {{ t("popupRetry") }}
+                  </BlButton>
+                  <BlButton v-else-if="statusOf(site.id) === 'unknown' || statusOf(site.id) === 'read-failure'"
+                    size="sm" variant="text" :disabled="inProgress" @click="readAccess()">
+                    {{ t("subtitlesSiteReread") }}
+                  </BlButton>
+                  <p v-if="siteError?.id === site.id" class="welcome-error" role="alert">{{ t(siteError.key) }}</p>
                 </div>
-                <div v-if="accessState !== 'ready' || !allAllowed" class="permission-row permission-batch">
+                <div v-if="accessState !== 'ready' || !batchAllowed" class="permission-row permission-batch">
                   <span v-if="accessState !== 'ready'" role="status" class="welcome-hint">
                     {{ accessState === 'failed' ? t("welcomeReadAccessFailed") : t("welcomeReadingAccess") }}
                   </span>
@@ -294,39 +322,11 @@ async function saved(): Promise<void> {
                   </BlButton>
                   <BlButton v-else-if="accessState === 'ready'" variant="secondary" size="sm"
                     :busy="requesting" :disabled="inProgress" @click="requestAccess()">
-                    {{ requesting ? t("welcomeChecking") : t("welcomeAllow") }}
+                    {{ requesting ? t("welcomeChecking") : allowSiteLabel(batchNames) }}
                   </BlButton>
                 </div>
               </div>
               <p v-if="notice" class="bl2-notice welcome-notice" data-state="warning" role="status">{{ t(notice) }}</p>
-              <div v-if="optionalSites.length" class="welcome-step-head">
-                <h2>{{ t("subtitlesOptionalSites") }}</h2>
-                <div class="bl2-well permission-list">
-                  <div v-for="site in optionalSites" :key="site.id" class="bl2-well-row static permission-row">
-                    <b :id="'name-' + site.id">{{ site.label }} <small>{{ site.hosts }}</small></b>
-                    <BlTag :variant="STATUS[statusOf(site.id)].variant" role="status">
-                      {{ t(STATUS[statusOf(site.id)].key) }}
-                    </BlTag>
-                    <BlButton v-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
-                      :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="authorize(site.id)">
-                      {{ t("subtitlesSiteAllowEnable") }}
-                    </BlButton>
-                    <BlButton v-else-if="statusOf(site.id) === 'disabled'" size="sm" variant="secondary"
-                      :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="toggle(site.id, true)">
-                      {{ t("subtitlesSiteEnable") }}
-                    </BlButton>
-                    <BlButton v-else-if="statusOf(site.id) === 'unavailable'" size="sm" variant="secondary"
-                      :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="checkOptional(true)">
-                      {{ t("popupRetry") }}
-                    </BlButton>
-                    <BlButton v-else-if="statusOf(site.id) === 'unknown' || statusOf(site.id) === 'read-failure'"
-                      size="sm" variant="text" :disabled="inProgress" @click="checkOptional()">
-                      {{ t("subtitlesSiteReread") }}
-                    </BlButton>
-                    <p v-if="siteError?.id === site.id" class="welcome-error" role="alert">{{ t(siteError.key) }}</p>
-                  </div>
-                </div>
-              </div>
               <div class="welcome-ai-card">
                 <div class="welcome-ai-copy">
                   <p class="welcome-ai-title">{{ t("welcomeAiIntro") }}</p>
@@ -504,11 +504,9 @@ async function saved(): Promise<void> {
 .permission-row b {
   flex: 1 0 auto;
 }
-.permission-row small {
-  display: block;
-  font-size: 12px;
-  color: var(--bl2-muted);
-  font-weight: 500;
+.permission-batch :deep(.bl2-button-face) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .permission-row .welcome-error {
   flex-basis: 100%;
