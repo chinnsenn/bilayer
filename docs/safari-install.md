@@ -7,7 +7,7 @@
 1. 退出正在运行的 Bilayer。打开 DMG，把整个 Bilayer.app 拖进「应用程序」。更新时确认替换，然后推出磁盘映像。
 2. 在访达按 ⇧⌘A，从「应用程序」打开 Bilayer 至少一次。不要运行磁盘映像中的副本。先看窗口里的签名和状态。
 3. 点「打开 Safari 扩展设置」，也可在 Safari 按 ⌘, → 扩展。找到 Bilayer 后勾选它。使用多个个人资料时，也在「个人资料」里检查当前资料的扩展。
-4. 欢迎页第一步选择界面语言和字幕语言。第二步选择要使用的网站。使用 TED 时，在该行点「授权并启用」，稍后也能在 Bilayer 设置 → 字幕 → TED 单独授权。打开视频页，点工具栏的 Bilayer，只允许需要的网站，再刷新页面。
+4. 欢迎页第一步选择界面语言和字幕语言。第二步选择要使用的网站。使用 TED 或 Vimeo 时，在对应行点「授权并启用」，稍后也能在 Bilayer 设置 → 字幕 逐站授权。Vimeo 只需授权 `player.vimeo.com`。打开视频页，点工具栏的 Bilayer，只允许需要的网站，再刷新页面。
 
 ### 列表里没有 Bilayer
 
@@ -30,7 +30,7 @@
 1. 起動中の Bilayer を終了します。DMG を開き、Bilayer.app を「アプリケーション」にドラッグします。更新時は置き換えて、ディスクイメージを取り出します。
 2. Finder で ⇧⌘A を押し、「アプリケーション」から Bilayer を一度起動します。DMG 内からは起動しません。ウインドウで署名と状態を確認します。
 3. 「Safari の機能拡張設定を開く」を押すか、Safari → 設定 → 機能拡張で Bilayer をオンにします。プロファイルを使っている場合は「プロファイル」で使用中のプロファイルの機能拡張も確認します。
-4. 初期設定で表示言語と字幕の言語を選びます。次の画面で利用するサイトを選びます。TED は一覧の「許可して有効にする」から個別に許可します。後から Bilayer の設定 → 字幕 → TED でも許可できます。動画ページでツールバーの Bilayer を選び、必要なサイトだけを許可して再読み込みします。
+4. 初期設定で表示言語と字幕の言語を選びます。次の画面で利用するサイトを選びます。TED と Vimeo は各行の「許可して有効にする」から個別に許可します。後から Bilayer の設定 → 字幕でも許可できます。Vimeo は `player.vimeo.com` のみ許可してください。動画ページでツールバーの Bilayer を選び、必要なサイトだけを許可して再読み込みします。
 
 ### 一覧に Bilayer がない場合
 
@@ -53,7 +53,7 @@ Safari → 設定 → デベロッパ → 一時的な機能拡張を追加… �
 1. Quit Bilayer. Open the DMG and drag the entire Bilayer.app to Applications. Confirm replacement if updating, then eject the disk image.
 2. In Finder press ⇧⌘A. Open Bilayer from Applications at least once. Avoid running the copy on the disk image. Check the signature and status in the window.
 3. Click “Open Safari Extension Settings” or go to Safari → Settings → Extensions. Select Bilayer. If you use profiles, check the extension under your active profile in Profiles too.
-4. Choose interface and subtitle languages on the first welcome screen. Choose the sites you use on the next screen. Grant TED access separately with “Authorize and enable” in the TED row or later in Bilayer Settings → Subtitles → TED. On a video page, click Bilayer in the toolbar, allow just the websites you use and reload.
+4. Choose interface and subtitle languages on the first welcome screen. Choose the sites you use on the next screen. For TED or Vimeo, select “Authorize and enable” in its row or grant access later in Bilayer Settings → Subtitles. Vimeo only needs access to `player.vimeo.com`. On a video page, click Bilayer in the toolbar, allow just the websites you use and reload.
 
 ### Bilayer is missing from Extensions
 

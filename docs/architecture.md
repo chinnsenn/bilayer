@@ -8,7 +8,7 @@ Bilayer is a single WXT project that compiles Manifest V3 packages for Chrome, F
 
 ```mermaid
 flowchart LR
-  subgraph Page["Video Page (Netflix / YouTube / Bilibili)"]
+  subgraph Page["Video page or player frame"]
     Bridge["MAIN-world Page Bridge\n(netflix / bilibili / youtube-page-bridge.ts)"]
     Player["Native Video Player & Captions"]
     Shadow["Closed Shadow DOM Overlay\n+ Player Menu (ui/src/player-menu)"]
@@ -16,6 +16,7 @@ flowchart LR
   end
 
   subgraph Content["Content Script (ISOLATED world)"]
+    Tracks["Site adapters (TED / Vimeo)"]
     CS["entrypoints/bilayer.content.ts\nextension/src/content/*"]
   end
 
@@ -37,6 +38,7 @@ flowchart LR
   end
 
   Player <--> Bridge
+  Player --> Tracks --> CS
   Bridge -- "window messages\n(treated as untrusted candidates)" --> CS
   CS --> Shadow
   CS -. "authorized handoff" .-> Drawer
@@ -49,6 +51,8 @@ flowchart LR
   Coord -- "work metadata only\n(never subtitles or AI keys)" --> Glossary
   Pages -. "version check" .-> GH
 ```
+
+TED and Vimeo have separate site permissions. The Vimeo adapter runs on standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}` and reads text tracks exposed by the player. Its permission covers only `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
 
 ## 2. Translation, Cache, and Glossary Flow
 

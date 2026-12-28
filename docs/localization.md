@@ -49,7 +49,7 @@ Keep these terms consistent across every surface (settings, popup, player menu, 
 
 Keep these proper nouns and technical identifiers verbatim:
 
-`Bilayer`, `Netflix`, `YouTube`, `Bilibili`, `TMDB`, `Wikidata`, `AniList`, `TVmaze`, `OpenAI`, `DeepSeek`, `Ollama`, `API`, `JSON`, `SRT`, `HTTP`, `CSP`, `URL`, `ID`.
+`Bilayer`, `Netflix`, `YouTube`, `Bilibili`, `TED`, `Vimeo`, `TMDB`, `Wikidata`, `AniList`, `TVmaze`, `OpenAI`, `DeepSeek`, `Ollama`, `API`, `JSON`, `SRT`, `HTTP`, `CSP`, `URL`, `ID`.
 
 ## Placeholders & Plurals
 

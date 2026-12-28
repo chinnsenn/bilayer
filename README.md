@@ -8,7 +8,7 @@
 
 <p>
   Site subtitles first, your own AI service only when a translation is missing.<br />
-  Free, MIT-licensed, and telemetry-free. Works on Netflix, YouTube, Bilibili, and TED.
+  Free, MIT-licensed, and telemetry-free. Works on Netflix, YouTube, Bilibili, TED, and Vimeo.
 </p>
 
 <p>
@@ -98,6 +98,7 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` and privacy-enhanced `www.youtube-nocookie.com/embed/…` players. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
 | **TED** | Click Bilayer in place of TED’s captions button to choose tracks or turn captions off. TED captions stay visible until Bilayer is ready. Disabling Bilayer restores TED’s button and captions. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
+| **Vimeo** | Open the player directly for optional AI translation. In an embed, choose the player’s own text tracks or turn captions off. | Grant access to `player.vimeo.com` for `https://player.vimeo.com/video/{numeric-id}`. This does not cover the video details page on `vimeo.com`. |
 
 **Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 
@@ -126,10 +127,10 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, choose which sites to use. For TED, click **Authorize and enable** to grant access separately. You can connect an AI service now or later.
+1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, choose which sites to use. For TED or Vimeo, click **Authorize and enable** in the corresponding row, then reload the video. You can connect an AI service now or later.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
-4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED is off by default. Turning it off keeps its permission until you revoke access. Importing settings never grants browser permissions.
+4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED and Vimeo are off by default. Turning either off keeps its permission until you revoke access. Importing settings never grants browser permissions.
 
 On YouTube, the **CC** button or the **c** key shows or hides Bilayer's subtitles for the current video. **Subtitles › Japanese ruby** pairs a local IPADIC candidate lexicon with your AI service to place context-aware furigana over kanji stems only. Right-click any subtitle line to copy the first line, the second line, or both.
 
@@ -177,7 +178,8 @@ The Bilayer browser extension has no backend server, no account system, and no t
 
 Full privacy disclosures:
 
-- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com` without credentials and rejects redirects. Captions in standard and privacy-enhanced YouTube embeds are never sent to AI services.
+- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com` without credentials and rejects redirects.
+- YouTube and Vimeo embeds work without permission to read the surrounding page. Bilayer never sends captions from Vimeo or YouTube embeds, including privacy-enhanced YouTube embeds, to AI services.
 - Bilayer sends selected subtitle text and the neighboring cues you configure to your AI service. With the glossary enabled, translation requests also include terms matched in the current subtitle block and its context. The background sends the saved API key and any configured custom headers to that service. API keys are stored locally **without encryption**. Bilayer has no telemetry or account backend of its own.
 - The per-work glossary is **off by default**. After you enable it and grant optional host permission, Bilayer sends work or entity identifiers, titles or search terms, and source and target language codes to the enabled sources at `www.wikidata.org`, `query.wikidata.org`, `api.tvmaze.com`, and `graphql.anilist.co`. It does not send those sites subtitle text, API keys, or account information.
 - **TMDB is optional:** you supply your own credential and separately grant access to `api.themoviedb.org`; without both it is skipped. Only TMDB requests use that credential. It stays in the extension background's local storage without encryption, out of content scripts, video pages, settings backups, and diagnostic exports. TMDB receives work metadata, not subtitles or AI-service credentials.

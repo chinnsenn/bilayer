@@ -306,8 +306,8 @@
   .theater-glossary-card-mobile { display: block; position: static; width: auto; margin: 10px 14px 0; }
 }
 @media (max-width: 520px) {
-  .platform-card-top .segmented { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .platform-card-top .segmented-item { min-height: 36px; }
+  .platform-card-top .segmented { width: 100%; }
+  .platform-card-top .segmented-item { flex: 1 0 30%; min-height: 36px; }
   .tele-grid-4, .demo-rail-well { grid-template-columns: 1fr; }
   .tele-cell { border-right: 0; border-top: 1px solid var(--bl2-rule); }
   .tele-cell:first-child { border-top: 0; }

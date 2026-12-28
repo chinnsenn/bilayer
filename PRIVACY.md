@@ -4,7 +4,7 @@
 
 *Last updated: 2026-12-28*
 
-Bilayer is a browser extension for showing a second subtitle line on Netflix, YouTube desktop and embedded players, regular Bilibili videos (`BV`/`av`), and TED talks. It has **no first-party backend server, no user account system, no analytics, and no telemetry**. All network requests and local storage described below occur directly between your browser and the services you choose to configure or authorize.
+Bilayer is a browser extension for showing a second subtitle line on Netflix, YouTube desktop and embedded players, regular Bilibili videos (`BV`/`av`), TED talks, and standalone or embedded Vimeo players. It has **no first-party backend server, no user account system, no analytics, and no telemetry**. All network requests and local storage described below occur directly between your browser and the services you choose to configure or authorize.
 
 ## 1. Data Sent Externally
 
@@ -47,6 +47,7 @@ Bilayer sends data off your device only when required by features you use or exp
 - Bilayer reads subtitle tracks and cues exposed by supported players. Bilibili pagelist and subtitle-CDN requests omit credentials and reject redirects. Bilayer does not read or save video-site cookies, account fields, or session request headers.
 - On YouTube, desktop watch pages support optional AI translation. Standard (`www.youtube.com/embed/…`) and privacy-enhanced (`www.youtube-nocookie.com/embed/…`) embeds use platform captions only. Bilayer does not send embedded captions to an AI service or request access to the surrounding website for this feature.
 - TED is off by default. Once you grant access and enable TED, Bilayer reads talk metadata on `www.ted.com/talks/…` and requests public playlists and subtitle segments from `hls.ted.com` without credentials. These requests reject redirects.
+- On Vimeo, Bilayer reads text tracks from `https://player.vimeo.com/video/{numeric-id}` after you grant access and enable Vimeo. A standalone player supports optional AI translation. An embedded player uses only its own text tracks. Bilayer does not send captions from an embed to AI services or request access to the surrounding page.
 - Bilayer requires readable text subtitles. It does not record or transcribe audio.
 
 ## 2. Local Storage and Encryption
@@ -73,8 +74,8 @@ Private and incognito windows are **unsupported** and fail closed: Bilayer rejec
 ## 5. Browser Permissions and Disclosures
 
 - Built-in playback permissions cover Netflix, YouTube (including standard and privacy-enhanced embedded players), and Bilibili.
-- TED access (`https://www.ted.com/*`) is requested separately when you choose to enable it. Turning TED off keeps the permission. You can revoke it separately in Settings. Restoring site preferences from a backup cannot grant browser permissions.
-- Optional host permissions (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) let Bilayer request access to the specific hosts you choose for TED, AI endpoints, and glossary metadata sources.
+- Bilayer requests separate access to TED (`https://www.ted.com/*`) and Vimeo (`https://player.vimeo.com/*`) when you enable each site. Turning a site off keeps its permission. You can revoke it separately in Settings. Restoring site preferences from a backup cannot grant browser permissions.
+- Optional host permissions (`https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`) let Bilayer request access to the specific hosts you choose for TED, Vimeo, AI endpoints, and glossary metadata sources.
 - Chrome uses `declarativeNetRequestWithHostAccess` solely to apply a custom `User-Agent` header when configured for a provider.
 - Safari uses `nativeMessaging` solely to hand exported diagnostics files to the companion app's save panel.
 - Firefox declares `data_collection_permissions.required` as `authenticationInfo` (for provider credentials) and `websiteContent` (for selected subtitles and embedded work metadata).

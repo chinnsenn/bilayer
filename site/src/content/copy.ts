@@ -3,7 +3,7 @@
 // [POS]: 官网多语言内容源，供安装说明与功能演示使用。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 export type Locale = "en" | "zh" | "ja";
-export const PLATFORM_IDS = ["netflix", "youtube", "bilibili", "ted"] as const;
+export const PLATFORM_IDS = ["netflix", "youtube", "bilibili", "ted", "vimeo"] as const;
 export type PlatformId = (typeof PLATFORM_IDS)[number];
 export type DemoId = "playerMenu" | "appearance" | "glossary" | "liveStatus";
 
@@ -331,7 +331,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "INTEGRATIONS",
       heading: "Lives inside each site's own controls.",
-      lead: "Watch on Netflix, YouTube, Bilibili, and TED. Videos need readable text captions. Live streams and Bilibili anime episodes are unsupported.",
+      lead: "Watch on Netflix, YouTube, Bilibili, TED, and Vimeo. Videos need readable text captions. Live streams and Bilibili anime episodes are unsupported.",
       items: {
         netflix: {
           label: "Netflix",
@@ -397,6 +397,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           activeRight: 0,
           footerNote: "TED talks",
         },
+        vimeo: {
+          label: "Vimeo",
+          title: "Choose two tracks inside a Vimeo player",
+          summary: "Enable Vimeo in Settings › Subtitles, allow player.vimeo.com, then reload the video. Open the player directly or watch it inside another page.",
+          points: [
+            "Open the player directly to use your AI service when a translation is missing.",
+            "In an embed, select the player’s own captions or turn them off. No AI requests or access to the surrounding page are needed.",
+            "Look for a player.vimeo.com/video/ link with a numeric video ID. This excludes video detail pages on vimeo.com.",
+          ],
+          panelTitleLeft: "Video captions",
+          panelTitleRight: "Second subtitle",
+          leftRows: ["English", "French", "Off"],
+          rightRows: ["French", "English", "Off"],
+          activeRight: 0,
+          footerNote: "Vimeo player",
+        },
       },
     },
     capabilities: {
@@ -428,7 +444,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       rows: [
         {
           key: "Site access",
-          value: "Grant TED access separately. Turning TED off keeps the permission until you revoke it. YouTube embeds need no access to the surrounding page.",
+          value: "Grant access to TED and Vimeo individually. Turning either off keeps its permission until revoked. YouTube and Vimeo embeds need no access to the surrounding page.",
         },
         {
           key: "Credentials",
@@ -509,7 +525,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "Privacy",
       security: "Security",
       notices: "Third-party notices",
-      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, TED, Apple, Microsoft, Mozilla, or any AI or metadata provider.",
+      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, TED, Vimeo, Apple, Microsoft, Mozilla, or any AI or metadata provider.",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -668,7 +684,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "平台集成",
       heading: "嵌入你原本选字幕的地方。",
-      lead: "支持 Netflix、YouTube、Bilibili 和 TED。视频需有可读取的文字字幕。暂不支持直播和 Bilibili 番剧。",
+      lead: "支持 Netflix、YouTube、Bilibili、TED 和 Vimeo。视频需有可读取的文字字幕。暂不支持直播和 Bilibili 番剧。",
       items: {
         netflix: {
           label: "Netflix",
@@ -734,6 +750,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           activeRight: 0,
           footerNote: "TED 演讲",
         },
+        vimeo: {
+          label: "Vimeo",
+          title: "直接在 Vimeo 播放器里选两种字幕",
+          summary: "在「设置 › 字幕」启用 Vimeo，授权 player.vimeo.com 后刷新视频页。可直接打开播放器，也可在其他网页内观看。",
+          points: [
+            "单独打开播放器时，缺少译文可用自己的 AI 服务翻译。",
+            "嵌入播放时，可选择平台字幕或关闭字幕。不调用 AI，无需授权外层网页。",
+            "支持 player.vimeo.com/video/ 后接数字编号的播放器链接，不含 vimeo.com 视频详情页。",
+          ],
+          panelTitleLeft: "视频字幕",
+          panelTitleRight: "第二字幕",
+          leftRows: ["英语", "简体中文", "关闭"],
+          rightRows: ["简体中文", "英语", "关闭"],
+          activeRight: 0,
+          footerNote: "Vimeo 播放器",
+        },
       },
     },
     capabilities: {
@@ -765,7 +797,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       rows: [
         {
           key: "站点权限",
-          value: "TED 需单独授权。停用后保留权限，可另行撤销。YouTube 嵌入播放器无需授权外层网页。",
+          value: "TED 和 Vimeo 逐站授权。停用后保留权限，可另行撤销。YouTube 和 Vimeo 嵌入播放器无需授权外层网页。",
         },
         {
           key: "API 密钥与请求头",
@@ -846,7 +878,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "隐私政策",
       security: "安全政策",
       notices: "第三方许可",
-      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、TED、Apple、Microsoft、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
+      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、TED、Vimeo、Apple、Microsoft、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -1005,7 +1037,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "サイト統合",
       heading: "いつもの字幕メニューに自然に統合。",
-      lead: "Netflix・YouTube・Bilibili・TED に対応。読み取れるテキスト字幕が必要です。ライブ配信と Bilibili の番組配信には対応していません。",
+      lead: "Netflix・YouTube・Bilibili・TED・Vimeo に対応。読み取れるテキスト字幕が必要です。ライブ配信と Bilibili の番組配信には対応していません。",
       items: {
         netflix: {
           label: "Netflix",
@@ -1071,6 +1103,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           activeRight: 0,
           footerNote: "TED の講演",
         },
+        vimeo: {
+          label: "Vimeo",
+          title: "Vimeo プレーヤーで2言語の字幕を選択",
+          summary: "「設定 › 字幕」で Vimeo を有効にし、player.vimeo.com へのアクセスを許可してページを再読み込みします。単独のプレーヤーでも埋め込み動画でも利用できます。",
+          points: [
+            "プレーヤーを直接開くと、翻訳がない場合にご自身の AI サービスを使えます。",
+            "埋め込み動画では、サイトの字幕を選択したりオフにしたりできます。AI は使わず、埋め込み先サイトへのアクセス権も不要です。",
+            "対象は player.vimeo.com/video/ の後に数字の ID が続くプレーヤーです。vimeo.com の動画詳細ページは対象外です。",
+          ],
+          panelTitleLeft: "動画の字幕",
+          panelTitleRight: "第2字幕",
+          leftRows: ["英語", "日本語", "オフ"],
+          rightRows: ["日本語", "英語", "オフ"],
+          activeRight: 0,
+          footerNote: "Vimeo プレーヤー",
+        },
       },
     },
     capabilities: {
@@ -1102,7 +1150,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       rows: [
         {
           key: "サイトへのアクセス",
-          value: "TED へのアクセスは個別に許可します。無効にしても許可は残り、別途取り消せます。YouTube の埋め込み先サイトへのアクセス権は不要です。",
+          value: "TED と Vimeo は個別に許可します。無効にしても許可は残り、別途取り消せます。YouTube と Vimeo の埋め込み先サイトへのアクセス権は不要です。",
         },
         {
           key: "API キーとヘッダー",
@@ -1183,7 +1231,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "プライバシー",
       security: "セキュリティ",
       notices: "サードパーティ表記",
-      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・TED・Apple・Microsoft・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
+      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・TED・Vimeo・Apple・Microsoft・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
