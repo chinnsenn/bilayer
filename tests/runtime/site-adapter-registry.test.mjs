@@ -8,6 +8,10 @@ const { modules: { adapterRegistry } } = await loadModuleGraph({
   },
   stubs: [
     {
+      specifier: "./tedAdapter",
+      code: 'export const createTedAdapter = (options) => ({ siteId: "ted", options });',
+    },
+    {
       specifier: "./netflixAdapter",
       code: 'export const createNetflixAdapter = (options) => ({ siteId: "netflix", options });',
     },
@@ -22,9 +26,9 @@ const { modules: { adapterRegistry } } = await loadModuleGraph({
   ],
 });
 
-test("adapter registry lists all built-in sites, resolves factories, and returns null for unknown IDs", () => {
-  assert.deepEqual([...adapterRegistry.registeredAdapterIds()], ["netflix", "youtube", "bilibili"]);
-  for (const id of ["netflix", "youtube", "bilibili"]) {
+test("adapter registry lists built-in and optional sites, resolves factories, and returns null for unknown IDs", () => {
+  assert.deepEqual([...adapterRegistry.registeredAdapterIds()], ["netflix", "youtube", "bilibili", "ted"]);
+  for (const id of ["netflix", "youtube", "bilibili", "ted"]) {
     assert.equal(adapterRegistry.hasSiteAdapter(id), true);
     const created = adapterRegistry.createSiteAdapter(id, { runtime: {}, registry: {} });
     assert.equal(created.siteId, id);

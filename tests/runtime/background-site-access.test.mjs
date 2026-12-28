@@ -80,10 +80,10 @@ test("a tab changing origin while contains is pending cannot receive a stale gra
   let hold = false;
   const worker = createWorker(noNetwork, {}, true, {}, {}, {
     getTab: (id) => ({ id, url: liveUrl }),
-    permissionContains: ({ origins }, callback) => {
-      if (hold && origins.length === 1 && origins[0] === "https://www.youtube.com/*") pending = callback;
-      else callback(true);
-    },
+    permissionContains: ({ origins }) => new Promise((resolve) => {
+      if (hold && origins.length === 1 && origins[0] === "https://www.youtube.com/*") pending = resolve;
+      else resolve(true);
+    }),
   });
   await flush();
   hold = true;
