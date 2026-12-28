@@ -1,4 +1,9 @@
+// [INPUT]: 站点与语言注册表、诊断记录、字幕预览。
+// [OUTPUT]: 诊断详情行、上下文字段与状态格式化。
+// [POS]: 用量详情的只读视图模型。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { TFunction } from "i18next";
+import { getSite } from "../../../../extension/src/siteRegistry";
 import { localeBcp47 } from "../../../../extension/src/localeRegistry";
 import { requestPayload } from "./payload";
 import { recordBadge, recordBadgeLabel, type DiagnosticRecord } from "./reasons";
@@ -44,13 +49,12 @@ export function orderedRows(rows: SubtitleRow[], highlightCueId?: string | null)
 export interface ContextEntry { key: string; labelKey: string; value: string }
 
 const scalar = (value: unknown): string => (typeof value === "string" || typeof value === "number" ? String(value) : "");
-const SITE_NAMES: Readonly<Record<string, string>> = { netflix: "Netflix", youtube: "YouTube", bilibili: "Bilibili" };
 
 /** 站点规范显示名：已知站点返回正式拼写，未知原样返回 */
 export function formatSiteName(siteId: unknown): string {
   const raw = scalar(siteId).trim();
   if (!raw) return "";
-  return SITE_NAMES[raw.toLowerCase()] ?? raw;
+  return getSite(raw.toLowerCase())?.name ?? raw;
 }
 
 /** 与站点名并列展示时去掉重复的 youtube:/netflix:/bilibili: 前缀 */

@@ -236,7 +236,8 @@ export function createPlaybackGuides({
           // 入口提示按站点说明真实入口；语言只出现在黄铜标签里，中文用全角冒号。
           const chip = `${view.text("commonMyLanguage")}${view.text("commonValueSeparator")}${languageLabel(targetLanguage())}`;
           const hint = view.text(siteId === "youtube" ? "promptHintYouTube"
-            : siteId === "netflix" ? "promptHintNetflix" : "promptHintBilibili");
+            : siteId === "netflix" ? "promptHintNetflix"
+            : siteId === "ted" ? "promptHintTED" : "promptHintBilibili");
           state.prompt = {
             key: `entry:${mediaId}`,
             title: view.text("promptEntry"),

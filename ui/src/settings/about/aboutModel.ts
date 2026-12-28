@@ -1,3 +1,7 @@
+// [INPUT]: 语言注册表与扩展运行时。
+// [OUTPUT]: 浏览器版本、语言选项与页面导航。
+// [POS]: 关于页的展示模型。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { openOnboardingPage } from "../../lib/runtime";
 import { LOCALE_ENTRIES, normalizePreference, type UiLanguage } from "../../../../extension/src/localeRegistry";
 
@@ -45,9 +49,9 @@ export function browserCompatParams(lang = "zh_CN"): { p1: string; p2: string; p
 export function formatCompatSupported(locale = "zh_CN"): string {
   const params = browserCompatParams(locale);
   if (locale.startsWith("zh")) {
-    return `桌面浏览器：Safari ${params.p1}、Chrome ${params.p2}+、Firefox ${params.p3}+。`;
+    return `桌面浏览器：Safari ${params.p1}、Chrome / Edge ${params.p2}+、Firefox ${params.p3}+。`;
   }
-  return `Desktop browsers: Safari ${params.p1}, Chrome ${params.p2}+, Firefox ${params.p3}+.`;
+  return `Desktop browsers: Safari ${params.p1}, Chrome / Edge ${params.p2}+, Firefox ${params.p3}+.`;
 }
 
 type Api = any;

@@ -1,3 +1,7 @@
+// [INPUT]: 关于页模型和真实语言包。
+// [OUTPUT]: 兼容版本与页面入口测试。
+// [POS]: 关于页文字与运行时版本的契约。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -113,10 +117,10 @@ describe("browser compatibility requirements", () => {
     const enLocale = JSON.parse(readFileSync(enPath, "utf-8"));
 
     expect(zhLocale.aboutCompatSupported).toBe(
-      "桌面浏览器：Safari {{p1}}、Chrome {{p2}}+、Firefox {{p3}}+。",
+      "桌面浏览器：Safari {{p1}}、Chrome / Edge {{p2}}+、Firefox {{p3}}+。",
     );
     expect(enLocale.aboutCompatSupported).toBe(
-      "Desktop browsers: Safari {{p1}}, Chrome {{p2}}+, Firefox {{p3}}+.",
+      "Desktop browsers: Safari {{p1}}, Chrome / Edge {{p2}}+, Firefox {{p3}}+.",
     );
 
     const zhParams = browserCompatParams("zh_CN");
@@ -125,7 +129,7 @@ describe("browser compatibility requirements", () => {
       .replace("{{p2}}", zhParams.p2)
       .replace("{{p3}}", zhParams.p3);
     expect(zhRendered).toBe(
-      "桌面浏览器：Safari 18（macOS 13.3+）、Chrome 111+、Firefox 140+。",
+      "桌面浏览器：Safari 18（macOS 13.3+）、Chrome / Edge 111+、Firefox 140+。",
     );
 
     const enParams = browserCompatParams("en");
@@ -133,13 +137,13 @@ describe("browser compatibility requirements", () => {
       .replace("{{p1}}", enParams.p1)
       .replace("{{p2}}", enParams.p2)
       .replace("{{p3}}", enParams.p3);
-    expect(enRendered).toBe("Desktop browsers: Safari 18 (macOS 13.3+), Chrome 111+, Firefox 140+.");
+    expect(enRendered).toBe("Desktop browsers: Safari 18 (macOS 13.3+), Chrome / Edge 111+, Firefox 140+.");
   });
   it("按语言格式化最低版本要求文本", () => {
     const zh = formatCompatSupported("zh_CN");
-    expect(zh).toBe("桌面浏览器：Safari 18（macOS 13.3+）、Chrome 111+、Firefox 140+。");
+    expect(zh).toBe("桌面浏览器：Safari 18（macOS 13.3+）、Chrome / Edge 111+、Firefox 140+。");
 
     const en = formatCompatSupported("en");
-    expect(en).toBe("Desktop browsers: Safari 18 (macOS 13.3+), Chrome 111+, Firefox 140+.");
+    expect(en).toBe("Desktop browsers: Safari 18 (macOS 13.3+), Chrome / Edge 111+, Firefox 140+.");
   });
 });

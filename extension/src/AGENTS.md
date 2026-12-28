@@ -22,9 +22,9 @@ L2 · [父级](../AGENTS.md)
 - `providerProtocol.ts`　接口协议与端点匹配。
 - `runtimeTypes.ts`　跨进程运行时类型。
 - `settings/`　设置模型与规范化逻辑。
-- `settingsDefaults.ts`　持久设置默认值。
+- `settingsDefaults.ts`　持久设置默认值与逐站补缺。
 - `settingsDrawerMotion.ts`　抽屉过渡参数。
-- `settingsTransfer.ts`　设置导入与导出白名单。
+- `settingsTransfer.ts`　设置导出白名单与逐站导入合并。
 - `settingsTypes.ts`　服务、字幕及会话配置类型。
 - `siteManifest.json`　内置站点、嵌入域与可选权限。
 - `siteRegistry.ts`　解析站点地址、路由和媒体身份。

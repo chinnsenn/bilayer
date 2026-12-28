@@ -174,7 +174,7 @@ L2 · [父级](../AGENTS.md)
 - `player-settings-button.test.mjs`　播放器设置按钮。
 - `provider-headers-transport.test.mjs`　自定义请求头传输。
 - `provider-headers.test.mjs`　服务请求头约束。
-- `provider-mutations.test.mjs`　服务配置变更。
+- `provider-mutations.test.mjs`　服务配置变更与局部站点导入。
 - `provider-presets.test.mjs`　预设与模型选择。
 - `provider-protocol-adapter.test.mjs`　协议请求与响应。
 - `provider-sse.test.mjs`　流式事件解析。
@@ -182,10 +182,10 @@ L2 · [父级](../AGENTS.md)
 - `safari-registration.test.mjs`　Safari 应用注册。
 - `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
 - `settings-defaults.test.mjs`　设置默认值。
-- `settings-drawer-navigation.test.mjs`　抽屉导航。
+- `settings-drawer-navigation.test.mjs`　抽屉导航、可选站点授权与媒体身份。
 - `settings-drawer.test.mjs`　设置抽屉。
-- `settings-transfer.test.mjs`　设置导入导出。
-- `site-access.test.mjs`　站点访问。
+- `settings-transfer.test.mjs`　设置导入导出与站点偏好合并。
+- `site-access.test.mjs`　可选站点授权与本机开关。
 - `site-adapter-registry.test.mjs`　站点适配器注册。
 - `site-registry.test.mjs`　站点路由。
 - `storage-schema.test.mjs`　存储结构。

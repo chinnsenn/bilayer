@@ -240,6 +240,7 @@
   "promptGuideTitle": "빠른 메뉴",
   "promptHintBilibili": "기본 자막 버튼에서 자막을 확인하고, Bilayer 아이콘으로 이 동영상의 설정을 여세요.",
   "promptHintNetflix": "기본 오디오 및 자막 버튼에서 제2 자막을 여세요.",
+  "promptHintTED": "TED 자막 버튼에서 언어를 선택하고 옆의 Bilayer로 동영상 설정을 여세요.",
   "promptHintYouTube": "CC 버튼 또는 c / Shift+C 키로 이 동영상의 자막을 표시하거나 숨기세요.",
   "promptNext": "다음",
   "promptNoThanks": "나중에",

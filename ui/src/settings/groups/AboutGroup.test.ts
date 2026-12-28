@@ -1,3 +1,7 @@
+// [INPUT]: 关于面板、语言包、WXT 配置。
+// [OUTPUT]: 关于面板渲染与行为测试。
+// [POS]: 核对浏览器下限与设置入口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -322,8 +326,8 @@ describe("AboutGroup compatibility statement (UI-06)", () => {
     const about = await mountAboutWith(createRealTranslation("zh_CN"));
     try {
       const rendered = about.text();
-      expect(rendered).toContain("桌面浏览器：Safari 18（macOS 13.3+）、Chrome 111+、Firefox 140+。");
-      expect(rendered).toContain("Netflix、桌面版 YouTube /watch，以及普通 Bilibili BV/av 视频。");
+      expect(rendered).toContain("桌面浏览器：Safari 18（macOS 13.3+）、Chrome / Edge 111+、Firefox 140+。");
+      expect(rendered).toContain("Bilibili 普通 BV/av 视频和可选的 TED 演讲。");
       expect(rendered).toContain("直播和 Bilibili 剧集不在支持范围内。");
       expect(rendered).not.toContain("16.4");
 
@@ -343,7 +347,7 @@ describe("AboutGroup compatibility statement (UI-06)", () => {
     const about = await mountAboutWith(createRealTranslation("en"));
     try {
       const rendered = about.text();
-      expect(rendered).toContain("Desktop browsers: Safari 18 (macOS 13.3+), Chrome 111+, Firefox 140+.");
+      expect(rendered).toContain("Desktop browsers: Safari 18 (macOS 13.3+), Chrome / Edge 111+, Firefox 140+.");
       expect(rendered).not.toContain("16.4");
 
       expect(wxtConfigText).toContain(`minimum_chrome_version: "${aboutModel.BROWSER_MIN_VERSIONS.chrome.version}"`);

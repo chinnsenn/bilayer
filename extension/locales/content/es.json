@@ -256,6 +256,7 @@
   "promptGuideTitle": "Menú rápido",
   "promptHintBilibili": "Usa el botón nativo de subtítulos; el icono de Bilayer abre los ajustes de este video.",
   "promptHintNetflix": "Abre Segundo subtítulo desde el botón nativo de audio y subtítulos.",
+  "promptHintTED": "Elige el idioma con el botón de subtítulos de TED. Abre Bilayer a su lado para configurar el vídeo.",
   "promptHintYouTube": "Usa el botón CC o c / Shift+C para mostrar u ocultar los subtítulos de este video.",
   "promptNext": "Siguiente",
   "promptNoThanks": "Ahora no",

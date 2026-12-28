@@ -1,3 +1,9 @@
+<!--
+[INPUT]: 当前播放状态、诊断记录和扩展消息。
+[OUTPUT]: 当前视频的字幕状态与快捷操作。
+[POS]: 用量页的播放诊断入口。
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+-->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useTranslation } from "i18next-vue";
@@ -509,7 +515,7 @@ onBeforeUnmount(() => {
           <strong>{{ t("diagnosticsPlaybackNoneTitle", { defaultValue: "No supported video detected" }) }}</strong>
         </div>
         <p class="pb-meta">
-          {{ t("diagnosticsPlaybackNone", { defaultValue: "Open a Netflix, YouTube, or Bilibili video to see its second-subtitle status and quick actions." }) }}
+          {{ t("diagnosticsPlaybackNone", { defaultValue: "Open a supported video to see subtitle status and quick actions." }) }}
         </p>
       </div>
       <div v-else-if="view.kind === 'ambiguous'" class="pb-choice-panel">
