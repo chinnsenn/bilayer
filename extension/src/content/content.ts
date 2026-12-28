@@ -545,7 +545,8 @@ export function startContent() {
     await refreshPermission();
     if (state.disposal.disposed) return;
     if (optional) {
-      if (!state.disposal.permissionGranted) return dispose();
+      if (!state.disposal.permissionGranted) await refreshPermission();
+      if (state.disposal.disposed || !state.disposal.permissionGranted) return dispose();
       void adapter.injectBridge();
     }
     await Promise.race([i18nCompletion, new Promise<void>((resolve) => { setTimeout(resolve, 150); })]);
@@ -583,7 +584,7 @@ export function startContent() {
         enablePrivateWindowNoticeWhenReady();
       }
     }, 500);
-    settings.subscribe((providersChanged) => {
+    disposers.push(settings.subscribe((providersChanged) => {
       if (optional && state.settings.sites[adapter.siteId] !== true) return dispose();
       adapter.setTranslationLanguage?.(state.session?.targetLanguageOverride ?? state.settings.myLanguage);
       glossary.sync();
@@ -596,7 +597,7 @@ export function startContent() {
       void loading.refresh();
       view.controls();
       view.render();
-    });
+    }));
   }
   const onLanguage = () => {
     if (!state.disposal.initialized) return;

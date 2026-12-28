@@ -1,3 +1,7 @@
+// [INPUT]: 宿主本地存储、共享默认设置和播放状态。
+// [OUTPUT]: 提供设置归一、加载与可撤销订阅。
+// [POS]: 播放页设置适配层。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import {
   createDefaultSettings,
   createContentSettings,
@@ -25,7 +29,7 @@ export interface PlaybackSettings {
   /** 读取持久设置并写入本片事实；完成时 initialized 已置位。 */
   load(): Promise<void>;
   /** 订阅 storage 变更；回调只带“服务配置是否变化”，其余重绘由调用方按原顺序完成。 */
-  subscribe(onChanged: (providersChanged: boolean) => void): void;
+  subscribe(onChanged: (providersChanged: boolean) => void): () => void;
 }
 
 export function createPlaybackSettings({
@@ -93,20 +97,20 @@ export function createPlaybackSettings({
     });
   }
   function subscribe(onChanged: (providersChanged: boolean) => void) {
-    runtime.storage.onChanged.addListener(
-      (changes: Record<string, StorageChange>, area: string) => {
-        if (state.disposal.disposed || area !== "local") return;
-        const providersChanged = Object.hasOwn(changes, "providers") || Object.hasOwn(changes, "aiProviderId");
-        const knownKeys = Object.keys(changes).filter((key) => key !== "providers" && Object.hasOwn(state.settings, key));
-        if (!knownKeys.length && !providersChanged) return;
-        state.settings = normalize({
-          ...state.settings,
-          ...Object.fromEntries(knownKeys.map((key) => [key, changes[key].newValue])),
-        });
-        applySettings(state.settings);
-        onChanged(providersChanged);
-      },
-    );
+    const listener = (changes: Record<string, StorageChange>, area: string) => {
+      if (state.disposal.disposed || area !== "local") return;
+      const providersChanged = Object.hasOwn(changes, "providers") || Object.hasOwn(changes, "aiProviderId");
+      const knownKeys = Object.keys(changes).filter((key) => key !== "providers" && Object.hasOwn(state.settings, key));
+      if (!knownKeys.length && !providersChanged) return;
+      state.settings = normalize({
+        ...state.settings,
+        ...Object.fromEntries(knownKeys.map((key) => [key, changes[key].newValue])),
+      });
+      applySettings(state.settings);
+      onChanged(providersChanged);
+    };
+    runtime.storage.onChanged.addListener(listener);
+    return () => runtime.storage.onChanged.removeListener?.(listener);
   }
   return { normalize, load, subscribe };
 }
