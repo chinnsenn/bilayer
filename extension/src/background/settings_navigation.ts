@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 浏览器标签页 API、sender_context 与站点路由。
+ * [INPUT]: 浏览器标签页 API、sender_context、站点路由与可选站点授权。
  * [OUTPUT]: 设置页与抽屉导航、诊断和术语定位、当前播放握手与授权。
  * [POS]: 设置页的后台代理，复核播放标签路由与抽屉授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -82,10 +82,11 @@ function readDrawerSelection(value: unknown): DiagnosticDrawerSelection | null {
   return { token: value.token, primary, ...(related ? { related } : {}), ...(cueId ? { cueId } : {}) };
 }
 
-export function createSettingsNavigation({ runtime, senderContext, diagnostics }: {
+export function createSettingsNavigation({ runtime, senderContext, diagnostics, hasOptionalAccess }: {
   runtime: typeof chrome;
   senderContext: ReturnType<typeof createSenderContext>;
   diagnostics: Pick<DiagnosticsService, "resolveCueRequest">;
+  hasOptionalAccess: (siteId: string) => Promise<boolean>;
 }) {
   const SETTINGS_PAGE = "settings.html";
   const { currentTabUrl, stripQueryAndHash, isOwnUiSender, isSettingsSender,
@@ -185,7 +186,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
   }
 
   async function settingsSourceIsCurrent(source: SettingsSource) {
-    const route = supportedSettingsRoute(await currentTabUrl(source.tabId));
+    const route = await accessibleSettingsRoute(source.tabId, await currentTabUrl(source.tabId));
     return route?.siteId === source.siteId && route.contextKey === source.contextKey;
   }
 
@@ -263,7 +264,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
       const url = new URL(sender.url!);
       if (!isRecord(grant) || grant.token !== url.hash.slice(1) || typeof grant.expiresAt !== "number"
         || (grant.active !== true && grant.expiresAt < Date.now()) || url.searchParams.get("drawer") !== "1") return { ok: false };
-      const route = supportedSettingsRoute(await currentTabUrl(tabId));
+      const route = await accessibleSettingsRoute(tabId, await currentTabUrl(tabId));
       if (!route || route.contextKey !== grant.contextKey) return { ok: false };
       const latest = await new Promise<unknown>((resolve) => {
         area.get(key, (values: JsonObject) => resolve(runtime.runtime.lastError ? null : values[key]));
@@ -308,8 +309,8 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
     if (!isSettingsSender(sender)) return Promise.resolve({ ok: false, errorCode: "configuration" });
     if (sender.tab?.id !== undefined && sender.frameId !== undefined && sender.frameId > 0) {
       const tabId = sender.tab.id;
-      return currentTabUrl(tabId).then((url) => {
-        const route = supportedSettingsRoute(url);
+      return currentTabUrl(tabId).then(async (url) => {
+        const route = await accessibleSettingsRoute(tabId, url);
         if (!route) return { ok: true, source: null };
         const source = settingsSourceHint(tabId, route);
         const tab = sender.tab;
@@ -521,17 +522,28 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
     if (sender?.id !== runtime.runtime.id || typeof tabId !== "number" || !Number.isSafeInteger(tabId) || typeof senderUrl !== "string" ||
         (sender.frameId !== undefined && sender.frameId !== 0)) return null;
     const route = supportedSettingsRoute(senderUrl);
-    if (!route) return null;
+    if (!route || (siteRegistry.getSite(route.siteId)?.registration === "optional"
+      && (sender.frameId !== 0 || typeof sender.url !== "string"))) return null;
     if (typeof sender.url === "string" && supportedSettingsRoute(sender.url)?.contextKey !== route.contextKey) return null;
     const freshUrl = await currentTabUrl(tabId);
-    if (freshUrl && supportedSettingsRoute(freshUrl)?.contextKey !== route.contextKey) return null;
+    if ((await accessibleSettingsRoute(tabId, freshUrl || senderUrl))?.contextKey !== route.contextKey) return null;
     return settingsSourceHint(tabId, route);
   }
 
   function supportedSettingsRoute(url: string): MediaContext | null {
     const route = siteRegistry.siteForUrl(url);
-    return route?.active && route.isPlaybackPage && ["netflix", "youtube", "bilibili"].includes(route.siteId)
-      ? route : null;
+    return route?.active && route.isPlaybackPage ? route : null;
+  }
+
+  async function accessibleSettingsRoute(tabId: number, url: string): Promise<MediaContext | null> {
+    const route = supportedSettingsRoute(url);
+    if (!route || siteRegistry.getSite(route.siteId)?.registration === "static") return route;
+    try {
+      if (!await hasOptionalAccess(route.siteId)) return null;
+      // 权限查询期间可能切换演讲，按查询完成时的播放身份授予抽屉。
+      const live = supportedSettingsRoute(await currentTabUrl(tabId));
+      return live?.contextKey === route.contextKey ? live : null;
+    } catch { return null; }
   }
 
   function settingsSourceHint(tabId: number, route: MediaContext): SettingsSource {
@@ -556,7 +568,8 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
         if (state?.contextKey && state.contextKey !== contextKey) url = "";
       }
       if (generation !== settingsSourceGeneration) continue;
-      const route = supportedSettingsRoute(url);
+      const route = await accessibleSettingsRoute(tabId, url);
+      if (generation !== settingsSourceGeneration) continue;
       if (route?.siteId === siteId && route.contextKey === contextKey) return settingsSourceHint(tabId, route);
       await rememberSettingsSource(null, generation);
       if (generation !== settingsSourceGeneration) continue;

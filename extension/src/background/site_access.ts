@@ -1,5 +1,5 @@
 // [INPUT]: 站点注册表、站点启用意愿和宿主权限。
-// [OUTPUT]: 协调动态脚本、既有标签与内容脚本授权。
+// [OUTPUT]: 协调动态脚本与既有标签，为播放页与设置抽屉核验站点授权。
 // [POS]: 后台站点访问入口，按站点串行核对权限。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import * as siteRegistry from "../siteRegistry";
@@ -105,6 +105,11 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     queue = operation;
     return operation;
   }
+  async function hasOptionalAccess(siteId: string): Promise<boolean> {
+    const site = optionalSites.find((candidate) => candidate.id === siteId);
+    if (!site?.matches.length || (readEnabled && (await readEnabled())[siteId] !== true)) return false;
+    return contains(site.matches);
+  }
   async function contentAccess(sender: Sender): Promise<JsonObject> {
     const tabId = sender.tab?.id;
     const route = siteRegistry.siteForUrl(sender.url);
@@ -120,9 +125,8 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     if (!matchesSenderOrigin(sender.tab?.url ?? "") || !matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
-    const optional = optionalSites.find((site) => site.id === route.siteId);
-    const enabled = !optional || !readEnabled || (await readEnabled())[optional.id] === true;
-    const granted = enabled && await contains(optional?.matches ?? [`${origin}/*`]);
+    const granted = siteRegistry.getSite(route.siteId)?.registration === "optional"
+      ? await hasOptionalAccess(route.siteId) : await contains([`${origin}/*`]);
     if (!matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
@@ -163,5 +167,5 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     runtime.runtime.onStartup?.addListener(() => { void refresh(); });
     void refresh();
   }
-  return { install, refresh, handle };
+  return { install, refresh, handle, hasOptionalAccess };
 }

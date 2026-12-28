@@ -1,3 +1,7 @@
+// [INPUT]: 后台设置导航、模拟标签页与站点访问授权。
+// [OUTPUT]: 验证设置抽屉的媒体身份、权限与定位令牌。
+// [POS]: 设置导航回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -6,7 +10,7 @@ const graph = await prepareModuleGraph({ modules: {
   navigation: new URL("../../extension/src/background/settings_navigation.ts", import.meta.url),
 } });
 const plain = (value) => JSON.parse(JSON.stringify(value));
-function fixture() {
+function fixture(hasOptionalAccess = async () => false) {
   const stored = {};
   const calls = [];
   const urls = new Map([
@@ -47,10 +51,10 @@ function fixture() {
     },
   };
   const { modules } = graph.run();
-  const navigation = modules.navigation.createSettingsNavigation({ runtime, diagnostics, senderContext: {
+  const navigation = modules.navigation.createSettingsNavigation({ runtime, diagnostics, hasOptionalAccess, senderContext: {
     currentTabUrl: async (id) => urls.get(id) ?? "",
     stripQueryAndHash: (value) => value.split(/[?#]/)[0],
-    isOwnUiSender: () => false,
+    isOwnUiSender: (sender) => sender.id === "test" && sender.url === runtime.runtime.getURL("popup.html"),
     isSettingsSender: (sender) => sender.id === "test" && sender.url?.split(/[?#]/)[0] === runtime.runtime.getURL("settings.html"),
     isPotentialContentSender: (sender) => sender?.id === "test" && typeof sender.tab?.url === "string",
     verifiedPlaybackMediaId: async (sender, mediaId, contextKey) =>
@@ -61,6 +65,55 @@ function fixture() {
   const settingsSender = { id: "test", frameId: 0, url: "chrome-extension://test/settings.html" };
   return { navigation, calls, urls, sender, settingsSender, framed, resolved, tabUpdates, windowUpdates, stored, area };
 }
+
+const tedTalk = "https://www.ted.com/talks/some_talk";
+const tedTarget = { tabId: 7, contextKey: "ted:some_talk" };
+const tedSender = { id: "test", frameId: 0, url: tedTalk, tab: { id: 7, url: tedTalk } };
+const ownPopup = { id: "test", url: "chrome-extension://test/popup.html" };
+
+test("TED popup and top-frame panel share the current talk, then reject a new talk or revoked access", async () => {
+  let allowed = true;
+  const f = fixture(async (siteId) => siteId === "ted" && allowed);
+  f.urls.set(7, tedTalk);
+  assert.deepEqual(plain(await f.navigation.openDrawer({ target: tedTarget }, ownPopup)), { ok: true });
+  assert.deepEqual(plain(await f.navigation.openDrawer({}, tedSender)), { ok: true });
+  assert.deepEqual(f.calls.map(({ tabId, options }) => [tabId, options.frameId]), [[7, 0], [7, 0]]);
+  const frame = f.framed(f.calls[0].message.url);
+  assert.deepEqual(plain(await f.navigation.authorizeDrawer(frame)), { ok: true });
+  assert.deepEqual(plain(await f.navigation.getSource(frame)), { ok: true, source: { ...tedTarget, siteId: "ted" } });
+  f.urls.set(7, "https://www.ted.com/talks/another_talk");
+  assert.equal((await f.navigation.authorizeDrawer(frame)).ok, false);
+  assert.equal((await f.navigation.openDrawer({ target: tedTarget }, ownPopup)).ok, false);
+  f.urls.set(7, tedTalk);
+  allowed = false;
+  assert.equal((await f.navigation.authorizeDrawer(frame)).ok, false);
+  assert.equal((await f.navigation.getSource(frame)).source, null);
+  assert.equal((await f.navigation.openDrawer({ target: tedTarget }, ownPopup)).ok, false);
+  assert.equal((await f.navigation.openDrawer({}, tedSender)).ok, false);
+  assert.equal(f.calls.length, 2);
+});
+
+test("TED rejects untrusted senders, non-player pages and talk changes during permission checks", async () => {
+  const f = fixture(async () => true);
+  f.urls.set(7, tedTalk);
+  for (const patch of [{ frameId: 2 }, { frameId: undefined }, { id: "other" }, { url: "https://www.ted.com/talks/other" }]) {
+    assert.equal((await f.navigation.openDrawer({}, { ...tedSender, ...patch })).ok, false);
+  }
+  f.urls.set(7, "https://www.ted.com/talks");
+  assert.equal((await f.navigation.openDrawer({ target: tedTarget }, ownPopup)).ok, false);
+  assert.equal(f.calls.length, 0);
+  const changing = fixture(async () => {
+    changing.urls.set(7, "https://www.ted.com/talks/other");
+    return true;
+  });
+  changing.urls.set(7, tedTalk);
+  assert.equal((await changing.navigation.openDrawer({ target: tedTarget }, ownPopup)).ok, false);
+  assert.equal(changing.calls.length, 0);
+  const broken = fixture(async () => { throw new Error("permission_unavailable"); });
+  broken.urls.set(7, tedTalk);
+  assert.equal((await broken.navigation.openDrawer({}, tedSender)).ok, false);
+  assert.equal(broken.calls.length, 0);
+});
 
 test("settings drawer targets only the verified playback tab and revokes authorization on close", async () => {
   const f = fixture();

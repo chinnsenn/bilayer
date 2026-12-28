@@ -1,6 +1,6 @@
 // [INPUT]: 浏览器扩展 API、站点路由与后台服务。
 // [OUTPUT]: 安装后台消息监听器，绑定字幕正文授权、传输与作品术语表。
-// [POS]: 后台组合入口，向消息路由与翻译块注入各业务服务。
+// [POS]: 后台组合入口，向设置导航注入站点授权，向消息路由与翻译块注入各业务服务。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import * as siteRegistry from "../siteRegistry";
 import * as japaneseAnnotationContract from "./japanese_annotation_contract";
@@ -56,7 +56,6 @@ export function installBackground() {
   const annotation = createJapaneseAnnotationDispatch({
     runtime, settings, context: senderContext, provider, diagnostics,
   });
-  const settingsNavigation = createSettingsNavigation({ runtime, senderContext, diagnostics });
   const { verifyJapaneseAnnotationContext, getBilibiliContext, fetchBilibiliSubtitle,
     isPotentialContentSender, isSettingsSender, isReadinessSender, subtitleAccess,
     isOwnUiSender, verifiedPlaybackMediaId } = senderContext;
@@ -80,6 +79,8 @@ export function installBackground() {
     },
   });
   siteAccess.install();
+  const settingsNavigation = createSettingsNavigation({ runtime, senderContext, diagnostics,
+    hasOptionalAccess: siteAccess.hasOptionalAccess });
   void provider.initializeTransport().catch(() => { /* 请求仍须通过初始化屏障，失败在实际派发处返回。 */ });
   runtime.runtime.onInstalled.addListener(settings.onInstalled);
   // 工具栏由 action.default_popup 打开四项 popup；不再注册 onClicked 直开设置页。

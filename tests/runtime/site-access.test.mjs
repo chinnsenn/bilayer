@@ -1,5 +1,5 @@
 // [INPUT]: 站点权限服务与模拟宿主。
-// [OUTPUT]: 验证站点授权、动态注册及已有页面补装。
+// [OUTPUT]: 验证站点授权、抽屉访问核验、动态注册及已有页面补装。
 // [POS]: 后台站点权限回归测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -27,6 +27,23 @@ function environment() {
   });
   return { runtime, scripts, listeners, create, setGranted: (value) => { granted = value; } };
 }
+test("optional access follows the live site preference and permission without requesting a grant", async () => {
+  const env = environment();
+  let enabled = {};
+  const service = env.create(undefined, async () => enabled);
+  env.setGranted(true);
+  assert.equal(await service.hasOptionalAccess("fixture"), false);
+  enabled = { fixture: true };
+  assert.equal(await service.hasOptionalAccess("fixture"), true);
+  assert.equal(await service.hasOptionalAccess("unlisted"), false);
+  env.setGranted(false);
+  assert.equal(await service.hasOptionalAccess("fixture"), false);
+  env.setGranted(true);
+  enabled = { fixture: false };
+  assert.equal(await service.hasOptionalAccess("fixture"), false);
+  assert.equal(env.scripts.size, 0);
+});
+
 test("denied optional site does not register; grant registers build script; revoke and restart remove stale registration", async () => {
   const env = environment();
   const service = env.create();
