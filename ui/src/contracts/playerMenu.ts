@@ -1,5 +1,5 @@
 // [INPUT]: 共享播放设置、轨道、站点几何与术语表元数据。
-// [OUTPUT]: 提供播放器菜单状态、动作与控制器合同。
+// [OUTPUT]: 提供播放器原生轨能力、菜单状态、动作与控制器合同。
 // [POS]: UI 与 content 之间的无词条正文播放边界。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { PlaybackSession, SecondSubtitleChoice, SessionAiSource, SettingsTab, StoredSettings, TargetLanguage } from "../../../extension/src/settingsTypes";
@@ -50,6 +50,8 @@ export interface PlayerMenuGlossary {
   ai?: boolean;
 }
 export interface PlayerMenuState {
+  /** 嵌入帧只提供本地原生双轨与显示操作。 */
+  nativeOnly?: boolean;
   settings: PlayerMenuPublicSettings;
   session: PlayerMenuSession;
   tracks: readonly Track[];

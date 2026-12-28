@@ -1,5 +1,5 @@
 // [INPUT]: 依赖播放会话、菜单模型与多语言文案。
-// [OUTPUT]: 验证各站字幕入口、选轨、提示与面板状态。
+// [OUTPUT]: 验证各站字幕入口、嵌入帧能力、选轨与面板状态。
 // [POS]: 播放器精简面板的模型测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, it, expect, vi } from "vitest";
@@ -307,6 +307,43 @@ describe("本片菜单", () => {
     const model = buildPanelModel(input, t);
     expect(model.showVisibility).toBe(visible);
     expect(model.visible).toBe(false);
+  });
+
+  it.each(["auto", "ai"] as const)("嵌入帧仅展示原生双轨，保留顶层 %s 偏好", (kind) => {
+    const input = state();
+    input.siteId = "vimeo";
+    input.nativeOnly = true;
+    input.providerReadiness.configured = false;
+    input.resolved.secondChoice = { kind };
+    input.resolved.second = { source: { kind: "ai", language: "zh-Hans" }, status: "unavailable", reason: "providerMissing" };
+    input.session.aiSourceOverride = { kind: "language", language: "ja" };
+    input.glossary = { mediaId: "vimeo:42", contextKey: "42", sourceLanguage: "en", targetLanguage: "ja" };
+    for (const readiness of ["providerMissing", "sourceNotText", "sourceUnavailable"] as const) {
+      input.readiness = readiness;
+      const model = buildPanelModel(input, t);
+      expect(model).toMatchObject({
+        nativeOnly: true, ai: false, connectService: false, showVisibility: true, targetVisible: false,
+        sources: [], languages: [], secondValue: "native", notice: null,
+      });
+      expect(model.glossary).toBeUndefined();
+      expect(model.second.map(item => item.value)).toEqual(["off", "native", "track:en"]);
+    }
+    input.nativeOnly = false;
+    const full = buildPanelModel(input, t);
+    expect(full.secondValue).toBe(kind);
+    expect(full.second.map(item => item.value)).toEqual(["off", "auto", "native", "ai", "track:en"]);
+    expect(full.glossary).toEqual(input.glossary);
+  });
+
+  it("原生轨读取失败仍可重试，已消失的精确轨保留占位", () => {
+    const input = state();
+    input.nativeOnly = true;
+    input.readiness = "bodyFailed";
+    input.resolved.secondChoice = { kind: "track", trackKey: "gone" };
+    const model = buildPanelModel(input, t);
+    expect(model.notice?.action).toEqual({ type: "reload" });
+    expect(model.secondValue).toBe("track:gone");
+    expect(model.second.at(-1)).toMatchObject({ value: "track:gone", disabled: true });
   });
 
   it("只有读取中/无视频/无轨道/读取失败阻断整块，其余状态保留行", () => {

@@ -1,5 +1,5 @@
 // [INPUT]: 依赖播放菜单状态、字幕轨、语言注册表与翻译函数。
-// [OUTPUT]: 提供精简面板模型、提示和字幕轨标签。
+// [OUTPUT]: 按播放能力提供精简面板模型、提示和字幕轨标签。
 // [POS]: 播放器精简面板与原生第二字幕列共享的显示逻辑。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { TFunction } from "i18next";
@@ -28,6 +28,7 @@ export interface NoticeModel {
   tone: "muted" | "warning" | "error";
 }
 export interface PanelModel {
+  nativeOnly: boolean;
   first: Choice[];
   second: Choice[];
   firstValue: string;
@@ -82,13 +83,19 @@ export interface PanelModelOptions {
   /** 适配器提供的具体读取受限文案键（如 Bilibili 登录限制），优先于通用 unread 文案。 */
   unreadNoticeKey?: string | null;
 }
+/** 嵌入帧的不可用偏好只影响本次显示，保留共用偏好。 */
+function effectiveSecondChoice(state: PlayerMenuState) {
+  const choice = state.resolved.secondChoice;
+  return state.nativeOnly && (choice.kind === "auto" || choice.kind === "ai") ? { kind: "native" } as const : choice;
+}
 export function noticeOf(state: PlayerMenuState, t: TFunction, options?: PanelModelOptions): NoticeModel | null {
   const kind = state.readiness;
   if (!kind) return null;
+  if (state.nativeOnly && (kind === "providerMissing" || kind === "sourceNotText" || kind === "sourceUnavailable")) return null;
   if (kind === "secondMissing") {
     const target = state.session.targetLanguageOverride ?? state.settings.myLanguage;
     return {
-      text: state.resolved.secondChoice.kind === "native"
+      text: effectiveSecondChoice(state).kind === "native"
         ? t("playbackNativeMissingBody", { p1: languageLabel(t, target) })
         : t("playbackTrackMissingBody"),
       action: null,
@@ -140,12 +147,14 @@ function sourceLabel(track: Track, t: TFunction): string {
 
 export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: PanelModelOptions): PanelModel {
   const tracks = state.tracks.filter((track) => track.format === "text");
-  const choice = state.resolved.secondChoice;
+  const nativeOnly = state.nativeOnly === true;
+  const choice = effectiveSecondChoice(state);
   const target = state.session.targetLanguageOverride ?? state.settings.myLanguage;
   const source = state.session.aiSourceOverride ?? state.settings.aiSource;
-  const languages = languageOptions(t);
+  const languages = nativeOnly ? [] : languageOptions(t);
   const sourceTrackKey = source.kind === "track" ? source.trackKey : state.resolved.aiSourceTrackKey ?? state.nativeSelection.trackKey;
-  const notText = state.readiness === "sourceNotText" || state.tracks.find((track) => track.key === sourceTrackKey)?.format === "image";
+  const notText = !nativeOnly && (state.readiness === "sourceNotText"
+    || state.tracks.find((track) => track.key === sourceTrackKey)?.format === "image");
   let sourceValue = "first";
   if (source.kind === "track") sourceValue = source.trackKey;
   if (source.kind === "language") sourceValue = `language:${source.language}`;
@@ -181,9 +190,9 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     });
   }
 
-  const ai = choice.kind === "ai" || state.resolved.second.source.kind === "ai";
-  const targetVisible = choice.kind === "auto" || choice.kind === "native" || choice.kind === "ai";
-  const sources: Choice[] = [
+  const ai = !nativeOnly && (choice.kind === "ai" || state.resolved.second.source.kind === "ai");
+  const targetVisible = !nativeOnly && (choice.kind === "auto" || choice.kind === "native" || choice.kind === "ai");
+  const sources: Choice[] = nativeOnly ? [] : [
     { value: "first", label: t("playerMenuFirst"), action: { type: "aiSource", value: { kind: "first" } } },
     ...tracks.map((track) => ({
       value: track.key,
@@ -191,7 +200,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
       action: { type: "aiSource", value: { kind: "track", trackKey: track.key } } as PlayerMenuAction,
     })),
   ];
-  if (source.kind === "language")
+  if (!nativeOnly && source.kind === "language")
     sources.push({ value: `language:${source.language}`, label: t("playerMenuPreferred", { p1: languageLabel(t, source.language) }), action: { type: "aiSource", value: source } });
 
   const notice: NoticeModel | null = noticeOf(state, t, options) ?? (notText
@@ -199,8 +208,9 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     : null);
   const secondValue = choice.kind === "track" ? `track:${choice.trackKey}` : choice.kind;
   return {
+    nativeOnly,
     first,
-    second,
+    second: nativeOnly ? second.filter(item => item.value !== "auto" && item.value !== "ai") : second,
     firstValue: state.nativeSelection.trackKey ?? "",
     secondValue,
     target,
@@ -216,6 +226,6 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     offset: state.session.timingOffsetMs,
     notice,
     blocking: state.readiness !== null && BLOCKING[state.readiness] === true,
-    ...(state.glossary ? { glossary: state.glossary } : {}),
+    ...(!nativeOnly && state.glossary ? { glossary: state.glossary } : {}),
   };
 }

@@ -1,5 +1,5 @@
 /*
- * [INPUT]: 依赖 soft-theme、soft-controls 与播放页组件结构。
+ * [INPUT]: 依赖 soft-theme、soft-controls 和播放器测得的菜单可用空间。
  * [OUTPUT]: 提供字幕菜单、提示与引导在视频浮层中的布局和交互样式。
  * [POS]: 播放页 Shadow DOM 的共享样式入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -46,6 +46,16 @@
 .bl2-video-panel.is-compact .bl2-video-panel-header .bl2-video-header-btn .bl2-button-face,
 .bl2-video-panel.is-compact .bl2-video-panel-header [data-bl2-part="button"] .bl2-button-face { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
 .bl2-video-panel-body { display: block; }
+/* 嵌入帧没有设置抽屉，短播放器在控制栏上方滚动保留所有原生轨操作。 */
+.bl2-video-panel.is-native-only.is-compact {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--bl2-native-menu-width, 100vw);
+  max-height: var(--bl2-native-menu-height, 100vh);
+  overflow: hidden;
+}
+.bl2-video-panel.is-native-only .bl2-video-panel-header { flex-shrink: 0; }
+.bl2-video-panel.is-native-only .bl2-video-panel-body { overflow-y: auto; overscroll-behavior: contain; }
 .bl2-video-panel fieldset.menu-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 .bl2-quick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-inline: 0; padding: 4px 12px; border: 0; border-top: 1px solid rgb(186 212 240 / 10%); color: var(--bl2-fg); background: transparent; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: start; }

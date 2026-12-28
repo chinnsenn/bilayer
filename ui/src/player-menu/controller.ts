@@ -1,3 +1,7 @@
+// [INPUT]: 播放器几何、菜单状态、原生轨能力与交互回调。
+// [OUTPUT]: 提供精简菜单的开关、更新、引导定位与焦点控制。
+// [POS]: 播放器内挂载 Vue 菜单，按控制栏上方空间测量和定位。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createApp, h, nextTick, ref, shallowRef, type App, type VNode } from "vue";
 import I18NextVue from "i18next-vue";
 import { translator, t } from "../../../extension/src/i18n";
@@ -210,8 +214,17 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
   }
   /** 菜单内 focusin 记录活动项 data-fid；重开与重渲染都按它恢复焦点。 */
   function trackMenuFocus(event: Event): void {
-    const key = (event.target as Element | null)?.getAttribute?.("data-fid");
+    const target = event.target as Element | null;
+    const key = target?.getAttribute?.("data-fid");
     if (typeof key === "string" && key) lastFocusedKey = key;
+    // 只滚动嵌入帧内的列表，不移动宿主页面。
+    if (!state.value.nativeOnly || !target) return;
+    const body = target.closest<HTMLElement>(".bl2-video-panel-body");
+    if (!body || body.scrollHeight <= body.clientHeight) return;
+    const viewport = body.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    if (item.top < viewport.top) body.scrollTop += item.top - viewport.top;
+    else if (item.bottom > viewport.bottom) body.scrollTop += item.bottom - viewport.bottom;
   }
   function activeInStage(): HTMLElement | null {
     // closed ShadowRoot 下 document.activeElement 指向宿主，真实焦点在 shadow.activeElement。
@@ -517,6 +530,10 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
         layoutFrames = 0;
         const playerWidth = bounds.right - bounds.left;
         const limits = availableHeights(bounds, bottom);
+        if (state.value.nativeOnly) {
+          portal?.style.setProperty("--bl2-native-menu-width", `${playerWidth}px`);
+          portal?.style.setProperty("--bl2-native-menu-height", `${Math.max(0, limits.clear)}px`);
+        }
         const measure = async (value: Density) => {
           probeDensity.value = value;
           await nextTick();
@@ -666,6 +683,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
         model: buildPanelModel(state.value, t, { unreadNoticeKey: options.getUnreadNoticeKey?.() ?? null }),
         density: value,
         pending: pending.value, failed: failed.value, run, openSettings,
+        close: state.value.nativeOnly ? () => close() : undefined,
       };
       return h(BlThemeRoot, { surface: "video", lang: language.value }, {
         default: () => h(Panel, viewProps),

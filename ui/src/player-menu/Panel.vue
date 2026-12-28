@@ -1,6 +1,6 @@
 <!--
 [INPUT]: 播放器菜单模型、密度与已核验本片动作。
-[OUTPUT]: 导出字幕控制、紧凑可见来源警告与只读术语表入口。
+[OUTPUT]: 导出原生双轨控制及完整模式下的翻译和术语表入口。
 [POS]: player-menu/ 的精简面板，完整术语表编辑交给设置抽屉。
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 -->
@@ -33,12 +33,13 @@ const { t, i18next } = useTranslation();
 const lastAction = ref<PlayerMenuAction | null>(null);
 const resultNotice = ref("");
 const compact = computed(() => props.density !== "std");
-const controls = computed(() => props.density !== "min");
+const controls = computed(() => props.model.nativeOnly || props.density !== "min");
+const collapsed = computed(() => props.density === "bar" || props.density === "tiny");
 const glossaryOpen = ref(false);
 const glossaryAnnouncement = ref("");
 const glossaryTrigger = ref<InstanceType<typeof GlossaryMenuRow> | null>(null);
 /** 设置列表可见时，术语表作为其中一行；窄密度或阻断态没有列表，就放在面板顶部。 */
-const glossaryInline = computed(() => props.density !== "bar" && props.density !== "tiny" && !props.model.blocking);
+const glossaryInline = computed(() => !collapsed.value && !props.model.blocking);
 const glossaryRegion = ref<HTMLElement | null>(null);
 const glossaryIdentity = computed(() => props.model.glossary
   ? JSON.stringify([props.model.glossary.mediaId, props.model.glossary.contextKey, props.model.glossary.sourceLanguage, props.model.glossary.targetLanguage])
@@ -162,11 +163,12 @@ const message = computed<MenuMessage | null>(() => {
     role="dialog"
     aria-modal="true"
     :compact="compact"
+    :class="{ 'is-native-only': model.nativeOnly }"
     :disabled="pending"
     :close-label="close ? t('commonClose') : undefined"
     @close="close?.()"
   >
-    <template #header>
+    <template v-if="!model.nativeOnly" #header>
       <BlButton
         data-fid="settings"
         variant="quiet"
@@ -195,7 +197,7 @@ const message = computed<MenuMessage | null>(() => {
         @toggle="toggleGlossary"
       />
       <div
-        v-if="glossaryOpen && density !== 'bar' && density !== 'tiny'"
+        v-if="glossaryOpen && !collapsed"
         id="bilayer-glossary-editor"
         ref="glossaryRegion"
         class="glossary-region"
@@ -205,7 +207,7 @@ const message = computed<MenuMessage | null>(() => {
         <GlossaryQuickView :glossary="model.glossary" :run="run" :open-ai-settings="() => openSettings('ai')" :compact="compact" :minimal="density === 'min'" @changed="glossaryChanged" />
       </div>
     </template>
-    <template v-if="!glossaryOpen && density !== 'bar' && density !== 'tiny'">
+    <template v-if="!glossaryOpen && (model.nativeOnly || !collapsed)">
       <fieldset
         v-if="!model.blocking"
         class="menu-fields"
@@ -213,7 +215,7 @@ const message = computed<MenuMessage | null>(() => {
       >
         <label
           class="bl2-quick-row bl2-quick-select"
-          data-guide="first"
+          :data-guide="model.nativeOnly ? undefined : 'first'"
         >
           <span class="bl2-quick-label">{{ t("playerMenuFirst") }}</span>
           <span class="bl2-quick-value">
@@ -243,7 +245,7 @@ const message = computed<MenuMessage | null>(() => {
         </label>
         <label
           class="bl2-quick-row bl2-quick-select"
-          data-guide="second"
+          :data-guide="model.nativeOnly ? undefined : 'second'"
         >
           <span class="bl2-quick-label">{{ t("playerMenuSecond") }}</span>
           <span class="bl2-quick-value">
@@ -330,17 +332,17 @@ const message = computed<MenuMessage | null>(() => {
               <b aria-hidden="true">›</b>
             </span>
           </label>
-          <div class="bl2-quick-row bl2-quick-toggle">
-            <span class="bl2-quick-label">{{ t("playerMenuTranslationOnly") }}</span>
-            <BlSwitch
-              data-fid="translation"
-              :aria-label="t('playerMenuTranslationOnly')"
-              :model-value="model.translationOnly"
-              :disabled="pending"
-              @update:model-value="perform({ type: 'translationOnly', value: $event })"
-            />
-          </div>
         </template>
+        <div v-if="(model.ai || model.nativeOnly) && controls" class="bl2-quick-row bl2-quick-toggle">
+          <span class="bl2-quick-label">{{ t("playerMenuTranslationOnly") }}</span>
+          <BlSwitch
+            data-fid="translation"
+            :aria-label="t('playerMenuTranslationOnly')"
+            :model-value="model.translationOnly"
+            :disabled="pending"
+            @update:model-value="perform({ type: 'translationOnly', value: $event })"
+          />
+        </div>
         <GlossaryMenuRow
           v-if="model.glossary"
           ref="glossaryTrigger"
@@ -356,7 +358,7 @@ const message = computed<MenuMessage | null>(() => {
         <div
           v-if="model.showVisibility && controls"
           class="bl2-quick-row bl2-quick-toggle"
-          data-guide="visibility"
+          :data-guide="model.nativeOnly ? undefined : 'visibility'"
         >
           <span class="bl2-quick-label">{{ t("playerMenuVisibility") }}</span>
           <BlSwitch
@@ -380,7 +382,7 @@ const message = computed<MenuMessage | null>(() => {
         <div
           v-if="controls"
           class="bl2-quick-row bl2-quick-timing"
-          data-guide="timing"
+          :data-guide="model.nativeOnly ? undefined : 'timing'"
         >
           <span class="bl2-quick-label">{{ t("playerMenuTiming") }}</span>
           <div>
