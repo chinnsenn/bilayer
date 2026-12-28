@@ -112,6 +112,23 @@ function makeStaticDefinition(
 }
 
 const definitions: SiteDefinition[] = [
+  {
+    id: "ted",
+    name: "TED",
+    active: true,
+    registration: "optional",
+    hosts: new Set(["www.ted.com"]),
+    homeUrl: "https://www.ted.com/talks",
+    mediaPattern: /^ted:[a-z0-9][a-z0-9_-]{0,191}$/,
+    mediaId(slug) { return `ted:${slug}`; },
+    watchUrl(slug) { return `https://www.ted.com/talks/${encodeURIComponent(slug)}`; },
+    resolveRoute(url) {
+      const watchId = /^\/talks\/([a-z0-9][a-z0-9_-]{0,191})\/?$/.exec(url.pathname)?.[1];
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
+    },
+  },
   makeStaticDefinition("netflix", {
     active: true,
     mediaPattern: /^netflix:[A-Za-z0-9_-]{1,128}$/,
@@ -264,8 +281,9 @@ function mediaIdFromUrl(value: unknown, options?: { includePlanned?: boolean }):
   return siteForUrl(value, options)?.mediaId ?? "";
 }
 
-function activeMatchPatterns(): string[] {
-  return definitions.filter((site) => site.active).flatMap(matchesForDefinition);
+function activeMatchPatterns(registration?: SiteRegistration): string[] {
+  return definitions.filter((site) => site.active && (!registration || site.registration === registration))
+    .flatMap(matchesForDefinition);
 }
 
 function siteMatchPatterns(siteId: string): string[] {

@@ -262,7 +262,7 @@ test("E34 real manifest platform branches and preview module graph guard agree",
   vi.stubEnv("BILAYER_BUILD_TIME", "2000-02-29T23:55Z");
   try {
     const { default: config } = await import("../../wxt.config.ts");
-    const matches = activeMatchPatterns().sort();
+    const matches = activeMatchPatterns("static").sort();
     for (const browser of ["chrome", "firefox", "safari"]) {
       const manifest = config.manifest({ browser });
       assert.equal(manifest.permissions.includes("nativeMessaging"), browser === "safari");

@@ -23,7 +23,7 @@ test("active adapters are detected from canonical playback URLs and returned for
   assert.equal(bilibili.contextKey, "bilibili:BV1TEST00001:p:2");
   assert.equal(bilibili.playbackUrl, "https://www.bilibili.com/video/BV1TEST00001?p=2");
   assert.equal(registry.siteForUrl("https://www.bilibili.com/video/BV1TEST00001?p=1&p=2").isPlaybackPage, false);
-  assert.deepEqual(JSON.parse(JSON.stringify(registry.activeMatchPatterns())), [
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.activeMatchPatterns("static"))), [
     "https://netflix.com/*", "https://www.netflix.com/*", "https://www.youtube.com/*",
     "https://bilibili.com/*", "https://www.bilibili.com/*"
   ]);
@@ -123,7 +123,9 @@ test("YouTube timedtext is confined to the exact current desktop watch video", (
 
 test("single-source registry helpers expose descriptors, static IDs, match patterns, and optional specs", () => {
   assert.deepEqual([...registry.staticSiteIds()], ["netflix", "youtube", "bilibili"]);
-  assert.deepEqual([...registry.optionalSiteSpecs()], []);
+  assert.deepEqual(JSON.parse(JSON.stringify(registry.optionalSiteSpecs())), [
+    { id: "ted", matches: ["https://www.ted.com/*"] },
+  ]);
   assert.deepEqual([...registry.siteMatchPatterns("youtube")], ["https://www.youtube.com/*"]);
   assert.deepEqual([...registry.siteMatchPatterns("missing")], []);
   const sites = registry.listSites({ registration: "static" });
@@ -146,4 +148,21 @@ test("YouTube single-video embeds preserve canonical identity and bind captions 
   }
   assert.equal(registry.siteForUrl("https://www.youtube-nocookie.com/watch?v=abcdefgh"), null);
   assert.equal(registry.siteForUrl("https://www.youtube-nocookie.com.evil/embed/abcdefgh"), null);
+});
+
+test("optional TED playback uses a canonical slug and never accepts off-site URLs", () => {
+  const url = "https://www.ted.com/talks/some_talk";
+  const route = registry.siteForUrl(url + "?language=zh-cn#t=4");
+  assert.equal(route.playbackUrl, url);
+  assert.equal(route.mediaId, "ted:some_talk");
+  assert.equal(route.contextKey, route.mediaId);
+  assert.equal(registry.isValidMediaId(route.mediaId), true);
+  assert.equal(registry.activeMatchPatterns("static").includes("https://www.ted.com/*"), false);
+  assert.equal(registry.activeMatchPatterns().includes("https://www.ted.com/*"), true);
+  for (const other of [url + "/transcript", url + "%2Fx", "https://www.ted.com/talks",
+    "https://www.ted.com.evil.test/talks/test", "http://www.ted.com/talks/test",
+    "https://user@www.ted.com/talks/test", "https://www.ted.com:8443/talks/test"]) {
+    assert.equal(registry.mediaIdFromUrl(other), "");
+  }
+  assert.equal(registry.allowsSubtitleUrl(url, "https://evil.example/sub.vtt"), false);
 });
