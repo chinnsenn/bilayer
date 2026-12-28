@@ -1,3 +1,7 @@
+// [INPUT]: 字幕设置组件与模拟站点授权。
+// [OUTPUT]: 覆盖字幕设置及可选站点启停。
+// [POS]: 字幕分组组件回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { Host, createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import * as Vue from "vue";
 import { describe, expect, it } from "vitest";
@@ -34,6 +38,8 @@ type FirstSubtitleSnapshot = {
 };
 
 interface Bridge {
+  optional?: boolean;
+  revoked?: string;
   access: SiteAccessResult;
   sync: SiteAccessResult;
   outcome: "granted" | "denied" | "unsupported";
@@ -86,7 +92,9 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
     if (id === "../groups") return groups;
     if (id === "./subtitlePreview") return preview;
     if (id === "../../../../extension/src/siteRegistry") return {
-      listSites: () => [
+      listSites: ({ registration }: { registration: string }) => registration === "optional"
+        ? link.optional ? [{ id: "extra", name: "Extra", matches: ["https://extra.invalid/*"] }] : []
+        : [
         { id: "netflix", name: "Netflix", active: true, registration: "static", homeUrl: "https://www.netflix.com", matches: [] },
         { id: "youtube", name: "YouTube", active: true, registration: "static", homeUrl: "https://www.youtube.com", matches: [] },
         { id: "bilibili", name: "Bilibili", active: true, registration: "static", homeUrl: "https://www.bilibili.com", matches: [] },
@@ -94,6 +102,8 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
     };
     if (id === "../settingsBridge") return {
       readSiteAccess: async () => { link.reads += 1; return link.access; },
+      watchSiteAccess: () => () => undefined,
+      revokeSiteAccess: async (siteId: string) => { link.revoked = siteId; return true; },
       requestSiteAccess: async (siteId: string) => { link.requests.push(siteId); return link.outcome; },
       syncSiteAccess: async () => { link.syncs += 1; return link.sync; },
       readFirstSubtitleStatus: async () => link.firstSubtitle,
@@ -179,6 +189,31 @@ describe("站点授权的逐站状态", () => {
   const sites = (entries: Record<string, boolean>): SiteAccessResult => ({
     ok: true,
     sites: Object.fromEntries(Object.entries(entries).map(([id, granted]) => [id, { granted, registration: "static" }])),
+  });
+
+  it("可选站点拒绝不写入，授权后启用，撤权关闭且保留内置站点", async () => {
+    const access = sites({ netflix: true, youtube: true, bilibili: true, extra: false });
+    const view = mount({}, { optional: true, access, outcome: "denied" });
+    const action = (key: string) => descendants(view.root).find(
+      (node) => node.tag === "action" && descendants(node).some((child) => child.text === key),
+    );
+    try {
+      await view.flush();
+      await activate(action("subtitlesSiteAllow"));
+      await view.flush();
+      expect(view.link.requests).toEqual(["extra"]);
+      expect(view.writes).toHaveLength(0);
+      view.link.outcome = "granted";
+      view.link.sync = { ok: true, sites: { extra: { granted: true, registration: "dynamic" } } };
+      await activate(action("subtitlesSiteAllow"));
+      await view.flush();
+      expect(view.settings.value.sites.extra).toBe(true);
+      view.link.sync = access;
+      await activate(action("subtitlesSiteRevoke"));
+      await view.flush();
+      expect(view.link.revoked).toBe("extra");
+      expect(view.settings.value.sites).toMatchObject({ netflix: true, youtube: true, bilibili: true, extra: false });
+    } finally { view.dispose(); }
   });
 
   it("读取回包区分已授权、缺条目的未知与未授权，站点偏好开关不依赖授权", async () => {

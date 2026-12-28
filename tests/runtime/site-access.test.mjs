@@ -1,3 +1,7 @@
+// [INPUT]: 站点权限服务与模拟宿主。
+// [OUTPUT]: 验证站点授权、动态注册及已有页面补装。
+// [POS]: 后台站点权限回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -15,13 +19,13 @@ function environment() {
     scripting: { getRegisteredContentScripts: async () => [...scripts.values()], registerContentScripts: async (values) => {
       for (const value of values) scripts.set(value.id, value);
     }, unregisterContentScripts: async ({ ids }) => { for (const id of ids) scripts.delete(id); } } };
-  const create = (optionalSites = [{ id: "fixture", matches }]) => access.createSiteAccess({
+  const create = (optionalSites = [{ id: "fixture", matches }], readEnabled) => access.createSiteAccess({
     runtime,
-    optionalSites,
+    optionalSites, readEnabled,
     currentTabUrl: async () => "",
     isAllowedSender: (sender) => sender.id === "own",
   });
-  return { scripts, listeners, create, setGranted: (value) => { granted = value; } };
+  return { runtime, scripts, listeners, create, setGranted: (value) => { granted = value; } };
 }
 test("denied optional site does not register; grant registers build script; revoke and restart remove stale registration", async () => {
   const env = environment();
@@ -104,4 +108,51 @@ test("optional HTTPS site registers dynamically when manifest declares https://*
   assert.equal(coursera.granted, true);
   assert.equal(coursera.registration, "dynamic");
   assert.equal(scripts.has("bilayer-site-coursera"), true);
+});
+
+
+test("a host grant alone does not opt in; activation attaches only matching top frames and can restart", async () => {
+  const env = environment();
+  env.setGranted(true);
+  const calls = [];
+  const prefs = {};
+  env.runtime.tabs = { query: async () => [
+    { id: 7, url: "https://fixture.invalid/watch" },
+    { id: 8, url: "https://fixture.invalid.attacker.org/" }, { id: 9 },
+  ] };
+  env.runtime.scripting.executeScript = async (params) => calls.push(JSON.parse(JSON.stringify(params)));
+  const service = env.create(undefined, async () => prefs);
+  await service.refresh();
+  assert.equal(env.scripts.size, 0);
+  assert.equal(calls.length, 0);
+  prefs.fixture = true;
+  await service.refresh();
+  await service.refresh();
+  assert.deepEqual(calls, [{ target: { tabId: 7, frameIds: [0] }, files: ["content-scripts/generated.js"] }]);
+  assert.equal(env.scripts.get("bilayer-site-fixture").allFrames, false);
+  env.setGranted(false);
+  await service.refresh();
+  assert.equal(env.scripts.size, 0);
+  env.setGranted(true);
+  await service.refresh();
+  assert.equal(calls.length, 2);
+  env.scripts.clear();
+  await env.create(undefined, async () => prefs).refresh();
+  assert.equal(calls.length, 3);
+  prefs.fixture = false;
+  await service.refresh();
+  assert.equal(env.scripts.size, 0);
+});
+
+test("wildcard grants never become dynamic match patterns and page bridges stay out of optional tabs", async () => {
+  const env = environment();
+  env.setGranted(true);
+  const manifest = env.runtime.runtime.getManifest();
+  manifest.content_scripts.unshift({ matches: ["https://www.youtube.com/*"], world: "MAIN", js: ["bridge.js"] });
+  manifest.optional_host_permissions = ["https://*/*"];
+  env.runtime.runtime.getManifest = () => manifest;
+  await env.create([{ id: "wild", matches: ["https://*/*"] },
+    { id: "fixture", matches: ["https://fixture.invalid/*"] }]).refresh();
+  assert.deepEqual([...env.scripts.keys()], ["bilayer-site-fixture"]);
+  assert.deepEqual([...env.scripts.get("bilayer-site-fixture").js], ["content-scripts/generated.js"]);
 });
