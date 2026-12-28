@@ -36,7 +36,7 @@ Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, 
 
 ## Feature reference
 
-1. Installation opens a welcome page with at most two screens: site access on Safari and Firefox, then **my language** and an optional AI service. Chrome skips the access screen. Either screen can be skipped; preferences can be changed later in Settings.
+1. All browsers share a two-step welcome page. **Interface language** changes the UI immediately. **My language** sets the second subtitle language and default AI target. On step two, grant access to Netflix, YouTube and Bilibili separately or together. Authorize and enable TED separately. Site permissions and AI setup can wait until later.
 2. Click the toolbar icon for four rows: Bilayer on/off, this site on/off, the current page status with an available action, and **Settings**. Missing site access offers **Allow**.
 3. The five settings groups are **Subtitles**, **Appearance**, **AI translation**, **Translation status** and **About**. Appearance edits each line independently. AI translation includes source preferences, prompts, context and services. About has settings backup and restore, which exclude API keys, custom headers and service configurations.
 4. The player's Bilayer menu changes **this playback**: subtitle tracks, target language, AI source, translation only, visibility, line order and timing offset. **More** offers retranslation, clearing this video's cache, settings and diagnostics when advanced diagnostics is enabled. The next video returns to stored defaults. Netflix places the second subtitle in its native Audio & Subtitles panel, with **More…** opening the quick menu.
@@ -105,6 +105,8 @@ npm run package:edge
 npm run package:firefox
 npm run safari:project
 npm run package:safari      # build a local ad-hoc DMG without installing it
+npm run package:safari:local      # local development DMG, certificate required, not notarized
+npm run package:safari:temporary  # temporary Safari extension ZIP
 ```
 
 The offline model benchmark writes JSON and Markdown reports from synthetic fixtures without contacting a provider. Reports include provider-reported token usage; estimated cost is shown only when valid per-million prices are supplied for a live candidate. See [the benchmark guide](../CONTRIBUTING.md#model-benchmark) for live-run limits and blind review.

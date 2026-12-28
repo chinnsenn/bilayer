@@ -36,7 +36,7 @@ npm run package:firefox
 
 ## 功能详解
 
-1. 安装后打开最多两屏的欢迎页：Safari 与 Firefox 先确认网站授权，再选择**我的语言**和可选 AI 服务；Chrome 跳过授权屏。每屏都可跳过，稍后在设置中修改。
+1. 所有浏览器共用两步欢迎页。第一步选**界面语言**，立即生效。**我的语言**决定第二字幕和默认 AI 翻译目标。第二步可单独或批量授权 Netflix、YouTube 和 Bilibili。TED 需单独点「授权并启用」。站点授权与 AI 配置均可稍后完成。
 2. 点击工具栏图标打开四项 popup：Bilayer 总开关、本站开关、当前页状态与可用动作、**设置**。缺少网站权限时提供**授权**。
 3. 设置分为**字幕、外观、AI 翻译、翻译状态、关于**五组。外观可按行编辑。AI 翻译包含来源偏好、提示词、上下文和服务。可以在**关于**备份和恢复设置，备份不含 API 密钥、自定义请求头和服务配置。
 4. 播放器菜单只改**本次播放**的字幕轨、目标语言、AI 来源、只显示译文、显示开关、上下顺序与时间偏移。“更多”提供重译、清除本片缓存、设置，以及开启高级诊断后的本片诊断。换片恢复默认。Netflix 在原生“音频与字幕”面板加入第二字幕列，“更多…”打开精简菜单。
@@ -105,6 +105,8 @@ npm run package:edge
 npm run package:firefox
 npm run safari:project
 npm run package:safari      # 仅生成本地 ad-hoc DMG
+npm run package:safari:local      # 本机开发签名 DMG，需证书，未公证
+npm run package:safari:temporary  # Safari 临时扩展 ZIP
 ```
 
 离线模型基准使用合成样例生成 JSON 与 Markdown 报告，不会连接服务。报告包含服务返回的 token 用量；只有联网候选配置有效的每百万 token 单价时才会估算费用。联网限制与盲评流程见[基准说明](../CONTRIBUTING.md#model-benchmark)。

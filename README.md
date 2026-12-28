@@ -126,7 +126,7 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** Safari and Firefox ask for access to the built-in sites. Choose **My language** and optionally connect an AI service. On any browser, expand **Optional sites · TED** on the language step to grant access to TED and enable it.
+1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, allow Netflix, YouTube and Bilibili individually or together. TED has its own permission and enable button. You can connect an AI service now or later.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
 4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED is off by default. Turning it off keeps its permission until you revoke access. Importing settings never grants browser permissions.

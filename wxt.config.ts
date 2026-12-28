@@ -120,7 +120,7 @@ export default defineConfig({
     // 工具栏打开四项 popup；不再用 action.onClicked 直接开设置页。
     action: { default_title: "__MSG_extActionTitle__", default_popup: "popup.html" },
     // Firefox MV3 需要固定扩展 ID 与安装同意类别；与 scripts/package-firefox.mjs 的原值一致，打包不再另行补写。
-    // 只写进 Firefox 清单：Chrome / Safari 不认识 gecko 键，而欢迎页用它判断是否需要先授权（W003）。
+    // gecko 键只写入 Firefox 清单。
     ...(browser === "firefox" ? {
       browser_specific_settings: {
         gecko: {
