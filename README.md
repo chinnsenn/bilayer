@@ -8,7 +8,7 @@
 
 <p>
   Site subtitles first, your own AI service only when a translation is missing.<br />
-  Free, MIT-licensed, and built without telemetry for Netflix, YouTube, and Bilibili.
+  Free, MIT-licensed, and telemetry-free. Netflix, YouTube, and Bilibili are built in. You can also enable TED.
 </p>
 
 <p>
@@ -95,7 +95,9 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | :--- | :--- | :--- |
 | **Netflix** | Second subtitle choices sit inside the native **Audio & Subtitles** panel; hides cleanly when the native panel is open. | Movies & series (episodes share one glossary binding). |
 | **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` pages (per-video binding). |
+| **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` and privacy-enhanced `www.youtube-nocookie.com/embed/…` players. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
+| **TED (optional)** | Open the compact panel next to the captions button. TED captions stay visible while Bilayer loads, hide when ready, and return when you disable Bilayer. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
 
 **Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 
@@ -105,12 +107,12 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 
 ### Safari (Mac)
 
-The Safari app requires Safari 18 or later on macOS Ventura 13.3 or later. No Node.js is needed to install the DMG.
+The DMG requires macOS Ventura 13.3 or later and Safari 18 or later. This test build is ad-hoc signed and **not notarized**. See the guide inside the DMG or the [Safari installation guide](docs/safari-install.md).
 
-1. Download the latest DMG from the [Bilayer releases page](https://github.com/chinnsenn/bilayer/releases), open it, and drag `Bilayer.app` to Applications.
-2. Open `Bilayer.app`. The app has an ad-hoc signature and is **not notarized**. If macOS blocks it, confirm you downloaded it from the release page, then go to **System Settings › Privacy & Security › Open Anyway** and confirm. [Apple's instructions](https://support.apple.com/en-us/102445#openanyway)
-3. In Safari, open **Settings › Extensions** and turn on Bilayer.
-4. Allow Bilayer on the video site, then reload the video page.
+1. Open the DMG from [Bilayer releases](https://github.com/chinnsenn/bilayer/releases), drag `Bilayer.app` into **Applications**, then **eject the disk image**.
+2. Launch **Applications › Bilayer** once. If macOS blocks a copy you have verified and trust, follow [Apple’s Open Anyway instructions](https://support.apple.com/en-us/102445#openanyway).
+3. In **Safari › Settings › Advanced**, turn on **Show features for web developers**. In **Developer**, select **Allow unsigned extensions**. [Safari resets this setting every time you quit.](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)
+4. In **Settings › Extensions**, turn on Bilayer, allow access to the sites you use, and reload the video page.
 
 If you are moving from a build with a different Safari app identity, enable the extension again and re-enter your AI service credentials.
 
@@ -124,10 +126,10 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** After installing, a short welcome page asks for site access on Safari and Firefox, then for **My language** and, optionally, an AI service. You can skip either step and change it later in Settings.
+1. **Welcome.** Safari and Firefox ask for access to the built-in sites. Choose **My language** and optionally connect an AI service. On any browser, expand **More sites** on the language step to grant access to TED and enable it.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
-4. **Settings.** Settings holds your shared defaults across all three sites: **Subtitles**, **Appearance**, **AI translation**, **Translation status**, and **About**. On a supported playback page, it opens as a drawer beside the video.
+4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED is off by default. Turning it off keeps its permission until you revoke access. Importing settings never grants browser permissions.
 
 On YouTube, the **CC** button or the **c** key shows or hides Bilayer's subtitles for the current video. **Subtitles › Japanese ruby** pairs a local IPADIC candidate lexicon with your AI service to place context-aware furigana over kanji stems only. Right-click any subtitle line to copy the first line, the second line, or both.
 
@@ -147,7 +149,7 @@ The toggle lives in AI translation defaults. **Manage glossaries** opens the wor
 
 1. Enable **Settings › AI translation › Per-work proper-noun glossary** and grant access to the sources you choose. Saved terms are retained when the feature is off. If permission is removed while enabled, automatic lookup pauses while saved terms continue to apply.
 2. The player's glossary row shows the bound work, term count, or candidates awaiting confirmation. Its quick view displays up to five recently matched terms; **Edit**, **Add term**, and **Open complete glossary** open the drawer. Narrowest panels open the drawer directly.
-3. Search for a work and press **Select** on the matching title, year, and description. You can also bind a QID or create a local glossary. YouTube and Bilibili bindings belong to one video; Netflix episodes share a series binding, and standalone movies have their own.
+3. Search for a work and press **Select** on the matching title, year, and description. You can also bind a QID or create a local glossary. YouTube, Bilibili, and TED bindings belong to one video. Netflix episodes share a series binding, and standalone movies have their own.
 4. The full editor supports language pairs, search, type/source filters, readings, comma-separated aliases, and automatic-value restoration. Unseen automatic names stay folded to avoid spoilers; your own terms stay visible. Deleted terms can be restored via an eight-second **Undo** notice that pauses while hovered or focused.
 5. Right-click a subtitle and choose **Add to glossary…** to prefill the source term. Editing pauses a playing video; finishing restores playback only if you have not taken control yourself. Changing video or unloading never resumes the old video.
 
@@ -175,6 +177,7 @@ The Bilayer browser extension has no backend server, no account system, and no t
 
 Full privacy disclosures:
 
+- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com` without credentials and rejects redirects. Captions in standard and privacy-enhanced YouTube embeds are never sent to AI services.
 - Bilayer sends selected subtitle text and the neighboring cues you configure to your AI service. With the glossary enabled, translation requests also include terms matched in the current subtitle block and its context. The background sends the saved API key and any configured custom headers to that service. API keys are stored locally **without encryption**. Bilayer has no telemetry or account backend of its own.
 - The per-work glossary is **off by default**. After you enable it and grant optional host permission, Bilayer sends work or entity identifiers, titles or search terms, and source and target language codes to the enabled sources at `www.wikidata.org`, `query.wikidata.org`, `api.tvmaze.com`, and `graphql.anilist.co`. It does not send those sites subtitle text, API keys, or account information.
 - **TMDB is optional:** you supply your own credential and separately grant access to `api.themoviedb.org`; without both it is skipped. Only TMDB requests use that credential. It stays in the extension background's local storage without encryption, out of content scripts, video pages, settings backups, and diagnostic exports. TMDB receives work metadata, not subtitles or AI-service credentials.

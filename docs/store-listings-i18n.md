@@ -1,7 +1,7 @@
 # Localized Store Listings (Issue #8)
 
 Copy-paste-ready drafts for Chrome Web Store, Microsoft Edge Add-ons, and Firefox Add-ons (AMO).
-Keep brand and technical identifiers unchanged (`Bilayer`, `Netflix`, `YouTube`, `Bilibili`, `TMDB`, `Wikidata`, `AniList`, `TVmaze`, `OpenAI`, `Ollama`, `API`, `JSON`).
+Keep brand and technical identifiers unchanged (`Bilayer`, `Netflix`, `YouTube`, `Bilibili`, `TED`, `TMDB`, `Wikidata`, `AniList`, `TVmaze`, `OpenAI`, `Ollama`, `API`, `JSON`).
 
 > **Note:** On Chrome Web Store and Microsoft Edge Add-ons, localized store listings become selectable only after uploading a package that contains the matching `_locales/<locale>/messages.json`.
 
@@ -13,7 +13,7 @@ Keep brand and technical identifiers unchanged (`Bilayer`, `Netflix`, `YouTube`,
 `Bilayer`
 
 ### 短い説明 / Short description (≤132 chars)
-`Netflix・YouTube・Bilibili の動画上に2行目の字幕を表示。既存の公式字幕を優先し、必要に応じてご自身の AI サービスで翻訳できます。`
+`Netflix・YouTube・Bilibili に第2字幕を表示。TED は任意で有効にできます。サイトの字幕を優先し、足りない翻訳は自分の AI で補えます。`
 
 ### 詳細説明 / Full description
 ```text
@@ -21,7 +21,7 @@ Bilayer は、いつもの動画プレーヤー上で2行目の字幕を直接�
 
 主な機能
 - 既存の字幕を優先：動画に自分の言語の字幕があれば、そのまま表示して API コストを抑えます。
-- 任意の AI 翻訳：ご自身の OpenAI 互換サービス（クラウドまたはローカルの Ollama サーバー）を接続すれば、字幕がない動画でも自動翻訳できます。
+- 任意の AI 翻訳：ご自身の OpenAI 互換サービス（クラウドまたはローカルの Ollama サーバー）を接続すれば、希望する言語の字幕がないときに、既存の字幕を翻訳できます。
 - プレーヤー内に統合：Netflix・YouTube・Bilibili の字幕メニューやコントロールバーから、字幕の切り替え・上下入れ替え・タイミング微調整ができます。
 - 作品ごとの用語集（オフ初期値）：Wikidata・TVmaze・AniList・TMDB（任意）から人名や固有名詞を取得し、訳名のゆれを防ぎます。
 - 日本語ルビ（ふりがな）：日本語字幕の漢字の上に読み仮名を表示できます。
@@ -32,6 +32,9 @@ Bilayer は、いつもの動画プレーヤー上で2行目の字幕を直接�
 - Netflix
 - YouTube（/watch）
 - Bilibili（通常動画）
+- TED（個別にアクセスを許可した講演ページ）
+
+読み取れるテキスト字幕が必要です。音声の文字起こしは行いません。YouTube の埋め込み動画は通常モードでもプライバシー強化モードでもサイト字幕のみを使い、AI 翻訳は行いません。
 ```
 
 ### スクリーンショット説明 / Screenshot captions
@@ -48,7 +51,7 @@ Bilayer は、いつもの動画プレーヤー上で2行目の字幕を直接�
 `Bilayer`
 
 ### 簡短說明 / Short description (≤132 chars)
-`在 Netflix、YouTube 與 Bilibili 影片上直接顯示第二行字幕。優先採用平台原生字幕，需要時可連接自己的 AI 服務翻譯。`
+`在 Netflix、YouTube 與 Bilibili 顯示雙語字幕，另可授權啟用 TED。優先使用平台字幕，缺少譯文時可用自己的 AI 翻譯。`
 
 ### 詳細說明 / Full description
 ```text
@@ -67,6 +70,9 @@ Bilayer 是一款在既有串流播放器內直接顯示雙語字幕的瀏覽器
 - Netflix
 - YouTube（/watch）
 - Bilibili（一般投稿影片）
+- TED（須另外授權的演講頁面）
+
+影片須有可讀取的文字字幕，不支援語音轉錄。YouTube 的一般及隱私權強化模式嵌入播放器只使用平台字幕，不會呼叫 AI。
 ```
 
 ### 截圖說明 / Screenshot captions
@@ -83,7 +89,7 @@ Bilayer 是一款在既有串流播放器內直接顯示雙語字幕的瀏覽器
 `Bilayer`
 
 ### 간단한 설명 / Short description (≤132 chars)
-`Netflix, YouTube, Bilibili 동영상에 두 번째 자막을 표시합니다. 기존 자막을 우선 사용하고 필요할 때만 AI 번역 서비스를 연결해 번역합니다.`
+`Netflix, YouTube, Bilibili에서 이중 자막을 사용하세요. TED도 선택할 수 있습니다. 기존 자막을 우선 사용하고 필요할 때 AI로 번역합니다.`
 
 ### 자세한 설명 / Full description
 ```text
@@ -91,11 +97,13 @@ Bilayer는 기존 스트리밍 플레이어 안에 두 번째 자막 줄을 바�
 
 주요 기능
 - 기존 자막 우선: 동영상에 내 언어 자막이 있으면 그대로 표시해 API 비용을 줄입니다.
-- 선택적 AI 번역: OpenAI 호환 서비스(클라우드 또는 로컬 Ollama 서버)를 직접 연결해 자막이 없는 영상만 자동 번역합니다.
+- 선택적 AI 번역: OpenAI 호환 서비스(클라우드 또는 로컬 Ollama 서버)를 직접 연결해 원하는 언어의 자막이 없을 때 기존 자막을 번역합니다.
 - 플레이어 통합: Netflix, YouTube, Bilibili의 컨트롤 바와 자막 메뉴에서 트랙 전환, 위치 바꾸기, 싱크 미세 조정이 가능합니다.
 - 작품별 용어집(기본 꺼짐): Wikidata, TVmaze, AniList, TMDB(선택)에서 인물 및 고유명사를 가져와 번역명을 일관되게 유지합니다.
 - 일본어 루비(후리가나): 일본어 자막의 한자 위에 읽기를 표시할 수 있습니다.
 - 로컬 개인정보 보호: API 키는 기기 내부에만 저장되며 개발자 서버를 거치지 않습니다.
+
+TED 강연은 별도로 사이트 접근을 허용한 뒤 켤 수 있습니다. 읽을 수 있는 텍스트 자막이 필요하며 음성은 받아쓰지 않습니다. 일반 모드와 개인정보 보호 강화 모드의 YouTube 삽입 플레이어에서는 AI 없이 플랫폼 자막만 사용합니다.
 ```
 
 ---
@@ -106,7 +114,7 @@ Bilayer는 기존 스트리밍 플레이어 안에 두 번째 자막 줄을 바�
 `Bilayer`
 
 ### Descripción corta / Short description (≤132 chars)
-`Muestra una segunda línea de subtítulos en Netflix, YouTube y Bilibili. Usa subtítulos nativos primero y traducción IA opcional.`
+`Subtítulos dobles en Netflix, YouTube y Bilibili. Activa TED si quieres. Usa las pistas del sitio o tu propia IA.`
 
 ### Descripción completa / Full description
 ```text
@@ -119,6 +127,8 @@ Funciones principales
 - Glosario por obra (desactivado por defecto): obtiene nombres y términos de Wikidata, TVmaze, AniList y TMDB (opcional) para mantener traducciones coherentes.
 - Lecturas en japonés (furigana): muestra la pronunciación sobre los kanji.
 - Privacidad local: tu clave API se guarda solo en tu dispositivo y nunca pasa por servidores del desarrollador.
+
+Puedes activar las charlas de TED con un permiso específico. Se necesitan subtítulos de texto legibles. Bilayer no transcribe audio. Los vídeos de YouTube insertados en modo normal o de privacidad mejorada solo usan subtítulos de la plataforma, sin IA.
 ```
 
 ---
@@ -129,7 +139,7 @@ Funciones principales
 `Bilayer`
 
 ### Descrição curta / Short description (≤132 chars)
-`Exibe uma segunda legenda no Netflix, YouTube e Bilibili. Prioriza legendas nativas com tradução por IA opcional.`
+`Legendas duplas na Netflix, no YouTube e no Bilibili. Ative o TED se quiser. Use as legendas do site ou sua IA.`
 
 ### Descrição completa / Full description
 ```text
@@ -137,11 +147,13 @@ O Bilayer adiciona uma segunda linha de legendas diretamente no player que você
 
 Principais recursos
 - Legendas nativas primeiro: quando o vídeo já tem legendas no seu idioma, elas são usadas sem custo de API.
-- Tradução por IA opcional: conecte seu próprio serviço compatível com OpenAI (na nuvem ou servidor Ollama local) para preencher o que faltar.
+- Tradução por IA opcional: conecte seu próprio serviço compatível com OpenAI (na nuvem ou servidor Ollama local) para traduzir as legendas disponíveis quando o seu idioma estiver ausente.
 - Integrado ao player: alterne faixas, inverta linhas e ajuste o tempo pelo menu de legendas do Netflix, YouTube e Bilibili.
 - Glossário por obra (desativado por padrão): busca nomes e termos no Wikidata, TVmaze, AniList e TMDB (opcional) para manter consistência.
 - Leituras em japonês (furigana): exibe a pronúncia acima dos kanji.
 - Privacidade local: sua chave de API fica somente no seu dispositivo e nunca passa por servidores do desenvolvedor.
+
+Você pode ativar as palestras do TED com uma permissão separada. É preciso ter legendas de texto legíveis. O Bilayer não transcreve áudio. Os vídeos incorporados do YouTube, no modo padrão ou de privacidade avançada, usam apenas legendas da plataforma, sem IA.
 ```
 
 ---
@@ -152,7 +164,7 @@ Principais recursos
 `Bilayer`
 
 ### Description courte / Short description (≤132 chars)
-`Affiche une seconde ligne de sous-titres sur Netflix, YouTube et Bilibili. Sous-titres natifs en priorité, traduction IA en option.`
+`Double sous-titrage sur Netflix, YouTube et Bilibili. TED en option. Utilisez les sous-titres du site ou votre IA.`
 
 ### Description complète / Full description
 ```text
@@ -165,6 +177,8 @@ Fonctionnalités principales
 - Glossaire par œuvre (désactivé par défaut) : récupère noms propres et personnages via Wikidata, TVmaze, AniList et TMDB (optionnel).
 - Lectures japonaises (furigana) : affiche la prononciation au-dessus des kanji.
 - Confidentialité locale : votre clé API reste uniquement sur votre appareil et ne transite jamais par nos serveurs.
+
+Vous pouvez activer TED en autorisant séparément l’accès au site. Des sous-titres au format texte sont nécessaires. Bilayer ne transcrit pas le son. Les lecteurs YouTube intégrés, en mode standard ou de confidentialité avancée, utilisent uniquement les sous-titres de la plateforme, sans IA.
 ```
 
 ---
@@ -175,7 +189,7 @@ Fonctionnalités principales
 `Bilayer`
 
 ### Kurzbeschreibung / Short description (≤132 chars)
-`Zeigt eine zweite Untertitelzeile auf Netflix, YouTube und Bilibili. Native Untertitel zuerst, optionale KI-Übersetzung.`
+`Zwei Untertitelzeilen auf Netflix, YouTube und Bilibili. TED optional. Nutze vorhandene Untertitel oder deine eigene KI.`
 
 ### Vollständige Beschreibung / Full description
 ```text
@@ -188,4 +202,6 @@ Wichtigste Funktionen
 - Werkbezogenes Glossar (standardmäßig aus): Lädt Namen und Begriffe aus Wikidata, TVmaze, AniList und TMDB (optional) für einheitliche Übersetzungen.
 - Japanische Lesehilfe (Furigana): Zeigt Aussprachen über Kanji an.
 - Lokaler Datenschutz: Dein API-Schlüssel bleibt ausschließlich auf deinem Gerät und läuft nie über Entwickler-Server.
+
+Für TED-Vorträge kannst du den Zugriff separat erlauben. Bilayer benötigt lesbare Textuntertitel und transkribiert keinen Ton. Eingebettete YouTube-Player verwenden im normalen und im erweiterten Datenschutzmodus nur Plattformuntertitel, ohne KI.
 ```
