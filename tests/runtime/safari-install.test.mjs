@@ -121,7 +121,7 @@ test("Safari clears lookup and open errors on recovery and shows site permission
   assert.equal(getById("error").hidden, true);
   assert.equal(getById("error").textContent, "");
   assert.equal(getById("steps").children.length, 2);
-  assert.match(getById("steps").textContent, /Allow the video site.*Add TED/);
+  assert.match(getById("steps").textContent, /Netflix, YouTube, Bilibili and TED.*Authorize and enable.*Allow the video site.*reload/);
   assert.equal(details.hidden, true);
   assert.equal(footer.hidden, false);
 });

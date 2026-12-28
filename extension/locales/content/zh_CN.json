@@ -240,7 +240,7 @@
   "promptGuideTitle": "快捷菜单",
   "promptHintBilibili": "在原生字幕按钮查看字幕，Bilayer 图标提供本片设置。",
   "promptHintNetflix": "在原生音频与字幕按钮打开第二字幕。",
-  "promptHintTED": "用 TED 的字幕按钮选语言，点旁边的 Bilayer 调整本片设置。",
+  "promptHintTED": "点 TED 播放器里的 Bilayer，选择字幕语言或开关字幕。",
   "promptHintYouTube": "使用 CC 按钮或按 c / Shift+C 显示或隐藏本片字幕。",
   "promptNext": "下一步",
   "promptNoThanks": "暂时不用",

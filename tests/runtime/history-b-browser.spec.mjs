@@ -459,7 +459,7 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TE
     const ted = page.getByRole("button", { name: "Authorize and enable", exact: true });
     await proceed.click();
     const allow = page.getByRole("button", { name: "Allow Bilibili", exact: true });
-    const authorize = page.getByRole("button", { name: "Allow the sites above", exact: true });
+    const authorize = page.getByRole("button", { name: "Allow Netflix / YouTube / Bilibili", exact: true });
     await allow.waitFor({ state: "visible" });
     assert.equal(await authorize.isVisible(), true);
     const requests = await page.evaluateHandle(() => {

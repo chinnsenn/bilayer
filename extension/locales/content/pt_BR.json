@@ -256,7 +256,7 @@
   "promptGuideTitle": "Menu rápido",
   "promptHintBilibili": "Use o botão nativo de legendas; o ícone Bilayer abre as configurações deste vídeo.",
   "promptHintNetflix": "Abra a Segunda legenda pelo botão nativo de Áudio e legendas.",
-  "promptHintTED": "Escolha o idioma no botão de legendas do TED. Abra o Bilayer ao lado para ajustar o vídeo.",
+  "promptHintTED": "Clique em Bilayer no player do TED para escolher o idioma das legendas ou ativá-las e desativá-las.",
   "promptHintYouTube": "Use o botão CC ou c / Shift+C para mostrar ou ocultar legendas neste vídeo.",
   "promptNext": "Próximo",
   "promptNoThanks": "Agora não",

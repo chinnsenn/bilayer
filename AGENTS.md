@@ -2,7 +2,7 @@ Use the repository’s existing build, check, and test commands.
 
 ## 项目定位与技术栈
 
-- **Bilayer**：Netflix / YouTube / Bilibili 与可选 TED 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
+- **Bilayer**：Netflix / YouTube / Bilibili / TED 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
 - **技术栈**：WXT + TypeScript + Vue 3 + Tailwind 4 + i18next + Vitest + Playwright。
 
 ## 顶层目录
