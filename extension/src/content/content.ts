@@ -1,6 +1,6 @@
 // [INPUT]: 浏览器运行时、站点适配器、共享设置与播放器事件。
-// [OUTPUT]: 提供内容脚本启动、可选站点撤权清理与幂等卸载。
-// [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、按绑定粒度定位的抽屉与编辑暂停租约。
+// [OUTPUT]: 提供内容脚本启动、站点撤权清理与幂等卸载。
+// [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、窗口级抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
 import { systemClock } from "../systemClock";
@@ -116,8 +116,9 @@ export function startContent() {
       };
     },
   };
-  function syncDrawerInset(): void {
-    overlay.setRightInset?.(settingsDrawer.isOpen ? settingsDrawer.getWidth() : 0);
+  let compactMenuOpen = false;
+  function syncPromptVisibility(): void {
+    prompts.setSuppressed?.(compactMenuOpen || settingsDrawer.isOpen);
   }
   const settingsDrawer = createSettingsDrawer({
     getUrl: () => settingsDrawerUrl,
@@ -126,19 +127,18 @@ export function startContent() {
       drawerFocusRestore = null;
       return restore?.(opener) ?? false;
     },
-    getMountTarget: () => {
-      const player = adapter.geometry.getMountTarget();
-      const fullscreen = document.fullscreenElement;
-      return fullscreen && (!player || !fullscreen.contains(player)) ? fullscreen : player ?? document.documentElement;
-    },
+    getPlayerBounds: () => adapter.geometry.coordinateSpace === "viewport"
+      ? { left: 0, top: 0, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+      : adapter.geometry.getFrame().playerBounds,
+    onInsetChange: (right) => overlay.setRightInset?.(right),
     onAppearanceEdit: (action) => appearanceEdit?.handle(action),
     onGlossaryEdit: (action) => {
       if (action === "enter") editPause.enter("glossary");
       else { editPause.exit("glossary"); glossary.refresh(); }
     },
-    onOpen: () => syncDrawerInset(),
+    onOpen: syncPromptVisibility,
     onClose: () => {
-      syncDrawerInset();
+      syncPromptVisibility();
       editPause.exit("glossary");
       if (!state.disposal.disposed) glossary.refresh();
       void send({ type: "BILAYER_REVOKE_SETTINGS_DRAWER", token: new URL(settingsDrawerUrl).hash.slice(1) }).catch(() => null);
@@ -322,7 +322,10 @@ export function startContent() {
     onAction: (value) => messages.action(value),
     getNativeMenuStatus: () => column.status,
     onPanelCoach: (targets) => guides.panelCoach(targets),
-    onMenuOpenChange: (opened) => prompts.setSuppressed?.(opened),
+    onMenuOpenChange: (opened) => {
+      compactMenuOpen = opened;
+      syncPromptVisibility();
+    },
     getUnreadNoticeKey: () => state.readDiagnostic?.noticeKey ?? null,
     isTakeoverActive: () => view.active(),
   });
@@ -561,7 +564,7 @@ export function startContent() {
       adapter.observePageData((report) => loading.onReport(report)),
       adapter.observeVideos(playbackLoop.bindVideo),
       adapter.geometry.observe(() => {
-        syncDrawerInset();
+        settingsDrawer.refreshLayout();
         overlay.refreshLayout();
         view.controls();
         guides.evaluate();

@@ -116,7 +116,7 @@ L2 · [父级](../AGENTS.md)
 - `history-e-annotation.test.mjs`　E 组注音回归。
 - `history-e-architecture.test.mjs`　E 组架构检查。
 - `history-e-browser.spec.mjs`　E 组浏览器回归。
-- `history-e-build.mjs`　E 组构建装置。
+- `history-e-build.mjs`　隔离 WXT 和语言配置的扩展构建。
 - `history-e-contract-probe.mjs`　E 组合同探针。
 - `history-e-contracts.test.mjs`　E 组合同回归。
 - `history-e-diagnostics.test.mjs`　E 组诊断回归。
@@ -171,7 +171,7 @@ L2 · [父级](../AGENTS.md)
 - `player-appearance-edit.test.mjs`　播放器外观编辑。
 - `player-edit-pause.test.mjs`　编辑暂停归属。
 - `player-prompts.test.mjs`　播放提示。
-- `player-settings-button.test.mjs`　播放器设置按钮。
+- `player-settings-button.test.mjs`　字幕槽尺寸、菜单开关与焦点交接。
 - `provider-headers-transport.test.mjs`　自定义请求头传输。
 - `provider-headers.test.mjs`　服务请求头约束。
 - `provider-mutations.test.mjs`　服务配置变更与局部站点导入。
@@ -184,7 +184,7 @@ L2 · [父级](../AGENTS.md)
 - `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
 - `settings-defaults.test.mjs`　设置默认值。
 - `settings-drawer-navigation.test.mjs`　抽屉导航、可选站点授权与媒体身份。
-- `settings-drawer.test.mjs`　设置抽屉。
+- `settings-drawer.test.mjs`　窗口布局、字幕避让、全屏迁移与授权。
 - `settings-transfer.test.mjs`　设置导入导出与站点偏好合并。
 - `site-access.test.mjs`　可选站点授权与本机开关。
 - `site-adapter-registry.test.mjs`　站点适配器注册。
@@ -195,7 +195,7 @@ L2 · [父级](../AGENTS.md)
 - `subtitle-source-policy.test.mjs`　字幕来源优先级与译轨配对。
 - `subtitle-store.test.mjs`　字幕存储。
 - `system-clock.test.mjs`　系统时钟。
-- `ted-adapter.test.mjs`　TED 控制栏重挂、原生联动、校时、去重与恢复。
+- `ted-adapter.test.mjs`　TED 控件替换、主轨失败恢复与选轨联动。
 - `translation-block-content-messages.test.mjs`　播放页翻译块通信。
 - `translation-block-executor.test.mjs`　翻译块执行。
 - `translation-block-messages.test.mjs`　后台翻译块通信。

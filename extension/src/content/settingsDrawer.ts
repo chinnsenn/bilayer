@@ -1,11 +1,12 @@
-// [INPUT]: 后台授权 URL、播放器挂载点与受信 iframe 事件。
-// [OUTPUT]: 提供共用设置抽屉与外观/术语表编辑通知。
+// [INPUT]: 后台授权 URL、播放器视口边界与受信 iframe 事件。
+// [OUTPUT]: 提供窗口级设置抽屉、字幕避让量与编辑通知。
 // [POS]: content/ 的抽屉宿主；精确核验 iframe、扩展 origin 与关闭焦点。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import {
   SETTINGS_DRAWER_MOTION_DURATION_MS,
   SETTINGS_DRAWER_MOTION_EASING,
 } from "../settingsDrawerMotion";
+import type { GeometryFrame } from "./siteAdapter";
 import type { DocumentWithWebkitFullscreen } from "./types";
 import { DRAWER_GLOSSARY_EDIT } from "../glossary";
 import {
@@ -22,7 +23,10 @@ const SETTINGS_DRAWER_READY = "BILAYER_SETTINGS_DRAWER_READY";
 /** 测试与宿主诊断用的稳定 host id。 */
 const SETTINGS_DRAWER_HOST_ID = "bilayer-settings-drawer";
 
-const DRAWER_WIDTH = 405;
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 504;
+const EDGE_GAP = 16;
+const COMPACT_WIDTH = 680;
 const DRAWER_Z_INDEX = "2147483647";
 // 自定义协议的 URL.origin 在部分引擎为 "null"；扩展协议本身是可信边界，按 scheme + host 还原。
 const EXTENSION_SCHEMES = Object.freeze(["chrome-extension:", "moz-extension:", "safari-web-extension:"]);
@@ -30,11 +34,11 @@ const EXTENSION_SCHEMES = Object.freeze(["chrome-extension:", "moz-extension:", 
 const DRAWER_STYLE = `
 :host { all: initial; }
 .sheet {
-  position: absolute; top: 0; right: 0; bottom: 0;
+  position: absolute; inset: 0; overflow: hidden; border-radius: 16px;
   --drawer-slide: 24px;
-  width: min(${DRAWER_WIDTH}px, 100vw); max-width: 100%;
+  --drawer-rise: 0px;
   display: flex; pointer-events: auto;
-  box-shadow: -1px 0 0 rgb(212 82 48 / 32%), -18px 0 48px rgb(8 12 20 / 50%);
+  box-shadow: 0 0 0 1px rgb(91 111 135 / 22%), 0 12px 40px rgb(8 18 34 / 24%);
   animation: bilayer-settings-drawer-in ${SETTINGS_DRAWER_MOTION_DURATION_MS}ms ${SETTINGS_DRAWER_MOTION_EASING} both;
 }
 :host([data-state="closing"]) .sheet {
@@ -56,20 +60,25 @@ const DRAWER_STYLE = `
   :host([data-state="closing"]) .sheet { animation: none; }
 }
 @media (max-width: 980px) { .sheet { --drawer-slide: 100%; } }
-@keyframes bilayer-settings-drawer-in { from { opacity: 0; transform: translateX(var(--drawer-slide)); } to { opacity: 1; transform: none; } }
-@keyframes bilayer-settings-drawer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(var(--drawer-slide)); } }
+:host([data-layout="edge"]) .sheet { border-radius: 0; }
+:host([data-layout="bottom"]) .sheet {
+  border-radius: 16px 16px 0 0; --drawer-slide: 0px; --drawer-rise: 100%;
+}
+@keyframes bilayer-settings-drawer-in { from { opacity: 0; transform: translate(var(--drawer-slide), var(--drawer-rise)); } to { opacity: 1; transform: none; } }
+@keyframes bilayer-settings-drawer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--drawer-slide), var(--drawer-rise)); } }
 `;
 
 export interface SettingsDrawerOptions {
   /** 宿主授权后的完整设置页URL；原样交给iframe，不重拼query或丢弃token hash。 */
   getUrl(tab?: string): string;
-  /** 当前挂载点；宿主解析器与vendor全屏元素不一致时回落到活动全屏根。 */
-  getMountTarget(): Element | null;
+  /** 播放器在视口内的边界，独立于字幕挂载坐标系。 */
+  getPlayerBounds?(): GeometryFrame | null;
+  onInsetChange?(right: number): void;
   /** 宿主关闭按钮文案；缺省不渲染额外按钮，交给设置页自己关闭。 */
   closeLabel?(): string;
   pageWindow?: Window;
   pageDocument?: Document;
-  /** 首次打开抽屉后回调一次，供宿主把字幕舞台向右缩进避让。 */
+  /** 首次打开抽屉后回调一次。 */
   onOpen?(): void;
   /** 真正关闭（含dispose）回调一次供宿主撤销授权；内部全屏重挂不算关闭。 */
   onClose?(): void;
@@ -87,8 +96,8 @@ export interface SettingsDrawer {
   setAppearanceState(state: DrawerAppearanceState): void;
   /** 关闭并归焦；指针保留退场，键盘/减少动态效果即时；dispose同步清所有host。 */
   close(): void;
-  /** 当前打开抽屉的实测或额定宽度（px）；关闭时返回 0。 */
-  getWidth(): number;
+  /** 播放器几何变化时更新面板位置和字幕避让量。 */
+  refreshLayout(): void;
   readonly isOpen: boolean;
   /** 终态：之后open/close为空操作，并解除全部监听。 */
   dispose(): void;
@@ -116,7 +125,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 function createSettingsDrawer({
   getUrl,
-  getMountTarget,
+  getPlayerBounds,
+  onInsetChange,
   closeLabel,
   pageWindow = window,
   pageDocument = document,
@@ -145,20 +155,59 @@ function createSettingsDrawer({
     return documentWithWebkit.fullscreenElement ?? documentWithWebkit.webkitFullscreenElement ?? null;
   }
 
-  function resolveTarget(): Element | null {
-    const target = getMountTarget();
-    const fullscreen = activeFullscreen();
-    if (fullscreen && (!target || !fullscreen.contains(target))) return fullscreen;
-    return target;
+  let pendingLayout: number | null = null;
+  let lastInset = 0;
+
+  function publishInset(right: number): void {
+    if (right === lastInset) return;
+    lastInset = right;
+    onInsetChange?.(right);
+  }
+
+  function refreshLayout(): void {
+    if (!host) return;
+    const width = pageDocument.documentElement.clientWidth || pageWindow.innerWidth;
+    const height = pageDocument.documentElement.clientHeight || pageWindow.innerHeight;
+    if (!width || !height) return;
+    const player = getPlayerBounds?.();
+    const bottom = width <= COMPACT_WIDTH && height >= COMPACT_WIDTH && height > width;
+    const gap = width > COMPACT_WIDTH && height > 480 ? EDGE_GAP : 0;
+    const top = bottom ? Math.round(height * 0.46) : gap;
+    const right = player ? player.left + player.width : 0;
+    // 侧栏贴近推荐区。空间不足时保留可编辑宽度，只让字幕避开被覆盖的部分。
+    const preferred = Math.min(MAX_WIDTH, Math.round(width * 0.34));
+    const available = Math.floor(width - right - gap * 2);
+    const limit = available < 0 ? 432 : available;
+    const panelWidth = bottom || width <= MIN_WIDTH + 80 ? width
+      : Math.max(MIN_WIDTH, Math.min(preferred, limit));
+    const layout = bottom ? "bottom" : gap ? "floating" : "edge";
+    const inset = `${top}px ${gap}px ${gap}px auto`;
+    const size = `${panelWidth}px`;
+    // 公开宿主本身就是静止的面板边界，进退动画只作用于内部 sheet。
+    if (host.style.width !== size) host.style.width = size;
+    if (host.style.inset !== inset) host.style.inset = inset;
+    if (host.getAttribute("data-layout") !== layout) host.setAttribute("data-layout", layout);
+    const left = width - gap - panelWidth;
+    const overlaps = player && player.top < height - gap && player.top + player.height > top
+      && player.left < width - gap && right > left;
+    publishInset(overlaps && !bottom ? Math.min(player.width, Math.ceil(right - left)) : 0);
+  }
+
+  function scheduleLayout(): void {
+    if (pendingLayout !== null || !host) return;
+    pendingLayout = pageWindow.requestAnimationFrame(() => {
+      pendingLayout = null;
+      refreshLayout();
+    });
   }
 
   function mount(): void {
     if (!host || !frame) return;
-    const target = resolveTarget();
+    const target = activeFullscreen() ?? pageDocument.documentElement;
     if (!target || target.ownerDocument !== pageDocument) return;
-    // 播放器/全屏根是positioned containing block；只有documentElement回退按视口fixed。
+    // 页面播放固定在视口。全屏时仅活动的全屏根能在顶层显示。
     host.style.position = target === pageDocument.documentElement ? "fixed" : "absolute";
-    host.style.inset = "0";
+    refreshLayout();
     host.style.zIndex = DRAWER_Z_INDEX;
     host.style.pointerEvents = "none";
     if (host.parentElement === target) return;
@@ -265,6 +314,8 @@ function createSettingsDrawer({
     pageDocument.addEventListener("fullscreenchange", onFullscreenChange, true);
     pageDocument.addEventListener("webkitfullscreenchange", onFullscreenChange, true);
     pageWindow.addEventListener("message", onMessage);
+    pageWindow.addEventListener("resize", scheduleLayout);
+    pageWindow.addEventListener("scroll", scheduleLayout, true);
   }
 
   function removeListeners(): void {
@@ -272,6 +323,10 @@ function createSettingsDrawer({
     pageDocument.removeEventListener("fullscreenchange", onFullscreenChange, true);
     pageDocument.removeEventListener("webkitfullscreenchange", onFullscreenChange, true);
     pageWindow.removeEventListener("message", onMessage);
+    pageWindow.removeEventListener("resize", scheduleLayout);
+    pageWindow.removeEventListener("scroll", scheduleLayout, true);
+    if (pendingLayout !== null) pageWindow.cancelAnimationFrame(pendingLayout);
+    pendingLayout = null;
   }
 
   function clearExitingHosts(): void {
@@ -324,6 +379,7 @@ function createSettingsDrawer({
     if (shouldRestoreFocus && !restoredByHost && target?.isConnected && typeof target.focus === "function") {
       target.focus({ preventScroll: true });
     }
+    publishInset(0);
     onClose?.();
   }
 
@@ -409,18 +465,10 @@ function createSettingsDrawer({
     onOpen?.();
   }
 
-  function getWidth(): number {
-    if (!host) return 0;
-    const measured = sheet?.getBoundingClientRect?.().width ?? 0;
-    if (measured > 0) return Math.round(measured);
-    const viewportWidth = Number(pageWindow.innerWidth) || DRAWER_WIDTH;
-    return Math.min(DRAWER_WIDTH, viewportWidth);
-  }
-
   return {
     open,
     close,
-    getWidth,
+    refreshLayout,
     setAppearanceState: postAppearance,
     get isOpen(): boolean {
       return host !== null;

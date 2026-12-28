@@ -46,10 +46,10 @@ L2 · [父级](../AGENTS.md)
 - `playerEditPause.ts`　编辑期间的暂停恢复权。
 - `playerPresentation.ts`　播放器展示状态。
 - `playerPrompts.ts`　播放提示与操作。
-- `playerSettingsButton.ts`　播放器设置按钮。
+- `playerSettingsButton.ts`　按站点策略布置入口，交接焦点和快捷菜单。
 - `ports.ts`　播放依赖接口。
 - `secondarySubtitleColumn.ts`　投影第二字幕列与译轨来源。
-- `settingsDrawer.ts`　设置抽屉与编辑通知。
+- `settingsDrawer.ts`　窗口级设置面板、全屏迁移与字幕避让。
 - `siteAdapter.ts`　站点适配能力合同。
 - `siteAdapterRegistry.ts`　选择和创建站点适配器。
 - `subtitleContextMenu.ts`　字幕右键操作。
@@ -58,8 +58,8 @@ L2 · [父级](../AGENTS.md)
 - `subtitleParser.ts`　解析字幕数据。
 - `subtitleStore.ts`　存放当前字幕轨和时间轴。
 - `subtitleTimelineIndex.ts`　按播放时间查找字幕。
-- `tedAdapter.ts`　绑定 TED 主视频、选轨、字幕接管与入口。
-- `tedPlayer.ts`　定位正片控制栏并读取 TED 原生字幕菜单。
+- `tedAdapter.ts`　按主轨读取状态交接 TED 控件与字幕。
+- `tedPlayer.ts`　定位正片字幕槽并识别 TED 原生选轨。
 - `tedSubtitles.ts`　读取 TED HLS 清单并校准 WebVTT。
 - `translationBlockMessages.ts`　传送翻译块消息。
 - `translation_dispatch_capacity.ts`　分配翻译与注音请求容量。
@@ -69,7 +69,7 @@ L2 · [父级](../AGENTS.md)
 - `youtubeAdapter.ts`　组装 YouTube 播放能力。
 - `youtubeCues.ts`　提取 YouTube 字幕行。
 - `youtubeEmbed.ts`　挂载嵌入双轨，按焦点回报状态并同步外观。
-- `youtubeNativeMenu.ts`　读取 YouTube 原生字幕菜单。
+- `youtubeNativeMenu.ts`　按面板遮挡范围布局 YouTube 字幕分栏。
 - `youtubeSelection.ts`　同步 YouTube 选轨。
 - `youtubeSubtitleToggle.ts`　操作 YouTube 原生字幕开关。
 - `youtubeTracks.ts`　解析 YouTube 可用轨道。

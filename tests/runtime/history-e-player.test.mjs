@@ -266,6 +266,7 @@ class DrawerElement {
   get isConnected() { return !!this.parentElement || this === this.ownerDocument.documentElement; }
   append(...nodes) { for (const n of nodes) { n.remove(); n.parentElement = this; this.children.push(n); } }
   remove() { if (this.parentElement) { const a = this.parentElement.children; a.splice(a.indexOf(this), 1); this.parentElement = null; } }
+  getAttribute(k) { return this.attrs[k] ?? null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   attachShadow() { return this.shadow = new DrawerElement("shadow", this.ownerDocument); }
   addEventListener(k, fn) { const a = this.listeners.get(k) ?? []; a.push(fn); this.listeners.set(k, a); }
@@ -284,14 +285,13 @@ function drawerHarness(reduced = false) {
   document.documentElement = document.createElement("html");
   document.body = document.createElement("body");
   document.documentElement.append(document.body);
-  const target = document.createElement("div");
-  document.body.append(target);
+  const target = document.documentElement;
   let id = 0;
-  const window = { addEventListener() {}, removeEventListener() {}, innerWidth: 1280,
+  const window = { addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800,
     matchMedia: () => ({ matches: reduced }), setTimeout: fn => { timers.set(++id, fn); return id; }, clearTimeout: id => timers.delete(id) };
   const { drawer } = graph.run({ document, window }).modules;
   const controller = drawer.createSettingsDrawer({ pageWindow: window, pageDocument: document,
-    getMountTarget: () => target, getUrl: () => "moz-extension://fixture/settings.html?drawer=1#token" });
+    getUrl: () => "moz-extension://fixture/settings.html?drawer=1#token" });
   return { controller, target, document, docListeners, timers };
 }
 
@@ -305,7 +305,7 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 stale animation/fallback cleanup cannot re
       assert.equal(old.shadow.children[1].children[0], oldFrame, "changing sections reuses the iframe");
       h.controller.close();
       assert.equal(h.controller.isOpen, false);
-      assert.equal(h.controller.getWidth(), 0);
+      assert.equal(old.attrs["data-state"], "closing");
       assert.equal(old.attrs.inert, "");
       const fallback = [...h.timers.values()].at(-1);
       h.controller.open("ai");
@@ -319,9 +319,9 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 stale animation/fallback cleanup cannot re
       assert.equal(current.parentElement, h.target, "duplicated stale completion is idempotent");
     }
     h.controller.dispose();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
     h.controller.open();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
   }
 });
 
@@ -330,7 +330,7 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 fullscreen reparenting preserves the open 
     const h = drawerHarness();
     const full = h.document.createElement("main"), invoker = h.document.createElement("button");
     h.document.body.append(full);
-    h.target.append(invoker);
+    h.document.body.append(invoker);
     invoker.focus();
     h.controller.open("ai");
     const entry = h.target.children.at(-1);
@@ -357,14 +357,14 @@ test("D164 4669feb3 reduced motion and keyboard release drawer synchronously", (
   for (const reduced of [false, true]) for (const keyboard of [false, true]) {
     const h = drawerHarness(reduced);
     h.controller.open();
-    const host = h.target.children[0];
+    const host = h.target.children.at(-1);
     if (keyboard) h.docListeners.get("keydown")({ key: "Escape", target: h.document.body, defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
     else h.controller.close();
     assert.equal(h.controller.isOpen, false);
     assert.equal(host.parentElement === null, reduced || keyboard);
     assert.equal(h.timers.size, reduced || keyboard ? 0 : 1);
     h.controller.dispose();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
   }
 });
 

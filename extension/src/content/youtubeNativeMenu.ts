@@ -1,3 +1,7 @@
+// [INPUT]: YouTube 原生字幕菜单、播放器和设置面板视口边界。
+// [OUTPUT]: 提供第二字幕分栏、窄屏子菜单和原生选项入口。
+// [POS]: content/ 的 YouTube 菜单适配器，按可用空间切换布局。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { ColumnItem, ColumnModel, NativeMenu, NativeMenuController } from "./siteAdapter";
 import { translator } from "../i18n";
 
@@ -37,8 +41,6 @@ const PANEL_MARGIN = 24;
 const SPLIT_MIN_WIDTH = 560;
 const SPLIT_COLUMN_WIDTH = 280;
 const DRAWER_SELECTOR = '#bilayer-settings-drawer:not([data-state="closing"])';
-// The public drawer host covers its mount target. Its 440px sheet is inside a closed shadow root.
-const DRAWER_SHEET_WIDTH = 440;
 const SPLIT = `[${SPLIT_ATTR}="true"]`;
 const COLUMN = `[${COLUMN_ATTR}]`;
 const INJECTED_MENU = `:is([${SUBMENU_ATTR}="true"],${COLUMN})`;
@@ -66,14 +68,13 @@ function restoreSubmenuStyle(node: HTMLElement, snapshot: SubmenuStyleSnapshot):
   }
 }
 
-function availableWidth(player: DOMRect | undefined, drawer: Element | null, viewportWidth: number): number {
+function availableWidth(player: DOMRect | undefined, drawer: Element | null): number {
   if (!player) return 0;
   if (!drawer) return player.width;
   const layer = drawer.getBoundingClientRect();
-  const drawerLeft = layer.right - Math.min(DRAWER_SHEET_WIDTH, layer.width, viewportWidth);
   if (!layer.width || !layer.height || layer.bottom <= player.top || layer.top >= player.bottom
-    || layer.right <= player.left || drawerLeft >= player.right) return player.width;
-  return Math.max(0, drawerLeft - player.left);
+    || layer.right <= player.left || layer.left >= player.right) return player.width;
+  return Math.max(0, layer.left - player.left);
 }
 
 function menuIsVisible(node: HTMLElement | null, pageWindow: Window & typeof globalThis): boolean {
@@ -718,7 +719,7 @@ export function createYouTubeNativeMenu(deps: YouTubeNativeMenuDeps): YouTubeNat
         const width = leftWidth + SPLIT_COLUMN_WIDTH;
         const rightInset = playerBounds ? Math.max(0, playerBounds.right - settingsMenu.getBoundingClientRect().right) : 0;
         const requiredWidth = Math.max(SPLIT_MIN_WIDTH, width + Math.max(PANEL_MARGIN, rightInset + PANEL_MARGIN / 2));
-        const fits = leftWidth > 0 && availableWidth(playerBounds, drawer, pageWindow.innerWidth) >= requiredWidth;
+        const fits = leftWidth > 0 && availableWidth(playerBounds, drawer) >= requiredWidth;
         const height = availableHeight(root, controls);
         if (fits && height > 0 && visiblePanel !== settingsMenu && header?.parentElement === visiblePanel && panelMenu.parentElement === visiblePanel) {
           const transferFocus = Boolean((entryEl && entryEl === pageDocument.activeElement)
