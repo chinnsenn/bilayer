@@ -1,6 +1,6 @@
 // [INPUT]: 依赖后台帧授权、本地偏好、Vimeo 适配器与共享字幕组件。
 // [OUTPUT]: 提供 startVimeoEmbed，装配帧内选轨、字幕渲染与撤权清理。
-// [POS]: content/ 的 Vimeo 嵌入入口。字幕数据与本片选择留在当前帧。
+// [POS]: content/ 的 Vimeo 嵌入入口。帧内缓存跟随播放器轨道失效。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenu";
 import { contentEnglishFallback } from "../contentEnglishFallback";
@@ -198,7 +198,11 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   const languageChanged = () => button.update();
   uiTranslator.instance.on("languageChanged", languageChanged);
   const release = [
-    adapter.observePageData(report => { if (report.contextKey === session.contextKey) tracks = report.tracks; }),
+    adapter.observePageData(report => {
+      if (report.contextKey !== session.contextKey) return;
+      if (report.contextChanged) store.clear();
+      tracks = report.tracks;
+    }),
     adapter.nativeSelection.observe(event => {
       const next = reducePlaybackSession(session, { type: "selection", event, observedAt: Date.now() });
       if (!next || next === session) return;

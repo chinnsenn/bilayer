@@ -1,6 +1,6 @@
 // [INPUT]: 依赖站点注册表、Vimeo 播放器 DOM、vimeoSubtitles 与播放器几何观察器。
 // [OUTPUT]: 提供 createVimeoAdapter，连接 L1 选轨、字幕正文和 CC 控件。
-// [POS]: 独立页与嵌入帧共享的 Vimeo 播放器边界。每个实例只观察当前文档。
+// [POS]: 独立页与嵌入帧共享的 Vimeo 播放器边界。播放报错时交还控件并撤销读轨。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTypes";
 import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
@@ -43,7 +43,11 @@ export function createVimeoAdapter({
     return context?.siteId === "vimeo" && context.active && context.isPlaybackPage ? context : null;
   }
   const root = () => pageDocument.querySelector("#player.player");
-  const findVideo = () => mediaContext() ? root()?.querySelector<HTMLVideoElement>(".vp-video-wrapper video") ?? null : null;
+  function findVideo() {
+    const player = mediaContext() ? root() : null;
+    if (!player || player.querySelector('[role="alert"][data-overlay="true"]')) return null;
+    return player.querySelector<HTMLVideoElement>(".vp-video-wrapper video");
+  }
   const bar = () => root()?.querySelector(".vp-controls[data-control-bar]") ?? null;
   const getAnchor = () => bar()?.querySelector(CC) ?? null;
   const fullscreenTarget = (element: Element) => {
@@ -75,10 +79,13 @@ export function createVimeoAdapter({
   function refreshControls() {
     for (const listener of controls) listener();
   }
-  function clearPlayerContext() {
+  function resetReads() {
     lifetime.abort();
     lifetime = new AbortController();
     cueStates.clear();
+  }
+  function clearPlayerContext() {
+    resetReads();
     tracks.clear();
     mediaId = selected = recommended = "";
     hideRequested = false;
@@ -102,9 +109,9 @@ export function createVimeoAdapter({
     for (const listener of selections) listener({ snapshot: snapshot(), cause: "extension" });
     refreshControls();
   }
-  function report(): SiteTrackReport {
+  function report(contextChanged = false): SiteTrackReport {
     return {
-      mediaId, contextKey: mediaId, tracks: Array.from(tracks.values(), entry => entry.track),
+      mediaId, contextKey: mediaId, contextChanged, tracks: Array.from(tracks.values(), entry => entry.track),
       playerApi: true, tracksComplete: true, tracksUnread: !tracks.size,
     };
   }
@@ -120,14 +127,15 @@ export function createVimeoAdapter({
         previous.track.language === entry.track.language;
     })) return !!next.size;
     if (!next.size && !tracks.size) return false;
+    const replaced = [...tracks].some(([key, entry]) => next.get(key)?.src !== entry.src);
+    if (replaced) resetReads();
     mediaId = context.mediaId;
     tracks = next;
     const entries = [...tracks.values()];
     recommended = (entries.find(entry => entry.active) ?? entries.find(entry => entry.track.language === "en")
       ?? entries[0])?.track.key ?? "";
     if (!tracks.has(selected)) selected = recommended;
-    for (const key of cueStates.keys()) if (!tracks.has(key)) cueStates.delete(key);
-    for (const listener of reports) listener(report());
+    for (const listener of reports) listener(report(replaced));
     publishSelection();
     return !!tracks.size;
   }
@@ -196,7 +204,7 @@ export function createVimeoAdapter({
     controls: {
       getAnchor,
       getMount() {
-        if (!selected || mediaId !== mediaContext()?.mediaId || cueStates.get(selected) === "failed") return null;
+        if (!selected || mediaId !== mediaContext()?.mediaId || cueStates.get(selected) === "failed" || !findVideo()) return null;
         const before = getAnchor();
         return before?.parentElement ? { host: before.parentElement, before } : null;
       },
@@ -230,7 +238,9 @@ export function createVimeoAdapter({
         refreshControls();
       };
       const observer = new pageWindow.MutationObserver(sync);
-      observer.observe(pageDocument.documentElement ?? pageDocument, { childList: true, subtree: true });
+      observer.observe(pageDocument.documentElement ?? pageDocument, {
+        childList: true, subtree: true, attributes: true, attributeFilter: ["role", "data-overlay"],
+      });
       sync();
       return own(() => { observer.disconnect(); trackObserver.disconnect(); });
     },

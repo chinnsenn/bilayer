@@ -52,7 +52,7 @@ function fixture() {
   const hidden = vi.fn();
   const unmount = vi.fn();
   const video = { currentTime: 1.3 };
-  let playback, menu, current;
+  let playback, menu, current, replaceTracks;
   mock.adapter.mockImplementation(() => {
     let report, selected, revision = 0;
     function select(trackKey) {
@@ -60,7 +60,11 @@ function fixture() {
         trackKey, audioLanguage: null, recommendedTrackKey: "en", siteLanguage: "en" }, cause: "extension" });
       return { ok: true };
     }
-    const requestTracks = () => { report({ ...identity, tracks }); select("en"); };
+    replaceTracks = list => {
+      report({ ...identity, tracks: list, contextChanged: !list.length });
+      select(list[0]?.key ?? null);
+    };
+    const requestTracks = () => replaceTracks(tracks);
     return {
       mediaContext: () => identity, dispose, getSubtitleCues, setNativeSubtitlesHidden: hidden,
       geometry: { observe: () => () => {} },
@@ -86,6 +90,7 @@ function fixture() {
     api, change, announce, sendMessage, get, getSubtitleCues, dispose, unmount,
     start: () => startVimeoEmbed(api), state: () => menu.getState(),
     act: action => menu.onAction(action), rows: () => current, hidden: () => hidden.mock.lastCall[0],
+    replaceTracks(list) { replaceTracks(list); },
     seek(time) { video.currentTime = time; playback.seeked(); },
   };
 }
@@ -175,6 +180,22 @@ test("embedded Vimeo discards late cues, yields to native on failure and retries
   await f.act({ type: "reload" });
   await tick();
   expect(f.rows()).toEqual(["en", "fr"]);
+});
+
+test("embedded Vimeo reloads both tracks after the host clears a playback error", async () => {
+  const f = fixture();
+  f.start();
+  await tick();
+  expect(f.rows()).toEqual(["en", "fr"]);
+  f.replaceTracks([]);
+  await tick();
+  expect(f.rows()).toEqual([undefined, undefined]);
+  expect(f.hidden()).toBe(false);
+  f.getSubtitleCues.mockImplementation(async track => cues("new-" + track.language));
+  f.replaceTracks(tracks);
+  await tick();
+  expect(f.rows()).toEqual(["new-en", "new-fr"]);
+  expect(f.hidden()).toBe(true);
 });
 
 test("embedded Vimeo tears down on revoke, site disable, pagehide and final disposal", async () => {

@@ -1,5 +1,5 @@
 // [INPUT]: Vimeo 适配器与合成字幕元素。
-// [OUTPUT]: 验证轨道身份、离屏解析、原生交接与撤销。
+// [OUTPUT]: 验证轨道身份、离屏解析、原生交接与播放受阻恢复。
 // [POS]: runtime/ 的 Vimeo 播放器回归测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -22,7 +22,13 @@ function fixture() {
   };
   const button = { parentElement: {} };
   const bar = { querySelector: () => button };
-  const root = { querySelector: selector => selector.includes("video") ? video : bar };
+  const root = {
+    blocked: false,
+    querySelector(selector) {
+      if (selector === '[role="alert"][data-overlay="true"]') return this.blocked ? {} : null;
+      return selector.includes("video") ? video : bar;
+    },
+  };
   const pageWindow = { location: { href: "https://player.vimeo.com/video/123?token=private" } };
   const copies = [];
   const pageDocument = {
@@ -37,7 +43,7 @@ function fixture() {
   const reports = [];
   adapter.observePageData(report => reports.push(report));
   adapter.requestTracks();
-  return { adapter, pageWindow, rows, attrs, copies, reports, button, tracks: reports[0].tracks };
+  return { adapter, pageWindow, root, rows, attrs, copies, reports, button, tracks: reports[0].tracks };
 }
 
 test("Vimeo accepts only matching IDs and HTTPS caption resources", () => {
@@ -109,6 +115,36 @@ test("Vimeo returns the native button on empty primary cues, recovers and drops 
   rows.length = 0;
   adapter.requestTracks();
   assert.equal(adapter.controls.getMount(), null);
+  adapter.dispose();
+});
+
+test("Vimeo yields to playback errors and recovers with a fresh timeline", async () => {
+  const { adapter, root, copies, tracks, attrs, reports } = fixture();
+  const cue = { startTime: 1, endTime: 2, getCueAsHTML: () => ({ textContent: "Hello" }) };
+  adapter.setNativeSubtitlesHidden(true);
+  const first = adapter.getSubtitleCues(tracks[2]);
+  copies[0].track.cues = [cue];
+  copies[0].onload();
+  await first;
+  assert.equal(attrs.size, 1);
+  const pending = adapter.getSubtitleCues(tracks[1]);
+  root.blocked = true;
+  assert.equal(adapter.findVideo(), null);
+  assert.equal(adapter.controls.getMount(), null);
+  assert.equal(adapter.requestTracks(), false);
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(attrs.size, 0);
+  assert.equal(reports.at(-1).contextChanged, true);
+  assert.deepEqual(reports.at(-1).tracks, []);
+  root.blocked = false;
+  assert.ok(adapter.requestTracks());
+  assert.ok(adapter.controls.getMount());
+  assert.equal(attrs.size, 0);
+  const retry = adapter.getSubtitleCues(tracks[2]);
+  copies[2].track.cues = [cue];
+  copies[2].onload();
+  await retry;
+  assert.equal(attrs.size, 1);
   adapter.dispose();
 });
 
