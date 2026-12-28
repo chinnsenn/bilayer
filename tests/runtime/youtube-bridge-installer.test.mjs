@@ -186,3 +186,70 @@ test("focus switches disclose no subtitles or URLs to siblings and ignore parent
   assert.deepEqual(broadcasts, [[7, { type: "BILAYER_YOUTUBE_EMBED_TARGET", token }]]);
   assert.deepEqual(h.calls, []);
 });
+
+test("two embedded players switch focus across origins, reject page claims and unload on pagehide", async () => {
+  const graph = await prepareModuleGraph({
+    modules: { embed: new URL("../../extension/src/content/youtubeEmbed.ts", import.meta.url) },
+    stubs: [
+      { specifier: "./youtubeAdapter", code: "export function createYouTubeAdapter() { return adapter; }" },
+      { specifier: "./overlay", code: "export function createSubtitleOverlay() { return overlay; }" },
+    ],
+  });
+  const listeners = new Set();
+  const owner = { id: "self" };
+  function frame(host) {
+    const events = new Map();
+    const target = {
+      addEventListener(type, listener) { events.set(type, listener); },
+      removeEventListener(type) { events.delete(type); },
+    };
+    let mounted = false;
+    const element = { setAttribute() {}, remove() { mounted = false; } };
+    const noop = () => {};
+    const observe = () => noop;
+    const adapter = {
+      controls: { observe, getMount: () => ({ host: { insertBefore() { mounted = true; } }, before: null }) },
+      geometry: { observe }, setTranslationLanguage: noop, observePageData: observe, observeVideos: observe,
+      setNativeSubtitlesHidden: noop, dispose: noop,
+    };
+    const { modules } = graph.run({
+      location: new URL(`https://${host}/embed/${videoId}`),
+      document: { ...target, createElement: () => element, fullscreenElement: element },
+      window: target, navigator: { language: "en" }, adapter,
+      overlay: { render: noop, applySettings: noop, unmount: noop },
+    });
+    const controller = modules.embed.startYouTubeEmbed({
+      runtime: {
+        id: owner.id,
+        onMessage: { addListener: listener => listeners.add(listener), removeListener: listener => listeners.delete(listener) },
+        async sendMessage({ token }) {
+          for (const receive of listeners) receive({ type: "BILAYER_YOUTUBE_EMBED_TARGET", token }, owner, noop);
+        },
+      },
+      storage: { local: { get: async () => ({}) }, onChanged: { addListener: noop, removeListener: noop } },
+    });
+    return {
+      ...controller, mounted: () => mounted,
+      async emit(type, isTrusted = true) {
+        events.get(type)({ isTrusted, type });
+        await new Promise(resolve => setTimeout(resolve, 0));
+      },
+    };
+  }
+  const first = frame("www.youtube.com");
+  const second = frame("www.youtube-nocookie.com");
+  try {
+    await first.emit("pointerdown", false);
+    assert.equal(first.mounted(), false);
+    await first.emit("pointerdown");
+    assert.deepEqual([first.mounted(), second.mounted()], [true, false]);
+    await second.emit("fullscreenchange");
+    assert.deepEqual([first.mounted(), second.mounted()], [false, true]);
+    await second.emit("pagehide");
+    assert.equal(second.mounted(), false);
+  } finally {
+    first.dispose();
+    second.dispose();
+  }
+  assert.equal(listeners.size, 0);
+});
