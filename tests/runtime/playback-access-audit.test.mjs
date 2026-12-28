@@ -242,3 +242,14 @@ test("only the two single-host embed patterns can opt into all_frames, with no t
   manifest.content_scripts.push(embed);
   assert.throws(audit, /one restricted/);
 });
+
+test("optional TED pages get the settings UI but no main-world page bridges", (context) => {
+  const { dir, manifest } = fixture(context);
+  const audit = () => auditPlaybackAccess(manifest, { dir, browser: "chrome", requireTed: true });
+  assert.throws(audit, /missing grant.*ted[.]com/);
+  const entry = { matches: ["https://www.ted.com/*"], resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"] };
+  manifest.web_accessible_resources.push(entry);
+  audit();
+  entry.resources.push("netflix-page-bridge.js");
+  assert.throws(audit, /unapproved value/);
+});

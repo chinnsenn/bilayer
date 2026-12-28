@@ -117,7 +117,7 @@ const definitions: SiteDefinition[] = [
     name: "TED",
     active: true,
     registration: "optional",
-    hosts: new Set(["www.ted.com"]),
+    hosts: new Set(siteManifest.tedHosts),
     homeUrl: "https://www.ted.com/talks",
     mediaPattern: /^ted:[a-z0-9][a-z0-9_-]{0,191}$/,
     mediaId(slug) { return `ted:${slug}`; },

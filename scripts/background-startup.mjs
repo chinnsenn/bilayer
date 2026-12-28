@@ -74,6 +74,7 @@ export function startPackagedBackground({ dir, browser, manifest }, stored) {
   };
   if (permissions.has("scripting")) api.scripting = {
     getRegisteredContentScripts: async () => [],
+    unregisterContentScripts: async ({ ids }) => unexpected.push(...ids),
     registerContentScripts: async scripts => unexpected.push(...scripts.map(script => script.id)),
   };
   if (permissions.has("declarativeNetRequestWithHostAccess")) api.declarativeNetRequest = {

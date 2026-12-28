@@ -14,6 +14,7 @@ const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime(
 /** 现有 manifest 的站点范围：全部源自 extension/src/siteManifest.json，避免多处硬编码漂移 */
 const siteManifest = JSON.parse(readFileSync(join(extensionDir, "src/siteManifest.json"), "utf8")) as {
   youtubeEmbedHosts: string[];
+  tedHosts: string[];
   staticSites: Array<{
     id: string;
     name: string;
@@ -135,6 +136,10 @@ export default defineConfig({
           "assets/*.woff2",
         ],
         matches: SITE_MATCHES,
+      },
+      {
+        resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"],
+        matches: siteManifest.tedHosts.map(host => `https://${host}/*`),
       },
     ],
   }),

@@ -120,6 +120,11 @@ test("a host grant alone does not opt in; activation attaches only matching top 
     { id: 7, url: "https://fixture.invalid/watch" },
     { id: 8, url: "https://fixture.invalid.attacker.org/" }, { id: 9 },
   ] };
+  const styles = [];
+  const manifest = env.runtime.runtime.getManifest();
+  manifest.content_scripts[0].css = ["content-scripts/generated.css"];
+  env.runtime.runtime.getManifest = () => manifest;
+  env.runtime.scripting.insertCSS = async (params) => styles.push(JSON.parse(JSON.stringify(params)));
   env.runtime.scripting.executeScript = async (params) => calls.push(JSON.parse(JSON.stringify(params)));
   const service = env.create(undefined, async () => prefs);
   await service.refresh();
@@ -128,6 +133,7 @@ test("a host grant alone does not opt in; activation attaches only matching top 
   prefs.fixture = true;
   await service.refresh();
   await service.refresh();
+  assert.deepEqual(styles, [{ target: { tabId: 7, frameIds: [0] }, files: ["content-scripts/generated.css"] }]);
   assert.deepEqual(calls, [{ target: { tabId: 7, frameIds: [0] }, files: ["content-scripts/generated.js"] }]);
   assert.equal(env.scripts.get("bilayer-site-fixture").allFrames, false);
   env.setGranted(false);

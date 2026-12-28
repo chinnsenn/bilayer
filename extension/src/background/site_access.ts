@@ -36,13 +36,15 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     });
   });
   // 已打开的页面不触发 document_start。仅补装刚注册的站点，页面端再核验权限和实例。
-  async function attachOpenTabs(matches: readonly string[], files: string[]) {
+  async function attachOpenTabs(matches: readonly string[], files: string[], css: string[]) {
     if (!runtime.tabs?.query || !runtime.scripting.executeScript) return;
     const tabs = await runtime.tabs.query({ url: [...matches] });
     await Promise.allSettled(tabs.map(async ({ id, url }) => {
       if (id === undefined || !url || !matches.includes(new URL(url).origin + "/*")) return;
       if (!await contains(matches)) return;
-      await runtime.scripting.executeScript({ target: { tabId: id, frameIds: [0] }, files });
+      const target = { tabId: id, frameIds: [0] };
+      if (css.length && runtime.scripting.insertCSS) await runtime.scripting.insertCSS({ target, files: css });
+      await runtime.scripting.executeScript({ target, files });
     }));
   }
   async function reconcile() {
@@ -74,6 +76,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
       script.id === prefix + site.id && active(site.id) && content?.js?.length &&
       !script.allFrames && script.world !== "MAIN" &&
       JSON.stringify(script.js) === JSON.stringify(content.js) &&
+      JSON.stringify(script.css ?? []) === JSON.stringify(content.css ?? []) &&
       JSON.stringify(script.matches) === JSON.stringify(site.matches))).map((script) => script.id);
     if (remove.length) await scripting.unregisterContentScripts({ ids: remove });
     for (const site of sites) {
@@ -86,7 +89,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
           if (!present) {
             await scripting.registerContentScripts([{ id, matches: [...site.matches], js: [...content.js],
               ...(content.css?.length ? { css: [...content.css] } : {}), runAt: content.run_at ?? "document_start", allFrames: false, persistAcrossSessions: false }]);
-            await attachOpenTabs(site.matches, [...content.js]).catch(() => undefined);
+            await attachOpenTabs(site.matches, [...content.js], [...(content.css ?? [])]).catch(() => undefined);
           }
           registration = "dynamic";
         } catch {
