@@ -212,7 +212,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     connectService: ai && !state.providerReadiness.configured,
     translationOnly: state.session.translationOnly,
     visible: state.session.subtitlesVisible,
-    showVisibility: state.siteId === "bilibili" || state.siteId === "youtube" || state.siteId === "ted",
+    showVisibility: state.siteId !== "netflix",
     offset: state.session.timingOffsetMs,
     notice,
     blocking: state.readiness !== null && BLOCKING[state.readiness] === true,

@@ -298,12 +298,14 @@ describe("本片菜单", () => {
     );
   });
 
-  it.each(["bilibili", "youtube", "ted", "netflix"])("%s 的本片显示入口", (siteId) => {
+  it.each([
+    ["bilibili", true], ["youtube", true], ["ted", true], ["vimeo", true], ["netflix", false],
+  ] as const)("%s 的本片显示入口", (siteId, visible) => {
     const input = state();
     input.siteId = siteId;
     input.session.subtitlesVisible = false;
     const model = buildPanelModel(input, t);
-    expect(model.showVisibility).toBe(siteId !== "netflix");
+    expect(model.showVisibility).toBe(visible);
     expect(model.visible).toBe(false);
   });
 
