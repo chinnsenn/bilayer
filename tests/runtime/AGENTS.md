@@ -10,7 +10,7 @@ L2 · [父级](../AGENTS.md)
 - `appearance-geometry.test.mjs`　外观几何。
 - `architecture-invariants.test.mjs`　架构不变量。
 - `assert-release-version.test.mjs`　发布版本断言。
-- `audit-safari-app.test.mjs`　Safari 应用审计。
+- `audit-safari-app.test.mjs`　Safari 暂存签名、构建路径与 Xcode 副本登记清理。
 - `background-guidance-auth.test.mjs`　引导请求授权。
 - `background-site-access.test.mjs`　后台站点访问控制。
 - `background-startup.probe.mjs`　三端构建安装、重启与首消息探针。
@@ -21,7 +21,7 @@ L2 · [父级](../AGENTS.md)
 - `bilibili-page-bridge.test.mjs`　B 站主世界桥。
 - `build-metadata.test.mjs`　构建元数据。
 - `check-preview.test.mjs`　预览隔离。
-- `chrome-package.test.mjs`　按浏览器打包与 Chrome、Edge 归档隔离。
+- `chrome-package.test.mjs`　Chrome、Edge 归档隔离与 Safari 临时扩展 ZIP。
 - `content-context-loss.test.mjs`　扩展失效。
 - `content-context-menu.test.mjs`　右键菜单。
 - `content-guidance.test.mjs`　播放引导。
@@ -162,7 +162,7 @@ L2 · [父级](../AGENTS.md)
 - `overlay-edit.test.mjs`　字幕层编辑。
 - `overlay.test.mjs`　字幕层渲染。
 - `page-bridge.test.mjs`　主世界通信。
-- `page-locale-fallback.test.mjs`　页面语言回退。
+- `page-locale-fallback.test.mjs`　扩展页与引导首屏语言资源回退。
 - `performance-subtitles.mjs`　字幕性能测量。
 - `playback-access-audit.test.mjs`　播放访问审计。
 - `playback-glossary.test.mjs`　播放术语。

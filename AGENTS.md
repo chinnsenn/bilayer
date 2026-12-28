@@ -22,7 +22,7 @@ Use the repository’s existing build, check, and test commands.
 - 构建：`npm run build:chrome`、`npm run build:firefox`、`npm run build:safari`、`npm run site:build`、`npm run ui:preview:build`
 - 检查与测试：`npm run check`、`npm test`
 - 多语言：`npm run locales:generate`、`npm run locales:check`、`npm run locales:sync-hashes`
-- 打包：`npm run package:chrome`、`npm run package:edge`、`npm run package:firefox`、`npm run package:safari`、`npm run package:amo-source`
+- 打包：`npm run package:chrome`、`npm run package:edge`、`npm run package:firefox`、`npm run package:safari`、`npm run package:safari:local`、`npm run package:safari:temporary`、`npm run package:amo-source`
 
 ## 站点适配与播放管线
 

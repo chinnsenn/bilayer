@@ -1,6 +1,6 @@
 # Distribution, signing, and store readiness
 
-Bilayer supports Chrome 111+, Firefox 140+, and Safari 18+ on macOS Ventura 13.3+. Store accounts, signing identities, and submission belong to the maintainer. Review the generated manifest in the exact candidate archive when completing store disclosures. [Maintainer build and signing reference](../CONTRIBUTING.md)
+Bilayer supports Chrome and Edge 111+, Firefox 140+, and Safari 18+ on macOS Ventura 13.3+. Store accounts, signing identities, and submission belong to the maintainer. Review the generated manifest in the exact candidate archive when completing store disclosures. [Maintainer build and signing reference](../CONTRIBUTING.md)
 
 ## Chrome Web Store
 
@@ -18,7 +18,7 @@ For all three listings, disclose that Bilayer has no first-party account server,
 
 ## Safari on macOS
 
-Run `npm run package:safari` to build the same ad-hoc disk image as the release workflow. The packager builds the app and audits the staged copy before creating the DMG. The host identity `com.chinnsenn.bilayer` and App Group `8QJCGXA7JR.com.chinnsenn.bilayer` preserve extension identity and native diagnostics/settings handoff. Local Apple Development staging and the native save-panel smoke test are described in the maintainer reference. [Maintainer build and signing reference](../CONTRIBUTING.md)
+Run `npm run package:safari` to build the same ad-hoc disk image as the release workflow. The packager builds the app and audits the staged copy before creating the DMG. The host identity `com.chinnsenn.bilayer` and App Group `8QJCGXA7JR.com.chinnsenn.bilayer` preserve extension identity and native diagnostics/settings handoff. Use `npm run package:safari:local` for a local Apple Development DMG in `dist/local/` with the maintainer certificate. This build is not notarized. Use `npm run package:safari:temporary` for a temporary extension ZIP without the native host. [Safari installation and troubleshooting](safari-install.md) describes both routes. [Maintainer build and signing reference](../CONTRIBUTING.md)
 
 Public direct distribution requires Apple Developer Program membership, a Developer ID Application certificate and notarization access. If releasing on that path, sign the extension and host with the appropriate entitlements and hardened runtime, verify the nested signatures, and package that exact signed app into the DMG. The ad-hoc packaging command rebuilds the app. Submit the named DMG, record acceptance, staple and assess it, then verify the mounted app and record the digest of the final artifact.
 

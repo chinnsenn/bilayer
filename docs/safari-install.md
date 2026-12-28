@@ -7,7 +7,7 @@
 1. 退出正在运行的 Bilayer。打开 DMG，把整个 Bilayer.app 拖进「应用程序」。更新时确认替换，然后推出磁盘映像。
 2. 在访达按 ⇧⌘A，从「应用程序」打开 Bilayer 至少一次。不要运行磁盘映像中的副本。先看窗口里的签名和状态。
 3. 点「打开 Safari 扩展设置」，也可在 Safari 按 ⌘, → 扩展。找到 Bilayer 后勾选它。使用多个个人资料时，也在「个人资料」里检查当前资料的扩展。
-4. 打开视频页，点工具栏的 Bilayer，只允许需要的网站，再刷新页面。TED 另需在 Bilayer 设置 → 字幕 → 可选站点点「授权并启用」。
+4. 欢迎页第一步选择界面语言和字幕语言。第二步可单独为 TED 点「授权并启用」，稍后也能在 Bilayer 设置 → 字幕 → 可选站点操作。打开视频页，点工具栏的 Bilayer，只允许需要的网站，再刷新页面。
 
 ### 列表里没有 Bilayer
 
@@ -30,7 +30,7 @@
 1. 起動中の Bilayer を終了します。DMG を開き、Bilayer.app を「アプリケーション」にドラッグします。更新時は置き換えて、ディスクイメージを取り出します。
 2. Finder で ⇧⌘A を押し、「アプリケーション」から Bilayer を一度起動します。DMG 内からは起動しません。ウインドウで署名と状態を確認します。
 3. 「Safari の機能拡張設定を開く」を押すか、Safari → 設定 → 機能拡張で Bilayer をオンにします。プロファイルを使っている場合は「プロファイル」で使用中のプロファイルの機能拡張も確認します。
-4. 動画ページでツールバーの Bilayer を選び、必要なサイトだけを許可して再読み込みします。TED は Bilayer の設定 → 字幕で TED を選び「許可して有効にする」を押します。
+4. 初期設定で表示言語と字幕の言語を選びます。TED は次の画面か Bilayer の設定 → 字幕で「許可して有効にする」を押します。動画ページでツールバーの Bilayer を選び、必要なサイトだけを許可して再読み込みします。
 
 ### 一覧に Bilayer がない場合
 
@@ -53,7 +53,7 @@ Safari → 設定 → デベロッパ → 一時的な機能拡張を追加… �
 1. Quit Bilayer. Open the DMG and drag the entire Bilayer.app to Applications. Confirm replacement if updating, then eject the disk image.
 2. In Finder press ⇧⌘A. Open Bilayer from Applications at least once. Avoid running the copy on the disk image. Check the signature and status in the window.
 3. Click “Open Safari Extension Settings” or go to Safari → Settings → Extensions. Select Bilayer. If you use profiles, check the extension under your active profile in Profiles too.
-4. On a video page, click Bilayer in the toolbar, allow just the websites you use and reload. For TED, also open Bilayer Settings → Subtitles → Optional sites and choose “Authorize and enable”.
+4. Choose interface and subtitle languages on the first welcome screen. For TED, select “Authorize and enable” on the next screen or in Bilayer Settings → Subtitles → Optional sites. On a video page, click Bilayer in the toolbar, allow just the websites you use and reload.
 
 ### Bilayer is missing from Extensions
 
