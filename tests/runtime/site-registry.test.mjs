@@ -131,3 +131,19 @@ test("single-source registry helpers expose descriptors, static IDs, match patte
   assert.equal(sites.every((site) => site.registration === "static" && site.matches.length > 0), true);
   assert.equal(registry.getSite("netflix").registration, "static");
 });
+
+test("YouTube single-video embeds preserve canonical identity and bind captions to the frame", () => {
+  for (const host of ["www.youtube.com", "www.youtube-nocookie.com"]) {
+    const url = `https://${host}/embed/abcdefgh?start=10&origin=https://example.org`;
+    assert.equal(registry.mediaIdFromUrl(url), "youtube:abcdefgh");
+    assert.equal(registry.siteForUrl(url).playbackUrl, "https://www.youtube.com/watch?v=abcdefgh");
+    assert.equal(registry.allowsSubtitleUrl(url, "/api/timedtext?v=abcdefgh"), true);
+    assert.equal(registry.allowsSubtitleUrl(url, "/api/timedtext?v=ijklmnop"), false);
+    assert.equal(registry.allowsSubtitleUrl(url, "https://example.org/api/timedtext?v=abcdefgh"), false);
+    for (const path of ["videoseries", "live_stream", "abcdefgh?v=other", "abcdefgh/more", "%2fabcdef"]) {
+      assert.equal(registry.youtubeEmbedId(`https://${host}/embed/${path}`), "");
+    }
+  }
+  assert.equal(registry.siteForUrl("https://www.youtube-nocookie.com/watch?v=abcdefgh"), null);
+  assert.equal(registry.siteForUrl("https://www.youtube-nocookie.com.evil/embed/abcdefgh"), null);
+});
