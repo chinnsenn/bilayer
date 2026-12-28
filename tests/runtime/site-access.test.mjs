@@ -179,3 +179,34 @@ test("wildcard grants never become dynamic match patterns and page bridges stay 
   assert.deepEqual([...env.scripts.keys()], ["bilayer-site-fixture"]);
   assert.deepEqual([...env.scripts.get("bilayer-site-fixture").js], ["content-scripts/generated.js"]);
 });
+
+test("Vimeo frame receives only its own access flag and loses it on revocation", async () => {
+  const env = environment();
+  const origin = "https://player.vimeo.com";
+  const matches = [origin + "/*"];
+  const manifest = env.runtime.runtime.getManifest();
+  manifest.optional_host_permissions = matches;
+  env.runtime.runtime.getManifest = () => manifest;
+  env.runtime.runtime.id = "own";
+  let granted = true;
+  env.runtime.permissions.contains = (query, done) => done(granted);
+  const service = env.create([{ id: "vimeo", allFrames: true, matches }], async () => ({ vimeo: true }));
+  const sender = { id: "own", tab: { id: 4 }, frameId: 9, origin, url: origin + "/video/42" };
+  const check = (patch = {}) => service.handle({ type: "BILAYER_GET_CONTENT_SITE_ACCESS" }, { ...sender, ...patch });
+  await service.refresh();
+  const script = env.scripts.get("bilayer-site-vimeo");
+  assert.equal(script.allFrames, true);
+  assert.deepEqual([...script.matches], matches);
+  await service.refresh();
+  assert.equal(env.scripts.get(script.id), script);
+  assert.equal((await check()).granted, true);
+  for (const patch of [{ frameId: -1 }, { frameId: 0 }, { frameId: undefined }, { origin: "null" },
+    { id: "other" }, { tab: { id: 4, incognito: true } }, { url: origin + "/video/42/config" },
+    { url: "https://www.ted.com/talks/test", origin: "https://www.ted.com" }]) {
+    assert.equal((await check(patch)).errorCode, "configuration");
+  }
+  granted = false;
+  await service.refresh();
+  assert.equal(env.scripts.size, 0);
+  assert.equal((await check()).granted, false);
+});

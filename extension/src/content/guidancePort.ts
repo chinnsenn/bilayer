@@ -237,7 +237,8 @@ export function createPlaybackGuides({
           const chip = `${view.text("commonMyLanguage")}${view.text("commonValueSeparator")}${languageLabel(targetLanguage())}`;
           const hint = view.text(siteId === "youtube" ? "promptHintYouTube"
             : siteId === "netflix" ? "promptHintNetflix"
-            : siteId === "ted" ? "promptHintTED" : "promptHintBilibili");
+            : siteId === "ted" ? "promptHintTED"
+            : siteId === "vimeo" ? "promptHintVimeo" : "promptHintBilibili");
           state.prompt = {
             key: `entry:${mediaId}`,
             title: view.text("promptEntry"),

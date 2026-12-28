@@ -249,6 +249,7 @@
   "promptHintBilibili": "Use the native subtitle button; the Bilayer icon opens this video’s settings.",
   "promptHintNetflix": "Open Second subtitle from the native Audio and subtitles button.",
   "promptHintTED": "Click Bilayer in the TED player to choose a subtitle language or turn subtitles on or off.",
+  "promptHintVimeo": "Click Bilayer in the Vimeo player to choose a subtitle language or turn subtitles on or off.",
   "promptHintYouTube": "Use the CC button or c / Shift+C to show or hide subtitles for this video.",
   "promptNext": "Next",
   "promptNoThanks": "Not now",

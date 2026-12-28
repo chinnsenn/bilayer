@@ -129,6 +129,7 @@ test("single-source registry helpers expose descriptors, static IDs, match patte
   assert.deepEqual([...registry.staticSiteIds()], ["netflix", "youtube", "bilibili"]);
   assert.deepEqual(JSON.parse(JSON.stringify(registry.optionalSiteSpecs())), [
     { id: "ted", matches: ["https://www.ted.com/*"] },
+    { id: "vimeo", matches: ["https://player.vimeo.com/*"], allFrames: true },
   ]);
   assert.deepEqual([...registry.siteMatchPatterns("youtube")], ["https://www.youtube.com/*"]);
   assert.deepEqual([...registry.siteMatchPatterns("missing")], []);
@@ -169,4 +170,18 @@ test("optional TED playback uses a canonical slug and never accepts off-site URL
     assert.equal(registry.mediaIdFromUrl(other), "");
   }
   assert.equal(registry.allowsSubtitleUrl(url, "https://evil.example/sub.vtt"), false);
+});
+
+test("Vimeo authorizes only HTTPS player video ids, without carrying share parameters into playback URLs", () => {
+  const base = "https://player.vimeo.com/video/76979871";
+  const route = registry.siteForUrl(base + "/?h=private&texttrack=en#t=3");
+  assert.equal(route.mediaId, "vimeo:76979871");
+  assert.equal(route.contextKey, route.mediaId);
+  assert.equal(route.playbackUrl, base);
+  assert.equal(registry.canonicalMediaId(route.mediaId), route.mediaId);
+  assert.equal(registry.activeMatchPatterns("static").includes("https://player.vimeo.com/*"), false);
+  assert.equal(registry.allowsSubtitleUrl(base, "https://captions.vimeo.com/captions/1.vtt"), false);
+  for (const url of [base + "/config", base + "a", base.replace("76979871", "0"), base.replace("https", "http"),
+    base.replace("player.", ""), base.replace("player.", "user@player."), base.replace(".com/", ".com:8443/"),
+    base.replace(".com/", ".com.evil.test/")]) assert.equal(registry.mediaIdFromUrl(url), "", url);
 });

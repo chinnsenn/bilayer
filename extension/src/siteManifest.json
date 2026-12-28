@@ -1,5 +1,6 @@
 {
   "youtubeEmbedHosts": ["www.youtube.com", "www.youtube-nocookie.com"],
+  "vimeoHosts": ["player.vimeo.com"],
   "tedHosts": ["www.ted.com"],
   "staticSites": [
     {

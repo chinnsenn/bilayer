@@ -241,6 +241,7 @@
   "promptHintBilibili": "ネイティブの字幕ボタンを使用し、Bilayer アイコンからこの動画の設定を開けます。",
   "promptHintNetflix": "ネイティブの音声・字幕ボタンから第2字幕を開きます。",
   "promptHintTED": "TED のプレーヤーで Bilayer をクリックすると、字幕の言語を選んだり、字幕のオンとオフを切り替えたりできます。",
+  "promptHintVimeo": "Vimeo のプレーヤーで Bilayer をクリックすると、字幕の言語や表示のオン・オフを選べます。",
   "promptHintYouTube": "CC ボタンまたは c / Shift+C で、この動画の字幕を表示・非表示にできます。",
   "promptNext": "次へ",
   "promptNoThanks": "あとで",

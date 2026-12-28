@@ -36,6 +36,7 @@ interface SiteDefinition {
   name: string;
   active: boolean;
   registration: SiteRegistration;
+  allFrames?: boolean;
   hosts: Set<string>;
   homeUrl: string;
   mediaPattern: RegExp;
@@ -124,6 +125,24 @@ const definitions: SiteDefinition[] = [
     watchUrl(slug) { return `https://www.ted.com/talks/${encodeURIComponent(slug)}`; },
     resolveRoute(url) {
       const watchId = /^\/talks\/([a-z0-9][a-z0-9_-]{0,191})\/?$/.exec(url.pathname)?.[1];
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
+    },
+  },
+  {
+    id: "vimeo",
+    name: "Vimeo",
+    active: true,
+    registration: "optional",
+    allFrames: true,
+    hosts: new Set(siteManifest.vimeoHosts),
+    homeUrl: "https://vimeo.com",
+    mediaPattern: /^vimeo:[1-9][0-9]{0,15}$/,
+    mediaId(id) { return "vimeo:" + id; },
+    watchUrl(id) { return "https://player.vimeo.com/video/" + encodeURIComponent(id); },
+    resolveRoute(url) {
+      const watchId = /^\/video\/([1-9][0-9]{0,15})\/?$/.exec(url.pathname)?.[1];
       if (!watchId) return null;
       const mediaId = this.mediaId(watchId);
       return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
@@ -313,10 +332,10 @@ function staticSiteIds(): string[] {
   return definitions.filter((site) => site.active && site.registration === "static").map((site) => site.id);
 }
 
-function optionalSiteSpecs(): Array<{ id: string; matches: readonly string[] }> {
+function optionalSiteSpecs(): Array<{ id: string; matches: readonly string[]; allFrames?: boolean }> {
   return definitions
     .filter((site) => site.active && site.registration === "optional")
-    .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)) }));
+    .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)), ...(site.allFrames ? { allFrames: true } : {}) }));
 }
 
 function allowsSubtitleUrl(pageUrl: string, subtitleUrl: string): boolean {

@@ -19,6 +19,7 @@ const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime(
 const siteManifest = JSON.parse(readFileSync(join(extensionDir, "src/siteManifest.json"), "utf8")) as {
   youtubeEmbedHosts: string[];
   tedHosts: string[];
+  vimeoHosts: string[];
   staticSites: Array<{
     id: string;
     name: string;
@@ -143,7 +144,7 @@ export default defineConfig({
       },
       {
         resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"],
-        matches: siteManifest.tedHosts.map(host => `https://${host}/*`),
+        matches: [...siteManifest.tedHosts, ...siteManifest.vimeoHosts].map(host => `https://${host}/*`),
       },
     ],
   }),

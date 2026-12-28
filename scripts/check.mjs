@@ -228,7 +228,7 @@ function auditBuildOutput({ browser, dir }) {
     assertFile(dir, background.service_worker, fail, "service worker");
   }
 
-  auditPlaybackAccess(manifest, { browser, dir, requireEmbed: true, requireTed: true });
+  auditPlaybackAccess(manifest, { browser, dir, requireEmbed: true, requireOptionalSites: true });
   auditNoExtensionTelemetry([dir], { label: browser, baseDir: dir });
   auditPackagedFonts(root, dir, listFiles(dir).map((file) => relative(dir, file).split(sep).join("/")));
   auditPackagedThirdPartyAssets(root, dir);
@@ -281,7 +281,7 @@ export function auditHostPermissions(manifest, { browser }) {
   }
 }
 
-export function auditPlaybackAccess(manifest, { browser, dir, requireEmbed = false, requireTed = false }) {
+export function auditPlaybackAccess(manifest, { browser, dir, requireEmbed = false, requireOptionalSites = false }) {
   const fail = (message, code) => {
     const error = new Error(`${browser}: ${message}`);
     if (code !== undefined) error.code = code;
@@ -338,11 +338,11 @@ export function auditPlaybackAccess(manifest, { browser, dir, requireEmbed = fal
   }
 
   assertManifestEntries(warEntries, "web_accessible_resources", fail);
-  const tedMatches = siteManifest.tedHosts.map(host => `https://${host}/*`);
+  const optionalMatches = [...siteManifest.tedHosts, ...siteManifest.vimeoHosts].map(host => `https://${host}/*`);
   const sharedResources = new Set(["settings.html", "icons/icon-128.png", "assets/*.woff2"]);
-  const uiMatches = new Set([...playbackMatches, ...tedMatches]);
+  const uiMatches = new Set([...playbackMatches, ...optionalMatches]);
   const missingGrants = new Map([...warResources].map((resource) =>
-    [resource, new Set(requireTed && sharedResources.has(resource) ? uiMatches : playbackMatches)]));
+    [resource, new Set(requireOptionalSites && sharedResources.has(resource) ? uiMatches : playbackMatches)]));
   for (const [index, entry] of warEntries.entries()) {
     const field = `web_accessible_resources[${index}]`;
     const unknownField = Object.keys(entry).find((key) => !warFields.has(key));
