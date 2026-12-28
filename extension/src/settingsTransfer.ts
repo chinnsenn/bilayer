@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖活动站点、设置类型、默认范围与外观编辑范围。
- * [OUTPUT]: 提供非秘密设置导出、导入校验及提交合同。
+ * [OUTPUT]: 提供非秘密设置导出、导入校验、站点合并及服务选择过滤。
  * [POS]: 设置页与后台之间的设置转移边界。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -8,7 +8,7 @@ import { listSites } from "./siteRegistry";
 import { EDIT_RANGES, POSITION_EDIT_RANGE } from "./appearanceEdit";
 import { GLOSSARY_SOURCES, isGlossarySource } from "./glossary";
 import { isRegisteredLocale } from "./localeRegistry";
-import { CACHE_RANGES, NUMBER_RANGES, TARGET_LANGUAGE_CODES } from "./settingsDefaults";
+import { CACHE_RANGES, NUMBER_RANGES, TARGET_LANGUAGE_CODES, normalizeSitePreferences } from "./settingsDefaults";
 import {
   STYLE_SUFFIXES,
   type ContentSettings,
@@ -327,15 +327,19 @@ export function validateSettingsImportPatch(settings: unknown): SettingsImportRe
   return { ok: true, settings: validated as Partial<ContentSettings> };
 }
 
-/** 使用提交时的本机服务过滤选择。空选择与缺失服务均保留本机当前选择。 */
+/** 仅覆盖备份中列出的站点。空选择与缺失服务均保留本机当前选择。 */
 export function prepareImportedSettingsUpdate(
   imported: Partial<ContentSettings>,
   existingProviders: unknown,
+  existingSites?: unknown,
 ): { update: Partial<ContentSettings>; skippedProviderId: boolean } {
-  if (imported.aiProviderId === undefined || (imported.aiProviderId && Array.isArray(existingProviders)
-    && existingProviders.some((provider: unknown) => isPlainObject(provider) && provider.id === imported.aiProviderId))) {
-    return { update: imported, skippedProviderId: false };
+  const update = { ...imported };
+  if (imported.sites) update.sites = { ...normalizeSitePreferences(existingSites), ...imported.sites };
+  const { aiProviderId } = imported;
+  if (aiProviderId === undefined || (aiProviderId && Array.isArray(existingProviders)
+    && existingProviders.some((provider: unknown) => isPlainObject(provider) && provider.id === aiProviderId))) {
+    return { update, skippedProviderId: false };
   }
-  const { aiProviderId, ...update } = imported;
+  delete update.aiProviderId;
   return { update, skippedProviderId: aiProviderId !== "" };
 }

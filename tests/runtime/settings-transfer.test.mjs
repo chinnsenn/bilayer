@@ -1,7 +1,20 @@
+// [INPUT]: 设置读模型与备份转移合同。
+// [OUTPUT]: 验证站点偏好补缺、导入白名单与非秘密设置往返。
+// [POS]: 持久设置转移回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { createDefaultSettings } from "../../extension/src/settingsDefaults.ts";
+import { createContentSettings, createDefaultSettings, withDefaults } from "../../extension/src/settingsDefaults.ts";
 import * as transfer from "../../extension/src/settingsTransfer.ts";
+
+it("settings and content fill missing built-in sites and retain only explicit optional preferences", () => {
+  for (const read of [withDefaults, createContentSettings]) {
+    const stored = { sites: { youtube: false, ted: true, unknown: true, netflix: "false" } };
+    assert.deepEqual(read(stored, "en").sites, { netflix: true, youtube: false, bilibili: true, ted: true });
+    assert.deepEqual(read({ sites: { ted: false } }, "en").sites, { netflix: true, youtube: true, bilibili: true, ted: false });
+    assert.deepEqual(read({ sites: {} }, "en").sites, { netflix: true, youtube: true, bilibili: true });
+  }
+});
 
 function sampleSettingsWithSecrets() {
   return {

@@ -1,11 +1,11 @@
 /**
- * [INPUT]: 依赖持久设置与字幕模式类型。
- * [OUTPUT]: 提供默认值、风格指令解析、语言规范化与安全投影。
+ * [INPUT]: 依赖站点注册表、持久设置与字幕模式类型。
+ * [OUTPUT]: 提供默认值、站点偏好补缺、风格指令解析、语言规范化与安全投影。
  * [POS]: 后台、播放与设置页共用的默认设置入口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { GLOSSARY_DEFAULT_SOURCES } from "./glossary";
-import { staticSiteIds } from "./siteRegistry";
+import { getSite, staticSiteIds } from "./siteRegistry";
 import { STYLE_SUFFIXES, type StoredSettings, type ContentSettings, type TargetLanguage, type AiTargetLanguage, type SecondSubtitle } from "./settingsTypes";
 
 const LEGACY_TRANSLATION_PROMPT_ZH = "你是一位专业的影视字幕翻译员，也是目标语言的母语使用者。保留人名、专有名词和既有译名；结合上下文处理代词、时态、人物关系和语气。使用自然、简洁、适合屏幕阅读的字幕表达，不添加解释、注释或额外说明。";
@@ -103,12 +103,27 @@ export function normalizeAiTargetLanguage(value: unknown): AiTargetLanguage {
   return AI_TARGET_LOCALE_PATTERN.test(trimmed) ? trimmed : "inherit";
 }
 
+/** 内置站点缺键时沿用默认值，可选站点仅保留已记录的偏好。 */
+export function normalizeSitePreferences(value: unknown): StoredSettings["sites"] {
+  const sites = { ...DEFAULT_SETTINGS.sites };
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    for (const [id, enabled] of Object.entries(value)) {
+      if (typeof enabled === "boolean" && getSite(id)?.active) sites[id] = enabled;
+    }
+  }
+  return sites;
+}
+
 function projectDefaults<T extends ContentSettings>(defaults: T, stored: Record<string, unknown> | null | undefined): T {
-  return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, key === "secondSubtitle"
-    ? normalizeSecondSubtitle(stored?.[key])
-    : key === "aiTargetLanguage"
-      ? normalizeAiTargetLanguage(stored?.[key])
-      : stored?.[key] === undefined ? value : stored[key]])) as T;
+  return Object.fromEntries(Object.entries(defaults).map(([key, value]) => {
+    const current = stored?.[key];
+    switch (key) {
+      case "secondSubtitle": return [key, normalizeSecondSubtitle(current)];
+      case "aiTargetLanguage": return [key, normalizeAiTargetLanguage(current)];
+      case "sites": return [key, normalizeSitePreferences(current)];
+      default: return [key, current === undefined ? value : current];
+    }
+  })) as T;
 }
 
 /** storage 边界补缺：仅投影新合同已知键；值校验由存储边界负责，不解释旧键。 */

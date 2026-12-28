@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 服务消息、设置导入白名单与 WebExtension 本地存储。
  * [OUTPUT]: 串行提交授权的服务操作与设置导入。
- * [POS]: 后台服务列表与导入服务选择共用的写入队列。
+ * [POS]: 后台服务列表、导入服务选择与站点偏好合并共用的写入队列。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { normalizeModelParameters, normalizeProviderHeaders, normalizeStoredProvider } from "../providerHeaders";
@@ -84,8 +84,11 @@ export function createProviderMutations({ runtime, isAllowedSender }: {
   async function apply(operation: Mutation): Promise<MutationResult> {
     if (operation.kind === "importSettings") {
       const { settings } = operation;
-      const existing = settings.aiProviderId ? (await read({ providers: [] })).providers : undefined;
-      const prepared = prepareImportedSettingsUpdate(settings, existing);
+      const existing = settings.aiProviderId || settings.sites ? await read({
+        ...(settings.aiProviderId ? { providers: [] } : {}),
+        ...(settings.sites ? { sites: {} } : {}),
+      }) : {};
+      const prepared = prepareImportedSettingsUpdate(settings, existing.providers, existing.sites);
       if (Object.keys(prepared.update).length) await write(prepared.update);
       return { ok: true, ...prepared };
     }
