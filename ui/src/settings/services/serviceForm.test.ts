@@ -322,6 +322,7 @@ describe("required details disclosure", () => {
     expect(named(root, "serviceDialogDetails").props["aria-expanded"]).toBe(false);
     const endpoint = descendants(root).find((node) => node.props.type === "url")!;
     expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBeUndefined();
     const model = descendants(root).find((node) => node.props.id === "service-model")!;
     expect(model.props.value).toBe("");
     expect(descendants(root).some((node) => node.props.id === "service-model-error")).toBe(false);
@@ -410,7 +411,7 @@ describe("required details disclosure", () => {
     expect(modelInput.props["aria-invalid"]).toBe(true);
     expect(focused?.props.id).toBe("service-model");
   });
-  it("renders the OpenAI default hint only for the OpenAI template", async () => {
+  it("shows the OpenAI base URL as a placeholder and keeps the default endpoint empty", async () => {
     vi.stubGlobal("HTMLInputElement", Host);
     const root = mount(() => Vue.h(serviceDialog, { open: true, browser: "other" }));
     await click(named(root, presets.templateList()[0].label));
@@ -419,6 +420,16 @@ describe("required details disclosure", () => {
     expect(text(endpointLabel)).not.toContain("OpenAI");
     const endpointHint = descendants(root).find((node) => node.props.id === "service-endpoint-hint")!;
     expect(text(endpointHint)).toBe("providerEndpointHint_openai");
+    const endpoint = descendants(root).find((node) => node.props.id === "service-endpoint")!;
+    expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBe("https://api.openai.com/v1");
+    await enter(endpoint, "https://proxy.example/v1");
+    expect(endpoint.props.value).toBe("https://proxy.example/v1");
+    expect(descendants(root).some((node) => node.props.id === "service-endpoint-hint")).toBe(false);
+    await enter(endpoint, "");
+    expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBe("https://api.openai.com/v1");
+    expect(text(root)).toContain("providerEndpointHint_openai");
   });
 });
 

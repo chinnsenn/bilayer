@@ -235,6 +235,7 @@ defineExpose({ validate, focusName, focusTest });
                   v-bind="control"
                   class="service-mono-input"
                   :model-value="draft.endpoint"
+                  :placeholder="providerEndpointLabel('', draft.templateId) || undefined"
                   type="url"
                   autocomplete="url"
                   @update:model-value="update('endpoint', $event)"
@@ -340,6 +341,10 @@ defineExpose({ validate, focusName, focusTest });
   display: grid;
   gap: 12px;
   min-width: 0;
+}
+.service-details :deep(input[type="url"]::placeholder) {
+  color: var(--bl2-subtle);
+  opacity: 0.8;
 }
 .service-note {
   margin: 0;
