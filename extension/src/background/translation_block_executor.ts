@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 块消息、播放身份核验、provider transport、缓存会话与有效作品术语。
+ * [INPUT]: 含原文或双语前文的块消息、播放身份核验、provider transport、缓存会话与有效作品术语。
  * [OUTPUT]: 字幕优先派发、有界补译、逐行提交、内容侧临时命中证据与非阻断诊断。
  * [POS]: 后台翻译块的派发与提交边界。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -9,7 +9,7 @@ import { boundedInteger, type Provider } from "./background_settings";
 import { DEFAULT_SETTINGS, NUMBER_RANGES } from "../settingsDefaults";
 import type { DiagnosticContext } from "../diagnosticsTypes";
 import type { DiagnosticCapture } from "./diagnostics_service";
-import { sameFence, type BlockFence, type BlockOpenMessage, type BlockFailureClassification,
+import { sameFence, type BlockContextBeforeItem, type BlockFence, type BlockOpenMessage, type BlockFailureClassification,
   type BlockAcceptedMessage, type BlockActivityMessage, type BlockCompletedMessage, type BlockFailedMessage } from "../translationBlockContract";
 import { isTranslationSourceVersion } from "../translationCacheKey";
 import { isRecord } from "./types";
@@ -89,10 +89,19 @@ function validOpen(value: unknown): value is BlockOpenMessage {
   }
   if ((value.items.length > 1 && chars > MAX_BLOCK_SOURCE_CHARS) || value.contextBefore.length > NUMBER_RANGES.aiContextCount) return false;
   for (const pair of value.contextBefore) {
-    if (!isRecord(pair) || Array.isArray(pair) || !Object.hasOwn(pair, "source") || !Object.hasOwn(pair, "translation") ||
-      typeof pair.source !== "string" || !pair.source.trim() || typeof pair.translation !== "string" || !pair.translation.trim()) return false;
+    if (!isRecord(pair) || Array.isArray(pair) || !Object.hasOwn(pair, "source") ||
+      typeof pair.source !== "string" || !pair.source.trim()) return false;
+    if (Object.hasOwn(pair, "translation") &&
+      (typeof pair.translation !== "string" || !pair.translation.trim())) return false;
   }
   return true;
+}
+function projectContextBefore(contextBefore: readonly BlockContextBeforeItem[]): BlockContextBeforeItem[] {
+  return contextBefore.map((pair) => (
+    Object.hasOwn(pair, "translation") && pair.translation !== undefined
+      ? { source: pair.source, translation: pair.translation }
+      : { source: pair.source }
+  ));
 }
 interface CapturedResponse { status: number; statusText: string; headers: [string, string][]; body: string; oversize?: true }
 /**
@@ -334,7 +343,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
           failure = new BlockFailure("invalid_block");
           void finish(); return;
         }
-        block = structuredClone({ ...message, contextBefore: message.contextBefore.map(({ source, translation }) => ({ source, translation })) });
+        block = structuredClone({ ...message, contextBefore: projectContextBefore(message.contextBefore) });
         Object.assign(record, { blockId: block.blockId, contextKey: block.contextKey, generation: block.generation, planRevision: block.planRevision,
           expectedIds: block.expectedIds });
         void execute(block).catch(error => {
