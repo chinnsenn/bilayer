@@ -281,8 +281,8 @@ test("English and Chinese plurals resolve consistently for 0, 1, and 2", async (
   assert.equal(page.translator.t("diagnosticsOccurrences", { count: 2, p1: "2" }), "2 times");
   assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 1, p1: "1" }), "Completed (1 line)");
   assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 2, p1: "2" }), "Completed (2 lines)");
-  assert.equal(page.translator.t("aiContextSummary", { count: 1, p1: "1" }), "1 context subtitle on each side");
-  assert.equal(page.translator.t("aiContextSummary", { count: 2, p1: "2" }), "2 context subtitles on each side");
+  assert.equal(page.translator.t("aiContextSummary", { count: 1, p1: "1" }), "1 previous subtitle");
+  assert.equal(page.translator.t("aiContextSummary", { count: 2, p1: "2" }), "2 previous subtitles");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 work");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 works");
   await page.change("zh_CN");

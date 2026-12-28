@@ -2,11 +2,11 @@
 
 Version numbering restarts at 0.1.0. The new Safari app identity requires enabling the extension again and re-entering provider credentials.
 
-## Unreleased
+**Development preview (unreleased)**
 
-### Fixed
-
-- Send the default subtitle translation style shown in AI settings. On-device subtitles cached with the previous default may be translated again once, which can incur provider charges.
+- Add optional TED subtitles and a focused YouTube embed player with native tracks.
+- Choose a model explicitly for new services. Search the returned list or type an ID. Saved models stay selected.
+- Send preceding source lines during concurrent translation and use the default style shown in AI settings. On-device subtitles cached with the previous default may be translated again once, which can incur provider charges.
 
 ## 0.4.0 (2026-12-22)
 
