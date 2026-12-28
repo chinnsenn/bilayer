@@ -1,3 +1,7 @@
+// [INPUT]: 播放器模拟环境与字幕轨道。
+// [OUTPUT]: 验证块前文与字幕派发行为。
+// [POS]: 翻译运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import { renderPlayback } from "../../extension/src/content/playbackRendering";
@@ -56,7 +60,8 @@ test("context changes keep accepted text and affect only newly requested subtitl
   assert.equal(first.message.items.length, 20);
   assert.ok(second.message.items.length >= 40);
   assert.deepEqual(JSON.parse(JSON.stringify(first.message.contextBefore)), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(second.message.contextBefore)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(second.message.contextBefore)),
+    many.slice(18, 20).map(({ text }) => ({ source: text })));
   first.respond({ items: first.message.items.map(({ id }) => ({ id, text: `译${id}` })) });
   second.respond({ items: second.message.items.map(({ id }) => ({ id, text: `译${id}` })) });
   await waitFor(() => p.translations.length === 2 && p.frame()?.secondaryCues?.length, "并行块未接受");

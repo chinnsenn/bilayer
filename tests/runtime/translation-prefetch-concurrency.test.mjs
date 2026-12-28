@@ -1,3 +1,7 @@
+// [INPUT]: 预取调度器、并发容量与模拟端口。
+// [OUTPUT]: 验证块前文与字幕派发行为。
+// [POS]: 翻译运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -102,4 +106,59 @@ test("a rate-limit failure cancels sibling flights instead of spending more requ
   assert.ok(right.messages.some((message) => message.type === "block.cancel" && message.reason === "provider_blocked"));
   assert.equal(h.scheduler.getState().phase, "RateLimited");
   h.scheduler.dispose();
+});
+
+test("streaming preserves the full window until the next gap is exactly sixty seconds away", async () => {
+  const h = await harness();
+  try {
+    const [left, right] = h.ports;
+    const cues = timeline();
+    const gap = cues[60].start;
+    h.scheduler.updatePlaybackHead(39);
+    await h.finish(left);
+    for (let i = 0; i < 12; i++) {
+      await h.accept(right, cues[20 + i].id);
+      h.scheduler.updatePlaybackHead(40 + i * 4);
+      await flush();
+      assert.equal(h.ports.length, 2);
+    }
+    h.scheduler.updatePlaybackHead(gap - 60.001);
+    await flush();
+    assert.equal(h.ports.length, 2);
+    h.scheduler.updatePlaybackHead(gap - 60);
+    await flush();
+    assert.equal(h.ports.length, 3);
+    const refill = h.ports[2].messages[0];
+    assert.deepEqual(refill.expectedIds, cues.slice(60, 90).map(({ id }) => id));
+    assert.deepEqual(refill.contextBefore, cues.slice(58, 60).map(({ text }) => ({ source: text })));
+    assert.equal(right.closed, false);
+  } finally { h.scheduler.dispose(); }
+});
+
+test("seek discards old ownership and keeps mixed source and translated context in timeline order", async () => {
+  const h = await harness();
+  try {
+    const [left, right] = h.ports;
+    const cues = timeline();
+    await h.accept(left, cues[10].id);
+    const revision = h.scheduler.getState().planRevision;
+    h.scheduler.seek(cues[12].start);
+    await flush();
+    assert.equal(left.closed && right.closed, true);
+    const next = h.ports[2];
+    const message = next.messages[0];
+    assert.equal(message.planRevision, revision + 1);
+    assert.equal(message.items[0].id, cues[12].id);
+    assert.deepEqual(message.contextBefore, [
+      { source: cues[10].text, translation: '译文' + cues[10].id },
+      { source: cues[11].text },
+    ]);
+    await h.accept(left, cues[11].id);
+    await h.emit(next, "block.accepted", { planRevision: revision, id: cues[12].id, text: "旧结果", acceptedAt: 100 });
+    assert.equal(h.accepted.has(cues[11].id), false);
+    assert.equal(h.accepted.has(cues[12].id), false);
+    assert.equal(h.scheduler.getState().staleEvents, 1);
+    await h.accept(next, cues[12].id);
+    assert.equal(h.accepted.get(cues[12].id), '译文' + cues[12].id);
+  } finally { h.scheduler.dispose(); }
 });
