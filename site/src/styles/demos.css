@@ -1,4 +1,9 @@
-/* Bilayer Frosted Slate section layouts: centered theater, telemetry grid, demos, platforms, capabilities, privacy, install */
+/*
+ * [INPUT]: 依赖 Frosted Slate 令牌与官网各分区的组件类名。
+ * [OUTPUT]: 提供演示、平台、隐私、安装与文档阅读器的响应式样式。
+ * [POS]: 官网内容区布局层，复用站点通用控件样式。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 
 /* ===== Centered Interactive Subtitle Theater Card ===== */
 .theater-card { margin: 18px auto 0; max-width: 740px; text-align: left; }
@@ -301,6 +306,8 @@
   .theater-glossary-card-mobile { display: block; position: static; width: auto; margin: 10px 14px 0; }
 }
 @media (max-width: 520px) {
+  .platform-card-top .segmented { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-card-top .segmented-item { min-height: 36px; }
   .tele-grid-4, .demo-rail-well { grid-template-columns: 1fr; }
   .tele-cell { border-right: 0; border-top: 1px solid var(--bl2-rule); }
   .tele-cell:first-child { border-top: 0; }

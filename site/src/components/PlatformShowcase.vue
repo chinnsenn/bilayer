@@ -1,14 +1,17 @@
 <script setup lang="ts">
+// [INPUT]: 依赖平台展示顺序、当前语言文案和分段指示器。
+// [OUTPUT]: 提供平台切换栏、适用范围与字幕菜单预览。
+// [POS]: 官网平台展示区，读取当前平台的本地化文案。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, ref } from "vue";
 import { Check } from "@lucide/vue";
 import { useSegmentedIndicator } from "../lib/useSegmentedIndicator";
-import type { PlatformId, SiteCopy } from "../content/copy";
+import { PLATFORM_IDS, type PlatformId, type SiteCopy } from "../content/copy";
 
 const props = defineProps<{ copy: SiteCopy["platforms"] }>();
 
-const active = ref<PlatformId>("netflix");
+const active = ref<PlatformId>(PLATFORM_IDS[0]);
 const platformGroupRef = ref<HTMLElement | null>(null);
-const ids: PlatformId[] = ["netflix", "youtube", "bilibili"];
 const current = computed(() => props.copy.items[active.value]);
 
 const {
@@ -38,7 +41,7 @@ const {
           >
             <span class="segmented-indicator" aria-hidden="true" :style="platformIndicatorStyle" />
             <button
-              v-for="id in ids"
+              v-for="id in PLATFORM_IDS"
               :key="id"
               type="button"
               class="segmented-item"

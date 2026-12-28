@@ -1,9 +1,10 @@
 // [INPUT]: 依赖官网三语文案与浏览器打包命令。
-// [OUTPUT]: 导出界面语言、演示标识、文案合同和 COPY。
+// [OUTPUT]: 导出界面语言、平台顺序、演示标识、文案合同和 COPY。
 // [POS]: 官网多语言内容源，供安装说明与功能演示使用。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 export type Locale = "en" | "zh" | "ja";
-export type PlatformId = "netflix" | "youtube" | "bilibili";
+export const PLATFORM_IDS = ["netflix", "youtube", "bilibili", "ted"] as const;
+export type PlatformId = (typeof PLATFORM_IDS)[number];
 export type DemoId = "playerMenu" | "appearance" | "glossary" | "liveStatus";
 
 export interface SiteCopy {
@@ -128,6 +129,7 @@ export interface SiteCopy {
       summary: string;
       downloadPrefix: string;
       releasesLink: string;
+      guide: string;
       note: string;
     };
     chrome: {
@@ -283,7 +285,7 @@ export const COPY: Record<Locale, SiteCopy> = {
             "Nudge timing offset in 0.1s steps with one-click reset.",
             "Per-video choices stay scoped to the current video.",
           ],
-          chips: ["Netflix · YouTube · Bilibili", "Keyboard friendly", "Auto density"],
+          chips: ["Player controls", "Keyboard friendly", "Auto density"],
         },
         appearance: {
           label: "Style drawer",
@@ -329,7 +331,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "INTEGRATIONS",
       heading: "Lives inside each site's own controls.",
-      lead: "Per-video choices stay on the current video. Shared defaults stay in Settings.",
+      lead: "Netflix, YouTube, and Bilibili are built in. Enable TED separately. Videos need readable text captions. Live streams and Bilibili anime episodes are unsupported.",
       items: {
         netflix: {
           label: "Netflix",
@@ -354,7 +356,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "Press CC or c to toggle Bilayer subtitles alongside the native track.",
             "Manual, ASR, and site-translated captions are resolved before AI.",
-            "Bindings stay scoped to each individual video.",
+            "Standard and privacy-enhanced embeds share the YouTube switch and use only platform captions, without AI.",
           ],
           panelTitleLeft: "Subtitles/CC",
           panelTitleRight: "Second subtitle",
@@ -378,6 +380,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           rightRows: ["Swap line order", "Timing offset: 0.0s", "Check translation status"],
           activeRight: 0,
           footerNote: "Regular BV/av videos",
+        },
+        ted: {
+          label: "TED",
+          title: "Two subtitle lines for TED talks",
+          summary: "Grant TED access during setup or in Settings › Subtitles, then enable TED and reload the talk. Open the compact panel next to the captions button.",
+          points: [
+            "Use TED’s captions menu to change the first language or turn captions off.",
+            "TED captions stay visible while Bilayer loads. Once ready, Bilayer displays both lines in their place.",
+            "Disable Bilayer to return to TED’s captions.",
+          ],
+          panelTitleLeft: "Talk captions",
+          panelTitleRight: "Second subtitle",
+          leftRows: ["English", "Japanese", "Off"],
+          rightRows: ["Simplified Chinese", "French", "Off"],
+          activeRight: 0,
+          footerNote: "Optional · TED talks",
         },
       },
     },
@@ -408,6 +426,10 @@ export const COPY: Record<Locale, SiteCopy> = {
       heading: "Transparent by default.",
       lead: "No Bilayer backend, no account signup, and zero extension telemetry. Optional network features start turned off.",
       rows: [
+        {
+          key: "Site access",
+          value: "Grant TED access separately. Turning TED off keeps the permission until you revoke it. YouTube embeds need no access to the surrounding page.",
+        },
         {
           key: "Credentials",
           value: "Stored in browser.storage.local (unencrypted) and isolated to the extension background. Content scripts and video pages never receive API keys.",
@@ -443,10 +465,11 @@ export const COPY: Record<Locale, SiteCopy> = {
       copied: "Copied",
       safari: {
         title: "Safari (macOS 13.3+)",
-        summary: "Requires Safari 18 or later. Open the DMG, drag Bilayer to Applications, and enable it in Safari Settings.",
+        summary: "Requires Safari 18 or later. Drag Bilayer to Applications, eject the DMG, then open Bilayer from Applications once. See Start Here.txt inside the DMG.",
         downloadPrefix: "Download DMG",
         releasesLink: "All releases & SHA-256",
-        note: "Ad-hoc signed, not notarized. On first launch, confirm via System Settings > Privacy & Security > Open Anyway.",
+        guide: "Safari installation guide",
+        note: "Ad-hoc test build, not notarized. In Safari Settings › Advanced, show features for web developers. Under Developer, allow unsigned extensions after each Safari restart. In Extensions, enable Bilayer and grant site access.",
       },
       chrome: {
         title: "Chrome & Edge",
@@ -486,7 +509,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "Privacy",
       security: "Security",
       notices: "Third-party notices",
-      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, Apple, Microsoft, Mozilla, or any AI or metadata provider.",
+      affiliation: "Bilayer is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Netflix, YouTube (Google), Bilibili, TED, Apple, Microsoft, Mozilla, or any AI or metadata provider.",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -599,7 +622,7 @@ export const COPY: Record<Locale, SiteCopy> = {
             "支持 0.1 秒步进微调时间偏移并一键归零。",
             "单集调整仅作用于当前视频，不污染全局默认。",
           ],
-          chips: ["Netflix · YouTube · Bilibili", "键盘友好", "自适应密度"],
+          chips: ["播放器控件", "键盘友好", "自适应密度"],
         },
         appearance: {
           label: "外观抽屉",
@@ -645,7 +668,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "平台集成",
       heading: "嵌入你原本选字幕的地方。",
-      lead: "单集调整只影响当前视频，共用默认值留在设置页。",
+      lead: "内置 Netflix、YouTube 和 Bilibili，可单独开启 TED。视频需有可读取的文字字幕。暂不支持直播和 Bilibili 番剧。",
       items: {
         netflix: {
           label: "Netflix",
@@ -670,7 +693,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "按 CC 按钮或 c 键同步显示或隐藏 Bilayer 字幕。",
             "依次检查人工、自动生成与平台翻译字幕后再走 AI。",
-            "作品绑定精确到单个视频。",
+            "普通与增强隐私嵌入播放器共用 YouTube 开关，只显示平台字幕，不调用 AI。",
           ],
           panelTitleLeft: "字幕/CC",
           panelTitleRight: "第二字幕",
@@ -694,6 +717,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           rightRows: ["交换上下行", "时间偏移：0.0s", "查看翻译状态"],
           activeRight: 0,
           footerNote: "仅限普通 BV/av 投稿",
+        },
+        ted: {
+          label: "TED",
+          title: "看 TED 演讲时，在字幕按钮旁切换双语",
+          summary: "在欢迎页或「设置 › 字幕」授权并启用 TED，刷新演讲页。点击原生字幕按钮旁的 Bilayer 图标打开精简面板。",
+          points: [
+            "在 TED 字幕菜单切换第一字幕语言，或关闭字幕。",
+            "加载时保留 TED 字幕，双语字幕就绪后自动隐藏原生字幕。",
+            "停用 Bilayer，恢复 TED 的原生字幕。",
+          ],
+          panelTitleLeft: "演讲字幕",
+          panelTitleRight: "第二字幕",
+          leftRows: ["英语", "日语", "关闭"],
+          rightRows: ["简体中文", "法语", "关闭"],
+          activeRight: 0,
+          footerNote: "可选 · TED 演讲",
         },
       },
     },
@@ -724,6 +763,10 @@ export const COPY: Record<Locale, SiteCopy> = {
       heading: "默认透明，可选外发。",
       lead: "Bilayer 扩展本体没有自有后台、账户系统或遥测。高开销与外部数据源功能全部默认关闭。",
       rows: [
+        {
+          key: "站点权限",
+          value: "TED 需单独授权。停用后保留权限，可另行撤销。YouTube 嵌入播放器无需授权外层网页。",
+        },
         {
           key: "API 密钥与请求头",
           value: "仅保存在 browser.storage.local（未加密）并由扩展后台独占读取，内容脚本与视频页面无法访问。",
@@ -759,10 +802,11 @@ export const COPY: Record<Locale, SiteCopy> = {
       copied: "已复制",
       safari: {
         title: "Safari（macOS 13.3+）",
-        summary: "需要 Safari 18 及以上。打开 DMG 将 Bilayer 拖入应用程序，并在 Safari 设置中启用。",
+        summary: "需要 Safari 18 及以上。把 Bilayer 拖到「应用程序」，推出 DMG，再从「应用程序」打开一次。DMG 内附三语指南 Start Here.txt。",
         downloadPrefix: "下载 DMG",
         releasesLink: "全部版本与 SHA-256",
-        note: "使用 ad-hoc 签名且未公证，首次打开请在「系统设置 > 隐私与安全性 > 仍要打开」确认。",
+        guide: "Safari 安装指南",
+        note: "测试版使用 ad-hoc 签名，未经公证。Safari 设置 › 高级中勾选「显示网页开发者功能」。每次重新启动 Safari 后，在「开发者」勾选「允许未签名的扩展」。再到「扩展」启用 Bilayer 并授权网站。",
       },
       chrome: {
         title: "Chrome / Edge",
@@ -802,7 +846,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "隐私政策",
       security: "安全政策",
       notices: "第三方许可",
-      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、Apple、Microsoft、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
+      affiliation: "Bilayer 是独立的开源项目，与 Netflix、YouTube（Google）、Bilibili、TED、Apple、Microsoft、Mozilla 及任何 AI 或元数据服务商均无隶属、背书或赞助关系。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
@@ -821,7 +865,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     },
     hero: {
       title: "いつものプレイヤーに、もう一行の字幕を。",
-      copy: "Netflix・YouTube・Bilibili でサイトの字幕を優先表示。翻訳がないときだけ、自分の AI やローカル Ollama を使えます。無料・MIT ライセンス・テレメトリなし。",
+      copy: "サイトの字幕を優先表示。翻訳がないときだけ、自分の AI やローカル Ollama を使えます。無料・MIT ライセンス・テレメトリなし。",
       safariCta: "Safari · DMG",
       license: "MIT",
       githubLink: "GitHub",
@@ -915,7 +959,7 @@ export const COPY: Record<Locale, SiteCopy> = {
             "0.1秒刻みのタイミング補正とリセットに対応。",
             "動画ごとの調整は現在の動画だけに保存。",
           ],
-          chips: ["Netflix · YouTube · Bilibili", "キーボード対応", "自動密度"],
+          chips: ["プレイヤー操作", "キーボード対応", "自動密度"],
         },
         appearance: {
           label: "外観ドロワー",
@@ -961,7 +1005,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     platforms: {
       kicker: "サイト統合",
       heading: "いつもの字幕メニューに自然に統合。",
-      lead: "動画ごとの調整はこの動画だけ、共通設定は設定画面に保存されます。",
+      lead: "Netflix・YouTube・Bilibili に標準対応。TED は個別に有効にできます。読み取れるテキスト字幕が必要です。ライブ配信と Bilibili の番組配信には対応していません。",
       items: {
         netflix: {
           label: "Netflix",
@@ -986,7 +1030,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "CC ボタンまたは c キーで Bilayer 字幕をまとめて切替。",
             "手動・自動生成・サイト翻訳を確認したうえで AI に回します。",
-            "作品への紐付けは動画ごとに独立して管理。",
+            "通常とプライバシー強化モードの埋め込み動画は YouTube と設定を共有し、AI を使わずサイト字幕のみを表示します。",
           ],
           panelTitleLeft: "字幕/CC",
           panelTitleRight: "第2字幕",
@@ -1010,6 +1054,22 @@ export const COPY: Record<Locale, SiteCopy> = {
           rightRows: ["上下を入替", "タイミング補正：0.0s", "翻訳状況を確認"],
           activeRight: 0,
           footerNote: "通常の BV/av 動画に対応",
+        },
+        ted: {
+          label: "TED",
+          title: "TED の講演で字幕ボタンの隣から第2字幕を選択",
+          summary: "初期設定または「設定 › 字幕」で TED へのアクセスを許可して有効にし、講演ページを再読み込みします。字幕ボタンの横の Bilayer アイコンでパネルを開きます。",
+          points: [
+            "TED の字幕メニューで第1字幕の言語を変更したり、字幕をオフにしたりできます。",
+            "読み込み中は TED の字幕を残し、準備ができたら2行字幕に切り替えます。",
+            "Bilayer を無効にすると、TED の字幕表示に戻ります。",
+          ],
+          panelTitleLeft: "講演の字幕",
+          panelTitleRight: "第2字幕",
+          leftRows: ["英語", "フランス語", "オフ"],
+          rightRows: ["日本語", "簡体字中国語", "オフ"],
+          activeRight: 0,
+          footerNote: "任意 · TED の講演",
         },
       },
     },
@@ -1040,6 +1100,10 @@ export const COPY: Record<Locale, SiteCopy> = {
       heading: "既定で透明、送信は必要な分だけ。",
       lead: "Bilayer 拡張機能本体に独自サーバー・アカウント・テレメトリはありません。外部送信や高コストな機能はすべて既定でオフです。",
       rows: [
+        {
+          key: "サイトへのアクセス",
+          value: "TED へのアクセスは個別に許可します。無効にしても許可は残り、別途取り消せます。YouTube の埋め込み先サイトへのアクセス権は不要です。",
+        },
         {
           key: "API キーとヘッダー",
           value: "browser.storage.local に非暗号化で保存し、拡張機能のバックグラウンドのみで読み取ります。コンテンツスクリプトや動画ページからは参照できません。",
@@ -1075,10 +1139,11 @@ export const COPY: Record<Locale, SiteCopy> = {
       copied: "コピー済",
       safari: {
         title: "Safari（macOS 13.3+）",
-        summary: "Safari 18 以降が必要です。DMG を開いてアプリケーションへドラッグし、Safari 設定で有効化してください。",
+        summary: "Safari 18 以降が必要です。Bilayer を「アプリケーション」にドラッグし、DMG を取り出してから「アプリケーション」の Bilayer を一度開きます。DMG 内の Start Here.txt にも手順があります。",
         downloadPrefix: "DMG をダウンロード",
         releasesLink: "全リリースと SHA-256",
-        note: "ad-hoc 署名（未公証）のため、初回起動時は「システム設定 > プライバシーとセキュリティ > このまま開く」から許可してください。",
+        guide: "Safari インストールガイド",
+        note: "テスト版は ad-hoc 署名で未公証です。Safari の「設定 › 詳細」で Web デベロッパ用の機能を表示します。Safari の再起動ごとに「デベロッパ」で「未署名の機能拡張を許可」を選択し、「機能拡張」で Bilayer を有効にしてサイトへのアクセスを許可します。",
       },
       chrome: {
         title: "Chrome / Edge",
@@ -1118,7 +1183,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       privacy: "プライバシー",
       security: "セキュリティ",
       notices: "サードパーティ表記",
-      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・Apple・Microsoft・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
+      affiliation: "Bilayer は独立したオープンソースプロジェクトであり、Netflix・YouTube（Google）・Bilibili・TED・Apple・Microsoft・Mozilla、および各 AI・メタデータ提供元との提携・承認・後援関係はありません。",
       tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
   },
