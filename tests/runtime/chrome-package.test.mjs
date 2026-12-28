@@ -1,6 +1,6 @@
 // [INPUT]: 依赖打包脚本、命令清单和临时扩展目录。
-// [OUTPUT]: 验证浏览器入口、Chromium 归档路径与载荷边界。
-// [POS]: Chrome 与 Edge 归档的运行时测试。
+// [OUTPUT]: 验证浏览器打包入口、归档路径与载荷边界。
+// [POS]: Chrome、Edge 与 Safari 临时扩展 ZIP 归档的运行时测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { archiveFiles as readArchiveFiles, createExtensionOutput, extensionRoot, listFiles, temporaryDirectory, version } from "./helpers/packageFixture.mjs";
@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
 import { packageChromeExtension } from "../../scripts/package-chrome.mjs";
+import { packageTemporarySafariExtension } from "../../scripts/package-safari-temporary.mjs";
 
 
 function createChromeOutput(outputDir, options = {}) {
@@ -21,12 +22,29 @@ test("browser-specific package commands keep Safari installation separate", () =
   assert.match(scripts["package:edge"], /package-chrome\.mjs edge$/);
   assert.match(scripts["package:firefox"], /package-firefox\.mjs$/);
   assert.match(scripts["package:safari"], /package-dmg\.sh$/);
+  assert.match(scripts["package:safari:local"], /package-dmg\.sh --local$/);
+  assert.match(scripts["package:safari:temporary"], /npm run build:safari && node scripts\/package-safari-temporary\.mjs$/);
+  assert.doesNotMatch(scripts["package:safari:temporary"], /package-dmg|sign-app|safari:project/);
   assert.match(scripts["install:safari"], /install-app\.sh$/);
-  for (const browser of ["chrome", "edge", "firefox", "safari"]) {
+  for (const browser of ["chrome", "edge", "firefox", "safari", "safari:local", "safari:temporary"]) {
     assert.doesNotMatch(scripts["package:" + browser], /install-app|install:safari/);
   }
   assert.equal(scripts["install:app"], undefined);
   assert.equal(scripts["package:dmg"], undefined);
+});
+
+test("Safari temporary ZIP keeps the web manifest at archive root without a native app", (context) => {
+  const root = temporaryDirectory(context, "bilayer-safari-temporary-");
+  const output = join(root, ".output/safari-mv3");
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+  writeFileSync(join(output, "manifest.json"), JSON.stringify({ manifest_version: 3, version }));
+  writeFileSync(join(output, "background.js"), "globalThis.fixture = true;");
+  const env = { BILAYER_BUILD_TIME: "2026-10-14T19:30:45Z" };
+  const { stagingDir, archivePath } = packageTemporarySafariExtension({ root, env });
+  assert.equal(stagingDir, join(root, "build/safari-temporary"));
+  assert.equal(archivePath, join(root, "dist", `Bilayer-${version}-build.20261014.1930-safari-temporary.zip`));
+  assert.deepEqual(readArchiveFiles(archivePath).sort(), ["background.js", "manifest.json"]);
 });
 
 test("Chrome and Edge share a build but stage and archive independently", (context) => {

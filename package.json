@@ -49,6 +49,8 @@
     "test": "vitest run",
     "safari:project": "npm run build:safari && bash scripts/create-safari-project.sh",
     "package:safari": "npm run locales:check && bash scripts/package-dmg.sh",
+    "package:safari:local": "npm run locales:check && bash scripts/package-dmg.sh --local",
+    "package:safari:temporary": "npm run locales:check && npm run build:safari && node scripts/package-safari-temporary.mjs",
     "install:safari": "bash scripts/install-app.sh"
   },
   "overrides": {

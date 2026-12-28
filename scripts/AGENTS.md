@@ -20,14 +20,15 @@ L2 · [父级](../AGENTS.md)
 - `notice-html.mjs`　生成许可声明 HTML。
 - `package-amo-source.mjs`　归档 Firefox 审查源码。
 - `package-chrome.mjs`　独立暂存 Chrome 与 Edge，提供通用归档器。
-- `package-dmg.sh`　创建 macOS 磁盘映像。
+- `package-dmg.sh`　暂存并审计通用或开发签名 DMG，撤销构建副本登记。
 - `package-firefox.mjs`　归档 Firefox XPI。
+- `package-safari-temporary.mjs`　归档独立于原生宿主的 Safari 临时扩展 ZIP。
 - `release-notes.mjs`　提取版本说明。
 - `safari-app-icon.swift`　绘制 macOS 应用图标。
 - `safari-native/`　Safari 安装向导、状态检测与原生诊断文件。
 - `safari-registration.mjs`　解析应用注册信息与路径。
-- `safari-registration.sh`　执行系统应用登记与注销。
-- `sign-app.sh`　签名 Safari 应用和扩展。
+- `safari-registration.sh`　校验构建路径，撤销指定 Safari 副本登记。
+- `sign-app.sh`　按团队与开发证书指纹签署应用和扩展，按选项登记。
 - `versioning.mjs`　读取与校验项目版本。
 - `xcode-env.sh`　选择 Xcode 工具环境。
 
