@@ -1,10 +1,12 @@
-// [INPUT]: 活动站点注册表、扩展权限与后台消息。
-// [OUTPUT]: 提供单站授权、可选站点撤权、权限变更订阅与字幕来源。
-// [POS]: 设置页与宿主权限之间的适配层。
+// [INPUT]: 活动站点注册表、站点偏好、扩展权限与后台消息。
+// [OUTPUT]: 提供单站授权、按需启用、撤权、状态订阅与字幕来源。
+// [POS]: 引导、设置和工具栏共用的站点访问适配层。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { getSite, siteMatchPatterns } from "../../../extension/src/siteRegistry";
+import { normalizeSitePreferences } from "../../../extension/src/settingsDefaults";
 import type { GuidanceMark } from "../../../extension/src/onboardingPolicy";
 import { callExtension, getSettingsSource, getTabState, reloadTab } from "../lib/runtime";
+import { onSettingsChanged, readStoredSettings, writeSettings } from "../lib/storage";
 import { deriveFirstSubtitleStatus, type FirstSubtitleStatus } from "./firstSubtitle";
 export type { FirstSubtitleOrigin, FirstSubtitleStatus } from "./firstSubtitle";
 
@@ -95,6 +97,39 @@ export async function requestSiteAccess(id: string): Promise<"granted" | "denied
   }
 }
 
+/** 引导和工具栏只读取站点字段，按授权完成时的最新偏好合并。 */
+export async function setOptionalSiteEnabled(id: string, enabled: boolean): Promise<boolean> {
+  const site = getSite(id);
+  if (!site?.active || site.registration !== "optional") return false;
+  try {
+    const stored = await readStoredSettings(["sites"]);
+    await writeSettings({ sites: { ...normalizeSitePreferences(stored.sites), [id]: enabled } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 手势内先请求单站权限。获准、偏好落盘且后台确认动态注册后才报告成功。 */
+export async function authorizeAndEnableSite(
+  id: string,
+  setEnabled = setOptionalSiteEnabled,
+  sync = syncSiteAccess,
+): Promise<"granted" | "denied" | "unsupported" | "failed"> {
+  const site = getSite(id);
+  if (!site?.active || site.registration !== "optional") return "unsupported";
+  const permission = await requestSiteAccess(id);
+  if (permission !== "granted") return permission;
+  try {
+    if (!await setEnabled(id, true)) return "failed";
+    const result = await sync();
+    const entry = result.ok ? result.sites[id] : undefined;
+    return entry?.granted && entry.registration === "dynamic" ? "granted" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
 export async function revokeSiteAccess(id: string): Promise<boolean> {
   const origins = siteOrigins(id);
   if (!origins.length || getSite(id)?.registration !== "optional") return false;
@@ -108,7 +143,11 @@ export function watchSiteAccess(refresh: () => void): () => void {
   const permissions = api()?.permissions;
   permissions?.onAdded?.addListener(refresh);
   permissions?.onRemoved?.addListener(refresh);
+  const stopSettings = onSettingsChanged((changes) => {
+    if (Object.hasOwn(changes, "sites")) refresh();
+  });
   return () => {
+    stopSettings();
     permissions?.onAdded?.removeListener(refresh);
     permissions?.onRemoved?.removeListener(refresh);
   };
