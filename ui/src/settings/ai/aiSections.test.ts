@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { setImmediate } from "node:timers/promises";
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { DEFAULT_TRANSLATION_PROMPT } from "../../../../extension/src/settingsDefaults";
+import { DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide } from "../../../../extension/src/settingsDefaults";
 import * as counts from "./counts";
 import * as languages from "./languages";
 import * as styleGuide from "./styleGuide";
@@ -232,6 +232,7 @@ const modules: Record<string, unknown> = {
   "../ai/styleGuide": styleGuide,
   "../../../../extension/src/subtitleSourcePolicy": subtitleSourcePolicy,
   "../../../../extension/src/glossary": glossary,
+  "../../../../extension/src/settingsDefaults": { resolveTranslationStyleGuide },
   "../services/permissions": permissions,
   "./counts": counts,
   "./languages": languages,

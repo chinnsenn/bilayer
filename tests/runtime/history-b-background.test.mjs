@@ -537,7 +537,7 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
       assert.ok(text(code, copy.key, copy.args[0]).includes(seconds));
     }
     assert.equal(i18n.t("historicalMissingCopyKey"), "historicalMissingCopyKey");
-    const guide = createDefaultSettings(i18n.language).aiStyleGuide;
+    const guide = createDefaultSettings(code.replace('_', '-')).aiStyleGuide;
     assert.equal(resolveTranslationStyleGuide(guide), DEFAULT_TRANSLATION_PROMPT);
   }
 });

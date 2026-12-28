@@ -222,6 +222,7 @@ onMounted(checkUpdate);
         >
           <template #control="{ describedBy }">
             <BlSelect
+              :key="i18next.language"
               :model-value="language"
               :options="languageOptions"
               :aria-label='t("uiLanguageAria")'
