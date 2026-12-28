@@ -101,6 +101,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     coordinateSpace: adapter.geometry.coordinateSpace,
     getMountTarget: () => adapter.geometry.getMountTarget(),
     getMountFrame: () => adapter.geometry.getFrame().frame,
+    onCueVisibilityChange: visible => adapter.setNativeSubtitlesHidden(visible),
   });
   overlay.applySettings({ ...settings });
   const toggle = document.createElement("button");
@@ -125,8 +126,10 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     if (disposed) return;
     const showing = visible && video && first.length && media === youtubeEmbedId(location.href) &&
       !video.closest(".ad-showing,.ad-interrupting");
-    adapter.setNativeSubtitlesHidden(Boolean(showing));
-    if (!showing || !video) { overlay.render(); return; }
+    if (!showing || !video) {
+      overlay.render();
+      return;
+    }
     const time = video.currentTime * 1000;
     const translated = activeAt(second, time);
     const source = settings.translationOnly && translated.length ? [] : activeAt(first, time);
@@ -193,6 +196,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     unbind();
     video = next;
     if (next) {
+      overlay.mount();
       const release = adapter.bindPlayback(next, { timeupdate: render, seeked: render, fullscreenchange: render });
       next.addEventListener("emptied", reset);
       next.addEventListener("loadedmetadata", reset);
