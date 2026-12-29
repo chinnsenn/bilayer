@@ -264,8 +264,8 @@ test("the button renders the official image, toggles the menu and forwards the m
   assert.equal(harness.first, harness.second, "one controller per document");
   assert.equal(button.tagName, "button");
   assert.equal(button.type, "button");
-  assert.equal(button.title, "Open Bilayer subtitle settings");
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.title, "Bilayer quick settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
   const glyph = button.children[0];
   assert.equal(glyph.tagName, "img");
@@ -301,8 +301,8 @@ test("YouTube phase-four entry hides the native CC without a pressed state", () 
   const h = makeButtonHarness();
   const button = h.currentButton();
   const slot = button.parentElement;
-  assert.equal(button.attributes["aria-pressed"], undefined, "阶段四入口不是显示开关");
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-pressed"], undefined, "入口不是显示开关");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   const style = slot.children.find((node) => node.tagName === "style");
   assert.match(style.textContent, /\.ytp-subtitles-button\{display:none!important\}/);
   assert.equal(slot.nextElementSibling, h.nativeAnchor, "入口占 CC 原位");
@@ -398,74 +398,85 @@ test("YouTube Enter and Space keep native activation and their click only opens 
   h.first.dispose();
 });
 
-test("YouTube phase-five mounted mode uses CC-slot button as display toggle with aria-pressed", () => {
+test("YouTube opens the quick menu even when the native menu column is mounted", () => {
   const nativeMenu = { observe: () => ({ status: "mounted", update() {}, dispose() {} }), close() {} };
   const h = makeButtonHarness({ siteId: "youtube", nativeMenu, menuStatus: "mounted" });
   h.state.session.subtitlesVisible = true;
   h.first.update();
   const button = h.currentButton();
-  assert.ok(button, "CC-slot button stays mounted in YouTube Phase 5");
-  assert.equal(button.title, "Hide subtitles for this video");
-  assert.equal(button.attributes["aria-label"], "Hide subtitles for this video");
-  assert.equal(button.attributes["aria-pressed"], "true");
-  assert.equal(button.style.opacity, "1");
-  assert.equal(button.style.boxShadow, "inset 0 -3px 0 #f4935c");
+  assert.ok(button, "CC-slot button stays mounted with YouTube native menu");
+  assert.equal(button.title, "Bilayer quick settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
+  assert.equal(button.attributes["aria-pressed"], undefined);
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
+  assert.equal(button.attributes["aria-expanded"], "false");
+  assert.equal(button.style.boxShadow, "none");
   assert.equal(button.children[0].style.opacity, "1");
-  assert.equal(button.attributes["aria-haspopup"], undefined);
-  assert.equal(button.attributes["aria-expanded"], undefined);
-  assert.equal(h.menuOptions().getButton(), null, "toggle button does not own dialog aria-expanded");
+  assert.equal(h.menuOptions().getButton(), button, "quick menu button owns dialog aria-expanded");
   assert.equal(h.menuOptions().getAnchor(), button);
 
-  // Mouse click toggles current-video visibility without opening quick menu.
   button.dispatch("click");
-  assert.deepEqual(JSON.parse(JSON.stringify(h.actions)), [{ type: "visibility", value: false }]);
-  assert.equal(button.style.boxShadow, "inset 0 -3px 0 #f4935c", "click keeps the current on-state indicator until state updates");
-  assert.equal(h.menuCalls.includes("open"), false);
-  h.state.session.subtitlesVisible = false;
-  h.first.update();
-  assert.equal(button.attributes["aria-pressed"], "false");
-  assert.equal(button.title, "Show subtitles for this video");
-  assert.equal(button.attributes["aria-label"], "Show subtitles for this video");
-  assert.equal(button.style.boxShadow, "none");
-  assert.equal(button.children[0].style.opacity, ".55");
+  assert.equal(button.attributes["aria-expanded"], "true");
+  assert.deepEqual(h.actions, []);
+  assert.equal(h.menuCalls.includes("open"), true);
+  button.dispatch("click");
+  assert.equal(button.attributes["aria-expanded"], "false");
 
-  // Enter & Space preserve native button activation and toggle visibility without opening quick menu.
   for (const key of ["Enter", " "]) {
     const event = button.dispatch("keydown", { key });
     assert.equal(event.propagationStopped, true);
     assert.equal(event.defaultPrevented, false);
     button.dispatch("click");
-    assert.equal(h.menuCalls.includes("open"), false);
+    assert.equal(button.attributes["aria-expanded"], "true");
+    assert.deepEqual(h.actions, []);
+    button.dispatch("click");
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(h.actions.slice(1))), [
-    { type: "visibility", value: true },
-    { type: "visibility", value: true }
-  ]);
   h.first.dispose();
 });
 
-test("YouTube falls back to stage-four quick-menu entry when native menu is unavailable or fallen back", () => {
+test("YouTube keeps quick-menu behavior after sticky fallback or unavailable native menu", () => {
   const nativeMenu = { observe: () => ({ status: "mounted", update() {}, dispose() {} }), close() {} };
   const h = makeButtonHarness({ siteId: "youtube", nativeMenu, menuStatus: "mounted" });
   const button = h.currentButton();
-  assert.equal(button.attributes["aria-pressed"], "true");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
+  assert.equal(button.attributes["aria-pressed"], undefined);
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
 
   h.setMenuStatus("unavailable");
   h.first.update();
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
-  assert.equal(button.attributes["aria-haspopup"], "dialog");
   button.dispatch("click");
   assert.equal(button.attributes["aria-expanded"], "true");
   assert.deepEqual(h.actions, []);
   button.dispatch("click");
 
-  // Sticky fallback stays in stage-four mode even if nativeMenu later reports mounted.
   h.first.enableGlyphFallback();
   h.setMenuStatus("mounted");
   h.first.update();
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
+  h.first.dispose();
+});
+
+test("measureNeighbor uses SVG painted ink size for padded icons and falls back cleanly without getBBox", () => {
+  const h = makeButtonHarness();
+  const button = h.currentButton();
+  const anchor = h.addMeasuredAnchor({ width: 48, height: 40, icon: 40, color: "rgb(240, 240, 240)" });
+  const svg = anchor.children.find((node) => node.tagName === "svg");
+  svg.attributes.viewBox = "0 0 36 36";
+  svg.getAttribute = (name) => svg.attributes[name] ?? null;
+  svg.getBBox = () => ({ x: 8, y: 8, width: 20, height: 20 });
+  h.notifyControls();
+  assert.equal(button.style.width, "48px");
+  assert.equal(button.children[0].style.width, "22px");
+  assert.equal(button.children[0].style.height, "22px");
+
+  delete svg.getBBox;
+  h.notifyControls();
+  assert.equal(button.style.width, "48px");
+  assert.equal(button.children[0].style.width, "23px");
+  assert.equal(button.children[0].style.height, "23px");
   h.first.dispose();
 });
 

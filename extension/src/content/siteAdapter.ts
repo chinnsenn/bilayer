@@ -92,7 +92,6 @@ export interface AdapterGeometry {
   observe(listener: (snapshot: AdapterGeometrySnapshot) => void): Disposer;
 }
 export interface AdapterControlsBehavior {
-  readonly displayToggleWithNativeMenu?: boolean;
   readonly keepButtonWithNativeMenu?: boolean;
   readonly pinBeforeAnchor?: boolean;
   readonly omitSlotMargin?: boolean;

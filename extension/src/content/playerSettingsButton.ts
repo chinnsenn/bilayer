@@ -10,7 +10,6 @@ import type { SiteAdapter, AdapterControlsBehavior } from "./siteAdapter";
 
 const STANDARD_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({});
 const LEGACY_YOUTUBE_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({
-  displayToggleWithNativeMenu: true,
   keepButtonWithNativeMenu: true,
   pinBeforeAnchor: true,
   omitSlotMargin: true,
@@ -117,39 +116,18 @@ function createPlayerSettingsButton({
   const controlsBehavior = adapter.controlsBehavior
     ?? (adapter.siteId === "youtube" ? LEGACY_YOUTUBE_CONTROLS_BEHAVIOR : STANDARD_CONTROLS_BEHAVIOR);
 
-  function isDisplayToggleWithNativeMenu(): boolean {
-    return Boolean(controlsBehavior.displayToggleWithNativeMenu)
-      && Boolean(adapter.nativeMenu)
-      && !glyphFallback
-      && getNativeMenuStatus?.() === "mounted";
-  }
-
   function refreshLabels(): void {
     if (!button) return;
-    const displayToggle = isDisplayToggleWithNativeMenu();
-    const visible = getState().session.subtitlesVisible !== false;
     let labelKey: keyof typeof BUTTON_LABELS = "playerQuickMenuButton";
-    if (controlsBehavior.displayToggleWithNativeMenu) {
-      labelKey = displayToggle
-        ? (visible ? "youtubeSubtitleToggleHide" : "youtubeSubtitleToggleShow")
-        : "youtubeSubtitleSettingsOpen";
-    }
     if (button.dataset.state === "error") labelKey = "playerSettingsOpenFailed";
     const label = t(labelKey, { defaultValue: BUTTON_LABELS[labelKey] });
     button.title = label;
     button.setAttribute("aria-label", label);
-    if (displayToggle) {
-      button.setAttribute("aria-pressed", visible ? "true" : "false");
-      button.removeAttribute("aria-haspopup");
-      if (!quickMenu?.opened) button.removeAttribute("aria-expanded");
-    } else {
-      button.removeAttribute("aria-pressed");
-      button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-expanded", quickMenu?.opened ? "true" : "false");
-    }
-    if (glyph) glyph.style.opacity = displayToggle && !visible ? ".55" : "1";
-    if (displayToggle || button.dataset.state !== "error")
-      button.style.boxShadow = displayToggle && visible ? "inset 0 -3px 0 #f4935c" : "none";
+    button.removeAttribute("aria-pressed");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-expanded", quickMenu?.opened ? "true" : "false");
+    if (glyph) glyph.style.opacity = "1";
+    if (button.dataset.state !== "error") button.style.boxShadow = "none";
     syncEmphasis();
   }
 
@@ -240,9 +218,17 @@ function createPlayerSettingsButton({
       node !== slot && node.tagName?.toLowerCase() !== "script" && sizeOf(node).width > 0);
     if (!neighbor) return FALLBACK;
     const box = sizeOf(neighbor);
-    const icon = neighbor.querySelector?.("svg, img");
-    const iconBox = icon ? sizeOf(icon) : { width: 0, height: 0 };
-    const iconSide = Math.min(iconBox.width, iconBox.height);
+    const candidates = typeof neighbor.querySelectorAll === "function"
+      ? Array.from(neighbor.querySelectorAll("svg, img"))
+      : (() => {
+        const first = neighbor.querySelector?.("svg, img");
+        return first ? [first] : [];
+      })();
+    const icon = candidates.find((el) => {
+      const rect = sizeOf(el);
+      return rect.width > 0 && rect.height > 0;
+    }) ?? null;
+    const iconSide = icon ? measureIconSide(icon, box) : 0;
     let color = "";
     try { color = pageWindow.getComputedStyle?.(neighbor)?.color ?? ""; } catch { /* cross-document neighbor: keep fallback */ }
     if (!color || /^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$|^transparent$/.test(color)) color = FALLBACK.color;
@@ -251,6 +237,49 @@ function createPlayerSettingsButton({
       glyph: iconSide > 0 ? clamp(Math.round(iconSide), 16, 48) : FALLBACK.glyph,
       color
     };
+  }
+
+  function measureIconSide(icon: Element, buttonBox: { width: number; height: number }): number {
+    const iconBox = sizeOf(icon);
+    if (iconBox.width <= 0 || iconBox.height <= 0) return 0;
+    if (icon.tagName?.toLowerCase() === "svg") {
+      try {
+        const graphics = icon as SVGGraphicsElement;
+        if (typeof graphics.getBBox === "function") {
+          const bbox = graphics.getBBox();
+          if (bbox.width > 0 && bbox.height > 0) {
+            const { width: vbW, height: vbH } = svgViewBoxSize(icon);
+            if (vbW > 0 && vbH > 0) {
+              const scale = Math.min(iconBox.width / vbW, iconBox.height / vbH);
+              return Math.max(bbox.width, bbox.height) * scale;
+            }
+            return Math.max(bbox.width, bbox.height);
+          }
+        }
+      } catch { /* getBBox fails on unrendered or mocked SVG: fall through */ }
+      const rawSide = Math.min(iconBox.width, iconBox.height);
+      const minButton = Math.min(buttonBox.width, buttonBox.height);
+      // Full-button padded SVGs (e.g. YouTube 100%×100% viewBox="0 0 36 36") need ink-ratio scaling.
+      if (minButton > 0 && rawSide >= minButton * 0.85 && rawSide > 28) {
+        return rawSide * 0.58;
+      }
+      return rawSide;
+    }
+    return Math.min(iconBox.width, iconBox.height);
+  }
+
+  function svgViewBoxSize(icon: Element): { width: number; height: number } {
+    const baseVal = (icon as SVGSVGElement).viewBox?.baseVal;
+    if (baseVal && baseVal.width > 0 && baseVal.height > 0) {
+      return { width: baseVal.width, height: baseVal.height };
+    }
+    const raw = icon.getAttribute?.("viewBox");
+    if (!raw) return { width: 0, height: 0 };
+    const parts = raw.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts.every(Number.isFinite) && parts[2]! > 0 && parts[3]! > 0) {
+      return { width: parts[2]!, height: parts[3]! };
+    }
+    return { width: 0, height: 0 };
   }
 
   function sizeOf(node: Element): { width: number; height: number } {
@@ -322,11 +351,6 @@ function createPlayerSettingsButton({
     const target = requireButton();
     if (target.dataset.state === "opening") return;
     target.dataset.state = "ready";
-    if (isDisplayToggleWithNativeMenu()) {
-      const currentlyVisible = getState().session.subtitlesVisible !== false;
-      void onAction({ type: "visibility", value: !currentlyVisible });
-      return;
-    }
     target.style.background = "transparent";
     target.style.boxShadow = "none";
     quickMenu?.toggle();
@@ -374,8 +398,7 @@ function createPlayerSettingsButton({
 
   function syncEmphasis(): void {
     if (button) {
-      const toggleOn = isDisplayToggleWithNativeMenu() && getState().session.subtitlesVisible !== false;
-      button.style.opacity = hovered || focused || toggleOn ? "1" : REST_OPACITY;
+      button.style.opacity = hovered || focused ? "1" : REST_OPACITY;
     }
   }
 
@@ -445,7 +468,7 @@ function createPlayerSettingsButton({
   // getAnchor 是弹出几何锚点——有 glyph 用 glyph，否则用 adapter 的原生控件锚点
   quickMenu = createPlayerQuickMenu({
     adapter, pageWindow, pageDocument, getState, onAction,
-    getButton: () => (button?.isConnected && !isDisplayToggleWithNativeMenu() ? button : null),
+    getButton: () => (button?.isConnected ? button : null),
     getAnchor: () => (button?.isConnected ? button : adapter.controls.getAnchor()),
     onOpenSettings: openDetailedSettings,
     onCoachTargets: onPanelCoach,

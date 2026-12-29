@@ -709,7 +709,6 @@ function createYouTubeAdapter({
     geometry: adapterGeometry,
     controls: adapterControls,
     controlsBehavior: Object.freeze({
-      displayToggleWithNativeMenu: true,
       keepButtonWithNativeMenu: true,
       pinBeforeAnchor: true,
       omitSlotMargin: true,
