@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-[INPUT]: 宿主的状态快照、本地图标、欢迎页主题和安装脚本。
-[OUTPUT]: 三语安装进度、分步操作和诊断入口。
+[INPUT]: 宿主安装快照、本地资源路径、图标与欢迎页主题。
+[OUTPUT]: 九语单步教程、Safari 可视化示意、帮助页、上下文操作与底部导航。
 [POS]: macOS 宿主的离线安装页。
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 -->
@@ -21,37 +21,69 @@
       <div class="language">
         <select class="bl2-select-face" id="language" aria-label="Language · 语言 · 言語">
           <option value="en">English</option>
-          <option value="zh">简体中文</option>
+          <option value="zh_CN">简体中文</option>
           <option value="ja">日本語</option>
+          <option value="zh_TW">繁體中文</option>
+          <option value="ko">한국어</option>
+          <option value="es">Español</option>
+          <option value="pt_BR">Português (Brasil)</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
         </select>
         <svg aria-hidden="true" class="bl2-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
           <path d="m6 9 6 6 6-6"/>
         </svg>
       </div>
     </header>
-    <h1 id="title" aria-live="polite">Bilayer for Safari</h1>
-    <section class="bl2-card" aria-labelledby="stage">
+    <section class="bl2-card" aria-labelledby="title">
       <div class="track" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1 id="title" aria-live="polite">Bilayer for Safari</h1>
+      <div class="guide-content" id="guideContent">
       <div class="intro">
         <div class="heading">
           <h2 id="stage"></h2>
-          <span id="progress"></span>
+          <span class="progress"><span id="progress"></span><span id="subprogress" hidden></span></span>
         </div>
         <p id="summary"></p>
+        <p id="stateHint" hidden></p>
         <code id="error" hidden></code>
       </div>
+      <figure class="guide-visual" id="visual" aria-hidden="true" hidden></figure>
       <ol class="bl2-well" id="steps" hidden></ol>
-      <details hidden>
-        <summary id="help"></summary>
-        <p id="troubleshoot"></p>
-      </details>
-      <footer hidden>
-        <button type="button" id="refresh" data-bl2-part="button" data-variant="secondary">
-          <span class="bl2-button-face" id="refreshLabel"></span>
-        </button>
-        <button type="button" id="open" data-bl2-part="button" data-variant="primary">
-          <span class="bl2-button-face" id="openLabel"></span>
-        </button>
+      <p id="temporary" hidden></p>
+      <label class="confirmation" id="confirmation" hidden>
+        <input type="checkbox" id="enabledConfirm">
+        <span id="confirmLabel"></span>
+      </label>
+      </div>
+      <footer>
+        <div class="actions" id="nativeActions" hidden>
+          <button type="button" id="copy" data-bl2-part="button" data-variant="secondary" hidden>
+            <span class="bl2-button-face" id="copyLabel"></span>
+          </button>
+          <button type="button" id="refresh" data-bl2-part="button" data-variant="secondary">
+            <span class="bl2-button-face" id="refreshLabel"></span>
+          </button>
+          <button type="button" id="open" data-bl2-part="button" data-variant="secondary">
+            <span class="bl2-button-face" id="openLabel"></span>
+          </button>
+        </div>
+        <div class="navigation">
+          <div class="secondary-navigation">
+            <button type="button" id="back" data-bl2-part="button" data-variant="secondary" hidden>
+              <span class="bl2-button-face" id="backLabel"></span>
+            </button>
+            <button type="button" id="help" data-bl2-part="button" data-variant="secondary" hidden>
+              <span class="bl2-button-face" id="helpLabel"></span>
+            </button>
+            <button type="button" id="missingExt" data-bl2-part="button" data-variant="secondary" hidden>
+              <span class="bl2-button-face" id="missingExtLabel"></span>
+            </button>
+          </div>
+          <button type="button" id="next" data-bl2-part="button" data-variant="primary" disabled>
+            <span class="bl2-button-face" id="nextLabel"></span>
+          </button>
+        </div>
       </footer>
     </section>
     <small id="build"></small>

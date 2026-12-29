@@ -1,6 +1,6 @@
-// [INPUT]: 宿主位置、内置扩展签名、SafariServices 启用状态和安装页操作。
-// [OUTPUT]: 在主执行器向引导页发送最新检测结果，按用户操作跳转 Safari 设置。
-// [POS]: 宿主窗口控制器，独立于诊断文件保存流程。
+// [INPUT]: 宿主位置、内置扩展、系统语言和 SafariServices 状态。
+// [OUTPUT]: 在主执行器提供安装快照与实际扩展路径复制结果。
+// [POS]: 宿主安装窗口控制器，独立于诊断文件保存流程。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import Cocoa
 import SafariServices
@@ -34,9 +34,10 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
     override func viewDidAppear() {
         super.viewDidAppear()
         if let window = view.window {
-            let available = window.screen?.visibleFrame.height ?? 740
-            // Match the welcome page's 560 pt column with 24 pt side margins.
-            window.setContentSize(NSSize(width: 608, height: min(672, available - 64)))
+            let available = window.screen?.visibleFrame.height ?? 828
+            // The 560 pt welcome column includes 24 pt margins and unsigned setup instructions.
+            window.contentMinSize = NSSize(width: 560, height: min(640, available - 64))
+            window.setContentSize(NSSize(width: 608, height: min(760, available - 64)))
             window.center()
         }
     }
@@ -57,15 +58,26 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         return "outside"
     }
 
+    private lazy var extensionURL: URL? = {
+        guard let plugins = Bundle.main.builtInPlugInsURL,
+              let extensions = try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil)
+        else { return nil }
+        return extensions.first { $0.pathExtension == "appex" && Bundle(url: $0)?.bundleIdentifier == extensionID }
+    }()
+
+    private lazy var extensionResources: URL? = {
+        guard let extensionURL, let resources = Bundle(url: extensionURL)?.resourceURL,
+              FileManager.default.fileExists(atPath: resources.appendingPathComponent("manifest.json").path)
+        else { return nil }
+        return resources.resolvingSymlinksInPath()
+    }()
+
     // Inspect the nested extension, since a signed host alone does not establish its identity.
     private lazy var signature: String = {
-        guard let plugins = Bundle.main.builtInPlugInsURL,
-              let extensions = try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil),
-              let plugin = extensions.first(where: { $0.pathExtension == "appex" && Bundle(url: $0)?.bundleIdentifier == extensionID })
-        else { return "missing" }
+        guard let extensionURL else { return "missing" }
         var code: SecStaticCode?
         var result: CFDictionary?
-        guard SecStaticCodeCreateWithPath(plugin as CFURL, [], &code) == errSecSuccess, let code,
+        guard SecStaticCodeCreateWithPath(extensionURL as CFURL, [], &code) == errSecSuccess, let code,
               SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &result) == errSecSuccess,
               let info = result as? [String: Any] else { return "unknown" }
         if let certificates = info[kSecCodeInfoCertificates as String] as? [SecCertificate],
@@ -94,8 +106,8 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
             render("unknown")
             return
         }
-        // SafariServices can deliver its completion on the ExtensionHelper XPC queue.
-        // Await the reply so both the revision check and WebKit run on the main actor.
+        // Publish installation facts before awaiting Safari; the user can continue setup meanwhile.
+        render("checking")
         Task { @MainActor [weak self] in
             let result: (status: String, error: Error?)
             do {
@@ -113,6 +125,8 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         let info: [String: String] = [
             "location": location, "signature": signature, "status": status,
             "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "",
+            "systemLanguage": Locale.preferredLanguages.first ?? "en",
+            "extensionPath": location == "installed" ? extensionResources?.path ?? "" : "",
             "error": error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? "",
         ]
         webView.callAsyncJavaScript("window.installState(info)", arguments: ["info": info],
@@ -126,6 +140,12 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         switch command {
         case "refresh":
             refresh()
+        case "copy-extension-path":
+            guard location == "installed", let extensionResources else { return }
+            NSPasteboard.general.clearContents()
+            let copied = NSPasteboard.general.setString(extensionResources.path, forType: .string)
+            webView.callAsyncJavaScript("window.extensionPathCopied(copied)", arguments: ["copied": copied],
+                                        in: nil, in: .page, completionHandler: nil)
         case "open-preferences":
             guard location == "installed", let extensionID, !extensionID.isEmpty, signature != "missing" else { return }
             SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionID) { [weak self] error in

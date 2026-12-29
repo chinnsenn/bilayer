@@ -25,7 +25,7 @@ L2 · [父级](../AGENTS.md)
 - `package-safari-temporary.mjs`　归档独立于原生宿主的 Safari 临时扩展 ZIP。
 - `release-notes.mjs`　提取版本说明。
 - `safari-app-icon.swift`　绘制 macOS 应用图标。
-- `safari-native/`　Safari 安装向导、状态检测、主题资源合并与原生诊断文件。
+- `safari-native/`　Safari 安装导航、位置检测、临时扩展路径、主题资源与原生诊断文件。
 - `safari-registration.mjs`　解析应用注册信息与路径。
 - `safari-registration.sh`　校验构建路径，撤销指定 Safari 副本登记。
 - `sign-app.sh`　按团队与开发证书指纹签署应用和扩展，按选项登记。

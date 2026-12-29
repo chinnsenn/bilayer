@@ -1,5 +1,5 @@
 // [INPUT]: 宿主控制器、欢迎页资源夹具、安装页和 WebKit 消息桥。
-// [OUTPUT]: 校验主执行器边界、离线主题、安装路径、签名和三语操作入口。
+// [OUTPUT]: 校验主执行器边界、离线主题、用户步骤、签名和临时扩展操作。
 // [POS]: 运行时测试中的 Safari 离线安装引导回归。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
@@ -16,6 +16,13 @@ import { createDom } from "./helpers/domFixture.mjs";
 const host = new URL("../../scripts/safari-native/", import.meta.url);
 const html = readFileSync(new URL("Main.html", host), "utf8");
 const guide = new Script(readFileSync(new URL("Script.js", host), "utf8"), { filename: "Script.js" });
+
+test("Safari language picker matches all locales in extension/locales/index.json", () => {
+  const registry = JSON.parse(readFileSync(new URL("../../extension/locales/index.json", import.meta.url), "utf8"));
+  const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)]
+    .map(([, value, label]) => ({ id: value, autonym: label }));
+  assert.deepEqual(options, registry.map(({ id, autonym }) => ({ id, autonym })));
+});
 
 test("Safari embeds the shipped welcome theme and local fonts without depending on chunk names", ({ onTestFinished }) => {
   const root = mkdtempSync(join(tmpdir(), "bilayer-guide-"));
@@ -61,60 +68,179 @@ function mount(language = "en-US", withBridge = true) {
     assert.equal(query, "(prefers-color-scheme: dark)");
     return { matches: true, addEventListener: (_, listener) => { change = listener; } };
   };
-  // Build the guide's named targets from the shipped page so renamed or missing elements fail here.
   for (const [, tag, attributes] of html.matchAll(/<(\w+)\b([^>]*)>/g)) {
     const id = attributes.match(/\bid="([^"]+)"/)?.[1];
-    if (!id && tag !== "details" && tag !== "footer") continue;
+    if (!id && tag !== "footer") continue;
     const node = document.createElement(tag);
     if (id) node.id = id;
     node.hidden = /\bhidden\b/.test(attributes);
     document.body.append(node);
   }
   const messages = [];
-  if (withBridge) {
-    const controller = { postMessage: (message) => messages.push(message) };
-    window.webkit = { messageHandlers: { controller } };
-  }
+  if (withBridge) window.webkit = { messageHandlers: { controller: { postMessage: (message) => messages.push(message) } } };
   guide.runInNewContext({ document, window, navigator: { language } });
   return {
-    ...dom,
-    messages,
-    setDark: (matches) => change({ matches }),
-    details: document.querySelector("details"),
-    footer: document.querySelector("footer"),
+    ...dom, messages, setDark: (matches) => change({ matches }), footer: document.querySelector("footer"),
     render: (snapshot) => window.installState({
-      location: "installed", signature: "adhoc", status: "disabled", build: "123", ...snapshot,
+      location: "installed", signature: "adhoc", status: "disabled", build: "123",
+      extensionPath: "/Applications/Bilayer.app/Contents/PlugIns/Bilayer Extension.appex/Contents/Resources", ...snapshot,
     }),
   };
 }
 
-test("Safari follows system appearance while the guide is open and keeps the current setup stage", () => {
-  const { document, render, setDark, messages, getById } = mount();
-  assert.equal(document.body.dataset.bl2Theme, "dark");
-  render({ location: "image" });
-  assert.equal(getById("progress").textContent, "Step 1 of 3");
-  render({});
-  assert.equal(getById("progress").textContent, "Step 2 of 3");
-  setDark(false);
-  assert.equal(document.body.dataset.bl2Theme, "light");
-  assert.equal(document.body.dataset.state, "disabled");
-  render({ status: "enabled" });
-  assert.equal(getById("progress").textContent, "Step 3 of 3");
-  assert.deepEqual(messages, []);
+function next(dom) {
+  dom.click(dom.getById("next"));
+}
+
+function reachEnablement(dom) {
+  next(dom);
+  for (let index = 0; index < 3 && dom.getById("confirmation").hidden; index++) next(dom);
+}
+
+function confirmEnabled(dom) {
+  const input = dom.getById("enabledConfirm");
+  input.checked = true;
+  dom.fire(input, "change");
+}
+
+test("Safari follows system appearance without changing the user's current action", () => {
+  const dom = mount();
+  dom.render({});
+  next(dom);
+  next(dom);
+  assert.equal(dom.getById("subprogress").textContent, "Action 2/3");
+  dom.setDark(false);
+  dom.render({ status: "enabled" });
+  assert.equal(dom.document.body.dataset.bl2Theme, "light");
+  assert.equal(dom.getById("progress").textContent, "Step 2 of 3");
+  assert.equal(dom.getById("subprogress").textContent, "Action 2/3");
+  assert.deepEqual(dom.messages, []);
 });
 
-test("Safari waits for a host snapshot and distinguishes a missing bundled extension", () => {
-  const { document, getById, render, details, footer } = mount("de-DE");
+test("Safari never skips setup from an enabled state before the user confirms the extension", () => {
+  const dom = mount();
+  dom.render({ status: "enabled" });
+  assert.equal(dom.getById("progress").textContent, "Step 1 of 3");
+  assert.equal(dom.getById("title").textContent, "App installed");
+  next(dom);
+  assert.equal(dom.getById("title").textContent, "Show developer settings");
+  assert.equal(dom.getById("steps").children.length, 1);
+  assert.match(dom.getById("steps").textContent, /Show features for web developers/);
+  for (let index = 0; index < 2; index++) next(dom);
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.equal(dom.getById("next").disabled, true);
+  next(dom);
+  assert.equal(dom.getById("progress").textContent, "Step 2 of 3");
+  confirmEnabled(dom);
+  next(dom);
+  assert.equal(dom.getById("progress").textContent, "Step 3 of 3");
+  assert.match(dom.getById("steps").textContent, /Choose video sites.*Allow the video site/);
+});
+
+test("Safari exposes contextual controls only on their own tutorial action", () => {
+  const dom = mount();
+  dom.render({});
+  next(dom);
+  assert.equal(dom.getById("copy").hidden, true);
+  assert.equal(dom.getById("confirmation").hidden, true);
+  assert.equal(dom.getById("temporary").hidden, true);
+  assert.equal(dom.getById("missingExt").hidden, true);
+  next(dom);
+  assert.equal(dom.getById("title").textContent, "Allow unsigned extensions");
+  assert.equal(dom.getById("missingExt").hidden, true);
+  next(dom);
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.equal(dom.getById("copy").hidden, true);
+  assert.equal(dom.getById("confirmation").hidden, false);
+  assert.equal(dom.getById("refresh").hidden, false);
+  assert.equal(dom.getById("missingExt").hidden, false);
+  assert.equal(dom.getById("next").disabled, true);
+  dom.click(dom.getById("missingExt"));
+  assert.equal(dom.getById("title").textContent, "Add Bilayer");
+  assert.equal(dom.getById("copy").hidden, false);
+  assert.equal(dom.getById("temporary").hidden, false);
+  assert.equal(dom.getById("refresh").hidden, true);
+  assert.equal(dom.getById("missingExt").hidden, true);
+  assert.equal(dom.getById("next").hidden, false);
+  assert.equal(dom.getById("next").disabled, false);
+  assert.equal(dom.getById("visual").hidden, false);
+  next(dom);
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.equal(dom.getById("subprogress").textContent, "Action 3/3");
+  dom.click(dom.getById("missingExt"));
+  assert.equal(dom.getById("title").textContent, "Add Bilayer");
+  dom.click(dom.getById("back"));
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.equal(dom.getById("subprogress").textContent, "Action 3/3");
+});
+
+test("Safari keeps earlier actions reachable after user-confirmed enablement", () => {
+  const dom = mount();
+  dom.render({ status: "enabled" });
+  reachEnablement(dom);
+  confirmEnabled(dom);
+  next(dom);
+  dom.click(dom.getById("back"));
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  for (let index = 0; index < 2; index++) dom.click(dom.getById("back"));
+  assert.equal(dom.getById("title").textContent, "Show developer settings");
+  dom.click(dom.getById("back"));
+  assert.equal(dom.getById("progress").textContent, "Step 1 of 3");
+  assert.match(dom.getById("steps").textContent, /Copy the app/);
+});
+
+test("Safari help uses its own page and returns to the same action", () => {
+  const dom = mount();
+  dom.render({});
+  next(dom);
+  next(dom);
+  next(dom);
+  dom.click(dom.getById("help"));
+  assert.equal(dom.getById("title").textContent, "Setup help");
+  assert.equal(dom.getById("steps").hidden, true);
+  assert.equal(dom.getById("visual").hidden, true);
+  assert.equal(dom.getById("next").hidden, true);
+  assert.equal(dom.getById("backLabel").textContent, "Back to setup");
+  assert.match(dom.getById("summary").textContent, /Run only the copy in Applications/);
+  dom.click(dom.getById("back"));
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.equal(dom.getById("subprogress").textContent, "Action 3/3");
+});
+
+test("Safari resolves regional locales and falls back to English for unsupported tags", () => {
+  for (const [tag, expectedLang, expectedTitle] of [
+    ["de-DE", "de", "App installiert"],
+    ["zh-TW", "zh-TW", "應用程式已安裝"],
+    ["pt-BR", "pt-BR", "App instalado"],
+    ["ko-KR", "ko", "앱 설치됨"],
+    ["fr-FR", "fr", "App installée"],
+    ["es-ES", "es", "App instalada"],
+    ["sv-SE", "en", "App installed"],
+  ]) {
+    const dom = mount(tag);
+    dom.render({});
+    assert.equal(dom.document.documentElement.lang, expectedLang, tag);
+    assert.equal(dom.getById("title").textContent, expectedTitle, tag);
+  }
+});
+
+test("Safari waits for installation facts and distinguishes a missing bundled extension", () => {
+  const { document, getById, render, footer } = mount("sv-SE");
   assert.equal(document.documentElement.lang, "en");
   assert.equal(document.body.dataset.state, "checking");
+  assert.equal(getById("progress").textContent, "Step 1 of 3");
   assert.equal(getById("steps").hidden, true);
-  assert.equal(footer.hidden, true);
+  assert.equal(getById("visual").hidden, true);
+  assert.equal(getById("next").disabled, true);
+  assert.equal(getById("nativeActions").hidden, true);
+  assert.equal(footer.hidden, false);
   render({ signature: "missing", status: "unknown" });
   assert.equal(document.body.dataset.state, "missing");
   assert.match(getById("summary").textContent, /copy the entire app again/);
   assert.equal(getById("steps").hidden, true);
-  assert.equal(details.hidden, true);
-  assert.equal(footer.hidden, true);
+  assert.equal(getById("visual").hidden, true);
+  assert.equal(getById("next").disabled, true);
+  assert.equal(getById("help").hidden, true);
 });
 
 test.each([
@@ -122,74 +248,134 @@ test.each([
   ["ja-JP", "translocated", "一時的な場所から起動しています"],
   ["en-GB", "outside", "Open Bilayer from Applications"],
 ])("Safari prioritizes install location in %s when launched from %s", (language, location, title) => {
-  const { document, getById, render, details, footer } = mount(language);
-  render({ location, signature: "missing", status: "unknown" });
+  const { document, getById, render } = mount(language);
+  render({ location, signature: "missing", status: "enabled" });
   assert.equal(document.body.dataset.state, location);
   assert.equal(getById("title").textContent, title);
-  const steps = getById("steps").children;
-  assert.equal(steps.length, 2);
-  assert.match(steps[0].textContent, /Bilayer\.app/);
-  assert.match(steps[1].textContent, /⇧⌘A/);
-  assert.equal(details.hidden, true);
-  assert.equal(footer.hidden, true);
+  assert.equal(getById("steps").children.length, 2);
+  assert.match(getById("steps").textContent, /Bilayer\.app.*⇧⌘A/);
+  assert.equal(getById("next").disabled, true);
+  assert.equal(getById("nativeActions").hidden, true);
+  assert.equal(getById("help").hidden, true);
 });
 
-test("Safari localizes the same ad hoc snapshot without sending unsolicited host commands", () => {
-  const { document, getById, render, details, footer, messages, fire, click } = mount("zh-CN");
+test("Safari localizes the current action without unsolicited native operations", () => {
+  const dom = mount("zh-CN");
+  const { document, getById, render, messages, fire, click, window } = dom;
   render({});
-  assert.equal(getById("steps").children.length, 3);
-  assert.match(getById("steps").textContent, /显示网页开发者功能.*允许未签名的扩展.*启用扩展/);
-  assert.match(getById("summary").textContent, /退出 Safari 后需要重新勾选/);
-  assert.equal(details.hidden, false);
-  assert.equal(footer.hidden, false);
+  next(dom);
+  assert.match(getById("steps").textContent, /显示网页开发者功能/);
+  next(dom);
+  assert.match(getById("steps").textContent, /允许未签名的扩展/);
+  assert.match(getById("summary").textContent, /不会添加扩展.*退出 Safari 后需重新允许/);
+  next(dom);
+  click(getById("missingExt"));
+  assert.match(getById("steps").textContent, /添加临时扩展/);
+  assert.equal(getById("copy").hidden, false);
+  assert.equal(getById("visual").hidden, false);
   const language = getById("language");
   language.value = "ja";
   fire(language, "change");
   assert.equal(document.documentElement.lang, "ja");
   assert.match(getById("build").textContent, /123.*アドホック署名/);
-  assert.match(getById("steps").textContent, /未署名の機能拡張を許可/);
-  assert.equal(getById("openLabel").textContent, "Safari の機能拡張設定を開く");
-  assert.equal(getById("refreshLabel").textContent, "再確認");
+  assert.match(getById("steps").textContent, /一時的な機能拡張を追加/);
+  assert.equal(getById("openLabel").textContent, "Safari の設定を開く");
   assert.deepEqual(messages, []);
+  click(getById("copy"));
+  window.extensionPathCopied(true);
+  assert.equal(getById("copyLabel").textContent, "パスをコピーしました");
+  assert.match(getById("visual").textContent, /パスをコピーしました/);
+  click(getById("back"));
   click(getById("open"));
   click(getById("refresh"));
-  assert.deepEqual(messages, ["open-preferences", "refresh"]);
+  assert.deepEqual(messages, ["copy-extension-path", "open-preferences", "refresh"]);
+});
+
+test("Chinese guidance names the Japanese Safari menus on each action", () => {
+  const dom = mount("zh-CN");
+  dom.render({ systemLanguage: "ja-JP", status: "enabled" });
+  next(dom);
+  assert.equal(dom.getById("visual").hidden, false);
+  assert.match(dom.getById("visual").textContent, /按钮名称按当前系统语言显示/);
+  assert.match(dom.getById("steps").textContent, /Webデベロッパ用の機能を表示/);
+  next(dom);
+  assert.match(dom.getById("steps").textContent, /未署名の機能拡張を許可/);
+  next(dom);
+  dom.click(dom.getById("missingExt"));
+  assert.match(dom.getById("steps").textContent, /一時的な機能拡張を追加/);
+  assert.match(dom.getById("steps").textContent, /复制扩展路径/);
 });
 
 test.each([
   ["development", "Local development"],
   ["certificate", "Certificate signed"],
   ["unknown", "Unknown signature"],
-])("Safari omits the unsigned build setup for %s signatures", (signature, label) => {
-  const { getById, render } = mount();
-  render({ signature });
-  assert.ok(getById("build").textContent.includes(label));
-  assert.equal(getById("steps").children.length, 1);
-  assert.match(getById("steps").textContent, /Turn on the extension/);
-  assert.doesNotMatch(getById("steps").textContent, /unsigned/i);
+])("Safari uses one native enablement action for %s signatures", (signature, label) => {
+  const dom = mount();
+  dom.render({ signature });
+  next(dom);
+  assert.ok(dom.getById("build").textContent.includes(label));
+  assert.equal(dom.getById("steps").children.length, 1);
+  assert.equal(dom.getById("title").textContent, "Enable and confirm");
+  assert.doesNotMatch(dom.getById("steps").textContent, /unsigned/i);
+  assert.equal(dom.getById("copy").hidden, true);
+  assert.equal(dom.getById("missingExt").hidden, true);
+  assert.equal(dom.getById("confirmation").hidden, false);
 });
 
-test("Safari clears lookup and open errors on recovery and shows site permissions", () => {
-  const { getById, render, details, footer } = mount();
-  render({ status: "unknown", error: "SafariServices 42" });
-  assert.equal(getById("error").hidden, false);
-  assert.equal(getById("error").textContent, "SafariServices 42");
-  render({ status: "openFailed", error: "SafariServices 43" });
-  assert.equal(getById("error").textContent, "SafariServices 43");
-  assert.match(getById("summary").textContent, /⌘,/);
-  assert.equal(getById("steps").children.length, 3);
-  render({ status: "enabled", error: "" });
-  assert.equal(getById("error").hidden, true);
-  assert.equal(getById("error").textContent, "");
-  assert.equal(getById("steps").children.length, 2);
-  assert.match(getById("steps").textContent, /Netflix, YouTube, Bilibili, TED and Vimeo.*Authorize and enable.*Allow the video site.*reload/);
-  assert.equal(details.hidden, true);
-  assert.equal(footer.hidden, false);
+test("Safari clears errors without skipping actions or confirming enablement", () => {
+  const dom = mount();
+  dom.render({ status: "unknown", error: "SafariServices 42" });
+  next(dom);
+  assert.equal(dom.getById("error").textContent, "SafariServices 42");
+  dom.render({ status: "openFailed", error: "SafariServices 43" });
+  assert.equal(dom.getById("error").textContent, "SafariServices 43");
+  assert.equal(dom.getById("steps").children.length, 1);
+  for (let index = 0; index < 2; index++) next(dom);
+  assert.match(dom.getById("stateHint").textContent, /manually/);
+  dom.render({ status: "enabled", error: "" });
+  assert.equal(dom.getById("error").hidden, true);
+  assert.equal(dom.getById("error").textContent, "");
+  assert.equal(dom.getById("progress").textContent, "Step 2 of 3");
+  assert.equal(dom.getById("next").disabled, true);
+  confirmEnabled(dom);
+  next(dom);
+  assert.match(dom.getById("steps").textContent, /Netflix, YouTube, Bilibili, TED and Vimeo.*Allow the video site.*reload/);
+  assert.equal(dom.getById("visual").hidden, false);
+  assert.equal(dom.getById("nativeActions").hidden, true);
 });
 
-test("Safari hides native actions without the WebKit bridge but keeps manual guidance", () => {
-  const { getById, render, footer } = mount("en-US", false);
-  render({});
-  assert.equal(footer.hidden, true);
-  assert.match(getById("steps").textContent, /Allow unsigned extensions/);
+test("a temporarily loaded extension can be confirmed even when its native ID is unknown", () => {
+  const dom = mount();
+  dom.render({ status: "unknown", error: "SafariServices 1" });
+  reachEnablement(dom);
+  confirmEnabled(dom);
+  next(dom);
+  assert.equal(dom.getById("progress").textContent, "Step 3 of 3");
+  dom.render({ status: "checking", error: "" });
+  assert.equal(dom.getById("progress").textContent, "Step 3 of 3");
+});
+
+test("moving away from the installed copy resets actions and clears confirmation", () => {
+  const dom = mount();
+  dom.render({ status: "enabled" });
+  reachEnablement(dom);
+  confirmEnabled(dom);
+  next(dom);
+  dom.render({ location: "image" });
+  assert.equal(dom.getById("progress").textContent, "Step 1 of 3");
+  assert.equal(dom.getById("enabledConfirm").checked, false);
+  assert.equal(dom.getById("next").disabled, true);
+});
+
+test("Safari keeps manual tutorial navigation and help without the native bridge", () => {
+  const dom = mount("en-US", false);
+  dom.render({});
+  next(dom);
+  assert.equal(dom.getById("nativeActions").hidden, true);
+  assert.equal(dom.footer.hidden, false);
+  assert.equal(dom.getById("title").textContent, "Show developer settings");
+  assert.equal(dom.getById("help").hidden, false);
+  dom.click(dom.getById("help"));
+  assert.equal(dom.getById("title").textContent, "Setup help");
 });
