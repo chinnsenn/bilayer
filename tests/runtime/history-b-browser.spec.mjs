@@ -456,7 +456,7 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TE
     const url = `${base}/surface-frame.html?surface=onboarding&language=en&access=`;
     await page.goto(`${url}partial`);
     const proceed = page.getByRole("button", { name: "Continue", exact: true });
-    const ted = page.getByText("TED", { exact: true }).locator("..").getByRole("button", { name: "Authorize and enable", exact: true });
+    const ted = page.getByText("TED", { exact: true }).locator("..").getByRole("button", { name: "Allow TED", exact: true });
     await proceed.click();
     const allow = page.getByRole("button", { name: "Allow Bilibili", exact: true });
     const authorize = page.getByRole("button", { name: "Allow all sites", exact: true });

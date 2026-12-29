@@ -446,7 +446,7 @@ describe("欢迎页语言与站点", () => {
       press(byText(root, "button", "welcomeAllowAllSites")!);
       await vi.waitFor(() => {
         expect(nodeText(root)).not.toContain("welcomeChecking");
-        expect(nodeText(root)).toContain("subtitlesSiteEnabled");
+        expect(byText(root, "button", "welcomeAllowAllSites")).toBeUndefined();
       });
       await flush();
       expect(requestSiteAccess).toHaveBeenCalledWith(undefined);
@@ -504,7 +504,7 @@ describe.each([
       await goToSites(root);
       expect(nodeText(row(root))).toContain("welcomeNeedsAccess");
       expect(request).not.toHaveBeenCalled();
-      press(byText(row(root), "button", "subtitlesSiteAllowEnable")!);
+      press(byText(row(root), "button", `Allow ${name}`)!);
       expect(request).toHaveBeenCalledWith({ origins: [origin] });
       await flush();
       expect(nodeText(root)).toContain("welcomeDenied");
@@ -520,11 +520,11 @@ describe.each([
     const { app, root } = await mount({});
     await goToSites(root);
     try {
-      press(byText(row(root), "button", granted ? "subtitlesSiteEnable" : "subtitlesSiteAllowEnable")!);
+      press(byText(row(root), "button", granted ? "subtitlesSiteEnable" : `Allow ${name}`)!);
       await flush();
       expect(request).toHaveBeenCalledTimes(granted ? 0 : 1);
       expect(set).toHaveBeenCalledWith({ sites: { netflix: true, youtube: false, bilibili: true, [siteId]: true } });
-      expect(nodeText(row(root))).toContain("subtitlesSiteEnabled");
+      expect(nodeText(row(root))).toContain("subtitlesSiteAllowed");
     } finally { app.unmount(); }
   });
 });

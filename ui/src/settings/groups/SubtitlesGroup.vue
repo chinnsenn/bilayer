@@ -78,7 +78,7 @@ const previewLines = computed(() => {
 
 const {
   sites, pending, error: siteError, STATUS: SITE_STATUS, statusOf, granted,
-  readAccess, allow, authorize, toggle, revoke,
+  readAccess, allow, authorize, toggle,
 } = useSiteAccess(setSite);
 
 const siteRows = computed(() => sites.map((site) => {
@@ -333,7 +333,7 @@ function setSite(id: string, value: boolean) {
               variant="secondary" size="sm" :disabled="!!pending"
               @click="site.isStatic ? allow(site.id) : authorize(site.id)"
             >
-              {{ site.isStatic ? t("subtitlesSiteAllow") : t("subtitlesSiteAllowEnable") }}
+              {{ t("subtitlesSiteAllow") }}
             </BlButton>
             <BlButton v-if="site.status === 'unavailable'" :disabled="!!pending" variant="secondary"
               size="sm" @click="readAccess(true)">
@@ -344,10 +344,6 @@ function setSite(id: string, value: boolean) {
               variant="text" size="sm" :disabled="!!pending" @click="readAccess()"
             >
               {{ t("subtitlesSiteReread") }}
-            </BlButton>
-            <BlButton v-if="!site.isStatic && site.hasAccess" :disabled="!!pending"
-              variant="text" size="sm" @click="revoke(site.id)">
-              {{ t("subtitlesSiteRevoke") }}
             </BlButton>
             <BlSwitch
               v-if="site.isStatic || site.hasAccess"

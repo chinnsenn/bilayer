@@ -241,20 +241,17 @@ describe("站点授权的逐站状态", () => {
       const rows = descendants(view.root).filter((node) => node.tag === "div" && names.includes(String(node.props.label)));
       expect(rows.map((node) => node.props.label)).toEqual(names);
       expect(new Set(rows.map((node) => node.parent)).size).toBe(1);
-      await activate(action("subtitlesSiteAllowEnable"));
+      await activate(action("subtitlesSiteAllow"));
       await view.flush();
       expect(view.link.requests).toEqual([id]);
       expect(view.writes).toHaveLength(0);
       view.link.outcome = "granted";
       view.link.sync = { ok: true, sites: { [id]: { granted: true, registration: "dynamic" } } };
-      await activate(action("subtitlesSiteAllowEnable"));
+      await activate(action("subtitlesSiteAllow"));
       await view.flush();
       expect(view.settings.value.sites[id]).toBe(true);
-      view.link.sync = access;
-      await activate(action("subtitlesSiteRevoke"));
-      await view.flush();
-      expect(view.link.revoked).toBe(id);
-      expect(view.settings.value.sites).toMatchObject({ netflix: true, youtube: true, bilibili: true, [id]: false });
+      expect(action("subtitlesSiteRevoke")).toBeUndefined();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(1);
     } finally { view.dispose(); }
   });
 
@@ -265,11 +262,11 @@ describe("站点授权的逐站状态", () => {
     const view = mount({ sites: { ted: true } }, { access: state("dynamic"), sync: state("disabled") });
     try {
       await view.flush();
-      expect(view.text()).toContain("subtitlesSiteEnabled");
+      expect(view.text()).toContain("subtitlesSiteAllowed");
       await view.choose("TED", false);
       await view.flush();
       expect(view.settings.value.sites.ted).toBe(false);
-      expect(view.text()).toContain("subtitlesSiteDisabled");
+      expect(view.text()).toContain("subtitlesSiteAllowed");
       expect(view.link.revoked).toBeUndefined();
       view.link.sync = state("unavailable");
       await view.choose("TED", true);
@@ -281,28 +278,24 @@ describe("站点授权的逐站状态", () => {
         (node) => node.tag === "action" && descendants(node).some((child) => child.text === "popupRetry"),
       ));
       await view.flush();
-      expect(view.text()).toContain("subtitlesSiteEnabled");
+      expect(view.text()).toContain("subtitlesSiteAllowed");
       expect(view.link.requests).toEqual([]);
     } finally { view.dispose(); }
   });
 
-  it.each([false, true])("撤销回报 %s 但仍有权限时保留偏好，外部撤销自动刷新", async (revokeResult) => {
+  it("设置页不单独渲染撤销按钮，外部撤销权限后自动刷新为待授权", async () => {
     const access: SiteAccessResult = { ok: true, sites: { ted: { granted: true, registration: "dynamic" } } };
-    const view = mount({ sites: { ted: true } }, { access, sync: access, revokeResult });
+    const view = mount({ sites: { ted: true } }, { access, sync: access });
     try {
       await view.flush();
-      await activate(descendants(view.root).find(
+      expect(descendants(view.root).find(
         (node) => node.tag === "action" && descendants(node).some((child) => child.text === "subtitlesSiteRevoke"),
-      ));
-      await view.flush();
-      expect(view.text()).toContain("subtitlesSiteRevokeFailed");
-      expect(view.writes).toHaveLength(0);
-      expect(view.settings.value.sites.ted).toBe(true);
+      )).toBeUndefined();
+      expect(view.text()).toContain("subtitlesSiteAllowed");
       view.link.access = sites({ ted: false });
       view.link.refresh!();
       await view.flush();
-      expect(view.text()).toContain("subtitlesSiteAllowEnable");
-      expect(view.text()).not.toContain("subtitlesSiteRevokeFailed");
+      expect(view.text()).toContain("subtitlesSiteAllow");
       expect(view.find("TED")).toBeUndefined();
     } finally { view.dispose(); }
     expect(view.link.refresh).toBeUndefined();

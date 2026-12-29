@@ -183,14 +183,13 @@ for (const theme of THEMES) {
     await expect(sites.locator(".permission-row b")).toHaveText(["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"]);
     const batchButton = page.getByRole("button", { name: zh.welcomeAllowAllSites!, exact: true });
     await batchButton.click();
-    await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
-    await expect(page.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(2);
+    await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(5);
     await expect(batchButton).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator(".welcome-back").click();
     await expect(subtitle).toHaveText(sample);
     await continueButton.click();
-    await expect(sites.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(2);
+    await expect(sites.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(5);
   });
 }
 

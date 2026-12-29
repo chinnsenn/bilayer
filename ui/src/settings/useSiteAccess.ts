@@ -15,8 +15,8 @@ const STATUS = {
   unknown: { key: "subtitlesSiteUnknown", variant: "warning" },
   loading: { key: "subtitlesSiteLoading", variant: "neutral" },
   "read-failure": { key: "subtitlesSiteReadFailure", variant: "error" },
-  dynamic: { key: "subtitlesSiteEnabled", variant: "success" },
-  disabled: { key: "subtitlesSiteDisabled", variant: "neutral" },
+  dynamic: { key: "subtitlesSiteAllowed", variant: "success" },
+  disabled: { key: "subtitlesSiteAllowed", variant: "success" },
   unavailable: { key: "subtitlesSiteUnavailable", variant: "error" },
 } as const;
 

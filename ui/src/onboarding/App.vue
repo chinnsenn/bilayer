@@ -324,7 +324,7 @@ async function saved(): Promise<void> {
                   </template>
                   <BlButton v-else-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
                     :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="authorizeSite(site.id)">
-                    {{ t("subtitlesSiteAllowEnable") }}
+                    {{ allowSiteLabel(site.label) }}
                   </BlButton>
                   <BlButton v-else-if="statusOf(site.id) === 'disabled'" size="sm" variant="secondary"
                     :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="toggle(site.id, true)">

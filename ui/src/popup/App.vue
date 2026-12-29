@@ -356,7 +356,7 @@ async function openSettings(tab: "subtitles" | "data" = "subtitles") {
           :busy="authBusy"
           @click="allow"
         >
-          {{ optionalSite ? t("subtitlesSiteAllowEnable") : t("commonAllow") }}
+          {{ t("commonAllow") }}
         </BlButton>
       </div>
       <button
