@@ -14,6 +14,7 @@ import * as preview from "../settings/groups/subtitlePreview";
 import * as locales from "../../../extension/src/localeRegistry";
 import { onSettingsChanged } from "../lib/storage";
 import { useSiteAccess } from "../settings/useSiteAccess";
+import * as settingsBridge from "../settings/settingsBridge";
 
 class Host {
   props: Record<string, unknown> = {};
@@ -197,6 +198,7 @@ function buildApp(harness: Harness): Vue.Component {
     if (id.endsWith("/subtitlePreview")) return preview;
     if (id === "./environment") return mockEnv;
     if (id === "../settings/useSiteAccess") return { useSiteAccess };
+    if (id === "../settings/settingsBridge") return settingsBridge;
     if (id === "./exit") return { returnToSettings: harness.returnToSettings ?? vi.fn() };
     if (id.includes("completion")) {
       return {
@@ -289,7 +291,7 @@ describe("欢迎页语言与站点", () => {
     expect(descendants(lists[0]!).filter((node) => node.tag === "b").map(nodeText))
       .toEqual(["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"]);
     expect(nodeText(root)).toContain("welcomeAiIntro");
-    expect(byText(root, "button", "Allow Netflix / YouTube / Bilibili")).toBeUndefined();
+    expect(byText(root, "button", "welcomeAllowAllSites")).toBeDefined();
     expect(byText(root, "h1", "welcomeAccessTitle")?.focused).toBe(true);
     press(byText(root, "button", "commonBack")!);
     await flush();
@@ -370,7 +372,7 @@ describe("欢迎页语言与站点", () => {
     const hasSiteAccess = vi.fn().mockImplementation((id: string) => Promise.resolve(id === "netflix"));
     const { app, root } = await mount({ hasSiteAccess });
     await goToSites(root);
-    press(byText(root, "button", "Allow Netflix / YouTube / Bilibili")!);
+    press(byText(root, "button", "welcomeAllowAllSites")!);
     await flush();
     const text = nodeText(root);
     expect(text).toContain("subtitlesSiteAllowed");
@@ -403,6 +405,58 @@ describe("欢迎页语言与站点", () => {
     app.unmount();
   });
 
+  it("一键授权所有网站会同时请求全部站点并启用可选站点，全部完成后隐藏批量按钮", async () => {
+    const granted = new Set<string>();
+    const sites: Record<string, boolean> = { netflix: true, youtube: true, bilibili: true };
+    const requestSiteAccess = vi.fn(async (id?: string) => {
+      if (!id) {
+        for (const siteId of ["netflix", "youtube", "bilibili", "ted", "vimeo"]) granted.add(siteId);
+      }
+      return true;
+    });
+    const set = vi.fn(async (update: { sites: Record<string, boolean> }) => {
+      Object.assign(sites, update.sites);
+    });
+    vi.stubGlobal("browser", {
+      runtime: {
+        async sendMessage() {
+          return {
+            ok: true,
+            sites: ["netflix", "youtube", "bilibili", "ted", "vimeo"].map((siteId) => ({
+              siteId,
+              granted: granted.has(siteId),
+              registration: !granted.has(siteId)
+                ? "permission_denied"
+                : siteId === "ted" || siteId === "vimeo"
+                  ? (sites[siteId] ? "dynamic" : "disabled")
+                  : "static",
+            })),
+          };
+        },
+      },
+      storage: { local: { get: async () => ({ sites }), set } },
+      permissions: { request: vi.fn(async () => true) },
+    });
+    const { app, root } = await mount({
+      hasSiteAccess: (id) => Promise.resolve(granted.has(id)),
+      requestSiteAccess,
+    });
+    try {
+      await goToSites(root);
+      press(byText(root, "button", "welcomeAllowAllSites")!);
+      await vi.waitFor(() => {
+        expect(nodeText(root)).not.toContain("welcomeChecking");
+        expect(nodeText(root)).toContain("subtitlesSiteEnabled");
+      });
+      await flush();
+      expect(requestSiteAccess).toHaveBeenCalledWith(undefined);
+      expect(sites.ted).toBe(true);
+      expect(sites.vimeo).toBe(true);
+      expect(byText(root, "button", "welcomeAllowAllSites")).toBeUndefined();
+      expect(nodeText(root)).not.toContain("welcomeDenied");
+    } finally { app.unmount(); }
+  });
+
   it("授权忙态显示检查文案且按钮不可用", async () => {
     const { promise } = Promise.withResolvers<boolean>();
     const { app, root } = await mount({
@@ -410,7 +464,7 @@ describe("欢迎页语言与站点", () => {
       requestSiteAccess: () => promise,
     });
     await goToSites(root);
-    press(byText(root, "button", "Allow Netflix / YouTube / Bilibili")!);
+    press(byText(root, "button", "welcomeAllowAllSites")!);
     await flush();
     const busy = byText(root, "button", "welcomeChecking");
     expect(nodeText(root)).not.toContain("welcomeDenied");

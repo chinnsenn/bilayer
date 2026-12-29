@@ -941,6 +941,7 @@
   "diagnosticsReading": "Reading…",
   "welcomeDenied": "Not authorized",
   "welcomeAllowSite": "Allow {{p1}}",
+  "welcomeAllowAllSites": "Allow all sites",
   "welcomeServiceSavedFinishFailed": "The service was saved, but onboarding could not finish. Retry to complete setup without connecting again.",
   "welcomeRetryFinish": "Retry finish",
   "welcomeChecking": "Checking permission state…",

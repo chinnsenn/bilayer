@@ -459,7 +459,7 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TE
     const ted = page.getByText("TED", { exact: true }).locator("..").getByRole("button", { name: "Authorize and enable", exact: true });
     await proceed.click();
     const allow = page.getByRole("button", { name: "Allow Bilibili", exact: true });
-    const authorize = page.getByRole("button", { name: "Allow Netflix / YouTube / Bilibili", exact: true });
+    const authorize = page.getByRole("button", { name: "Allow all sites", exact: true });
     await allow.waitFor({ state: "visible" });
     assert.equal(await authorize.isVisible(), true);
     const requests = await page.evaluateHandle(() => {
@@ -476,7 +476,7 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TE
     await expect.poll(() => allow.isDisabled()).toBe(true);
     await requests.evaluate(([pending]) => pending.complete());
     await expect(allow).toBeHidden();
-    await expect(authorize).toBeHidden();
+    await expect(authorize).toBeVisible();
     await expect(ted).toBeVisible();
     const grants = await requests.evaluate((items) => items.map(({ origins }) => origins));
     assert.equal(grants.length, 1);
@@ -486,7 +486,7 @@ browserTest("D064 0aa8fe21 2d428189 granting the missing built-in site leaves TE
     await proceed.click();
     await expect(ted).toBeVisible();
     await expect(page.getByText("Authorized", { exact: true })).toHaveCount(3);
-    assert.equal(await authorize.count(), 0);
+    assert.equal(await authorize.isVisible(), true);
   });
 });
 

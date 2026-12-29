@@ -28,10 +28,9 @@ const LOCALES = [
 
 const THEMES = ["light", "dark"] as const;
 
-test("Safari installation guide keeps its controls visible in the host window", async ({ page, request }, testInfo) => {
-  // Reuse the host bundler with Vite's welcome styles, without requiring Xcode or a WXT build.
+test("Safari installation guide keeps every tutorial screen visible without scrolling", async ({ page, request }, testInfo) => {
   const root = fileURLToPath(new URL("../../../", import.meta.url));
-  const host = join(root, "scripts/safari-native");
+  const host = testInfo.project.metadata.safariGuideHost ?? join(root, "scripts/safari-native");
   const assets = testInfo.outputPath("assets");
   mkdirSync(assets, { recursive: true });
   const theme = await request.get("/@fs/" + join(root, "ui/src/styles/app-soft.css") + "?direct");
@@ -50,39 +49,113 @@ test("Safari installation guide keeps its controls visible in the host window", 
   await page.addInitScript(() => {
     Object.assign(window, { webkit: { messageHandlers: { controller: { postMessage() {} } } } });
   });
-  await page.setViewportSize({ width: 608, height: 672 });
   await page.goto("/Base.lproj/Main.html");
+
+  const assertFits = async (label: string) => {
+    const layout = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const content = document.querySelector<HTMLElement>("#guideContent");
+      const inViewport = (el: Element | null) => {
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.top >= -1 && rect.left >= -1
+          && rect.bottom <= innerHeight + 1 && rect.right <= innerWidth + 1;
+      };
+      const buttons = [...document.querySelectorAll("footer button")].filter((el) => {
+        const htmlEl = el as HTMLElement;
+        return !htmlEl.hidden && htmlEl.offsetParent !== null;
+      });
+      return {
+        horizontal: document.documentElement.scrollWidth <= innerWidth,
+        vertical: document.documentElement.scrollHeight <= innerHeight,
+        content: !content || content.scrollHeight <= content.clientHeight + 1,
+        atTop: scrollY === 0,
+        footerVisible: inViewport(document.querySelector("footer")),
+        buttonsVisible: buttons.every(inViewport),
+      };
+    });
+    expect(layout, label).toEqual({
+      horizontal: true,
+      vertical: true,
+      content: true,
+      atTop: true,
+      footerVisible: true,
+      buttonsVisible: true,
+    });
+  };
   const scenarios = [
     { location: "image", signature: "development", status: "unknown" },
-    { location: "installed", signature: "adhoc", status: "disabled" },
+    { location: "installed", signature: "adhoc", status: "enabled" },
     { location: "installed", signature: "development", status: "disabled" },
-    { location: "installed", signature: "development", status: "enabled" },
+    { location: "installed", signature: "certificate", status: "enabled" },
     { location: "installed", signature: "adhoc", status: "unknown", error: "SafariServices 1" },
   ];
-  for (const theme of THEMES) {
-    await page.emulateMedia({ colorScheme: theme });
-    await expect(page.locator("body")).toHaveAttribute("data-bl2-theme", theme);
-    for (const language of ["zh", "ja", "en"]) {
-      await page.selectOption("#language", language);
-      for (const scenario of scenarios) {
-        const layout = await page.evaluate(async (scenario) => {
-          const guide = window as unknown as { installState(info: typeof scenario & { build: string }): void };
-          guide.installState({ ...scenario, build: "202612280000" });
-          await document.fonts.ready;
-          const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-          return {
-            gap: rect(".bl2-card").top - rect("h1").bottom,
-            languageHeight: rect("#language").height,
-            fits: document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight,
-          };
-        }, scenario);
-        const label = [theme, language, scenario.location, scenario.signature, scenario.status].join(" / ");
-        expect(layout, label).toEqual({ gap: 20, languageHeight: 36, fits: true });
-        if (scenario.location === "image") {
-          await expect(page.locator("footer")).toBeHidden();
-        } else {
-          await expect(page.locator("#open")).toBeInViewport({ ratio: 1 });
-          await expect(page.locator("#refresh")).toBeInViewport({ ratio: 1 });
+  const safariLocales = registry.map((entry) => entry.id);
+  const step3Labels: Record<string, string> = {
+    en: "Step 3 of 3",
+    zh_CN: "第 3 步，共 3 步",
+    ja: "ステップ 3 / 3",
+    zh_TW: "第 3 步，共 3 步",
+    ko: "3단계 중 3단계",
+    es: "Paso 3 de 3",
+    pt_BR: "Passo 3 de 3",
+    fr: "Étape 3 sur 3",
+    de: "Schritt 3 von 3",
+  };
+  for (const viewport of [{ width: 608, height: 760 }, { width: 560, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    for (const theme of THEMES) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("body")).toHaveAttribute("data-bl2-theme", theme);
+      for (const language of safariLocales) {
+        await page.selectOption("#language", language);
+        for (const scenario of scenarios) {
+          await page.evaluate((scenario) => {
+            const guide = window as unknown as { installState(info: typeof scenario & { build?: string; systemLanguage?: string; extensionPath?: string }): void };
+            guide.installState({ location: "image", signature: "adhoc", status: "unknown" });
+            guide.installState({ ...scenario, build: "202612280000", systemLanguage: "ja-JP", extensionPath: "/Applications/Bilayer.app/Contents/PlugIns/Bilayer Extension.appex/Contents/Resources" });
+          }, scenario);
+          const label = [viewport.width, viewport.height, theme, language, scenario.location, scenario.signature, scenario.status].join(" / ");
+          await assertFits(label + " / install");
+          if (scenario.location !== "installed") {
+            await expect(page.locator("#next")).toBeDisabled();
+            continue;
+          }
+          await page.locator("#next").click();
+          const count = scenario.signature === "adhoc" ? 3 : 1;
+          for (let action = 0; action < count; action++) {
+            await assertFits(label + " / action " + action);
+            await expect(page.locator("#steps li")).toHaveCount(1);
+            await expect(page.locator("#visual")).toBeVisible();
+            if (action === count - 1) {
+              if (scenario.signature === "adhoc") {
+                await expect(page.locator("#missingExt")).toBeVisible();
+                await page.locator("#missingExt").click();
+                await assertFits(label + " / temporary fallback");
+                await expect(page.locator("#copy")).toBeInViewport({ ratio: 1 });
+                await expect(page.locator("#next")).toBeVisible();
+                await expect(page.locator("#next")).toBeEnabled();
+                await page.locator("#back").click();
+                await assertFits(label + " / temporary return");
+              }
+              await page.locator("#help").click();
+              await assertFits(label + " / help");
+              await expect(page.locator("#next")).toBeHidden();
+              await page.locator("#back").click();
+              await assertFits(label + " / help return");
+              await expect(page.locator("#confirmation")).toBeInViewport({ ratio: 1 });
+              await expect(page.locator("#next")).toBeDisabled();
+              await page.locator("#enabledConfirm").check();
+            }
+            if (viewport.width === 560 && theme === "dark" && language === "zh_CN" && scenario.status === "enabled" && action === 0) {
+              await page.screenshot({ path: testInfo.outputPath("safari-single-action.png") });
+            }
+            await page.locator("#next").click();
+          }
+          await expect(page.locator("#progress")).toHaveText(step3Labels[language]!);
+          await assertFits(label + " / website access");
+          await page.locator("#back").click();
+          await assertFits(label + " / last-action return");
         }
       }
     }
@@ -108,21 +181,16 @@ for (const theme of THEMES) {
     const sites = page.locator(".permission-list");
     await expect(sites).toHaveCount(1);
     await expect(sites.locator(".permission-row b")).toHaveText(["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"]);
-    const batch = zh.welcomeAllowSite!.replace("{{p1}}", "Netflix / YouTube / Bilibili");
-    await page.getByRole("button", { name: batch, exact: true }).click();
+    const batchButton = page.getByRole("button", { name: zh.welcomeAllowAllSites!, exact: true });
+    await batchButton.click();
     await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
-    const individuallyAuthorized = ["TED", "Vimeo"];
-    for (const name of individuallyAuthorized) {
-      const row = sites.locator(".permission-row").filter({ has: page.getByText(name, { exact: true }) });
-      await row.getByRole("button", { name: zh.subtitlesSiteAllowEnable, exact: true }).click();
-      await expect(row.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toBeVisible();
-    }
-    await expect(page.getByText(zh.subtitlesSiteAllowed!, { exact: true })).toHaveCount(3);
+    await expect(page.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(2);
+    await expect(batchButton).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator(".welcome-back").click();
     await expect(subtitle).toHaveText(sample);
     await continueButton.click();
-    await expect(sites.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(individuallyAuthorized.length);
+    await expect(sites.getByText(zh.subtitlesSiteEnabled!, { exact: true })).toHaveCount(2);
   });
 }
 

@@ -910,6 +910,7 @@
   "diagnosticsReading": "읽는 중…",
   "welcomeDenied": "허용되지 않음",
   "welcomeAllowSite": "{{p1}} 허용",
+  "welcomeAllowAllSites": "모든 사이트 허용",
   "welcomeServiceSavedFinishFailed": "서비스는 저장되었지만 초기 설정을 마치지 못했습니다. 다시 연결하지 말고 완료를 다시 시도하세요.",
   "welcomeRetryFinish": "완료 다시 시도",
   "welcomeChecking": "권한 상태 확인 중…",

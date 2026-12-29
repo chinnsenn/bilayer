@@ -910,6 +910,7 @@
   "diagnosticsReading": "読み込み中…",
   "welcomeDenied": "未許可",
   "welcomeAllowSite": "{{p1}} を許可",
+  "welcomeAllowAllSites": "すべてのサイトを許可",
   "welcomeServiceSavedFinishFailed": "サービスは保存されましたが、初期設定を完了できませんでした。再接続せずに完了するには再試行してください。",
   "welcomeRetryFinish": "完了を再試行",
   "welcomeChecking": "権限状態を確認中…",

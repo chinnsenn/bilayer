@@ -16,6 +16,7 @@ import { normalizePreference } from "../../../extension/src/localeRegistry";
 import BlSelect from "../components/soft/BlSelect.vue";
 import BlTag from "../components/soft/BlTag.vue";
 import { useSiteAccess } from "../settings/useSiteAccess";
+import { setOptionalSiteEnabled } from "../settings/settingsBridge";
 import ServiceDialog from "../settings/services/ServiceDialog.vue";
 import { writeSettings, onSettingsChanged } from "../lib/storage";
 import type { TargetLanguage } from "../../../extension/src/settingsTypes";
@@ -86,9 +87,10 @@ const languages = computed(() =>
 );
 const firstLine = computed(() => previewLine("first", language.value, false));
 const secondLine = computed(() => previewLine("second", language.value, false));
-const batchNames = batchSites.map((site) => site.name).join(" / ");
-const batchAllowed = computed(
-  () => batchSites.length > 0 && batchSites.every((site) => access.value[site.id] === true),
+const allSitesAllowed = computed(
+  () => accessState.value === "ready"
+    && batchSites.every((site) => access.value[site.id] === true)
+    && sites.filter((site) => site.registration === "optional").every((site) => statusOf(site.id) === "dynamic"),
 );
 
 function siteTag({ id, registration }: (typeof sites)[number]) {
@@ -146,12 +148,37 @@ async function requestAccess(id?: string): Promise<void> {
   notice.value = "";
   try {
     await requestSiteAccess(id);
-    for (const site of batchSites) {
-      if (!id || site.id === id) attempted.value.add(site.id);
+    if (id) {
+      attempted.value.add(id);
+      await refreshAccess();
+      if (accessState.value === "ready" && !access.value[id]) {
+        notice.value = batchSites.some((site) => access.value[site.id]) ? "welcomePartialAccess" : "welcomeAccessFailed";
+      }
+      return;
     }
+    for (const site of sites) attempted.value.add(site.id);
     await refreshAccess();
-    if (accessState.value === "ready" && !(id ? access.value[id] : batchAllowed.value)) {
-      notice.value = batchSites.some((site) => access.value[site.id]) ? "welcomePartialAccess" : "welcomeAccessFailed";
+    const optionalSites = sites.filter((site) => site.registration === "optional");
+    let anyOptionalGranted = false;
+    for (const site of optionalSites) {
+      let allowed = false;
+      try {
+        allowed = await hasSiteAccess(site.id);
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) continue;
+      anyOptionalGranted = true;
+      if (statusOf(site.id) !== "dynamic") {
+        await setOptionalSiteEnabled(site.id, true);
+      }
+    }
+    if (optionalSites.length > 0) await readAccess(true);
+    if (accessState.value === "ready" && !allSitesAllowed.value) {
+      const anyGranted = batchSites.some((site) => access.value[site.id])
+        || anyOptionalGranted
+        || optionalSites.some((site) => statusOf(site.id) === "dynamic");
+      notice.value = anyGranted ? "welcomePartialAccess" : "welcomeAccessFailed";
     }
   } catch {
     notice.value = "welcomeAccessFailed";
@@ -313,7 +340,7 @@ async function saved(): Promise<void> {
                   </BlButton>
                   <p v-if="siteError?.id === site.id" class="welcome-error" role="alert">{{ t(siteError.key) }}</p>
                 </div>
-                <div v-if="accessState !== 'ready' || !batchAllowed" class="permission-row permission-batch">
+                <div v-if="accessState !== 'ready' || !allSitesAllowed" class="permission-row permission-batch">
                   <span v-if="accessState !== 'ready'" role="status" class="welcome-hint">
                     {{ accessState === 'failed' ? t("welcomeReadAccessFailed") : t("welcomeReadingAccess") }}
                   </span>
@@ -322,7 +349,7 @@ async function saved(): Promise<void> {
                   </BlButton>
                   <BlButton v-else-if="accessState === 'ready'" variant="secondary" size="sm"
                     :busy="requesting" :disabled="inProgress" @click="requestAccess()">
-                    {{ requesting ? t("welcomeChecking") : allowSiteLabel(batchNames) }}
+                    {{ requesting ? t("welcomeChecking") : t("welcomeAllowAllSites", { defaultValue: "Allow all sites" }) }}
                   </BlButton>
                 </div>
               </div>

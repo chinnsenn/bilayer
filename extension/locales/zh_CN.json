@@ -927,6 +927,7 @@
   "diagnosticsReading": "读取中…",
   "welcomeDenied": "未授权",
   "welcomeAllowSite": "授权 {{p1}}",
+  "welcomeAllowAllSites": "授权所有网站",
   "welcomeServiceSavedFinishFailed": "服务已保存，但欢迎流程未能完成。重试即可完成设置，无需重新连接服务。",
   "welcomeRetryFinish": "重试完成设置",
   "welcomeChecking": "正在重新读取权限状态……",

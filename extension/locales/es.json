@@ -938,6 +938,7 @@
   "diagnosticsReading": "Leyendo…",
   "welcomeDenied": "Sin autorizar",
   "welcomeAllowSite": "Permitir {{p1}}",
+  "welcomeAllowAllSites": "Permitir todos los sitios",
   "welcomeServiceSavedFinishFailed": "El servicio se guardó, pero no se completó la configuración inicial. Reintenta sin volver a conectarlo.",
   "welcomeRetryFinish": "Reintentar finalizar",
   "welcomeChecking": "Comprobando permisos…",

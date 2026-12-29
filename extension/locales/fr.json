@@ -938,6 +938,7 @@
   "diagnosticsReading": "Lecture…",
   "welcomeDenied": "Non autorisé",
   "welcomeAllowSite": "Autoriser {{p1}}",
+  "welcomeAllowAllSites": "Autoriser tous les sites",
   "welcomeServiceSavedFinishFailed": "Service enregistré, mais l’accueil n’a pas pu se terminer. Réessayez sans reconnecter le service.",
   "welcomeRetryFinish": "Réessayer de terminer",
   "welcomeChecking": "Vérification des autorisations…",

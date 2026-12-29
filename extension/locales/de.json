@@ -924,6 +924,7 @@
   "diagnosticsReading": "Laden…",
   "welcomeDenied": "Nicht erlaubt",
   "welcomeAllowSite": "{{p1}} erlauben",
+  "welcomeAllowAllSites": "Alle Websites erlauben",
   "welcomeServiceSavedFinishFailed": "Dienst gespeichert, aber Einrichtung unvollständig. Erneut versuchen, ohne neu zu verbinden.",
   "welcomeRetryFinish": "Erneut abschließen",
   "welcomeChecking": "Prüfe Berechtigungen…",

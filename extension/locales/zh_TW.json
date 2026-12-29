@@ -910,6 +910,7 @@
   "diagnosticsReading": "讀取中…",
   "welcomeDenied": "未授權",
   "welcomeAllowSite": "授權 {{p1}}",
+  "welcomeAllowAllSites": "授權所有網站",
   "welcomeServiceSavedFinishFailed": "服務已儲存，但首次設定流程未能完成。重試即可完成設定，無需重新連接服務。",
   "welcomeRetryFinish": "重試完成設定",
   "welcomeChecking": "正在檢查權限狀態…",
