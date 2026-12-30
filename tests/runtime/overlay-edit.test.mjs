@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createOverlay } from "./helpers/overlayHarness.mjs";
 import { DEFAULT_SETTINGS } from "../../extension/src/settingsDefaults";
 import { createSubtitleHoverEdit } from "../../extension/src/content/subtitleHoverEdit";
+import { renderPlayback } from "../../extension/src/content/playbackRendering";
 
 const labels = {
   done: "完成", move: "移动", size: "字号", width: "宽度", band: "最大宽度",
@@ -649,15 +650,15 @@ test("setRightInset 将设置抽屉宽度映射为舞台右内缩并夹住浮动
   assert.equal(host.style["--bilayer-drawer-inset"], undefined);
 });
 
-test("单行显示时第一字幕自动下沉到第二行中心，双行显示或编辑模式恢复真实位置", () => {
+test("本片只有一行字幕时第一字幕下沉到第二行中心，双行显示或编辑模式恢复真实位置", () => {
   const { overlay, primary, secondary, host } = createOverlay();
   host.clientHeight = 1000;
   primary.offsetHeight = 60;
   secondary.offsetHeight = 60;
   overlay.applySettings(settings);
 
-  // 仅第一字幕可见：下沉到 secondaryCenterY (79%) → 790 - 30 = 760px。
-  overlay.render({ primaryCues: ["仅第一字幕"], secondaryCues: [] });
+  // 第二字幕已关闭：下沉到 secondaryCenterY (79%) → 790 - 30 = 760px。
+  overlay.render({ primaryCues: ["仅第一字幕"], secondaryCues: [], singleLine: true });
   assert.equal(host.style["--primary-subtitle-top"], "760px");
 
   // 进入编辑模式：立即回到真实配置 primaryCenterY (67%) → 670 - 30 = 640px。
@@ -668,10 +669,69 @@ test("单行显示时第一字幕自动下沉到第二行中心，双行显示�
   overlay.setEditMode(null);
   assert.equal(host.style["--primary-subtitle-top"], "760px");
 
-  // 第二字幕出现：立即恢复双行各自位置。
+  // 同一句字幕还在时重新开启第二字幕：不等下一句，立即回到自己的位置。
+  overlay.render({ primaryCues: ["仅第一字幕"], secondaryCues: [], singleLine: false });
+  assert.equal(host.style["--primary-subtitle-top"], "640px");
+
+  // 第二字幕出现：双行各自位置。
   overlay.render({ primaryCues: ["原文"], secondaryCues: ["译文"] });
   assert.equal(host.style["--primary-subtitle-top"], "640px");
   assert.equal(host.style["--secondary-subtitle-top"], "760px");
+});
+
+test("用户调过的第一字幕位置在只有一行时保留", () => {
+  const { overlay, primary, secondary, host } = createOverlay();
+  host.clientHeight = 1000;
+  primary.offsetHeight = 60;
+  secondary.offsetHeight = 60;
+  overlay.applySettings({ ...settings, primaryCenterY: 40 });
+  overlay.render({ primaryCues: ["仅第一字幕"], secondaryCues: [], singleLine: true });
+  assert.equal(host.style["--primary-subtitle-top"], "370px");
+
+  overlay.setEditMode({ role: "primary", labels });
+  overlay.setEditMode(null);
+  assert.equal(host.style["--primary-subtitle-top"], "370px", "点完成后不会跳走");
+});
+
+/** 用真实渲染入口逐帧播放，返回第一字幕可见期间出现过的 top 值。 */
+function playFirstRow({ second, resolvedSecond, session = {}, translation = {} }) {
+  const { overlay, primary, secondary, host } = createOverlay();
+  host.clientHeight = 1000;
+  primary.offsetHeight = 60;
+  secondary.offsetHeight = 60;
+  overlay.applySettings(settings);
+  const first = [{ startMs: 1000, endMs: 3000, text: "Line one" }, { startMs: 3200, endMs: 5000, text: "Line two" }];
+  const track = { key: "en", language: "en" };
+  const ai = resolvedSecond.source.kind === "ai";
+  const tops = [];
+  for (let timeMs = 900; timeMs <= 5100; timeMs += 50) {
+    renderPlayback({
+      settings: { aiJapaneseRuby: false, aiContextCount: 0 },
+      session: { mediaId: "m", contextKey: "m", subtitlesVisible: true, translationOnly: false, firstSubtitleOnTop: true, ...session },
+      resolved: { firstTrack: track, secondTrack: null, second: resolvedSecond, aiSource: ai ? track : null, targetLanguage: "zh-Hans" },
+      timelines: { first, second, source: ai ? first : [], placeholder: [] },
+      timeMs, active: true, epoch: 1, overlay,
+      translation: { secondLine: () => "", request: () => null, isPending: () => false, isFailed: () => false, ...translation },
+      annotation: { update() {}, decorate: (cues) => cues, requestFor: () => null },
+    });
+    if (primary.hidden !== true && tops.at(-1) !== host.style["--primary-subtitle-top"]) tops.push(host.style["--primary-subtitle-top"]);
+  }
+  return tops;
+}
+
+test("双语都开着时，第二字幕晚出现或早消失都不移动第一字幕", () => {
+  const second = [{ startMs: 1200, endMs: 2700, text: "第一句" }, { startMs: 3400, endMs: 5000, text: "第二句" }];
+  assert.deepEqual(playFirstRow({ second, resolvedSecond: { source: { kind: "track" } } }), ["640px"]);
+});
+
+test("AI 译文中途到达或缺失时，第一字幕位置不变", () => {
+  let reads = 0;
+  const secondLine = (id) => id === "0" && ++reads > 10 ? "译文" : "";
+  assert.deepEqual(playFirstRow({ second: [], resolvedSecond: { source: { kind: "ai" } }, translation: { secondLine } }), ["640px"]);
+});
+
+test("第二字幕关闭或没有字幕轨时，第一字幕始终在下行位置", () => {
+  assert.deepEqual(playFirstRow({ second: [], resolvedSecond: { source: { kind: "none" } } }), ["760px"]);
 });
 
 test("player 空间页面滚动导致 lastFrame 过期时，悬停按钮按 host 实时视口盒定位", () => {
