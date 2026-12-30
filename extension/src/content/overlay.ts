@@ -154,18 +154,16 @@ function createSubtitleOverlay({
     return true;
   }
 
-  /** 单行显示时自动下沉到较靠下的行中心，避免关闭第二字幕后第一字幕悬偏高；等待占位、编辑模式与双行时保留真实配置值。 */
+  /**
+   * 本片只有一行字幕时，把仍在默认位置的上行放到下行中心，避免悬在偏高处。
+   * 只看调用方给出的 singleLine：双语字幕时间错开时，另一行会短暂没有正文，据此移动会让字幕上下跳。
+   * 用户自己调过的位置和调整模式保留配置值。
+   */
   function effectiveCenters(): SubtitleCenters {
-    if (edit.isEditing()) return centers;
-    const primaryVisible = primaryContainer.hidden !== true;
-    const secondaryVisible = secondaryContainer.hidden !== true;
-    if (primaryVisible && !secondaryVisible && !lastView.pending?.secondary && centers.primary < centers.secondary) {
-      return { primary: centers.secondary, secondary: centers.secondary };
-    }
-    if (!primaryVisible && secondaryVisible && !lastView.pending?.primary && centers.secondary < centers.primary) {
-      return { primary: centers.primary, secondary: centers.primary };
-    }
-    return centers;
+    const { primary, secondary } = centers;
+    const movable = lastView.singleLine === true && !edit.isEditing() && secondaryContainer.hidden === true
+      && primary === DEFAULT_SETTINGS.primaryCenterY && primary < secondary;
+    return movable ? { primary: secondary, secondary } : centers;
   }
 
   function layout(): void {
@@ -261,6 +259,7 @@ function createSubtitleOverlay({
 
   function render(view: SubtitleView = {}): void {
     if (unmounted) return;
+    const singleLineChanged = (lastView.singleLine === true) !== (view.singleLine === true);
     lastView = view;
     const { primaryCues = [], secondaryCues = [], pending } = view;
     const hadFocus = focus.hasShadowFocus();
@@ -275,8 +274,8 @@ function createSubtitleOverlay({
     if (layoutDirty) layout();
     const primaryChanged = syncRole(primaryState, primaryRenderCues, pending?.primary, refreshLayout);
     const secondaryChanged = syncRole(secondaryState, secondaryRenderCues, pending?.secondary, refreshLayout);
-    // 正文或占位变化才重算中心定位；几何未变时不触发 clientHeight / offsetHeight 读取。
-    if (primaryChanged || secondaryChanged) {
+    // 正文、占位或行数变化才重算中心定位；几何未变时不触发 clientHeight / offsetHeight 读取。
+    if (primaryChanged || secondaryChanged || singleLineChanged) {
       applyCenterPositions(host, effectiveCenters(), centerContainers, lineGap);
       onSubtitleLayout?.();
     }

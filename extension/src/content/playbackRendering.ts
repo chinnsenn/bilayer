@@ -420,6 +420,7 @@ export function renderPlayback(input: PlaybackRenderingInput): void {
   // 纯译文只在第二行确为 AI 时藏掉源行；原生第二行时源行是唯一对照，不能拿源冒充译文。
   const hideFirst = session.translationOnly && ai;
   if (hideFirst) first.length = 0;
+  const singleLine = hideFirst || resolved.second.source.kind === "none";
   const aiRole = session.firstSubtitleOnTop ? "secondary" : "primary";
   const visible = typeof document === "undefined" || document.hidden !== true;
   if (!settings.aiJapaneseRuby) {
@@ -431,7 +432,7 @@ export function renderPlayback(input: PlaybackRenderingInput): void {
       ? secondRows.map((cue, i) => withRequest(cue, byCue.get(second[i]!) ?? null))
       : secondRows.slice();
     overlay.render({ primaryCues: session.firstSubtitleOnTop ? firstRows : output,
-      secondaryCues: session.firstSubtitleOnTop ? output : firstRows, pending: pending ? { [aiRole]: true } : {} });
+      secondaryCues: session.firstSubtitleOnTop ? output : firstRows, pending: pending ? { [aiRole]: true } : {}, singleLine });
     if (visible && translation?.observeDisplayed) for (const cue of accepted) translation.observeDisplayed(String(cue.sourceIndex));
     return;
   }
@@ -492,6 +493,7 @@ export function renderPlayback(input: PlaybackRenderingInput): void {
     primaryCues: session.firstSubtitleOnTop ? firstRequested : secondRequested,
     secondaryCues: session.firstSubtitleOnTop ? secondRequested : firstRequested,
     pending: pending ? { [aiRole]: true } : {},
+    singleLine,
   });
   if (visible && translation?.observeDisplayed) for (const cue of accepted) translation.observeDisplayed(String(cue.sourceIndex));
 }

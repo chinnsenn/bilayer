@@ -21,6 +21,8 @@ export interface SubtitleView {
   primaryCues?: SubtitleCueInput[];
   secondaryCues?: SubtitleCueInput[];
   pending?: Partial<Record<SubtitleRole, boolean>>;
+  /** 本片同一时刻只会显示一行：第二字幕已关闭或没有字幕轨，或只看译文。某一刻恰好没有正文不算。 */
+  singleLine?: boolean;
 }
 
 /** overlay → content：键盘在焦点行请求既有右键菜单；坐标取该行盒中心。 */

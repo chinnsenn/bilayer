@@ -656,7 +656,9 @@ test("hiding a colliding role restores the remaining role and repeated frames ke
   context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: ["訳文"] });
   assert.deepEqual([...context.overlay.getSubtitleRects()], first);
   context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: [] });
-  assert.equal(context.overlay.getSubtitleRects()[0].top, 588.8);
+  assert.equal(context.overlay.getSubtitleRects()[0].top, 502.4, "第二行只是此刻没有正文，第一行回到自己的位置");
+  context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: [], singleLine: true });
+  assert.equal(context.overlay.getSubtitleRects()[0].top, 588.8, "本片只有一行时下沉");
 });
 
 test("unmount is terminal: it clears rows and the host, and later frames cannot remount it", () => {

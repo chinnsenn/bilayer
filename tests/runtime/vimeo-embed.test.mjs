@@ -52,7 +52,7 @@ function fixture() {
   const hidden = vi.fn();
   const unmount = vi.fn();
   const video = { currentTime: 1.3 };
-  let playback, menu, current, replaceTracks;
+  let playback, menu, current, singleLine, replaceTracks;
   mock.adapter.mockImplementation(() => {
     let report, selected, revision = 0;
     function select(trackKey) {
@@ -83,13 +83,14 @@ function fixture() {
     applySettings() {}, mount() {}, unmount,
     render(rows) {
       current = [rows?.primaryCues[0]?.text, rows?.secondaryCues[0]?.text];
+      singleLine = rows?.singleLine;
       options.onCueVisibilityChange(current.some(Boolean));
     },
   }));
   return {
     api, change, announce, sendMessage, get, getSubtitleCues, dispose, unmount,
     start: () => startVimeoEmbed(api), state: () => menu.getState(),
-    act: action => menu.onAction(action), rows: () => current, hidden: () => hidden.mock.lastCall[0],
+    act: action => menu.onAction(action), rows: () => current, singleLine: () => singleLine, hidden: () => hidden.mock.lastCall[0],
     replaceTracks(list) { replaceTracks(list); },
     seek(time) { video.currentTime = time; playback.seeked(); },
   };
@@ -132,11 +133,13 @@ test("embedded Vimeo renders native pairs, swaps, seeks, retimes and toggles bot
   f.start();
   await tick();
   expect(f.rows()).toEqual(["en", "fr"]);
+  expect(f.singleLine()).toBe(false);
   expect(f.hidden()).toBe(true);
   await f.act({ type: "swap" });
   expect(f.rows()).toEqual(["fr", "en"]);
   await f.act({ type: "translationOnly", value: true });
   expect(f.rows()).toEqual(["fr", undefined]);
+  expect(f.singleLine()).toBe(true);
   f.seek(2.1);
   expect(f.hidden()).toBe(false);
   await f.act({ type: "timingOffset", value: -200 });
@@ -158,6 +161,7 @@ test("embedded Vimeo renders native pairs, swaps, seeks, retimes and toggles bot
   await f.act({ type: "secondSubtitle", value: { kind: "off" } });
   await tick();
   expect(f.rows()).toEqual([undefined, "de"]);
+  expect(f.singleLine()).toBe(true);
 });
 
 test("embedded Vimeo discards late cues, yields to native on failure and retries on reload", async () => {

@@ -138,6 +138,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   let media = youtubeEmbedId(location.href);
   let first: readonly Cue[] = [];
   let second: readonly Cue[] = [];
+  let hasSecond = false;
   let reading = true;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let unbind = () => {};
@@ -160,8 +161,9 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     const time = video.currentTime * 1000;
     const translated = activeAt(second, time);
     const source = settings.translationOnly && translated.length ? [] : activeAt(first, time);
-    overlay.render(settings.firstSubtitleOnTop ? { primaryCues: source, secondaryCues: translated }
-      : { primaryCues: translated, secondaryCues: source });
+    const singleLine = settings.translationOnly || !hasSecond;
+    overlay.render(settings.firstSubtitleOnTop ? { primaryCues: source, secondaryCues: translated, singleLine }
+      : { primaryCues: translated, secondaryCues: source, singleLine });
   }
   function clear() {
     epoch++;
@@ -222,8 +224,9 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     if (!current()) return;
     first = original;
     second = [];
+    hasSecond = !!secondTrack && secondTrack.key !== base.key;
     render();
-    if (secondTrack && secondTrack.key !== base.key) {
+    if (secondTrack && hasSecond) {
       const translation = await store.load(secondTrack);
       if (current()) { second = translation; render(); }
     }

@@ -108,6 +108,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
   let unbind = () => {};
   let first: readonly Cue[] = [];
   let second: readonly Cue[] = [];
+  let hasSecond = false;
   let errors: Record<string, string> = {};
   let epoch = 0;
   let hasActiveCue = false;
@@ -140,8 +141,9 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
       const time = video.currentTime * 1000 + session.timingOffsetMs;
       const translated = activeAt(second, time);
       const source = session.translationOnly && translated.length ? [] : activeAt(first, time);
-      overlay.render(session.firstSubtitleOnTop ? { primaryCues: source, secondaryCues: translated }
-        : { primaryCues: translated, secondaryCues: source });
+      const singleLine = session.translationOnly || !hasSecond;
+      overlay.render(session.firstSubtitleOnTop ? { primaryCues: source, secondaryCues: translated, singleLine }
+        : { primaryCues: translated, secondaryCues: source, singleLine });
     }
     syncNative();
   }
@@ -149,6 +151,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
     const version = ++epoch;
     const { firstTrack, secondTrack } = resolve();
     first = second = [];
+    hasSecond = !!secondTrack && secondTrack.key !== firstTrack?.key;
     errors = {};
     render();
     button.update();
@@ -167,7 +170,7 @@ function mountPlayer(api: typeof chrome, settings: ContentSettings) {
       button.update();
     }
     void read("first", firstTrack);
-    if (secondTrack && firstTrack.key !== secondTrack.key) void read("second", secondTrack);
+    if (secondTrack && hasSecond) void read("second", secondTrack);
   }
   async function onAction(action: PlayerMenuAction) {
     if (!current()) return false;
