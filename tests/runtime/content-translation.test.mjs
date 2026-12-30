@@ -1204,3 +1204,33 @@ test("firstSubtitle off suppresses AI dispatch and second line; failure notice h
   assert.equal(p.frame()?.secondaryCues?.length ?? 0, 0, "第一字幕关闭时第二行必须为空");
   assert.equal(p.translations.length, beforeOff, "第一字幕关闭时不得派发 AI");
 });
+
+test("dismissing missing-provider status pill suppresses it across playback frames until source resets or video changes", async () => {
+  const p = await page({
+    secondSubtitle: { kind: "ai" },
+    guidance: { entrySeen: true, aiCostAcknowledged: true },
+  }, { deferReadiness: true });
+  p.report([english, french]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "未显示连接 AI 状态胶囊");
+
+  p.prompt().close();
+  assert.equal(p.prompt(), null);
+  p.video.emit("timeupdate");
+  p.video.emit("seeked");
+  await flush();
+  assert.equal(p.prompt(), null, "关闭后同片后续帧不得反复弹出");
+
+  // 切到原生轨再切回 AI：状态恢复提示资格。
+  await p.menuAction({ type: "secondSubtitle", value: { kind: "track", trackKey: "fr" } });
+  await p.menuAction({ type: "secondSubtitle", value: { kind: "ai" } });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "重新切回 AI 后应再次提示");
+
+  // 再次关闭后切换下一视频：新媒体重新提示。
+  p.prompt().close();
+  assert.equal(p.prompt(), null);
+  p.next();
+  p.report([english]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "换片后应重新提示");
+});

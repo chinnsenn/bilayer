@@ -687,6 +687,26 @@ test("YouTube restores adjacency when the host reorders CC within the same toolb
   h.first.dispose();
 });
 
+test("YouTube keeps the quick menu open on same-host sibling reorder and closes on host replacement", () => {
+  const h = makeButtonHarness();
+  const button = h.currentButton();
+  const slot = button.parentElement;
+  button.dispatch("click");
+  assert.equal(button.attributes["aria-expanded"], "true");
+  h.menuCalls.length = 0;
+
+  h.targetHost.append(slot);
+  h.notifyControls();
+  assert.equal(slot.nextElementSibling, h.nativeAnchor);
+  assert.equal(button.attributes["aria-expanded"], "true", "same-host reorder must not close the open quick menu");
+  assert.equal(h.menuCalls.includes("close"), false);
+
+  h.replaceHost();
+  assert.equal(button.attributes["aria-expanded"], "false", "host replacement closes the quick menu");
+  assert.equal(h.menuCalls.includes("close"), true);
+  h.first.dispose();
+});
+
 test("a stale slot and button left by a previous content script are removed before mounting", () => {
   const h = makeButtonHarness({ orphans: true });
   assert.equal(h.orphanSlot.isConnected, false, "the orphan slot is detached from the player root");
@@ -708,5 +728,44 @@ test.each([16, 24, 32, 48])("the official image matches a %spx native icon witho
   assert.equal(image.style.height, `${size}px`);
   assert.equal(image.style.objectFit, "contain");
   assert.equal(image.src, "chrome-extension://self/icons/icon-128.png");
+  harness.first.dispose();
+});
+
+test("YouTube frosted-pill SVG ignores full-canvas transparent background shapes when measuring icon size", () => {
+  const harness = makeButtonHarness();
+  const button = harness.currentButton();
+  harness.addMeasuredAnchor({ width: 44, height: 40, icon: 40, color: "rgb(255, 255, 255)" });
+  const svg = harness.nativeAnchor.children.find((node) => node.tagName === "svg");
+  svg.viewBox = { baseVal: { width: 36, height: 36 } };
+  svg.getBBox = () => ({ x: 0, y: 0, width: 36, height: 36 });
+  const bgRect = {
+    getAttribute: (name) => (name === "fill" ? "none" : null),
+    closest: () => null,
+    getBBox: () => ({ x: 0, y: 0, width: 36, height: 36 }),
+  };
+  const glyphPath = {
+    getAttribute: (name) => (name === "fill" ? "#fff" : null),
+    closest: () => null,
+    getBBox: () => ({ x: 8, y: 8, width: 20, height: 20 }),
+  };
+  svg.querySelectorAll = () => [bgRect, glyphPath];
+  harness.notifyControls();
+  const image = button.children[0];
+  assert.equal(image.style.width, "22px");
+  assert.equal(image.style.height, "22px");
+  harness.first.dispose();
+});
+
+test("full-button SVG whose getBBox still spans the entire button is scaled down to native icon size", () => {
+  const harness = makeButtonHarness();
+  const button = harness.currentButton();
+  harness.addMeasuredAnchor({ width: 44, height: 40, icon: 40, color: "rgb(255, 255, 255)" });
+  const svg = harness.nativeAnchor.children.find((node) => node.tagName === "svg");
+  svg.viewBox = { baseVal: { width: 36, height: 36 } };
+  svg.getBBox = () => ({ x: 0, y: 0, width: 36, height: 36 });
+  harness.notifyControls();
+  const image = button.children[0];
+  assert.equal(image.style.width, "23px");
+  assert.equal(image.style.height, "23px");
   harness.first.dispose();
 });

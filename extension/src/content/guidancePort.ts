@@ -133,7 +133,7 @@ export interface PlaybackGuidesDeps {
   dispatch(event: PlaybackSessionEvent): void;
   openSettings(tab: SettingsTab): void;
   openReason(request: { mediaId: string; contextKey: string; batchId: string | null }): Promise<void>;
-  viewport(): { width: number; height: number };
+  viewport(): { left?: number; top?: number; width: number; height: number };
   /** 入口卡就绪门控：播放器尺寸与控制栏挂载完成前延迟消费 entrySeen。 */
   isEntryReady?(): boolean;
   /** 当前渲染中的字幕行视口矩形，供面板引导避让字幕。 */
@@ -157,7 +157,7 @@ const COACH_MESSAGE_KEYS: Record<PanelGuideStep["id"], string> = {
 };
 
 const TIP_WIDTH = 310;
-const TIP_HEIGHT = 132;
+const TIP_HEIGHT = 156;
 const GAP = 12;
 const MARGIN = 16;
 const EXPOSURE_RETRY_MS = 500;
@@ -372,7 +372,14 @@ export function createPlaybackGuides({
       });
   }
   function coachSteps(targets: PanelGuideStep[]): PlayerCoachRequest[] {
-    const { width, height } = viewport();
+    const bounds = viewport();
+    const minX = (bounds.left ?? 0) + MARGIN;
+    const maxX = (bounds.left ?? 0) + bounds.width - MARGIN;
+    const minY = (bounds.top ?? 0) + MARGIN;
+    const maxY = (bounds.top ?? 0) + bounds.height - MARGIN;
+    const tipWidth = Math.min(TIP_WIDTH, Math.max(0, bounds.width - MARGIN * 2));
+    const maxTipX = Math.max(minX, maxX - tipWidth);
+    const maxTipY = Math.max(minY, maxY - TIP_HEIGHT);
     const subtitleTop = (getSubtitleRects?.() ?? []).reduce(
       (minTop, box) => (box.height > 0 ? Math.min(minTop, box.top) : minTop),
       Infinity,
@@ -380,12 +387,27 @@ export function createPlaybackGuides({
     return targets.slice(0, 3).map((target) => {
       const rect = target.rect;
       const right = rect.x + rect.width + GAP;
-      const fits = right + TIP_WIDTH <= width - MARGIN;
-      const tipX = fits ? right : Math.max(MARGIN, rect.x - TIP_WIDTH - GAP);
-      const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
-      let tipY = Math.max(MARGIN, Math.min(centered, height - TIP_HEIGHT - MARGIN));
+      const left = rect.x - tipWidth - GAP;
+      const fitsRight = right + tipWidth <= maxX;
+      const fitsLeft = left >= minX;
+      let tipX: number;
+      let tipY: number;
+      if (fitsRight) {
+        tipX = right;
+        const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
+        tipY = Math.max(minY, Math.min(centered, maxTipY));
+      } else if (fitsLeft) {
+        tipX = left;
+        const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
+        tipY = Math.max(minY, Math.min(centered, maxTipY));
+      } else {
+        tipX = Math.max(minX, Math.min(rect.x, maxTipX));
+        const above = rect.y - TIP_HEIGHT - GAP;
+        tipY = above >= minY ? above : Math.max(minY, Math.min(rect.y + rect.height + GAP, maxTipY));
+      }
+      tipX = Math.max(minX, Math.min(tipX, maxTipX));
       if (Number.isFinite(subtitleTop) && tipY + TIP_HEIGHT > subtitleTop - GAP) {
-        tipY = Math.max(MARGIN, subtitleTop - TIP_HEIGHT - GAP);
+        tipY = Math.max(minY, subtitleTop - TIP_HEIGHT - GAP);
       }
       return {
         message: view.text(COACH_MESSAGE_KEYS[target.id]),

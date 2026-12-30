@@ -134,6 +134,8 @@ export function createPlaybackView({
   let tracksNotice: { key: string; mediaId: string; visible: boolean; timer: TimerHandle } | null = null;
   let nativeHidden: boolean | undefined;
   let overlayCueVisible = false;
+  let dismissedStatusMediaId = "";
+  const dismissedStatusKeys = new Set<string>();
 
   function syncNativeVisibility(): void {
     if (state.disposal.disposed) return;
@@ -247,6 +249,10 @@ export function createPlaybackView({
     state.prompt = null;
     prompts.update(visiblePrompt());
   }
+  function dismissStatusPrompt(key: string): void {
+    dismissedStatusKeys.add(key);
+    dismissPrompt();
+  }
 
   function ownsPrompt(key: string | undefined): boolean {
     return !key || key.startsWith(STATUS_PREFIX) || key.startsWith(FAILURE_PREFIX);
@@ -259,12 +265,17 @@ export function createPlaybackView({
     state.prompt = view;
     prompts.update(visiblePrompt());
   }
-  function promptAction(copyAction: PlaybackStatusActionCopy | null, session: PlaybackSession, batchId: string | null) {
+  function promptAction(
+    copyAction: PlaybackStatusActionCopy | null,
+    session: PlaybackSession,
+    batchId: string | null,
+    onDismiss = dismissPrompt,
+  ) {
     if (!copyAction) return undefined;
     if (copyAction.kind === "open-ai-settings") return {
       label: copyAction.label,
       shortLabel: copyAction.shortLabel,
-      run: () => { dismissPrompt(); openSettings(); },
+      run: () => { onDismiss(); openSettings(); },
     };
     return {
       label: copyAction.label,
@@ -302,10 +313,12 @@ export function createPlaybackView({
   /** 状态行：无文字轨 / 读取受限 / 来源回落 / 本片来源消失；与失败共用同一位置，绝不叠加。 */
   function statusPrompt(session: PlaybackSession, resolved: SubtitleResolution): PlaybackPromptView | null {
     if (!state.readiness.configured && state.readiness.notice && resolved.second.source.kind === "ai") {
+      const key = `${STATUS_PREFIX}provider:${session.mediaId}`;
+      const dismiss = () => dismissStatusPrompt(key);
       const copy = mapPlaybackStatus({ source: "ai", cue: null, inFlight: 0,
         failure: { classification: "user_action", reason: "provider_missing" }, retryAt: null }, text);
       return {
-        key: `${STATUS_PREFIX}provider:${session.mediaId}`,
+        key,
         title: copy.title,
         shortTitle: copy.shortTitle,
         message: copy.detail,
@@ -313,24 +326,25 @@ export function createPlaybackView({
         variant: "pill",
         tone: "error",
         errorLabel: text("playbackViewReasonFailed"),
-        primary: promptAction(copy.primaryAction, session, null),
-        secondary: promptAction(copy.secondaryAction, session, null),
-        close: dismissPrompt,
+        primary: promptAction(copy.primaryAction, session, null, dismiss),
+        secondary: promptAction(copy.secondaryAction, session, null, dismiss),
+        close: dismiss,
       };
     }
     if (state.availability === "none") {
       const noticeText = subtitleTracksNotice(session.mediaId, "none",
         resolved.secondChoice.kind === "ai" ? state.readiness.tracksNotice : state.readiness.noSubtitlesNotice);
       const copy = mapPlaybackStatus({ source: "none", cue: null, inFlight: 0, failure: null, retryAt: null }, text);
+      const key = `${STATUS_PREFIX}tracks:${session.mediaId}:${noticeText}`;
       return noticeText ? {
-        key: `${STATUS_PREFIX}tracks:${session.mediaId}:${noticeText}`,
+        key,
         title: copy.title,
         shortTitle: copy.shortTitle,
         message: noticeText || copy.detail,
         shortMessage: copy.shortDetail,
         variant: "pill",
         tone: copy.tone === "error" ? "error" : "neutral",
-        close: dismissPrompt,
+        close: () => dismissStatusPrompt(key),
       } : null;
     }
     if (state.availability === "unread") {
@@ -341,32 +355,36 @@ export function createPlaybackView({
         "unread",
         readNoticeKey ? text(readNoticeKey) : state.readiness.unreadNotice,
       );
+      const key = `${STATUS_PREFIX}unread:${session.mediaId}:${noticeText}`;
       return noticeText ? {
-        key: `${STATUS_PREFIX}unread:${session.mediaId}:${noticeText}`,
+        key,
         title: noticeText,
         variant: "pill",
         tone: "error",
-        close: dismissPrompt,
+        close: () => dismissStatusPrompt(key),
       } : null;
     }
     if (resolved.second.reason === "sourceUnavailable") {
       // D3：显式本片来源消失时不回落第一字幕，第二行留空并要求重选。
+      const key = `${STATUS_PREFIX}vanished:${session.mediaId}`;
+      const dismiss = () => dismissStatusPrompt(key);
       return {
-        key: `${STATUS_PREFIX}vanished:${session.mediaId}`,
+        key,
         title: text("playbackSourceVanishedTitle"),
         message: text("playbackSourceVanishedBody"),
         errorLabel: text("playbackSessionChangeFailed"),
-        primary: { label: text("playbackReselectSource"), run: () => { dismissPrompt(); openSettings(); } },
-        close: dismissPrompt,
+        primary: { label: text("playbackReselectSource"), run: () => { dismiss(); openSettings(); } },
+        close: dismiss,
       };
     }
     if (resolved.second.source.kind === "ai" && resolved.aiSourceFallsBackToFirst) {
+      const key = `${STATUS_PREFIX}fallback:${session.mediaId}`;
       return {
-        key: `${STATUS_PREFIX}fallback:${session.mediaId}`,
+        key,
         title: text("playbackSourceFallback"),
         variant: "pill",
         tone: "neutral",
-        close: dismissPrompt,
+        close: () => dismissStatusPrompt(key),
       };
     }
     return null;
@@ -377,6 +395,10 @@ export function createPlaybackView({
       if (ownsPrompt(state.prompt?.key)) pushPrompt(null);
       return;
     }
+    if (session.mediaId !== dismissedStatusMediaId) {
+      dismissedStatusMediaId = session.mediaId;
+      dismissedStatusKeys.clear();
+    }
     // 一次性卡片在场时不消耗状态曝光：卡片关闭后的第一帧仍能看到状态。
     if (!ownsPrompt(state.prompt?.key)) return;
     const failure = failurePrompt(session);
@@ -384,7 +406,11 @@ export function createPlaybackView({
       pushPrompt(failure);
       return;
     }
-    pushPrompt(statusPrompt(session, resolved));
+    const status = statusPrompt(session, resolved);
+    if (!status && (resolved.second.source.kind !== "ai" || state.readiness.configured)) {
+      dismissedStatusKeys.delete(`${STATUS_PREFIX}provider:${session.mediaId}`);
+    }
+    pushPrompt(status && dismissedStatusKeys.has(status.key) ? null : status);
   }
   function render() {
     if (state.disposal.disposed) return;

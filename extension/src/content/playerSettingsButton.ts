@@ -173,9 +173,10 @@ function createPlayerSettingsButton({
     }
     if (!slot) createButton();
     const before = target.before?.parentElement === target.host ? target.before : null;
+    const hostChanged = slot?.parentElement !== target.host || mountedHost !== target.host;
     const anchorMoved = Boolean(controlsBehavior.pinBeforeAnchor) && slot?.nextElementSibling !== before;
-    if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || anchorMoved) {
-      quickMenu?.close();
+    if (hostChanged || mountedBefore !== before || anchorMoved) {
+      if (hostChanged) quickMenu?.close();
       // 样式随插槽生效。在原生按钮隐藏前记住键盘焦点，包括由容器包裹的按钮。
       const takeFocus = controlsBehavior.pinBeforeAnchor && before?.contains(pageDocument.activeElement);
       removeFromParent(slot);
@@ -239,31 +240,69 @@ function createPlayerSettingsButton({
     };
   }
 
+  function measureSvgBBox(icon: Element, vbW: number, vbH: number): { width: number; height: number } | null {
+    if (typeof icon.querySelectorAll === "function") {
+      const primitives = Array.from(icon.querySelectorAll("path, circle, rect, polygon, polyline, ellipse, use"));
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const primitive of primitives) {
+        if (typeof primitive.closest === "function" && primitive.closest("defs, clipPath, mask")) continue;
+        const fill = primitive.getAttribute?.("fill")?.trim().toLowerCase();
+        const stroke = primitive.getAttribute?.("stroke")?.trim().toLowerCase();
+        const opacity = primitive.getAttribute?.("opacity")?.trim();
+        if (opacity === "0") continue;
+        if (fill === "none" && (!stroke || stroke === "none")) continue;
+        const graphics = primitive as SVGGraphicsElement;
+        if (typeof graphics.getBBox !== "function") continue;
+        try {
+          const bbox = graphics.getBBox();
+          if (bbox.width <= 0 || bbox.height <= 0) continue;
+          if (vbW > 0 && vbH > 0 && bbox.width >= vbW * 0.95 && bbox.height >= vbH * 0.95) continue;
+          left = Math.min(left, bbox.x);
+          top = Math.min(top, bbox.y);
+          right = Math.max(right, bbox.x + bbox.width);
+          bottom = Math.max(bottom, bbox.y + bbox.height);
+        } catch { /* skip unrendered primitive */ }
+      }
+      if (Number.isFinite(left) && right > left && bottom > top) {
+        return { width: right - left, height: bottom - top };
+      }
+    }
+    const graphics = icon as SVGGraphicsElement;
+    if (typeof graphics.getBBox === "function") {
+      try {
+        const bbox = graphics.getBBox();
+        if (bbox.width > 0 && bbox.height > 0) return { width: bbox.width, height: bbox.height };
+      } catch { /* getBBox fails on unrendered or mocked SVG: fall through */ }
+    }
+    return null;
+  }
+
   function measureIconSide(icon: Element, buttonBox: { width: number; height: number }): number {
     const iconBox = sizeOf(icon);
     if (iconBox.width <= 0 || iconBox.height <= 0) return 0;
     if (icon.tagName?.toLowerCase() === "svg") {
-      try {
-        const graphics = icon as SVGGraphicsElement;
-        if (typeof graphics.getBBox === "function") {
-          const bbox = graphics.getBBox();
-          if (bbox.width > 0 && bbox.height > 0) {
-            const { width: vbW, height: vbH } = svgViewBoxSize(icon);
-            if (vbW > 0 && vbH > 0) {
-              const scale = Math.min(iconBox.width / vbW, iconBox.height / vbH);
-              return Math.max(bbox.width, bbox.height) * scale;
-            }
-            return Math.max(bbox.width, bbox.height);
-          }
+      const { width: vbW, height: vbH } = svgViewBoxSize(icon);
+      const bbox = measureSvgBBox(icon, vbW, vbH);
+      let measured: number;
+      if (bbox) {
+        if (vbW > 0 && vbH > 0) {
+          const scale = Math.min(iconBox.width / vbW, iconBox.height / vbH);
+          measured = Math.max(bbox.width, bbox.height) * scale;
+        } else {
+          measured = Math.max(bbox.width, bbox.height);
         }
-      } catch { /* getBBox fails on unrendered or mocked SVG: fall through */ }
-      const rawSide = Math.min(iconBox.width, iconBox.height);
+      } else {
+        measured = Math.min(iconBox.width, iconBox.height);
+      }
       const minButton = Math.min(buttonBox.width, buttonBox.height);
       // Full-button padded SVGs (e.g. YouTube 100%×100% viewBox="0 0 36 36") need ink-ratio scaling.
-      if (minButton > 0 && rawSide >= minButton * 0.85 && rawSide > 28) {
-        return rawSide * 0.58;
+      if (minButton > 0 && measured >= minButton * 0.85 && measured > 28) {
+        return measured * 0.58;
       }
-      return rawSide;
+      return measured;
     }
     return Math.min(iconBox.width, iconBox.height);
   }

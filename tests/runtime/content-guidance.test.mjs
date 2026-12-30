@@ -704,3 +704,45 @@ test("missing-card AI action dismisses only the old card and preserves the new c
   assert.equal(p.pageState().settings.secondSubtitle.kind, "native");
   assert.equal(p.writes.length, 0);
 });
+
+test("panel coach flips left inside non-fullscreen player bounds instead of overflowing into the window", async () => {
+  const p = await page({ secondSubtitle: { kind: "off" }, guidance: { entrySeen: true, panelSeen: false } });
+  p.result.context.adapter.geometry.getFrame = () => ({
+    playerBounds: { left: 24, top: 56, width: 960, height: 540 },
+    controlsBounds: { left: 24, top: 540, width: 960, height: 56 },
+    controlsVisible: true,
+  });
+  p.report([english]);
+  await settle(p);
+  p.result.context.menu.onPanelCoach([
+    { id: "second", rect: { x: 640, y: 260, width: 296, height: 84 } },
+  ]);
+  await flush();
+  const [step] = p.coach();
+  assert.ok(step, "expected panel coach step");
+  assert.ok(step.tip.x >= 24 + 16, `expected tip.x >= 40, got ${step.tip.x}`);
+  assert.ok(step.tip.x + 310 <= 24 + 960 - 16, `expected tip right edge inside player, got ${step.tip.x + 310}`);
+  assert.ok(step.tip.x < 640, `expected tip flipped to the left of menu, got ${step.tip.x}`);
+  assert.ok(step.tip.y >= 56 + 16 && step.tip.y + 156 <= 56 + 540 - 16, `expected tip.y inside player, got ${step.tip.y}`);
+});
+
+test("panel coach clamps horizontally and stacks above the target inside a narrow player", async () => {
+  const p = await page({ secondSubtitle: { kind: "off" }, guidance: { entrySeen: true, panelSeen: false } });
+  p.result.context.adapter.geometry.getFrame = () => ({
+    playerBounds: { left: 20, top: 40, width: 420, height: 360 },
+    controlsBounds: { left: 20, top: 352, width: 420, height: 48 },
+    controlsVisible: true,
+  });
+  p.report([english]);
+  await settle(p);
+  p.result.context.menu.onPanelCoach([
+    { id: "second", rect: { x: 110, y: 230, width: 290, height: 80 } },
+  ]);
+  await flush();
+  const [step] = p.coach();
+  assert.ok(step, "expected panel coach step");
+  const tipWidth = Math.min(310, 420 - 32);
+  assert.ok(step.tip.x >= 36 && step.tip.x + tipWidth <= 424, `expected tip.x clamped within [36, ${424 - tipWidth}], got ${step.tip.x}`);
+  assert.ok(step.tip.y >= 56 && step.tip.y + 156 <= 400 - 16, `expected tip.y within [56, 228], got ${step.tip.y}`);
+  assert.ok(step.tip.y + 156 <= 230, `expected tip stacked above target, got ${step.tip.y}`);
+});
