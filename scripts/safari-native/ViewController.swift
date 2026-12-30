@@ -14,6 +14,10 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
     private let page = Bundle.main.url(forResource: "Main", withExtension: "html")
     private var revision = 0
     private var didLoadGuide = false
+    private var pollTimer: Timer?
+    private var polling = false
+    private var lastStatus = ""
+    private var lastError = ""
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -28,6 +32,7 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         if !didLoadGuide, let page, let resources = Bundle.main.resourceURL {
             webView.loadFileURL(page, allowingReadAccessTo: resources)
         }
+        startPolling()
         refresh()
     }
 
@@ -43,9 +48,24 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
     }
 
     override func viewWillDisappear() {
+        stopPolling()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "controller")
         NotificationCenter.default.removeObserver(self)
         super.viewWillDisappear()
+    }
+
+    private func startPolling() {
+        stopPolling()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.pollStatus()
+            }
+        }
+    }
+
+    private func stopPolling() {
+        pollTimer?.invalidate()
+        pollTimer = nil
     }
 
     private var location: String {
@@ -121,13 +141,39 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         }
     }
 
+    private func pollStatus() {
+        guard didLoadGuide, !polling, location == "installed",
+              let extensionID, !extensionID.isEmpty, signature != "missing" else { return }
+        let current = revision
+        polling = true
+        Task { @MainActor [weak self] in
+            let result: (status: String, error: Error?)
+            do {
+                let state = try await SFSafariExtensionManager.stateOfSafariExtension(withIdentifier: extensionID)
+                result = (state.isEnabled ? "enabled" : "disabled", nil)
+            } catch {
+                result = ("unknown", error)
+            }
+            guard let self else { return }
+            self.polling = false
+            guard current == self.revision else { return }
+            let errorText = result.error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""
+            if result.status != self.lastStatus || errorText != self.lastError {
+                self.render(result.status, error: result.error)
+            }
+        }
+    }
+
     private func render(_ status: String, error: Error? = nil) {
+        let errorText = error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""
+        lastStatus = status
+        lastError = errorText
         let info: [String: String] = [
             "location": location, "signature": signature, "status": status,
             "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "",
             "systemLanguage": Locale.preferredLanguages.first ?? "en",
             "extensionPath": location == "installed" ? extensionResources?.path ?? "" : "",
-            "error": error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? "",
+            "error": errorText,
         ]
         webView.callAsyncJavaScript("window.installState(info)", arguments: ["info": info],
                                     in: nil, in: .page, completionHandler: nil)
@@ -141,23 +187,38 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         case "refresh":
             refresh()
         case "copy-extension-path":
-            guard location == "installed", let extensionResources else { return }
-            NSPasteboard.general.clearContents()
-            let copied = NSPasteboard.general.setString(extensionResources.path, forType: .string)
-            webView.callAsyncJavaScript("window.extensionPathCopied(copied)", arguments: ["copied": copied],
-                                        in: nil, in: .page, completionHandler: nil)
+            copyExtensionPath()
+        case "copy-and-open-preferences":
+            guard copyExtensionPath() else { return }
+            openPreferences()
         case "open-preferences":
-            guard location == "installed", let extensionID, !extensionID.isEmpty, signature != "missing" else { return }
-            SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionID) { [weak self] error in
-                guard let error else { return }
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    self.revision += 1
-                    self.render("openFailed", error: error)
-                }
-            }
+            openPreferences()
+        case "close-window":
+            view.window?.performClose(nil)
         default:
             return
+        }
+    }
+
+    @discardableResult
+    private func copyExtensionPath() -> Bool {
+        guard location == "installed", let extensionResources else { return false }
+        NSPasteboard.general.clearContents()
+        let copied = NSPasteboard.general.setString(extensionResources.path, forType: .string)
+        webView.callAsyncJavaScript("window.extensionPathCopied(copied)", arguments: ["copied": copied],
+                                    in: nil, in: .page, completionHandler: nil)
+        return copied
+    }
+
+    private func openPreferences() {
+        guard location == "installed", let extensionID, !extensionID.isEmpty, signature != "missing" else { return }
+        SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionID) { [weak self] error in
+            guard let error else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.revision += 1
+                self.render("openFailed", error: error)
+            }
         }
     }
 }

@@ -122,27 +122,25 @@ test("Safari installation guide keeps every tutorial screen visible without scro
             continue;
           }
           await page.locator("#next").click();
-          const count = scenario.signature === "adhoc" ? 3 : 1;
+          const count = scenario.signature === "adhoc" ? 4 : 1;
           for (let action = 0; action < count; action++) {
             await assertFits(label + " / action " + action);
             await expect(page.locator("#steps li")).toHaveCount(1);
             await expect(page.locator("#visual")).toBeVisible();
-            if (action === count - 1) {
-              if (scenario.signature === "adhoc") {
-                await expect(page.locator("#missingExt")).toBeVisible();
-                await page.locator("#missingExt").click();
-                await assertFits(label + " / temporary fallback");
-                await expect(page.locator("#copy")).toBeInViewport({ ratio: 1 });
-                await expect(page.locator("#next")).toBeVisible();
-                await expect(page.locator("#next")).toBeEnabled();
-                await page.locator("#back").click();
-                await assertFits(label + " / temporary return");
-              }
+            if (scenario.signature === "adhoc" && action === 2) {
+              await expect(page.locator("#copyOpen")).toBeInViewport({ ratio: 1 });
+              await expect(page.locator("#copy")).toBeHidden();
+              await expect(page.locator("#open")).toBeHidden();
+              await expect(page.locator("#next")).toBeVisible();
+              await expect(page.locator("#next")).toBeEnabled();
               await page.locator("#help").click();
               await assertFits(label + " / help");
+              await expect(page.locator("#copy")).toBeInViewport({ ratio: 1 });
               await expect(page.locator("#next")).toBeHidden();
               await page.locator("#back").click();
               await assertFits(label + " / help return");
+            }
+            if (action === count - 1) {
               await expect(page.locator("#confirmation")).toBeInViewport({ ratio: 1 });
               await expect(page.locator("#next")).toBeDisabled();
               await page.locator("#enabledConfirm").check();
@@ -153,6 +151,8 @@ test("Safari installation guide keeps every tutorial screen visible without scro
             await page.locator("#next").click();
           }
           await expect(page.locator("#progress")).toHaveText(step3Labels[language]!);
+          await expect(page.locator("#next")).toBeVisible();
+          await expect(page.locator("#next")).toBeEnabled();
           await assertFits(label + " / website access");
           await page.locator("#back").click();
           await assertFits(label + " / last-action return");

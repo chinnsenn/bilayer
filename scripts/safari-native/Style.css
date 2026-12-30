@@ -73,12 +73,6 @@ h2 { margin: 0; color: var(--bl2-muted); font-size: 12.5px; line-height: 1.35; }
   background: color-mix(in srgb, var(--bl2-inset) 52%, transparent);
 }
 .mock-stack { display: grid; gap: 6px; }
-.mock-system-note {
-  color: var(--bl2-muted);
-  font-size: 11px;
-  line-height: 1.3;
-  text-align: right;
-}
 .mock-window {
   border-radius: 8px;
   border: 1px solid var(--bl2-control-border);

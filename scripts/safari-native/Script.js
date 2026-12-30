@@ -1,5 +1,5 @@
-// [INPUT]: 系统外观、宿主安装快照、系统菜单语言和本机扩展资源路径。
-// [OUTPUT]: 九语单步教程、Safari 可视化示意、上下文操作、帮助页和用户启用确认。
+// [INPUT]: 系统外观、宿主安装快照和本机扩展资源路径。
+// [OUTPUT]: 纯净九语单步教程、Safari 可视化示意、上下文操作、帮助页和用户启用确认。
 // [POS]: 宿主安装页的导航、语言映射与状态投影，每屏只呈现当前动作。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 "use strict";
@@ -28,7 +28,6 @@ const copy = {
     enabled: "Safari reports an enabled setting. Confirm it in Extensions.", unknown: "Couldn’t confirm the Safari extension status",
     openFailed: "Open Safari settings manually", missing: "Companion extension missing", accessTitle: "Set up website access",
     adhoc: "Ad hoc", development: "Local development", certificate: "Certificate signed", unchecked: "Unknown signature",
-    systemMenuNote: "Menu names match your Mac language",
     visual: {
       apps: "Applications",
       installed: "Installed",
@@ -55,7 +54,7 @@ const copy = {
     add: (m) => ["Add Bilayer", `Copy path below. In “${m.developer}” click “${m.temporary}”, press ⇧⌘G, ⌘V, ⏎.`],
     enable: ["Enable and confirm", "Select Bilayer in Safari’s Extensions list, then check the box below."],
     temporary: "Use only if missing under Installed. If both Temporary and Installed appear, press ⌘Q to restart Safari.",
-    missingExt: "Not in list?",
+    copyAndOpen: "Copy path & open Safari", copyAndOpened: "Path copied · Safari opened",
     confirm: "I found and enabled Bilayer in Safari’s Extensions list",
     access: "You confirmed it is enabled in Safari. Allow each video site separately.",
     site: ["Allow the video site", "Click Bilayer in the Safari toolbar, allow the site and reload."],
@@ -63,7 +62,7 @@ const copy = {
     help: "Help",
     fix: "Run only the copy in Applications. Click “Check again”, then reopen Safari settings. For an ad hoc build that is still missing, add it temporarily using this page. Do not select the app, appex or disk image.",
     open: "Open Safari Settings", refresh: "Check again", copy: "Copy extension path", copied: "Path copied",
-    copyFailed: "Could not copy the path. Please try again.", back: "Back", nextSafari: "Continue Safari setup", nextAccess: "Continue website setup",
+    copyFailed: "Could not copy the path. Please try again.", back: "Back", nextSafari: "Continue Safari setup", nextAccess: "Continue website setup", done: "Done",
   },
   zh_CN: {
     stages: ["安装应用", "扩展设置", "网站访问权限"],
@@ -76,7 +75,6 @@ const copy = {
     enabled: "Safari 报告了启用选项，请以扩展列表为准。", unknown: "暂时无法确认 Safari 扩展状态",
     openFailed: "请手动打开 Safari 设置", missing: "未找到配套扩展", accessTitle: "设置网站访问权限",
     adhoc: "临时签名", development: "本机开发签名", certificate: "证书签名", unchecked: "签名未知",
-    systemMenuNote: "按钮名称按当前系统语言显示",
     visual: {
       apps: "应用程序",
       installed: "已安装",
@@ -100,10 +98,10 @@ const copy = {
     test: "「允许未签名」只是放行，不会添加扩展。仅用于可信测试；退出 Safari 后需重新允许。",
     developer: (m) => ["显示开发者选项", `Safari →「${m.settings}」→「${m.advanced}」→ 勾选「${m.features}」。`],
     unsigned: (m) => ["允许未签名的扩展", `切到「${m.developer}」，勾选「${m.unsigned}」，按系统提示验证身份。`],
-    add: (m) => ["添加 Bilayer", `点下方「复制扩展路径」；在「${m.developer}」点「${m.temporary}」，按 ⇧⌘G → ⌘V → ⏎。`],
+    add: (m) => ["添加 Bilayer", `点下方「复制路径并打开 Safari 设置」；在「${m.developer}」点「${m.temporary}」，按 ⇧⌘G → ⌘V → ⏎。`],
     enable: ["启用并确认", "在 Safari 的扩展列表勾选 Bilayer，再勾选下方确认框。"],
     temporary: "仅在「已安装」列表缺失时使用。若出现两个副本，按 ⌘Q 重启 Safari 即可清除临时副本。",
-    missingExt: "列表里没有？",
+    copyAndOpen: "复制路径并打开 Safari 设置", copyAndOpened: "已复制路径并打开设置",
     confirm: "我已在 Safari 的扩展列表中找到并勾选 Bilayer",
     access: "你已确认在 Safari 中启用。选择要使用双语字幕的网站，再逐个允许访问。",
     site: ["允许访问视频页", "打开视频页，点 Safari 工具栏中的 Bilayer，允许此网站并刷新。"],
@@ -111,7 +109,7 @@ const copy = {
     help: "帮助",
     fix: "确认只从「应用程序」运行。点「重新检查」，关闭再打开 Safari 设置。临时签名包仍未出现时，按本页添加临时扩展；不要选择 App、appex 或 DMG。",
     open: "打开 Safari 设置", refresh: "重新检查", copy: "复制扩展路径", copied: "路径已复制",
-    copyFailed: "未能复制路径，请重试。", back: "上一步", nextSafari: "继续设置 Safari", nextAccess: "继续网站授权",
+    copyFailed: "未能复制路径，请重试。", back: "上一步", nextSafari: "继续设置 Safari", nextAccess: "继续网站授权", done: "完成",
   },
   ja: {
     stages: ["アプリのインストール", "機能拡張の設定", "サイトへのアクセス"],
@@ -124,7 +122,6 @@ const copy = {
     enabled: "Safari は有効と報告しています。一覧で確認してください。", unknown: "機能拡張の状態を確認できません",
     openFailed: "Safari の設定を手動で開いてください", missing: "機能拡張が見つかりません", accessTitle: "サイトへのアクセスを設定",
     adhoc: "アドホック署名", development: "開発用署名", certificate: "証明書で署名済み", unchecked: "署名不明",
-    systemMenuNote: "メニュー名は Mac の言語に合わせて表示",
     visual: {
       apps: "アプリケーション",
       installed: "インストール済み",
@@ -148,10 +145,10 @@ const copy = {
     test: "未署名の許可だけでは追加されません。信頼できるテストに限ってください。終了時にリセットされます。",
     developer: (m) => ["デベロッパ用の機能を表示", `Safari →「${m.settings}」→「${m.advanced}」→「${m.features}」をオン。`],
     unsigned: (m) => ["未署名の機能拡張を許可", `「${m.developer}」で「${m.unsigned}」を選び、認証します。`],
-    add: (m) => ["Bilayer を追加", `下の「拡張パスをコピー」を押し、「${m.developer}」→「${m.temporary}」→ ⇧⌘G → ⌘V → ⏎。`],
+    add: (m) => ["Bilayer を追加", `下の「パスをコピーして設定を開く」を押し、「${m.developer}」→「${m.temporary}」→ ⇧⌘G → ⌘V → ⏎。`],
     enable: ["有効にして確認", "Safari の一覧で Bilayer をオンにし、下の確認欄にチェックします。"],
     temporary: "「インストール済み」にない場合のみ使用。二つ表示されたら ⌘Q で Safari を再起動します。",
-    missingExt: "一覧にない？",
+    copyAndOpen: "パスをコピーして設定を開く", copyAndOpened: "コピー済み・設定を開きました",
     confirm: "Safari の一覧で Bilayer を見つけて有効にしました",
     access: "Safari での有効化を確認しました。利用する動画サイトごとにアクセスを許可します。",
     site: ["動画サイトへのアクセスを許可", "ツールバーの Bilayer でサイトを許可し、ページを再読み込みします。"],
@@ -159,7 +156,7 @@ const copy = {
     help: "ヘルプ",
     fix: "「アプリケーション」から起動し、「再確認」を押して Safari の設定を開き直します。アドホック署名でまだ表示されなければ、この画面の手順で一時的に追加します。App、appex、DMG は選びません。",
     open: "Safari の設定を開く", refresh: "再確認", copy: "拡張パスをコピー", copied: "パスをコピーしました",
-    copyFailed: "コピーできませんでした。もう一度お試しください。", back: "戻る", nextSafari: "Safari の設定へ", nextAccess: "サイトのアクセスへ",
+    copyFailed: "コピーできませんでした。もう一度お試しください。", back: "戻る", nextSafari: "Safari の設定へ", nextAccess: "サイトのアクセスへ", done: "完了",
   },
   zh_TW: {
     stages: ["安裝應用程式", "延伸功能設定", "網站存取權限"],
@@ -172,7 +169,6 @@ const copy = {
     enabled: "Safari 回報已啟用選項，請以延伸功能列表為準。", unknown: "暫時無法確認 Safari 延伸功能狀態",
     openFailed: "請手動打開 Safari 設定", missing: "找不到隨附延伸功能", accessTitle: "設定網站存取權限",
     adhoc: "臨時簽署", development: "本機開發簽署", certificate: "憑證簽署", unchecked: "簽署未知",
-    systemMenuNote: "選單名稱依系統語言顯示",
     visual: {
       apps: "應用程式",
       installed: "已安裝",
@@ -196,10 +192,10 @@ const copy = {
     test: "「允許未簽署」只會放行，不會加入延伸功能。僅限可信測試；結束 Safari 後需重新允許。",
     developer: (m) => ["顯示開發者選項", `Safari →「${m.settings}」→「${m.advanced}」→ 勾選「${m.features}」。`],
     unsigned: (m) => ["允許未簽署的延伸功能", `切換至「${m.developer}」，勾選「${m.unsigned}」並驗證身分。`],
-    add: (m) => ["加入 Bilayer", `點下方「複製延伸功能路徑」；在「${m.developer}」點「${m.temporary}」，按 ⇧⌘G → ⌘V → ⏎。`],
+    add: (m) => ["加入 Bilayer", `點下方「複製路徑並打開 Safari 設定」；在「${m.developer}」點「${m.temporary}」，按 ⇧⌘G → ⌘V → ⏎。`],
     enable: ["啟用並確認", "在 Safari 延伸功能列表勾選 Bilayer，再勾選下方確認框。"],
     temporary: "僅在「已安裝」列表缺少時使用。若出現兩個副本，按 ⌘Q 重啟 Safari 即可清除暫存副本。",
-    missingExt: "列表裡沒有？",
+    copyAndOpen: "複製路徑並打開 Safari 設定", copyAndOpened: "已複製路徑並打開設定",
     confirm: "我已在 Safari 的延伸功能列表中找到並勾選 Bilayer",
     access: "你已確認在 Safari 中啟用。請選擇影片網站並逐一允許存取。",
     site: ["允許存取影片頁面", "開啟影片頁，點 Safari 工具列中的 Bilayer，允許此網站並重新整理。"],
@@ -207,7 +203,7 @@ const copy = {
     help: "說明",
     fix: "確認僅從「應用程式」執行。點「重新檢查」，關閉再開啟 Safari 設定。臨時簽署套件仍未出現時，依本頁加入暫存延伸功能；勿選取 App、appex 或 DMG。",
     open: "打開 Safari 設定", refresh: "重新檢查", copy: "複製延伸功能路徑", copied: "路徑已複製",
-    copyFailed: "無法複製路徑，請重試。", back: "上一步", nextSafari: "繼續設定 Safari", nextAccess: "繼續網站授權",
+    copyFailed: "無法複製路徑，請重試。", back: "上一步", nextSafari: "繼續設定 Safari", nextAccess: "繼續網站授權", done: "完成",
   },
   ko: {
     stages: ["앱 설치", "확장 프로그램 설정", "웹사이트 접근 권한"],
@@ -220,7 +216,6 @@ const copy = {
     enabled: "Safari가 활성화로 표시합니다. 목록에서 직접 확인하세요.", unknown: "Safari 확장 상태를 확인할 수 없습니다",
     openFailed: "Safari 설정을 수동으로 여세요", missing: "함께 제공된 확장 프로그램 없음", accessTitle: "웹사이트 접근 권한 설정",
     adhoc: "임시 서명", development: "로컬 개발 서명", certificate: "인증서 서명", unchecked: "서명 알 수 없음",
-    systemMenuNote: "메뉴 이름은 Mac 언어 기준으로 표시됩니다",
     visual: {
       apps: "응용 프로그램",
       installed: "설치됨",
@@ -244,10 +239,10 @@ const copy = {
     test: "‘서명되지 않은 항목 허용’은 확장을 추가하지 않습니다. Safari 종료 시 초기화됩니다.",
     developer: (m) => ["개발자 옵션 표시", `Safari → ‘${m.settings}’ → ‘${m.advanced}’ → ‘${m.features}’ 선택.`],
     unsigned: (m) => ["서명되지 않은 확장 허용", `‘${m.developer}’에서 ‘${m.unsigned}’을 선택하고 인증하세요.`],
-    add: (m) => ["Bilayer 추가", `아래 ‘확장 경로 복사’ 후 ‘${m.developer}’ → ‘${m.temporary}’ → ⇧⌘G → ⌘V → ⏎.`],
+    add: (m) => ["Bilayer 추가", `아래 ‘경로 복사 후 Safari 설정 열기’ 후 ‘${m.developer}’ → ‘${m.temporary}’ → ⇧⌘G → ⌘V → ⏎.`],
     enable: ["활성화 및 확인", "Safari 확장 프로그램 목록에서 Bilayer를 켠 뒤 아래 확인란을 선택하세요."],
     temporary: "‘설치됨’ 목록에 없을 때만 사용하세요. 두 개가 보이면 ⌘Q로 Safari를 다시 시작하세요.",
-    missingExt: "목록에 없나요?",
+    copyAndOpen: "경로 복사 후 Safari 설정 열기", copyAndOpened: "경로 복사됨 · 설정 열림",
     confirm: "Safari 확장 프로그램 목록에서 Bilayer를 찾아 켰습니다",
     access: "Safari에서 활성화함을 확인했습니다. 동영상 사이트마다 접근을 허용하세요.",
     site: ["동영상 사이트 허용", "Safari 도구 막대의 Bilayer를 눌러 사이트를 허용하고 새로고침하세요."],
@@ -255,7 +250,7 @@ const copy = {
     help: "도움말",
     fix: "‘응용 프로그램’ 복사본만 실행하세요. ‘다시 확인’을 누르고 Safari 설정을 다시 여세요. 임시 서명 빌드가 없으면 이 화면에서 추가하세요. 앱, appex, DMG는 선택하지 마세요.",
     open: "Safari 설정 열기", refresh: "다시 확인", copy: "확장 경로 복사", copied: "경로 복사됨",
-    copyFailed: "경로를 복사하지 못했습니다. 다시 시도하세요.", back: "이전", nextSafari: "Safari 설정 계속", nextAccess: "웹사이트 권한 계속",
+    copyFailed: "경로를 복사하지 못했습니다. 다시 시도하세요.", back: "이전", nextSafari: "Safari 설정 계속", nextAccess: "웹사이트 권한 계속", done: "완료",
   },
   es: {
     stages: ["Instalar la app", "Ajustes de extensión", "Acceso a sitios"],
@@ -268,7 +263,6 @@ const copy = {
     enabled: "Safari indica que está activada. Confírmalo en Extensiones.", unknown: "No se pudo confirmar el estado en Safari",
     openFailed: "Abre Ajustes de Safari manualmente", missing: "Falta la extensión integrada", accessTitle: "Permisos de sitios web",
     adhoc: "Ad hoc", development: "Desarrollo local", certificate: "Firmada", unchecked: "Firma desconocida",
-    systemMenuNote: "Los menús siguen el idioma de tu Mac",
     visual: {
       apps: "Aplicaciones",
       installed: "Instalada",
@@ -295,7 +289,7 @@ const copy = {
     add: (m) => ["Añadir Bilayer", `Copia la ruta. En “${m.developer}” pulsa “${m.temporary}” y usa ⇧⌘G, ⌘V, ⏎.`],
     enable: ["Activar y confirmar", "Marca Bilayer en Extensiones de Safari y confirma abajo."],
     temporary: "Úsalo solo si falta en Instaladas. Si salen dos copias, pulsa ⌘Q para reiniciar Safari.",
-    missingExt: "¿No aparece?",
+    copyAndOpen: "Copiar ruta y abrir Safari", copyAndOpened: "Ruta copiada · Safari abierto",
     confirm: "Encontré y activé Bilayer en Extensiones de Safari",
     access: "Confirmado en Safari. Permite cada sitio de vídeo por separado.",
     site: ["Permitir el sitio", "Pulsa Bilayer en la barra de Safari, permite el sitio y recarga."],
@@ -303,7 +297,7 @@ const copy = {
     help: "Ayuda",
     fix: "Usa solo la copia en Aplicaciones. Pulsa “Comprobar” y reabre Ajustes de Safari. Si falta en ad hoc, añádela aquí; no elijas app, appex ni DMG.",
     open: "Ajustes de Safari", refresh: "Comprobar", copy: "Copiar ruta", copied: "Ruta copiada",
-    copyFailed: "No se pudo copiar la ruta.", back: "Atrás", nextSafari: "Configurar Safari", nextAccess: "Configurar sitios",
+    copyFailed: "No se pudo copiar la ruta.", back: "Atrás", nextSafari: "Configurar Safari", nextAccess: "Configurar sitios", done: "Listo",
   },
   pt_BR: {
     stages: ["Instalar o app", "Ajustes da extensão", "Acesso a sites"],
@@ -316,7 +310,6 @@ const copy = {
     enabled: "O Safari informa que está ativa. Confirme em Extensões.", unknown: "Não foi possível confirmar o status",
     openFailed: "Abra os Ajustes do Safari manualmente", missing: "Extensão integrada ausente", accessTitle: "Permissões de sites",
     adhoc: "Ad hoc", development: "Desenvolvimento", certificate: "Assinado", unchecked: "Assinatura desconhecida",
-    systemMenuNote: "Os menus seguem o idioma do Mac",
     visual: {
       apps: "Aplicativos",
       installed: "Instalado",
@@ -343,7 +336,7 @@ const copy = {
     add: (m) => ["Adicionar Bilayer", `Copie o caminho. Em “${m.developer}” clique “${m.temporary}” e use ⇧⌘G, ⌘V, ⏎.`],
     enable: ["Ativar e confirmar", "Marque o Bilayer em Extensões do Safari e confirme abaixo."],
     temporary: "Use só se faltar em Instaladas. Se aparecerem duas cópias, use ⌘Q para reiniciar o Safari.",
-    missingExt: "Não aparece?",
+    copyAndOpen: "Copiar caminho e abrir Safari", copyAndOpened: "Caminho copiado · Safari aberto",
     confirm: "Encontrei e ativei o Bilayer em Extensões do Safari",
     access: "Confirmado no Safari. Permita cada site de vídeo separadamente.",
     site: ["Permitir o site", "Clique no Bilayer na barra do Safari, permita o site e recarregue."],
@@ -351,7 +344,7 @@ const copy = {
     help: "Ajuda",
     fix: "Use apenas a cópia em Aplicativos. Clique em “Verificar” e reabra Ajustes do Safari. Em ad hoc, adicione aqui; não escolha app, appex nem DMG.",
     open: "Ajustes do Safari", refresh: "Verificar", copy: "Copiar caminho", copied: "Caminho copiado",
-    copyFailed: "Não foi possível copiar o caminho.", back: "Voltar", nextSafari: "Configurar Safari", nextAccess: "Configurar sites",
+    copyFailed: "Não foi possível copiar o caminho.", back: "Voltar", nextSafari: "Configurar Safari", nextAccess: "Configurar sites", done: "Concluir",
   },
   fr: {
     stages: ["Installer l’app", "Réglages d’extension", "Accès aux sites"],
@@ -364,7 +357,6 @@ const copy = {
     enabled: "Safari signale l’extension activée. Vérifiez dans la liste.", unknown: "Impossible de confirmer l’état dans Safari",
     openFailed: "Ouvrez les réglages Safari manuellement", missing: "Extension intégrée manquante", accessTitle: "Accès aux sites web",
     adhoc: "Ad hoc", development: "Développement", certificate: "Signée", unchecked: "Signature inconnue",
-    systemMenuNote: "Noms des menus selon la langue du Mac",
     visual: {
       apps: "Applications",
       installed: "Installée",
@@ -391,7 +383,7 @@ const copy = {
     add: (m) => ["Ajouter Bilayer", `Copiez le chemin. Dans « ${m.developer} » cliquez « ${m.temporary} » puis ⇧⌘G, ⌘V, ⏎.`],
     enable: ["Activer et confirmer", "Cochez Bilayer dans Extensions de Safari puis confirmez ci-dessous."],
     temporary: "Seulement si absente d’Installées. Si deux copies apparaissent, relancez Safari (⌘Q).",
-    missingExt: "Introuvable ?",
+    copyAndOpen: "Copier et ouvrir Safari", copyAndOpened: "Chemin copié · Safari ouvert",
     confirm: "J’ai trouvé et activé Bilayer dans Extensions de Safari",
     access: "Confirmé dans Safari. Autorisez chaque site vidéo séparément.",
     site: ["Autoriser le site", "Cliquez Bilayer dans la barre Safari, autorisez et rechargez."],
@@ -399,7 +391,7 @@ const copy = {
     help: "Aide",
     fix: "Lancez uniquement la copie d’Applications. Cliquez « Revérifier » et rouvrez Safari. En ad hoc, ajoutez-la ici sans choisir l’app, l’appex ni le DMG.",
     open: "Réglages Safari", refresh: "Revérifier", copy: "Copier le chemin", copied: "Chemin copié",
-    copyFailed: "Échec de la copie du chemin.", back: "Retour", nextSafari: "Configurer Safari", nextAccess: "Configurer les sites",
+    copyFailed: "Échec de la copie du chemin.", back: "Retour", nextSafari: "Configurer Safari", nextAccess: "Configurer les sites", done: "Terminer",
   },
   de: {
     stages: ["App installieren", "Erweiterungen", "Website-Zugriff"],
@@ -412,7 +404,6 @@ const copy = {
     enabled: "Safari meldet aktiv. Bitte in den Erweiterungen bestätigen.", unknown: "Safari-Status nicht bestätigbar",
     openFailed: "Safari-Einstellungen manuell öffnen", missing: "Erweiterung fehlt im Paket", accessTitle: "Website-Zugriff einrichten",
     adhoc: "Ad-hoc", development: "Entwicklung", certificate: "Signiert", unchecked: "Signatur unbekannt",
-    systemMenuNote: "Menünamen in Ihrer Mac-Sprache",
     visual: {
       apps: "Programme",
       installed: "Installiert",
@@ -439,7 +430,7 @@ const copy = {
     add: (m) => ["Bilayer hinzufügen", `Pfad kopieren. Unter „${m.developer}“ „${m.temporary}“ → ⇧⌘G, ⌘V, ⏎.`],
     enable: ["Aktivieren & bestätigen", "Bilayer in Safari-Erweiterungen aktivieren und unten bestätigen."],
     temporary: "Nur nutzen, wenn sie unter Installiert fehlt. Bei zwei Kopien Safari mit ⌘Q neu starten.",
-    missingExt: "Nicht sichtbar?",
+    copyAndOpen: "Pfad kopieren & Safari öffnen", copyAndOpened: "Kopiert · Safari geöffnet",
     confirm: "Ich habe Bilayer in den Safari-Erweiterungen aktiviert",
     access: "In Safari bestätigt. Jede Videoseite einzeln freigeben.",
     site: ["Videoseite erlauben", "In Safari auf Bilayer klicken, Website erlauben und neu laden."],
@@ -447,7 +438,7 @@ const copy = {
     help: "Hilfe",
     fix: "Nur die Kopie in Programme starten. „Prüfen“ klicken und Safari-Einstellungen neu öffnen. Bei Ad-hoc hier hinzufügen; keine App, appex oder DMG wählen.",
     open: "Safari-Einstellungen", refresh: "Prüfen", copy: "Pfad kopieren", copied: "Pfad kopiert",
-    copyFailed: "Pfad konnte nicht kopiert werden.", back: "Zurück", nextSafari: "Safari einrichten", nextAccess: "Websites einrichten",
+    copyFailed: "Pfad konnte nicht kopiert werden.", back: "Zurück", nextSafari: "Safari einrichten", nextAccess: "Websites einrichten", done: "Fertig",
   },
 };
 
@@ -513,7 +504,6 @@ let current = { location: "unknown", signature: "unknown", status: "checking" };
 let step = 1;
 let instruction = 0;
 let showingHelp = false;
-let showingTemporary = false;
 let pathCopied = false;
 
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
@@ -525,7 +515,7 @@ appearance.addEventListener("change", applyAppearance);
 
 function setupInstructions(strings, menus) {
   return current.signature === "adhoc"
-    ? [strings.developer(menus), strings.unsigned(menus), strings.enable]
+    ? [strings.developer(menus), strings.unsigned(menus), strings.add(menus), strings.enable]
     : [strings.enable];
 }
 
@@ -556,7 +546,7 @@ function makeCheckRow(label, highlighted, badge) {
   return row;
 }
 
-function buildVisual(strings, menus, systemDiffers, available, installed, testing, lastInstruction, temporaryView) {
+function buildVisual(strings, menus, available, installed, testing, lastInstruction) {
   if (!installed || !available) {
     if (current.status === "checking" || current.signature === "missing") return null;
     const flow = el("div", "mock-flow");
@@ -580,10 +570,19 @@ function buildVisual(strings, menus, systemDiffers, available, installed, testin
   }
   if (step === 2) {
     const wrapper = el("div", "mock-stack");
-    if (systemDiffers) {
-      wrapper.append(el("div", "mock-system-note", strings.systemMenuNote));
+    if (testing && instruction === 0) {
+      const body = el("div", "mock-body");
+      body.append(makeCheckRow(menus.features, true));
+      wrapper.append(makeWindowFrame(strings, menus, "advanced", body, "⌘,"));
+      return wrapper;
     }
-    if (temporaryView) {
+    if (testing && instruction === 1) {
+      const body = el("div", "mock-body");
+      body.append(makeCheckRow(menus.unsigned, true, `🔒 ${strings.visual.authHint}`));
+      wrapper.append(makeWindowFrame(strings, menus, "developer", body));
+      return wrapper;
+    }
+    if (testing && instruction === 2) {
       const tiles = el("div", "mock-tiles");
       const t1 = el("div", pathCopied ? "mock-tile is-done" : "mock-tile is-target");
       t1.append(el("b", "", "1"), el("span", "", pathCopied ? `✓ ${strings.copied}` : strings.copy));
@@ -595,18 +594,6 @@ function buildVisual(strings, menus, systemDiffers, available, installed, testin
       t3.append(el("b", "", "3"), keys);
       tiles.append(t1, t2, t3);
       wrapper.append(tiles);
-      return wrapper;
-    }
-    if (testing && instruction === 0) {
-      const body = el("div", "mock-body");
-      body.append(makeCheckRow(menus.features, true));
-      wrapper.append(makeWindowFrame(strings, menus, "advanced", body, "⌘,"));
-      return wrapper;
-    }
-    if (testing && instruction === 1) {
-      const body = el("div", "mock-body");
-      body.append(makeCheckRow(menus.unsigned, true, `🔒 ${strings.visual.authHint}`));
-      wrapper.append(makeWindowFrame(strings, menus, "developer", body));
       return wrapper;
     }
     if (lastInstruction) {
@@ -633,9 +620,7 @@ function buildVisual(strings, menus, systemDiffers, available, installed, testin
 
 function render() {
   const strings = copy[language.value] ?? copy.en;
-  const systemLocale = current.systemLanguage ? resolveLocale(current.systemLanguage) : language.value;
-  const menus = copy[systemLocale].menus;
-  const systemDiffers = Boolean(current.systemLanguage) && systemLocale !== language.value;
+  const menus = strings.menus;
   const { location, signature, status, error, build, extensionPath } = current;
   const installed = location === "installed";
   const available = installed && signature !== "missing";
@@ -643,9 +628,8 @@ function render() {
   const testing = signature === "adhoc";
   const instructions = setupInstructions(strings, menus);
   const lastInstruction = instruction === instructions.length - 1;
-  const subpage = showingHelp || showingTemporary;
-  const setup = step === 2 && available && !subpage;
-  const temporaryView = step === 2 && available && testing && showingTemporary && !showingHelp;
+  const setup = step === 2 && available && !showingHelp;
+  const addAction = setup && testing && instruction === 2;
   document.documentElement.lang = BCP47[language.value] ?? "en";
   document.body.dataset.state = state;
   document.body.dataset.step = String(step);
@@ -655,8 +639,7 @@ function render() {
   byId("subprogress").textContent = strings.instructionProgress(instruction + 1, instructions.length);
   const signatureLabel = signature === "unknown" ? strings.unchecked : strings[signature];
   byId("build").textContent = ["Safari", build, signature === "missing" ? "" : signatureLabel].filter(Boolean).join(" · ");
-  const addInstruction = strings.add(menus);
-  byId("title").textContent = showingHelp ? strings.helpTitle : temporaryView ? addInstruction[0] : !available ? strings[state] : step === 1 ? strings.installedTitle : step === 2 ? instructions[instruction][0] : strings.accessTitle;
+  byId("title").textContent = showingHelp ? strings.helpTitle : !available ? strings[state] : step === 1 ? strings.installedTitle : step === 2 ? instructions[instruction][0] : strings.accessTitle;
   byId("error").hidden = !error;
   byId("error").textContent = error || "";
   const hint = byId("stateHint");
@@ -674,11 +657,8 @@ function render() {
   } else if (showingHelp) {
     summary = strings.fix;
     steps = [];
-  } else if (temporaryView) {
-    summary = strings.addHint;
-    steps = [addInstruction];
   } else if (step === 2) {
-    summary = !testing || lastInstruction ? strings.manual : instruction === 0 ? strings.trustedTest : strings.test;
+    summary = !testing || lastInstruction ? strings.manual : instruction === 0 ? strings.trustedTest : instruction === 1 ? strings.test : strings.addHint;
     steps = [instructions[instruction]];
   } else if (step === 3) {
     summary = strings.access;
@@ -687,7 +667,7 @@ function render() {
   byId("summary").textContent = summary;
 
   const visual = byId("visual");
-  const visualContent = showingHelp ? null : buildVisual(strings, menus, systemDiffers, available, installed, testing, lastInstruction, temporaryView);
+  const visualContent = showingHelp ? null : buildVisual(strings, menus, available, installed, testing, lastInstruction);
   visual.hidden = !visualContent;
   if (visualContent) {
     visual.replaceChildren(visualContent);
@@ -710,25 +690,26 @@ function render() {
     item.append(block);
     return item;
   }));
-  byId("temporary").hidden = !temporaryView;
+  byId("temporary").hidden = !addAction;
   byId("temporary").textContent = strings.temporary;
   byId("confirmation").hidden = !setup || !lastInstruction;
   byId("confirmLabel").textContent = strings.confirm;
-  byId("help").hidden = step !== 2 || !available || subpage;
+  byId("help").hidden = step !== 2 || !available || showingHelp;
   byId("helpLabel").textContent = strings.help;
-  byId("missingExt").hidden = !setup || !testing || !lastInstruction;
-  byId("missingExtLabel").textContent = strings.missingExt;
   byId("nativeActions").hidden = step !== 2 || !available || !bridge();
-  byId("copy").hidden = !testing || !extensionPath || (!showingHelp && !temporaryView);
-  byId("refresh").hidden = !showingHelp && !lastInstruction || temporaryView;
+  byId("copyOpen").hidden = !addAction || !extensionPath;
+  byId("copy").hidden = !testing || !extensionPath || !showingHelp;
+  byId("refresh").hidden = !showingHelp && !lastInstruction;
+  byId("open").hidden = addAction;
   byId("openLabel").textContent = strings.open;
   byId("refreshLabel").textContent = strings.refresh;
   byId("copyLabel").textContent = pathCopied ? strings.copied : strings.copy;
+  byId("copyOpenLabel").textContent = pathCopied ? strings.copyAndOpened : strings.copyAndOpen;
   byId("back").hidden = step === 1;
-  byId("backLabel").textContent = subpage ? strings.backHelp : strings.back;
-  byId("next").hidden = step === 3 || showingHelp;
-  byId("next").disabled = !available || (!temporaryView && step === 2 && lastInstruction && !confirmation.checked);
-  byId("nextLabel").textContent = step === 1 ? strings.nextSafari : temporaryView || !lastInstruction ? strings.nextInstruction : strings.nextAccess;
+  byId("backLabel").textContent = showingHelp ? strings.backHelp : strings.back;
+  byId("next").hidden = showingHelp;
+  byId("next").disabled = step !== 3 && (!available || (step === 2 && lastInstruction && !confirmation.checked));
+  byId("nextLabel").textContent = step === 1 ? strings.nextSafari : step === 3 ? strings.done : !lastInstruction ? strings.nextInstruction : strings.nextAccess;
 }
 
 window.installState = (info) => {
@@ -737,7 +718,6 @@ window.installState = (info) => {
     step = 1;
     instruction = 0;
     showingHelp = false;
-    showingTemporary = false;
     pathCopied = false;
     confirmation.checked = false;
   }
@@ -758,10 +738,9 @@ window.extensionPathCopied = (copied) => {
 language.addEventListener("change", render);
 confirmation.addEventListener("change", render);
 byId("next").addEventListener("click", () => {
-  if (byId("next").disabled || step === 3 || showingHelp) return;
-  if (showingTemporary) {
-    showingTemporary = false;
-    render();
+  if (byId("next").disabled || showingHelp) return;
+  if (step === 3) {
+    bridge()?.postMessage("close-window");
     return;
   }
   const instructions = setupInstructions(copy[language.value] ?? copy.en, (copy[language.value] ?? copy.en).menus);
@@ -776,8 +755,6 @@ byId("next").addEventListener("click", () => {
 byId("back").addEventListener("click", () => {
   if (showingHelp) {
     showingHelp = false;
-  } else if (showingTemporary) {
-    showingTemporary = false;
   } else if (step === 1) {
     return;
   } else if (step === 2 && instruction > 0) {
@@ -790,14 +767,9 @@ byId("back").addEventListener("click", () => {
 });
 byId("help").addEventListener("click", () => {
   showingHelp = true;
-  showingTemporary = false;
   render();
 });
-byId("missingExt").addEventListener("click", () => {
-  showingTemporary = true;
-  showingHelp = false;
-  render();
-});
+byId("copyOpen").addEventListener("click", () => bridge()?.postMessage("copy-and-open-preferences"));
 byId("open").addEventListener("click", () => bridge()?.postMessage("open-preferences"));
 byId("refresh").addEventListener("click", () => bridge()?.postMessage("refresh"));
 byId("copy").addEventListener("click", () => bridge()?.postMessage("copy-extension-path"));

@@ -6,7 +6,7 @@
 
 1. 退出正在运行的 Bilayer。打开 DMG，把整个 Bilayer.app 拖进「应用程序」。更新时确认替换，然后推出磁盘映像。
 2. 在访达按 ⇧⌘A，从「应用程序」打开 Bilayer。安装引导从第 1 步开始；确认安装位置后，点「继续设置 Safari」。macOS 会在启动已安装副本时登记应用。
-3. 第 2 步把临时签名包的 Safari 设置拆成三个单屏动作：开发者选项、未签名许可、启用确认。用「下一项」和「上一步」导航，底部按钮始终可见。必须在 Safari 扩展列表中找到并勾选 Bilayer，再回引导页确认。若列表里没有出现，点「列表里没有？」进入临时扩展兜底页。
+3. 第 2 步把临时签名包的 Safari 设置拆成四个单屏动作：开发者选项、未签名许可、添加 Bilayer、启用确认。用「下一项」和「上一步」导航，底部按钮始终可见。若扩展列表已有 Bilayer 可直接跳过「添加 Bilayer」；没有时点一颗按钮「复制路径并打开 Safari 设置」直达操作。必须在 Safari 扩展列表中找到并勾选 Bilayer，再回引导页确认。
 4. 点「继续网站授权」。在欢迎页选择界面语言、字幕语言和使用的网站；可点「授权所有网站」一次授权，也可对 Netflix、YouTube、Bilibili、TED、Vimeo 逐站授权。在视频页点工具栏的 Bilayer，只允许需要的网站并刷新。
 
 ### 对外分发临时签名包的三个门槛
@@ -21,12 +21,12 @@
 
 ### 临时签名包与未签名设置
 
-「允许未签名」只是解除 Safari 的拦截，不会执行添加扩展。安装页支持全部 9 种应用语言，Safari 菜单名按系统语言显示；如 Safari 单独设置了语言，以实际菜单为准。
+「允许未签名」只是解除 Safari 的拦截，不会执行添加扩展。安装页支持全部 9 种应用语言，全部标题、示意图与 Safari 菜单名均跟随所选语言显示。
 
 1. Safari → 设置 → 高级，勾选「显示网页开发者功能」。日文 Safari 对应「設定 → 詳細 → Webデベロッパ用の機能を表示」。
 2. 切到「开发者」，勾选「允许未签名的扩展」，按提示验证身份。日文对应「デベロッパ → 未署名の機能拡張を許可」。完全退出 Safari 后，此选项会重置。
-3. 回 Safari 的「扩展」列表确认并启用「已安装」中的 Bilayer，再回安装引导勾选确认框。
-4. 仅当「已安装」列表仍未出现时，点「列表里没有？」→「复制扩展路径」，再到 Safari → 设置 → 开发者 → 添加临时扩展。文件窗口按 ⇧⌘G，粘贴路径，选取文件夹，然后点「下一项」返回确认页。
+3. 若扩展列表已有 Bilayer，点「下一项」跳过本页并勾选。若没有，点「复制路径并打开 Safari 设置」，在 Safari → 设置 → 开发者 → 添加临时扩展的文件窗口按 ⇧⌘G → ⌘V → ⏎ 选取文件夹。
+4. 回 Safari 的「扩展」列表确认并启用 Bilayer，再回安装引导勾选确认框。
 
 引导复制的路径指向已安装应用中、根目录含 manifest.json 的 Safari 扩展资源。不要选择 DMG、App 或 appex。也可选择文件名以 -safari-temporary.zip 结尾的独立临时包。本机开发签名包与正式签名包使用正常扩展启用流程，不需要未签名设置。
 
@@ -42,7 +42,7 @@
 
 1. Bilayer を終了します。DMG の Bilayer.app 全体を「アプリケーション」にドラッグし、更新時は置き換えてディスクイメージを取り出します。
 2. Finder で ⇧⌘A を押し、「アプリケーション」から Bilayer を開きます。案内は手順 1 から始まります。インストール場所を確認して「Safari の設定へ」を押します。macOS はインストール済みアプリの起動時に登録します。
-3. 手順 2 のアドホック署名設定は 3 画面です：デベロッパ設定、未署名の許可、有効化確認。「次へ」と「戻る」で移動し、ボタンは常に画面内に収まります。Safari の一覧で Bilayer をオンにしてから確認欄にチェックします。一覧にない場合のみ「一覧にない？」から一時的な追加画面へ進みます。
+3. 手順 2 のアドホック署名設定は 4 画面です：デベロッパ設定、未署名の許可、Bilayer を追加、有効化確認。「次へ」と「戻る」で移動し、ボタンは常に画面内に収まります。一覧に既にあれば「Bilayer を追加」はスキップできます。なければ「パスをコピーして設定を開く」を 1 回押して操作し、Safari の一覧で Bilayer をオンにしてから確認欄にチェックします。
 4. 「サイトのアクセスへ」を押し、表示言語、字幕の言語、利用するサイトを選びます。「すべてのサイトを許可」で一括許可するか、Netflix、YouTube、Bilibili、TED、Vimeo を個別に許可します。動画ページではツールバーの Bilayer から必要なサイトを許可して再読み込みします。
 
 ### アドホック署名 DMG を配布する際の 3 つの制約
@@ -57,12 +57,12 @@
 
 ### アドホック署名と未署名の許可
 
-未署名の許可だけでは機能拡張は追加されません。案内画面はアプリの全 9 言語に対応し、Safari メニュー名はシステム言語に従います。
+未署名の許可だけでは機能拡張は追加されません。案内画面はアプリの全 9 言語に対応し、見出し・図解・Safari メニュー名はすべて選択した言語で表示されます。
 
 1. Safari → 設定 → 詳細で「Webデベロッパ用の機能を表示」をオンにします。
 2. 「デベロッパ」で「未署名の機能拡張を許可」を選び、認証します。Safari を終了すると許可はリセットされます。
-3. Safari の「機能拡張」で「インストール済み」の Bilayer を有効にし、案内の確認欄にチェックします。
-4. まだ表示されない場合のみ「一覧にない？」→「拡張パスをコピー」を押し、Safari → 設定 → デベロッパ → 一時的な機能拡張を追加… を選びます。⇧⌘G でパスを貼り付けてフォルダを選び、「次へ」で確認画面へ戻ります。
+3. 一覧に Bilayer があれば「次へ」でスキップします。なければ「パスをコピーして設定を開く」を押し、Safari → 設定 → デベロッパ → 一時的な機能拡張を追加… で ⇧⌘G → ⌘V → ⏎ を押してフォルダを選びます。
+4. Safari の「機能拡張」で Bilayer を有効にし、案内の確認欄にチェックします。
 
 コピーされるパスは、インストール済みアプリ内の manifest.json を含むフォルダです。DMG、App、appex は選びません。末尾が -safari-temporary.zip の独立したパッケージも使えます。開発用署名・正式署名の場合は通常の有効化手順を使い、未署名の許可は不要です。
 
@@ -78,7 +78,7 @@
 
 1. Quit Bilayer. Drag the entire Bilayer.app from the DMG to Applications, confirm replacement if updating, then eject the disk image.
 2. In Finder press ⇧⌘A and open Bilayer from Applications. The guide starts at step 1. Confirm the location and click “Continue Safari setup”. macOS registers the installed copy when it launches.
-3. For ad hoc builds, step 2 uses three focused screens: developer settings, unsigned permission, and enablement confirmation. Use Next action and Back; controls stay visible without scrolling. Enable Bilayer in Safari’s Extensions list before checking the confirmation. If it is missing, click “Not in list?” to open the temporary-extension fallback.
+3. For ad hoc builds, step 2 uses four focused screens: developer settings, unsigned permission, Add Bilayer, and enablement confirmation. Use Next action and Back; controls stay visible without scrolling. If Bilayer is already listed, skip Add Bilayer; otherwise click “Copy path & open Safari” to complete both steps in one click. Enable Bilayer in Safari’s Extensions list before checking the confirmation.
 4. Click “Continue website setup”. Choose interface and subtitle languages, then click “Allow all sites” or authorize Netflix, YouTube, Bilibili, TED, and Vimeo individually. On a video page, allow the site from Bilayer’s Safari toolbar menu and reload.
 
 ### Three thresholds when distributing an ad hoc DMG
@@ -93,12 +93,12 @@ Even without a public developer certificate, an ad hoc signed DMG works on anoth
 
 ### Ad hoc builds and unsigned extensions
 
-Allowing unsigned extensions does not add them. The guide supports all 9 app languages, while Safari menu names follow the system language; use the actual menus if Safari has its own language override.
+Allowing unsigned extensions does not add them. The guide supports all 9 app languages, and all headings, mockups, and Safari menu names follow the selected language.
 
 1. Choose Safari → Settings → Advanced and select “Show features for web developers”.
 2. Under Developer, select “Allow unsigned extensions” and authenticate if prompted. This option resets when Safari quits.
-3. Enable Bilayer under Installed in Safari’s Extensions list, then check the confirmation in the guide.
-4. Only if it is still missing, click “Not in list?” → “Copy extension path”, then choose Safari → Settings → Developer → Add Temporary Extension…. In the file picker press ⇧⌘G, paste the path, select the folder, and click Next action to return.
+3. If Bilayer is already listed, click Next action to skip. Otherwise click “Copy path & open Safari”, then under Safari → Settings → Developer → Add Temporary Extension… press ⇧⌘G → ⌘V → ⏎ to select the folder.
+4. Enable Bilayer in Safari’s Extensions list, then check the confirmation in the guide.
 
 The copied path points to the installed app’s Safari resource folder with manifest.json at its root. Do not select the disk image, app or appex. You may also use the independent file ending in -safari-temporary.zip. Development-signed and release-signed builds use the normal enablement flow and need no unsigned option.
 
