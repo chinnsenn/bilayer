@@ -36,6 +36,7 @@ import {
   menuIsVisible,
   restoreSubmenuStyle,
   writeSubmenuStyle,
+  type PanelStyleProperty,
   type SubmenuStyleSnapshot,
 } from "./youtubeNativeMenuStyles";
 
