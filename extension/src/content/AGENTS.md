@@ -14,6 +14,7 @@ L2 · [父级](../AGENTS.md)
 - `content.ts`　装配站点、播放与事件。
 - `contentContextMenu.ts`　播放页右键动作。
 - `contentPlaybackLoop.ts`　播放事件与逐帧刷新。
+- `contentRuntimeHelpers.ts`　媒体事件端口、入口就绪判断、宿主文案同步与语言包读取。
 - `deferred.ts`　延迟完成的异步任务。
 - `extensionContext.ts`　识别扩展上下文失效。
 - `extensionTransport.ts`　向后台传递请求与错误。
@@ -79,7 +80,9 @@ L2 · [父级](../AGENTS.md)
 - `vimeoEmbed.ts`　核验嵌入帧授权，装配帧内原生双轨与精简菜单。
 - `vimeoSubtitles.ts`　校验 Vimeo 文本轨并离屏解析 WebVTT。
 - `youtubeEmbed.ts`　挂载嵌入双轨，按焦点回报状态并同步外观。
+- `youtubeGeometry.ts`　YouTube 播放器根节点、控制栏与几何观察器。
 - `youtubeNativeMenu.ts`　按面板遮挡范围布局 YouTube 字幕分栏。
+- `youtubeNativeMenuStyles.ts`　YouTube 原生菜单样式、分类与 DOM 辅助。
 - `youtubeSelection.ts`　同步 YouTube 选轨。
 - `youtubeSubtitleToggle.ts`　操作 YouTube 原生字幕开关。
 - `youtubeTracks.ts`　解析 YouTube 可用轨道。
