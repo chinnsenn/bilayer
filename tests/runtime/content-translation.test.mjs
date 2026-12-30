@@ -1213,6 +1213,8 @@ test("dismissing missing-provider status pill suppresses it across playback fram
   p.report([english, french]);
   p.answerReadiness({ configured: false, notice: "Connect an AI service." });
   await waitFor(() => p.prompt()?.title === "promptAiDemand", "未显示连接 AI 状态胶囊");
+  assert.equal(p.prompt()?.primary?.label, "promptConnect");
+  assert.equal(p.prompt()?.secondary, undefined, "未连接 AI 时不提供查看原因");
 
   p.prompt().close();
   assert.equal(p.prompt(), null);

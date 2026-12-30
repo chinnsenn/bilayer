@@ -91,7 +91,7 @@ export function mapPlaybackStatus(
       detail: providerMissing ? t("playbackStatusProviderMissingDetail") : t("playbackStatusNeedsActionDetail", { p1: reason }),
       shortDetail: providerMissing ? t("playbackStatusProviderMissingShortDetail") : t("playbackStatusNeedsActionShortDetail", { p1: reason }),
       primaryAction: primary,
-      secondaryAction: viewReason,
+      secondaryAction: providerMissing ? null : viewReason,
     };
   }
   if (failure?.classification === "rate_limit") {

@@ -232,7 +232,12 @@ export function createPlaybackView({
     session: PlaybackSession,
     resolved: SubtitleResolution,
   ): { slot: "vanished" | "status"; prompt: PlaybackPromptView } | null {
-    if (!state.readiness.configured && state.readiness.notice && resolved.second.source.kind === "ai") {
+    if (
+      !state.readiness.configured
+      && state.readiness.notice
+      && resolved.second.source.kind === "ai"
+      && resolved.secondChoice.kind === "ai"
+    ) {
       const key = `${STATUS_PREFIX}provider:${session.mediaId}`;
       const dismiss = () => arbiter.dismissStatus(key);
       const copy = mapPlaybackStatus({ source: "ai", cue: null, inFlight: 0,

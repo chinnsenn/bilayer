@@ -349,11 +349,13 @@ export function createPlaybackGuides({
               openSettings("ai");
             },
           },
-          secondary: {
-            label: copy.secondaryAction!.label,
-            shortLabel: copy.secondaryAction!.shortLabel,
-            run: () => openReason({ mediaId, contextKey: session.contextKey, batchId: null }),
-          },
+          ...(copy.secondaryAction ? {
+            secondary: {
+              label: copy.secondaryAction.label,
+              shortLabel: copy.secondaryAction.shortLabel,
+              run: () => openReason({ mediaId, contextKey: session.contextKey, batchId: null }),
+            },
+          } : {}),
           errorLabel: view.text("playbackViewReasonFailed"),
           dismiss: {
             label: view.text("promptNoThanks"),

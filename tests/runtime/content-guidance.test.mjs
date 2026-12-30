@@ -149,16 +149,35 @@ test("AI cost notice does not consume the later disconnected-service demand card
   await settle(p);
   assert.equal(p.prompt()?.title, "promptAiDemand", "费用卡关闭后仍可提示连接服务");
   const demand = p.prompt();
-  assert.equal(demand.secondary.label, "playbackViewReason");
-  await demand.secondary.run();
-  assert.ok(p.sends.some((message) => message?.type === "BILAYER_OPEN_SETTINGS_DRAWER" && message.tab === "data"));
-  assert.equal(p.prompt().key, demand.key, "打开翻译状态后提示继续保留");
+  assert.equal(demand.secondary, undefined, "未连接 AI 时不展示无意义的查看原因");
+  assert.equal(p.prompt().key, demand.key);
   const claims = p.guidance().filter((message) => message.type === "BILAYER_CLAIM_AI_PROMPT");
   assert.equal(claims.length, 1, "只有真实需求卡领取曝光");
   assert.equal(claims[0].context.providerConnected, false);
   p.prompt().close();
   await settle(p);
   assert.equal(p.prompt(), null, "真实需求卡本片只展示一次");
+});
+
+test("auto mode without configured AI stays silent after guidance dismissal instead of escalating to error pill", async () => {
+  const p = await page({
+    secondSubtitle: { kind: "auto" },
+    configured: false,
+    guidance: { entrySeen: true, aiCostAcknowledged: true },
+  });
+  p.report([english]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await settle(p);
+  await settle(p);
+  assert.equal(p.prompt()?.title, "promptAiDemand");
+  assert.equal(p.prompt()?.secondary, undefined, "未连接 AI 时不展示查看原因");
+  p.prompt().close();
+  await settle(p);
+  assert.equal(p.prompt(), null);
+  p.video.emit("timeupdate");
+  p.video.emit("seeked");
+  await flush();
+  assert.equal(p.prompt(), null, "自动模式未配 AI 关闭引导后不得弹出红色状态胶囊");
 });
 
 test("AI demand is claimed once for this playback with the real media identity", async () => {
