@@ -2,7 +2,7 @@
 // [OUTPUT]: 提供内容脚本启动、嵌入帧分流、站点撤权清理与幂等卸载。
 // [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、窗口级抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
+import { translator as uiTranslator } from "../i18n";
 import { systemClock } from "../systemClock";
 // content 仅随包打入精简英文子集，非英文按需经后台读取包内子集，避免宿主策略阻断且不膨胀 content bundle。
 import { contentEnglishFallback } from "../contentEnglishFallback";
@@ -32,7 +32,13 @@ import { createContentPlaybackLoop } from "./contentPlaybackLoop";
 import {
   createPlayerAppearanceEdit, type PlayerAppearanceEdit,
 } from "./playerAppearanceEdit";
-import { createPlayerEditPause, type EditMedia, type EditVideo } from "./playerEditPause";
+import { createPlayerEditPause } from "./playerEditPause";
+import {
+  createAppearanceMediaPort,
+  createContentLocaleLoader,
+  createNativeCopySync,
+  isEntryPromptReady,
+} from "./contentRuntimeHelpers";
 import type { GlossaryDrawerSelection } from "../glossary";
 import { createContentGuidance, createPlaybackGuides } from "./guidancePort";
 import { createContextTransport, createGuardedRuntime } from "./extensionTransport";
@@ -113,27 +119,7 @@ export function startContent() {
   let appearanceEdit: PlayerAppearanceEdit | null = null;
   let contextMenuController: ContentContextMenuController | null = null;
   // 媒体事件端口：只暴露播放 / 暂停事实与当前视频；程序化事件的消费仍由 playerAppearanceEdit 自己负责。
-  type MediaEventTarget = {
-    addEventListener(type: "play" | "pause", listener: () => void): void;
-    removeEventListener(type: "play" | "pause", listener: () => void): void;
-  };
-  const appearanceMedia: EditMedia = {
-    getVideo: () => state.video,
-    observe: (video: EditVideo, listener) => {
-      const target = video as EditVideo & MediaEventTarget;
-      if (typeof target.addEventListener !== "function" || typeof target.removeEventListener !== "function") {
-        return () => {};
-      }
-      const onPlay = () => listener("play");
-      const onPause = () => listener("pause");
-      target.addEventListener("play", onPlay);
-      target.addEventListener("pause", onPause);
-      return () => {
-        target.removeEventListener("play", onPlay);
-        target.removeEventListener("pause", onPause);
-      };
-    },
-  };
+  const appearanceMedia = createAppearanceMediaPort(() => state.video);
   let compactMenuOpen = false;
   function syncPromptVisibility(): void {
     prompts.setSuppressed?.(compactMenuOpen || settingsDrawer.isOpen);
@@ -212,24 +198,7 @@ export function startContent() {
       }
       return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     },
-    isEntryReady: () => {
-      const frame = adapter.geometry.getFrame();
-      if ("playerBounds" in frame) {
-        const bounds = frame.playerBounds;
-        if (!bounds || !(bounds.width > 0) || !(bounds.height > 0)) return false;
-        const controls = frame.controlsBounds;
-        const controlsReady = Boolean(controls && controls.width > 0 && controls.height > 0)
-          || Boolean(adapter.controls.getAnchor()?.isConnected);
-        if (!controlsReady) return false;
-      }
-      const video = state.video;
-      if (video) {
-        const loadingStream = Boolean(video.currentSrc || video.src)
-          || (typeof video.networkState === "number" && video.networkState > 0);
-        if (loadingStream && typeof video.readyState === "number" && video.readyState < 1) return false;
-      }
-      return true;
-    },
+    isEntryReady: () => isEntryPromptReady(adapter, () => state.video),
     getSubtitleRects: () => overlay.getSubtitleRects(),
   });
   const glossary = createPlaybackGlossary({
@@ -540,28 +509,8 @@ export function startContent() {
     }
     return messages.onMessage(message, sender, respond);
   };
-  // 注入宿主原生 UI 的文案随宿主语言（BIL-011）：与界面语言不同才额外加载一套 bundle 并切换注入文案。
-  let nativeCopyInjected: Locale | null = null;
-  async function syncNativeCopy(): Promise<boolean> {
-    if (state.disposal.disposed || !adapter.nativeMenu) return false;
-    const ui = isRegisteredLocale(uiTranslator.instance.language) ? uiTranslator.instance.language : "en";
-    const target = resolveNativeCopyLocale(document.documentElement.lang, ui);
-    const inject = target === ui ? null : target;
-    if (inject === nativeCopyInjected) return false;
-    if (inject && !(await uiTranslator.ensureBundle(inject))) return false;
-    if (state.disposal.disposed) return false;
-    nativeCopyInjected = inject;
-    uiTranslator.setNativeCopyLocale(inject);
-    return true;
-  }
-  async function loadContentLocale(locale: Locale): Promise<Record<string, string> | null> {
-    if (locale === "en") return { ...contentEnglishFallback };
-    const response = await send<{ ok?: boolean; bundle?: Record<string, string> }>({
-      type: "BILAYER_GET_CONTENT_LOCALE",
-      locale,
-    }).catch(() => null);
-    return response?.ok === true && response.bundle ? response.bundle : null;
-  }
+  const nativeCopy = createNativeCopySync(adapter, () => state.disposal.disposed);
+  const loadContentLocale = createContentLocaleLoader(send);
   async function boot() {
     // 文案初始化与设置读取并行启动，首帧前最多等 150ms，减少中文用户闪现英文。
     uiTranslator.setFallback(contentEnglishFallback);
@@ -570,7 +519,7 @@ export function startContent() {
       if (state.disposal.disposed) return;
       i18nReady = true;
       enablePrivateWindowNoticeWhenReady();
-      await syncNativeCopy();
+      await nativeCopy.sync();
       if (state.disposal.disposed) return;
       syncLineLabels();
       button.refresh();
@@ -641,7 +590,7 @@ export function startContent() {
     syncLineLabels();
     view.controls();
     view.render();
-    void syncNativeCopy().then((changed) => {
+    void nativeCopy.sync().then((changed) => {
       if (!changed || state.disposal.disposed) return;
       view.controls();
       view.render();
@@ -653,8 +602,7 @@ export function startContent() {
     state.disposal.disposed = true;
     if (optional && scope.bilayerOptionalDispose === dispose) delete scope.bilayerOptionalDispose;
     state.disposal.initialized = false;
-    nativeCopyInjected = null;
-    uiTranslator.setNativeCopyLocale(null);
+    nativeCopy.reset();
     state.generations.readinessToken++;
     coordinator.clearMedia();
     translation.dispose();
