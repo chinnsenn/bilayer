@@ -29,6 +29,8 @@ const LOCALES = [
 const THEMES = ["light", "dark"] as const;
 
 test("Safari installation guide keeps every tutorial screen visible without scrolling", async ({ page, request }, testInfo) => {
+  // 2 种窗口、2 种主题、全部界面语言和 5 种安装状态逐一走完，通常要 50 多秒，默认的 60 秒余量太小。
+  test.setTimeout(180000);
   const root = fileURLToPath(new URL("../../../", import.meta.url));
   const host = testInfo.project.metadata.safariGuideHost ?? join(root, "scripts/safari-native");
   const assets = testInfo.outputPath("assets");
