@@ -277,6 +277,28 @@ h2 { margin: 0; color: var(--bl2-muted); font-size: 12.5px; line-height: 1.35; }
   font-weight: 600;
 }
 
+.safari-running-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--bl2-ref-amber-top) 50%, var(--bl2-rule));
+  background: color-mix(in srgb, var(--bl2-ref-amber-top) 11%, var(--bl2-surface));
+}
+#safariRunningText {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  color: var(--bl2-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#quitSafari { flex-shrink: 0; }
+#quitSafari .bl2-button-face { min-height: 32px; padding-inline: 10px; font-size: 12px; white-space: nowrap; }
+
 .confirmation {
   display: flex;
   align-items: center;
@@ -327,6 +349,9 @@ footer .bl2-button-face { min-height: 40px; }
   .mock-tile { padding: 5px 6px; font-size: 10px; }
   .mock-pill, .mock-step { padding: 4px 7px; font-size: 11px; }
   #steps li { padding: 7px 11px; }
+  .safari-running-banner { padding: 6px 10px; gap: 8px; }
+  #safariRunningText { font-size: 11.5px; line-height: 1.32; }
+  #quitSafari .bl2-button-face { min-height: 28px; padding-inline: 8px; font-size: 11.5px; }
   .confirmation { min-height: 40px; padding: 6px 10px; }
   footer { gap: 8px; padding-top: 8px; }
   footer .bl2-button-face { min-height: 36px; padding-inline: 10px; }

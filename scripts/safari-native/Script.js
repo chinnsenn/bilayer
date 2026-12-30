@@ -56,6 +56,9 @@ const copy = {
     temporary: "Use only if missing under Installed. If both Temporary and Installed appear, press ⌘Q to restart Safari.",
     copyAndOpen: "Copy path & open Safari", copyAndOpened: "Path copied · Safari opened",
     confirm: "I found and enabled Bilayer in Safari’s Extensions list",
+    safariRunning: "Safari is running. Quit Safari (⌘Q) first so the extension loads cleanly.",
+    quitSafari: "Quit Safari",
+    quitSafariManual: "Switched to Safari — press ⌘Q to quit.",
     access: "You confirmed it is enabled in Safari. Allow each video site separately.",
     site: ["Allow the video site", "Click Bilayer in the Safari toolbar, allow the site and reload."],
     sites: ["Choose video sites", "Find Netflix, YouTube, Bilibili, TED and Vimeo in onboarding or Settings → Subtitles."],
@@ -103,6 +106,9 @@ const copy = {
     temporary: "仅在「已安装」列表缺失时使用。若出现两个副本，按 ⌘Q 重启 Safari 即可清除临时副本。",
     copyAndOpen: "复制路径并打开 Safari 设置", copyAndOpened: "已复制路径并打开设置",
     confirm: "我已在 Safari 的扩展列表中找到并勾选 Bilayer",
+    safariRunning: "Safari 正在运行。请先完全退出（⌘Q），再继续设置扩展。",
+    quitSafari: "退出 Safari",
+    quitSafariManual: "已切到 Safari，请按 ⌘Q 完全退出。",
     access: "你已确认在 Safari 中启用。选择要使用双语字幕的网站，再逐个允许访问。",
     site: ["允许访问视频页", "打开视频页，点 Safari 工具栏中的 Bilayer，允许此网站并刷新。"],
     sites: ["选择视频网站", "在欢迎页第二步或「设置 → 字幕」选择 Netflix、YouTube、Bilibili、TED 或 Vimeo。"],
@@ -150,6 +156,9 @@ const copy = {
     temporary: "「インストール済み」にない場合のみ使用。二つ表示されたら ⌘Q で Safari を再起動します。",
     copyAndOpen: "パスをコピーして設定を開く", copyAndOpened: "コピー済み・設定を開きました",
     confirm: "Safari の一覧で Bilayer を見つけて有効にしました",
+    safariRunning: "Safari が起動中です。機能拡張の設定前に Safari を終了（⌘Q）してください。",
+    quitSafari: "Safari を終了",
+    quitSafariManual: "Safari に切り替えました。⌘Q で完全に終了してください。",
     access: "Safari での有効化を確認しました。利用する動画サイトごとにアクセスを許可します。",
     site: ["動画サイトへのアクセスを許可", "ツールバーの Bilayer でサイトを許可し、ページを再読み込みします。"],
     sites: ["動画サイトを選ぶ", "初期設定か「設定 → 字幕」で Netflix、YouTube、Bilibili、TED、Vimeo を選びます。"],
@@ -197,6 +206,9 @@ const copy = {
     temporary: "僅在「已安裝」列表缺少時使用。若出現兩個副本，按 ⌘Q 重啟 Safari 即可清除暫存副本。",
     copyAndOpen: "複製路徑並打開 Safari 設定", copyAndOpened: "已複製路徑並打開設定",
     confirm: "我已在 Safari 的延伸功能列表中找到並勾選 Bilayer",
+    safariRunning: "Safari 正在執行。請先完全結束（⌘Q），再繼續設定延伸功能。",
+    quitSafari: "結束 Safari",
+    quitSafariManual: "已切換至 Safari，請按 ⌘Q 完全結束。",
     access: "你已確認在 Safari 中啟用。請選擇影片網站並逐一允許存取。",
     site: ["允許存取影片頁面", "開啟影片頁，點 Safari 工具列中的 Bilayer，允許此網站並重新整理。"],
     sites: ["選擇影片網站", "在歡迎頁第二步或「設定 → 字幕」選擇 Netflix、YouTube、Bilibili、TED 或 Vimeo。"],
@@ -244,6 +256,9 @@ const copy = {
     temporary: "‘설치됨’ 목록에 없을 때만 사용하세요. 두 개가 보이면 ⌘Q로 Safari를 다시 시작하세요.",
     copyAndOpen: "경로 복사 후 Safari 설정 열기", copyAndOpened: "경로 복사됨 · 설정 열림",
     confirm: "Safari 확장 프로그램 목록에서 Bilayer를 찾아 켰습니다",
+    safariRunning: "Safari가 실행 중입니다. 확장 설정 전에 Safari를 완전히 종료(⌘Q)하세요.",
+    quitSafari: "Safari 종료",
+    quitSafariManual: "Safari로 전환했습니다. ⌘Q를 눌러 완전히 종료하세요.",
     access: "Safari에서 활성화함을 확인했습니다. 동영상 사이트마다 접근을 허용하세요.",
     site: ["동영상 사이트 허용", "Safari 도구 막대의 Bilayer를 눌러 사이트를 허용하고 새로고침하세요."],
     sites: ["동영상 사이트 선택", "시작 안내 또는 ‘설정 → 자막’에서 Netflix, YouTube, Bilibili, TED, Vimeo를 선택하세요."],
@@ -291,6 +306,9 @@ const copy = {
     temporary: "Úsalo solo si falta en Instaladas. Si salen dos copias, pulsa ⌘Q para reiniciar Safari.",
     copyAndOpen: "Copiar ruta y abrir Safari", copyAndOpened: "Ruta copiada · Safari abierto",
     confirm: "Encontré y activé Bilayer en Extensiones de Safari",
+    safariRunning: "Safari está abierto. Ciérralo (⌘Q) antes de configurar la extensión.",
+    quitSafari: "Salir de Safari",
+    quitSafariManual: "Safari en primer plano: pulsa ⌘Q para salir.",
     access: "Confirmado en Safari. Permite cada sitio de vídeo por separado.",
     site: ["Permitir el sitio", "Pulsa Bilayer en la barra de Safari, permite el sitio y recarga."],
     sites: ["Elegir sitios", "En la bienvenida o Ajustes → Subtítulos elige Netflix, YouTube, Bilibili, TED y Vimeo."],
@@ -338,6 +356,9 @@ const copy = {
     temporary: "Use só se faltar em Instaladas. Se aparecerem duas cópias, use ⌘Q para reiniciar o Safari.",
     copyAndOpen: "Copiar caminho e abrir Safari", copyAndOpened: "Caminho copiado · Safari aberto",
     confirm: "Encontrei e ativei o Bilayer em Extensões do Safari",
+    safariRunning: "O Safari está aberto. Encerre-o (⌘Q) antes de configurar a extensão.",
+    quitSafari: "Encerrar Safari",
+    quitSafariManual: "Safari em foco: pressione ⌘Q para encerrar.",
     access: "Confirmado no Safari. Permita cada site de vídeo separadamente.",
     site: ["Permitir o site", "Clique no Bilayer na barra do Safari, permita o site e recarregue."],
     sites: ["Escolher sites", "No início ou Ajustes → Legendas escolha Netflix, YouTube, Bilibili, TED e Vimeo."],
@@ -385,6 +406,9 @@ const copy = {
     temporary: "Seulement si absente d’Installées. Si deux copies apparaissent, relancez Safari (⌘Q).",
     copyAndOpen: "Copier et ouvrir Safari", copyAndOpened: "Chemin copié · Safari ouvert",
     confirm: "J’ai trouvé et activé Bilayer dans Extensions de Safari",
+    safariRunning: "Safari est ouvert. Quittez-le (⌘Q) avant de configurer l’extension.",
+    quitSafari: "Quitter Safari",
+    quitSafariManual: "Safari est au premier plan : appuyez sur ⌘Q pour quitter.",
     access: "Confirmé dans Safari. Autorisez chaque site vidéo séparément.",
     site: ["Autoriser le site", "Cliquez Bilayer dans la barre Safari, autorisez et rechargez."],
     sites: ["Choisir les sites", "Dans l’accueil ou Réglages → Sous-titres : Netflix, YouTube, Bilibili, TED et Vimeo."],
@@ -432,6 +456,9 @@ const copy = {
     temporary: "Nur nutzen, wenn sie unter Installiert fehlt. Bei zwei Kopien Safari mit ⌘Q neu starten.",
     copyAndOpen: "Pfad kopieren & Safari öffnen", copyAndOpened: "Kopiert · Safari geöffnet",
     confirm: "Ich habe Bilayer in den Safari-Erweiterungen aktiviert",
+    safariRunning: "Safari läuft. Beenden Sie Safari (⌘Q) vor dem Einrichten der Erweiterung.",
+    quitSafari: "Safari beenden",
+    quitSafariManual: "Safari ist im Fokus: Mit ⌘Q vollständig beenden.",
     access: "In Safari bestätigt. Jede Videoseite einzeln freigeben.",
     site: ["Videoseite erlauben", "In Safari auf Bilayer klicken, Website erlauben und neu laden."],
     sites: ["Videoseiten wählen", "Beim Start oder Einstellungen → Untertitel: Netflix, YouTube, Bilibili, TED, Vimeo."],
@@ -442,7 +469,7 @@ const copy = {
   },
 };
 
-const SHORTCUT_RE = /(⇧⌘G|⇧⌘A|⌘,|⌘V|⏎)/g;
+const SHORTCUT_RE = /(⇧⌘G|⇧⌘A|⌘,|⌘V|⌘Q|⏎)/g;
 
 function resolveLocale(tag) {
   const normalized = String(tag || "").trim().toLowerCase().replace(/_/g, "-");
@@ -467,7 +494,7 @@ function appendShortcuts(parent, text) {
   const parts = String(text || "").split(SHORTCUT_RE);
   for (const part of parts) {
     if (!part) continue;
-    if (part === "⇧⌘G" || part === "⇧⌘A" || part === "⌘," || part === "⌘V" || part === "⏎") {
+    if (part === "⇧⌘G" || part === "⇧⌘A" || part === "⌘," || part === "⌘V" || part === "⌘Q" || part === "⏎") {
       parent.append(el("kbd", "keycap", part));
     } else {
       parent.append(part);
@@ -505,6 +532,7 @@ let step = 1;
 let instruction = 0;
 let showingHelp = false;
 let pathCopied = false;
+let quitSafariFallback = false;
 
 const appearance = window.matchMedia("(prefers-color-scheme: dark)");
 function applyAppearance({ matches }) {
@@ -692,6 +720,13 @@ function render() {
   }));
   byId("temporary").hidden = !addAction;
   byId("temporary").textContent = strings.temporary;
+  const showSafariRunning = step === 1 && available && current.safariRunning === "true" && !showingHelp;
+  byId("safariRunning").hidden = !showSafariRunning;
+  const safariRunningText = byId("safariRunningText");
+  safariRunningText.replaceChildren();
+  appendShortcuts(safariRunningText, quitSafariFallback ? strings.quitSafariManual : strings.safariRunning);
+  byId("quitSafari").hidden = !bridge();
+  byId("quitSafariLabel").textContent = strings.quitSafari;
   byId("confirmation").hidden = !setup || !lastInstruction;
   byId("confirmLabel").textContent = strings.confirm;
   byId("help").hidden = step !== 2 || !available || showingHelp;
@@ -714,6 +749,9 @@ function render() {
 
 window.installState = (info) => {
   current = info;
+  if (info.safariRunning !== "true") {
+    quitSafariFallback = false;
+  }
   if (info.location !== "installed" || info.signature === "missing") {
     step = 1;
     instruction = 0;
@@ -721,6 +759,11 @@ window.installState = (info) => {
     pathCopied = false;
     confirmation.checked = false;
   }
+  render();
+};
+
+window.safariQuitResult = (terminated) => {
+  quitSafariFallback = !terminated;
   render();
 };
 
@@ -770,6 +813,7 @@ byId("help").addEventListener("click", () => {
   render();
 });
 byId("copyOpen").addEventListener("click", () => bridge()?.postMessage("copy-and-open-preferences"));
+byId("quitSafari").addEventListener("click", () => bridge()?.postMessage("quit-safari"));
 byId("open").addEventListener("click", () => bridge()?.postMessage("open-preferences"));
 byId("refresh").addEventListener("click", () => bridge()?.postMessage("refresh"));
 byId("copy").addEventListener("click", () => bridge()?.postMessage("copy-extension-path"));

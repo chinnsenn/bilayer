@@ -85,7 +85,7 @@ test("Safari installation guide keeps every tutorial screen visible without scro
   };
   const scenarios = [
     { location: "image", signature: "development", status: "unknown" },
-    { location: "installed", signature: "adhoc", status: "enabled" },
+    { location: "installed", signature: "adhoc", status: "enabled", safariRunning: "true" },
     { location: "installed", signature: "development", status: "disabled" },
     { location: "installed", signature: "certificate", status: "enabled" },
     { location: "installed", signature: "adhoc", status: "unknown", error: "SafariServices 1" },
@@ -111,17 +111,25 @@ test("Safari installation guide keeps every tutorial screen visible without scro
         await page.selectOption("#language", language);
         for (const scenario of scenarios) {
           await page.evaluate((scenario) => {
-            const guide = window as unknown as { installState(info: typeof scenario & { build?: string; systemLanguage?: string; extensionPath?: string }): void };
+            const guide = window as unknown as { installState(info: Record<string, string | undefined>): void };
             guide.installState({ location: "image", signature: "adhoc", status: "unknown" });
             guide.installState({ ...scenario, build: "202612280000", systemLanguage: "ja-JP", extensionPath: "/Applications/Bilayer.app/Contents/PlugIns/Bilayer Extension.appex/Contents/Resources" });
           }, scenario);
           const label = [viewport.width, viewport.height, theme, language, scenario.location, scenario.signature, scenario.status].join(" / ");
           await assertFits(label + " / install");
           if (scenario.location !== "installed") {
+            await expect(page.locator("#safariRunning")).toBeHidden();
             await expect(page.locator("#next")).toBeDisabled();
             continue;
           }
+          if (scenario.safariRunning === "true") {
+            await expect(page.locator("#safariRunning")).toBeVisible();
+            await expect(page.locator("#quitSafari")).toBeInViewport({ ratio: 1 });
+          } else {
+            await expect(page.locator("#safariRunning")).toBeHidden();
+          }
           await page.locator("#next").click();
+          await expect(page.locator("#safariRunning")).toBeHidden();
           const count = scenario.signature === "adhoc" ? 4 : 1;
           for (let action = 0; action < count; action++) {
             await assertFits(label + " / action " + action);

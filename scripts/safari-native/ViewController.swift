@@ -1,5 +1,5 @@
-// [INPUT]: 宿主位置、内置扩展、系统语言和 SafariServices 状态。
-// [OUTPUT]: 在主执行器提供安装快照与实际扩展路径复制结果。
+// [INPUT]: 宿主位置、内置扩展、系统语言、Safari 进程状态和 SafariServices 状态。
+// [OUTPUT]: 在主执行器提供安装快照、Safari 运行态退出/切换结果与实际扩展路径复制结果。
 // [POS]: 宿主安装窗口控制器，独立于诊断文件保存流程。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import Cocoa
@@ -10,6 +10,7 @@ import WebKit
 @MainActor
 final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHandler {
     @IBOutlet private var webView: WKWebView!
+    private static let safariBundleID = "com.apple.Safari"
     private let extensionID = Bundle.main.object(forInfoDictionaryKey: "SafariExtensionBundleIdentifier") as? String
     private let page = Bundle.main.url(forResource: "Main", withExtension: "html")
     private var revision = 0
@@ -18,6 +19,11 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
     private var polling = false
     private var lastStatus = ""
     private var lastError = ""
+    private var lastSafariRunning = false
+
+    private var isSafariRunning: Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: Self.safariBundleID).isEmpty
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -29,6 +35,11 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         webView.configuration.userContentController.add(self, name: "controller")
         NotificationCenter.default.addObserver(self, selector: #selector(refresh),
             name: NSApplication.didBecomeActiveNotification, object: nil)
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(workspaceAppChanged(_:)),
+            name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(workspaceAppChanged(_:)),
+            name: NSWorkspace.didTerminateApplicationNotification, object: nil)
         if !didLoadGuide, let page, let resources = Bundle.main.resourceURL {
             webView.loadFileURL(page, allowingReadAccessTo: resources)
         }
@@ -51,6 +62,7 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         stopPolling()
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "controller")
         NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         super.viewWillDisappear()
     }
 
@@ -141,6 +153,14 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
         }
     }
 
+    @objc private func workspaceAppChanged(_ notification: Notification) {
+        guard didLoadGuide,
+              let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              app.bundleIdentifier == Self.safariBundleID,
+              isSafariRunning != lastSafariRunning else { return }
+        pushState()
+    }
+
     private func pollStatus() {
         guard didLoadGuide, !polling, location == "installed",
               let extensionID, !extensionID.isEmpty, signature != "missing" else { return }
@@ -158,22 +178,28 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
             self.polling = false
             guard current == self.revision else { return }
             let errorText = result.error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""
-            if result.status != self.lastStatus || errorText != self.lastError {
+            if result.status != self.lastStatus || errorText != self.lastError || self.isSafariRunning != self.lastSafariRunning {
                 self.render(result.status, error: result.error)
             }
         }
     }
 
     private func render(_ status: String, error: Error? = nil) {
-        let errorText = error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""
         lastStatus = status
-        lastError = errorText
+        lastError = error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? ""
+        pushState()
+    }
+
+    private func pushState() {
+        let safariRunning = isSafariRunning
+        lastSafariRunning = safariRunning
         let info: [String: String] = [
-            "location": location, "signature": signature, "status": status,
+            "location": location, "signature": signature, "status": lastStatus,
             "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "",
             "systemLanguage": Locale.preferredLanguages.first ?? "en",
             "extensionPath": location == "installed" ? extensionResources?.path ?? "" : "",
-            "error": errorText,
+            "safariRunning": safariRunning ? "true" : "false",
+            "error": lastError,
         ]
         webView.callAsyncJavaScript("window.installState(info)", arguments: ["info": info],
                                     in: nil, in: .page, completionHandler: nil)
@@ -193,11 +219,34 @@ final class ViewController: NSViewController, WKNavigationDelegate, WKScriptMess
             openPreferences()
         case "open-preferences":
             openPreferences()
+        case "quit-safari":
+            quitSafari()
         case "close-window":
             view.window?.performClose(nil)
         default:
             return
         }
+    }
+
+    private func quitSafari() {
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: Self.safariBundleID)
+        if apps.isEmpty {
+            pushState()
+            webView.callAsyncJavaScript("window.safariQuitResult(terminated)", arguments: ["terminated": true],
+                                        in: nil, in: .page, completionHandler: nil)
+            return
+        }
+        var allRequested = true
+        for app in apps {
+            if !app.terminate() {
+                allRequested = false
+            }
+        }
+        if !allRequested {
+            apps.first?.activate(options: .activateIgnoringOtherApps)
+        }
+        webView.callAsyncJavaScript("window.safariQuitResult(terminated)", arguments: ["terminated": allRequested],
+                                    in: nil, in: .page, completionHandler: nil)
     }
 
     @discardableResult

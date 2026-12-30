@@ -64,6 +64,11 @@ test("Safari resumes the state query on the main actor before checking freshness
   assert.match(appear, /startPolling\(\)/);
   assert.match(disappear, /stopPolling\(\)/);
   assert.match(poll, /Task\s*\{\s*@MainActor\b[\s\S]*?await SFSafariExtensionManager\.stateOfSafariExtension\([\s\S]*?current == self\.revision[\s\S]*?self\.render\(/);
+  assert.match(controller, /NSRunningApplication\.runningApplications\(withBundleIdentifier:\s*Self\.safariBundleID\)/);
+  assert.match(controller, /"com\.apple\.Safari"/);
+  assert.match(controller, /didLaunchApplicationNotification/);
+  assert.match(controller, /didTerminateApplicationNotification/);
+  assert.match(controller, /case\s+"quit-safari":/);
 });
 
 function mount(language = "en-US", withBridge = true) {
@@ -395,4 +400,25 @@ test("Safari keeps manual tutorial navigation and help without the native bridge
   assert.equal(dom.getById("help").hidden, false);
   dom.click(dom.getById("help"));
   assert.equal(dom.getById("title").textContent, "Setup help");
+});
+
+test("Safari running warning shows on Step 1, handles sandbox quit fallback, and clears when Safari quits", () => {
+  const dom = mount("zh-CN");
+  dom.render({ safariRunning: "true" });
+  assert.equal(dom.getById("safariRunning").hidden, false);
+  assert.equal(dom.getById("quitSafari").hidden, false);
+  assert.equal(dom.getById("next").disabled, false);
+  assert.match(dom.getById("safariRunningText").textContent, /Safari 正在运行.*⌘Q/);
+  dom.click(dom.getById("quitSafari"));
+  assert.deepEqual(dom.messages, ["quit-safari"]);
+  dom.window.safariQuitResult(false);
+  assert.match(dom.getById("safariRunningText").textContent, /已切到 Safari.*⌘Q/);
+  next(dom);
+  assert.equal(dom.getById("safariRunning").hidden, true);
+  dom.click(dom.getById("back"));
+  assert.equal(dom.getById("safariRunning").hidden, false);
+  dom.render({ safariRunning: "false" });
+  assert.equal(dom.getById("safariRunning").hidden, true);
+  dom.render({ safariRunning: "true" });
+  assert.match(dom.getById("safariRunningText").textContent, /Safari 正在运行.*⌘Q/);
 });
