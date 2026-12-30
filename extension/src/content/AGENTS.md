@@ -34,6 +34,7 @@ L2 · [父级](../AGENTS.md)
 - `overlayLayout.ts`　字幕层尺寸与定位。
 - `overlayLines.ts`　字幕行的文本与注音。
 - `overlayTemplate.ts`　生成字幕层 DOM。
+- `overlayTypes.ts`　字幕覆盖层角色、意图与控制器类型合同。
 - `playbackCoordinator.ts`　协调播放阶段与刷新。
 - `playbackGlossary.ts`　同步作品和术语状态。
 - `playbackMessages.ts`　路由播放页消息。
@@ -53,6 +54,7 @@ L2 · [父级](../AGENTS.md)
 - `secondarySubtitleColumn.ts`　投影第二字幕列与译轨来源。
 - `settingsDrawer.ts`　窗口级设置面板、全屏迁移与字幕避让。
 - `siteAdapter.ts`　站点适配能力合同。
+- `siteAdapterFactory.ts`　站点适配器工厂选项叶子合同。
 - `siteAdapterRegistry.ts`　选择和创建站点适配器。
 - `subtitleContextMenu.ts`　字幕右键操作。
 - `subtitleHoverEdit.ts`　悬停时编辑字幕。

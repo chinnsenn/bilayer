@@ -21,6 +21,7 @@ L2 · [父级](../AGENTS.md)
 - `providerPresets.ts`　内置服务与地址预设。
 - `providerProtocol.ts`　接口协议与端点匹配。
 - `runtimeTypes.ts`　跨进程运行时类型。
+- `selectionTypes.ts`　原生选轨快照与事件合同。
 - `settings/`　设置模型与规范化逻辑。
 - `settingsDefaults.ts`　持久设置默认值与逐站补缺。
 - `settingsDrawerMotion.ts`　抽屉过渡参数。

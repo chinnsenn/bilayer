@@ -126,10 +126,9 @@ describe("architecture invariants", () => {
       `,
       "extension/src/pure.ts": `
         export { project } from "./helper";
-        export const fallback = "";
       `,
       "extension/src/helper.ts": `
-        import { fallback } from "./pure";
+        const fallback = "";
         const fetch = (value: string) => value.trim();
         const window = { fetch };
         const { fetch: format } = window;
