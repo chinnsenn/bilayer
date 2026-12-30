@@ -274,30 +274,34 @@ export function createOverlayEditHud(deps: OverlayEditHudDeps): OverlayEditHudCo
     hud.hidden = false;
     editDone.hidden = false;
     if (!area) {
+      hud.style.maxWidth = "";
       hud.style.left = `${HUD_MARGIN}px`;
       hud.style.top = `${HUD_MARGIN}px`;
       return null;
     }
-    const size = measuredSize(hud, Math.min(FALLBACK_HUD_WIDTH, Math.max(120, area.width - HUD_MARGIN * 2)), FALLBACK_HUD_HEIGHT);
+    const availableWidth = Math.max(0, Math.round(area.width - HUD_MARGIN * 2));
+    hud.style.maxWidth = `${availableWidth}px`;
+    const size = measuredSize(hud, Math.min(FALLBACK_HUD_WIDTH, Math.max(120, availableWidth)), FALLBACK_HUD_HEIGHT);
+    const hudWidth = Math.min(size.width, availableWidth);
     const origin = deps.editOrigin();
     let left: number;
     let top: number;
     if (lineRect) {
       const centerX = lineRect.left + lineRect.width / 2 - origin.left;
-      left = centerX - size.width / 2;
+      left = centerX - hudWidth / 2;
       const aboveTop = lineRect.top - size.height - HUD_GAP_Y - origin.top;
       top = aboveTop >= HUD_MARGIN ? aboveTop : lineRect.top + lineRect.height + HUD_GAP_Y - origin.top;
     } else {
-      left = (area.width - size.width) / 2;
+      left = (area.width - hudWidth) / 2;
       top = HUD_MARGIN;
     }
-    const maxLeft = Math.max(HUD_MARGIN, area.width - size.width - HUD_MARGIN);
+    const maxLeft = Math.max(HUD_MARGIN, area.width - hudWidth - HUD_MARGIN);
     const maxTop = Math.max(HUD_MARGIN, area.height - size.height - HUD_MARGIN);
     left = Math.round(Math.min(Math.max(HUD_MARGIN, left), maxLeft));
     top = Math.round(Math.min(Math.max(HUD_MARGIN, top), maxTop));
     hud.style.left = `${left}px`;
     hud.style.top = `${top}px`;
-    return { left, top, width: size.width, height: size.height, barLeft: left };
+    return { left, top, width: hudWidth, height: size.height, barLeft: left };
   }
 
   function hideEditAffordance(): void {

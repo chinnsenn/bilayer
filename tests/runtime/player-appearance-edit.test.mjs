@@ -112,6 +112,7 @@ test("抽屉入口进入调整模式并从播放器选中行同步角色", () =>
     rolePrimary: "appearanceSubtitleFirst",
     roleSecondary: "appearanceSubtitleSecond",
     escHint: "appearanceEditEscHint",
+    more: "playerMenuSettings",
   });
   assert.deepEqual(plain(published), [{ active: true, role: "secondary" }]);
 
