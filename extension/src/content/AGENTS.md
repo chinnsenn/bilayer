@@ -29,10 +29,13 @@ L2 · [父级](../AGENTS.md)
 - `netflixTracks.ts`　读取 Netflix 文本轨。
 - `overlay.ts`　协调双语字幕层。
 - `overlayEdit.ts`　字幕编辑交互。
+- `overlayEditAria.ts`　在位编辑步长计算与 slider ARIA 语义同步。
 - `overlayEditHud.ts`　悬停铅笔入口与就地浮动编辑胶囊。
+- `overlayEditReadout.ts`　在位编辑读数胶囊的显隐计时与定位。
 - `overlayFocus.ts`　字幕层的焦点状态。
 - `overlayLayout.ts`　字幕层尺寸与定位。
 - `overlayLines.ts`　字幕行的文本与注音。
+- `overlayStyles.ts`　字幕层 Shadow DOM 样式文本。
 - `overlayTemplate.ts`　生成字幕层 DOM。
 - `overlayTypes.ts`　字幕覆盖层角色、意图与控制器类型合同。
 - `playbackCoordinator.ts`　协调播放阶段与刷新。
