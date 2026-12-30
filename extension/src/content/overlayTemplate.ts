@@ -221,11 +221,29 @@ export function buildOverlayTemplate(): string {
       :host([data-editing="true"]) .subtitle .line {
         pointer-events: auto;
         touch-action: none;
-        cursor: grab;
+        border-radius: 6px;
+        transition: outline-color 140ms ease, box-shadow 140ms ease;
       }
 
-      :host([data-editing="true"]) .subtitle .line:active {
+      :host([data-editing="true"]) .subtitle[data-editing="true"] .line {
+        outline: 1.5px solid #f4935c;
+        outline-offset: 2px;
+        box-shadow: 0 0 0 3px rgb(244 147 92 / 18%);
+        cursor: ns-resize;
+      }
+
+      :host([data-editing="true"]) .subtitle[data-editing="true"] .line:active {
         cursor: grabbing;
+      }
+
+      :host([data-editing="true"]) .subtitle[data-editing="false"] .line {
+        outline: 1px dashed rgb(238 243 248 / 38%);
+        outline-offset: 2px;
+        cursor: pointer;
+      }
+
+      :host([data-editing="true"]) .subtitle[data-editing="false"] .line:hover {
+        outline-color: rgb(244 147 92 / 65%);
       }
 
       .edit-layer {
@@ -238,57 +256,58 @@ export function buildOverlayTemplate(): string {
         position: absolute;
       }
 
-      /* 最大宽度带：左右两屏幕像素竖线 + 淡虚线连接；盒子短于上限时也看得见边界。 */
+      /* 最大宽度参考线：仅保留极淡左右竖边，拖动时高亮。 */
       .edit-band {
         position: absolute;
         box-sizing: border-box;
-        border-left: 2px solid #f4935c;
-        border-right: 2px solid #f4935c;
-        border-top: 1px dashed rgb(244 147 92 / 50%);
-        border-bottom: 1px dashed rgb(244 147 92 / 50%);
+        border-left: 1.5px solid rgb(244 147 92 / 30%);
+        border-right: 1.5px solid rgb(244 147 92 / 30%);
         pointer-events: none;
+        transition: border-color 140ms ease;
+      }
+
+      :host([data-width-dragging="true"]) .edit-band {
+        border-left-color: rgb(244 147 92 / 85%);
+        border-right-color: rgb(244 147 92 / 85%);
       }
 
       .edit-grip {
         position: absolute;
         box-sizing: border-box;
-        width: 22px;
-        height: 22px;
-        border: 2px solid #f4935c;
-        border-radius: 7px;
-        background: rgb(15 21 31 / 88%);
+        border: 1.5px solid #f4935c;
+        border-radius: 999px;
+        background: rgb(15 21 31 / 85%);
         pointer-events: auto;
         touch-action: none;
       }
 
-      .edit-grip[data-grip="size-top"] {
-        cursor: nesw-resize;
-        z-index: 2;
-      }
-
+      /* 字号调节已收口到浮动胶囊 .edit-hud，保留旧节点但不再渲染角块。 */
+      .edit-grip[data-grip="size-top"],
       .edit-grip[data-grip="size-bottom"] {
-        cursor: nwse-resize;
-        z-index: 2;
+        display: none;
       }
 
       .edit-grip[data-grip^="width"] {
-        width: 12px;
-        height: 34px;
-        border-radius: 999px;
+        width: 8px;
+        height: 30px;
+        opacity: 0.55;
         cursor: ew-resize;
         z-index: 1;
+        transition: opacity 140ms ease, transform 140ms ease;
       }
 
-      /* 命中区至少 24×24：视觉盒不变，伪元素只把可点击 / 可拖动面积向外补足。 */
-      .edit-grip::before {
+      .edit-grip[data-grip^="width"]:hover,
+      .edit-grip[data-grip^="width"]:active,
+      .edit-grip[data-grip^="width"]:focus-visible {
+        opacity: 1;
+      }
+
+      /* 命中区向外补足，低存在感细药丸也容易抓取。 */
+      .edit-grip[data-grip^="width"]::before {
         content: "";
         position: absolute;
-        inset: -3px;
+        inset: -8px -12px;
         background: transparent;
-      }
-
-      .edit-grip[data-grip^="width"]::before {
-        inset: 0 -8px;
       }
 
       .edit-grip:focus-visible {
@@ -322,37 +341,168 @@ export function buildOverlayTemplate(): string {
       }
 
       .edit-meta {
-        position: absolute;
-        padding: 3px 10px;
-        border: 1px solid rgb(186 212 240 / 24%);
-        border-radius: 999px;
-        background: rgb(15 21 31 / 92%);
-        color: #d6e2ef;
-        font: 600 12px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-        white-space: nowrap;
-        pointer-events: none;
-      }
-
-      .edit-meta[hidden] {
         display: none;
       }
 
-      .edit-done {
+      .edit-hud {
         position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 6px;
+        border: 1px solid rgb(186 212 240 / 22%);
+        border-radius: 999px;
+        background: rgb(15 21 31 / 94%);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 48%);
+        color: #eef3f8;
+        font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        white-space: nowrap;
+        pointer-events: auto;
+        touch-action: none;
+        z-index: 4;
+      }
+
+      .edit-hud[hidden] {
+        display: none;
+      }
+
+      .edit-hud-seg {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 6%);
+      }
+
+      .edit-hud-role {
+        height: 22px;
+        padding: 0 9px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: transparent;
+        color: rgb(238 243 248 / 76%);
+        font: 500 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+      }
+
+      .edit-hud-role:hover {
+        color: #eef3f8;
+      }
+
+      .edit-hud-role[aria-pressed="true"] {
+        background: rgb(244 147 92 / 22%);
+        border-color: rgb(244 147 92 / 45%);
+        color: #f4935c;
+        font-weight: 600;
+      }
+
+      .edit-hud-sep {
+        width: 1px;
+        height: 16px;
+        background: rgb(186 212 240 / 20%);
+      }
+
+      .edit-hud-stepper {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .edit-hud-btn {
+        height: 24px;
+        min-width: 28px;
+        padding: 0 7px;
         border: 0;
         border-radius: 999px;
-        padding: 4px 12px;
+        background: transparent;
+        color: #eef3f8;
+        font: 600 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        cursor: pointer;
+        transition: background-color 140ms ease, opacity 140ms ease;
+      }
+
+      .edit-hud-btn:hover:not(:disabled) {
+        background: rgb(255 255 255 / 12%);
+      }
+
+      .edit-hud-btn:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+
+      .edit-hud-value {
+        min-width: 34px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        color: #eef3f8;
+        font-weight: 600;
+      }
+
+      .edit-hud-chip {
+        padding: 0 6px;
+        color: rgb(238 243 248 / 72%);
+        font-variant-numeric: tabular-nums;
+        font-size: 11px;
+      }
+
+      .edit-hud-icon {
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: rgb(238 243 248 / 82%);
+        cursor: pointer;
+        transition: background-color 140ms ease, color 140ms ease;
+      }
+
+      .edit-hud-icon:hover {
+        background: rgb(255 255 255 / 12%);
+        color: #eef3f8;
+      }
+
+      .edit-hud-icon[hidden] {
+        display: none;
+      }
+
+      .edit-hud-icon svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+        pointer-events: none;
+      }
+
+      .edit-hud-role:focus-visible,
+      .edit-hud-btn:focus-visible,
+      .edit-hud-icon:focus-visible,
+      .edit-done:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+
+      .edit-done {
+        position: static;
+        height: 24px;
+        border: 0;
+        border-radius: 999px;
+        padding: 0 12px;
         background: #f4935c;
         color: #0e1724;
-        font: 700 12px/16px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        font: 700 12px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
         pointer-events: auto;
         touch-action: none;
         cursor: pointer;
       }
 
-      .edit-done:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
+      .edit-done[hidden] {
+        display: none;
       }
 
       /* 悬停入口：整层继续穿透，只有按钮接收事件；位置由 JS 写入行盒右上角外侧的屏幕像素。 */
@@ -412,7 +562,30 @@ export function buildOverlayTemplate(): string {
         <div class="edit-band" aria-hidden="true" hidden></div>
         <div class="edit-readout" role="status" aria-live="polite" hidden></div>
         <div class="edit-meta" aria-hidden="true" hidden></div>
-        <button type="button" class="edit-done" hidden></button>
+        <div class="edit-hud" role="toolbar" hidden>
+          <div class="edit-hud-seg">
+            <button type="button" class="edit-hud-role" data-hud="role-primary" aria-pressed="false"></button>
+            <button type="button" class="edit-hud-role" data-hud="role-secondary" aria-pressed="false"></button>
+          </div>
+          <span class="edit-hud-sep" aria-hidden="true"></span>
+          <div class="edit-hud-stepper" data-hud="size-stepper">
+            <button type="button" class="edit-hud-btn" data-hud="size-dec" aria-label="−">A−</button>
+            <span class="edit-hud-value" data-hud="size-value"></span>
+            <button type="button" class="edit-hud-btn" data-hud="size-inc" aria-label="+">A+</button>
+          </div>
+          <span class="edit-hud-chip" data-hud="width-value"></span>
+          <button type="button" class="edit-hud-icon" data-hud="more" hidden aria-label="">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <line x1="2.5" y1="4.5" x2="13.5" y2="4.5" />
+              <circle cx="5.5" cy="4.5" r="1.5" fill="currentColor" stroke="none" />
+              <line x1="2.5" y1="8" x2="13.5" y2="8" />
+              <circle cx="10.5" cy="8" r="1.5" fill="currentColor" stroke="none" />
+              <line x1="2.5" y1="11.5" x2="13.5" y2="11.5" />
+              <circle cx="7" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+          <button type="button" class="edit-done" hidden></button>
+        </div>
         <div class="edit-grip" data-grip="size-top" hidden></div>
         <div class="edit-grip" data-grip="size-bottom" hidden></div>
         <div class="edit-grip" data-grip="width-left" hidden></div>

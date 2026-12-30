@@ -2,12 +2,14 @@ import type { SubtitleRole } from "./overlay";
 import type { TimerHandle } from "./types";
 
 const ENTER_DELAY_MS = 175;
-const HIDE_DELAY_MS = 250;
+const HIDE_DELAY_MS = 400;
 
 export interface SubtitleHoverEditDeps {
   getContextTarget(clientX: number, clientY: number): { role: SubtitleRole } | null;
   /** closed shadow 把按钮上的事件重定向到 host；命中它即视为指针仍在入口上。 */
   isAffordanceTarget(target: EventTarget | null): boolean;
+  /** 指针正穿过字幕行与按钮之间的安全走廊时，保持入口不进入隐藏倒计时。 */
+  isInAffordanceCorridor?(clientX: number, clientY: number): boolean;
   showAffordance(role: SubtitleRole, label: string): boolean;
   hideAffordance(): void;
   /** 每次都按当前界面语言读取，语言切换后无需重建模块。 */
@@ -29,6 +31,7 @@ export interface SubtitleHoverEdit {
 export function createSubtitleHoverEdit({
   getContextTarget,
   isAffordanceTarget,
+  isInAffordanceCorridor,
   showAffordance,
   hideAffordance,
   label,
@@ -83,6 +86,11 @@ export function createSubtitleHoverEdit({
     }
     const hit = getContextTarget(pointerX, pointerY);
     if (!hit) {
+      if (shownRole !== null && isInAffordanceCorridor?.(pointerX, pointerY)) {
+        clearHideTimer();
+        clearEnterTimer();
+        return;
+      }
       clearEnterTimer();
       scheduleHide();
       return;

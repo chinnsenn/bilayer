@@ -53,6 +53,7 @@ export interface SubtitleEditLabels {
   widthReadout: string;
   rolePrimary?: string;
   roleSecondary?: string;
+  more?: string;
   escHint?: string;
 }
 
@@ -74,6 +75,7 @@ export type SubtitleEditIntent =
   | { type: "select"; role: SubtitleRole }
   | { type: "preview"; edit: AppearanceEditValue }
   | { type: "commit"; edit: AppearanceEditValue }
+  | { type: "openSettings" }
   | { type: "cancel" }
   | { type: "exit" };
 
@@ -104,6 +106,8 @@ export interface SubtitleOverlay {
    */
   showEditAffordance(role: SubtitleRole, label?: string): boolean;
   hideEditAffordance(): void;
+  /** 指针位于当前显示字幕行与外观按钮之间的过渡走廊内时返回 true，避免移向按钮途中提前隐藏。 */
+  isEditAffordanceCorridor?(clientX: number, clientY: number): boolean;
   /** 指针移到外观按钮上时，closed shadow 会把事件目标重定向到 host；content 用它判定「仍在按钮上」。 */
   isEditAffordanceTarget(target: EventTarget | null): boolean;
   mount(): void;
@@ -177,6 +181,15 @@ function createSubtitleOverlay({
   const editMeta = (root.querySelector(".edit-meta") as HTMLElement | null) ?? undefined;
   const editDone = requireElement(root.querySelector(".edit-done"));
   const editAffordance = requireElement(root.querySelector(".edit-affordance"));
+  const editHud = (root.querySelector(".edit-hud") as HTMLElement | null) ?? undefined;
+  const editHudRolePrimary = (root.querySelector('[data-hud="role-primary"]') as HTMLElement | null) ?? undefined;
+  const editHudRoleSecondary = (root.querySelector('[data-hud="role-secondary"]') as HTMLElement | null) ?? undefined;
+  const editHudSizeStepper = (root.querySelector('[data-hud="size-stepper"]') as HTMLElement | null) ?? undefined;
+  const editHudSizeDec = (root.querySelector('[data-hud="size-dec"]') as HTMLElement | null) ?? undefined;
+  const editHudSizeInc = (root.querySelector('[data-hud="size-inc"]') as HTMLElement | null) ?? undefined;
+  const editHudSizeValue = (root.querySelector('[data-hud="size-value"]') as HTMLElement | null) ?? undefined;
+  const editHudWidthValue = (root.querySelector('[data-hud="width-value"]') as HTMLElement | null) ?? undefined;
+  const editHudMore = (root.querySelector('[data-hud="more"]') as HTMLElement | null) ?? undefined;
   const editGrips: Record<EditGrip, HTMLElement> = {
     "size-top": requireElement(root.querySelector('[data-grip="size-top"]')),
     "size-bottom": requireElement(root.querySelector('[data-grip="size-bottom"]')),
@@ -230,6 +243,20 @@ function createSubtitleOverlay({
     return true;
   }
 
+  /** 单行显示时自动下沉到较靠下的行中心，避免关闭第二字幕后第一字幕悬偏高；等待占位、编辑模式与双行时保留真实配置值。 */
+  function effectiveCenters(): SubtitleCenters {
+    if (edit.isEditing()) return centers;
+    const primaryVisible = primaryContainer.hidden !== true;
+    const secondaryVisible = secondaryContainer.hidden !== true;
+    if (primaryVisible && !secondaryVisible && !lastView.pending?.secondary && centers.primary < centers.secondary) {
+      return { primary: centers.secondary, secondary: centers.secondary };
+    }
+    if (!primaryVisible && secondaryVisible && !lastView.pending?.primary && centers.secondary < centers.primary) {
+      return { primary: centers.primary, secondary: centers.primary };
+    }
+    return centers;
+  }
+
   function layout(): void {
     layoutDirty = false;
     lastLayoutTarget = resolveLayoutTarget();
@@ -237,7 +264,7 @@ function createSubtitleOverlay({
     lastFrame = frame;
     syncRightInset();
     if (playerBound && frame && playerAppearance) lineGap = applyPlayerAppearanceScale(host, frame, playerAppearance);
-    applyCenterPositions(host, centers, centerContainers, lineGap);
+    applyCenterPositions(host, effectiveCenters(), centerContainers, lineGap);
     edit.positionEditDecorations();
     edit.positionEditAffordance();
   }
@@ -281,6 +308,15 @@ function createSubtitleOverlay({
       meta: editMeta,
       done: editDone,
       affordance: editAffordance,
+      hud: editHud,
+      rolePrimary: editHudRolePrimary,
+      roleSecondary: editHudRoleSecondary,
+      sizeStepper: editHudSizeStepper,
+      sizeDec: editHudSizeDec,
+      sizeInc: editHudSizeInc,
+      sizeValue: editHudSizeValue,
+      widthValue: editHudWidthValue,
+      more: editHudMore,
       grips: editGrips,
     },
     playerBound,
@@ -330,7 +366,7 @@ function createSubtitleOverlay({
     const secondaryChanged = syncRole(secondaryState, secondaryRenderCues, pending?.secondary, refreshLayout);
     // 正文或占位变化才重算中心定位；几何未变时不触发 clientHeight / offsetHeight 读取。
     if (primaryChanged || secondaryChanged) {
-      applyCenterPositions(host, centers, centerContainers, lineGap);
+      applyCenterPositions(host, effectiveCenters(), centerContainers, lineGap);
       onSubtitleLayout?.();
     }
     edit.positionEditDecorations();
@@ -355,6 +391,9 @@ function createSubtitleOverlay({
       editSampleText = mode?.labels.move ?? "";
       render(lastView);
       edit.setEditMode(mode);
+      applyCenterPositions(host, effectiveCenters(), centerContainers, lineGap);
+      edit.positionEditDecorations();
+      edit.positionEditAffordance();
     },
 
     setEditRole(role: SubtitleRole) {
@@ -390,7 +429,7 @@ function createSubtitleOverlay({
       if (unmounted) return;
       requestedRightInset = Number.isFinite(px) && px > 0 ? Math.round(px) : 0;
       if (!syncRightInset()) return;
-      applyCenterPositions(host, centers, centerContainers, lineGap);
+      applyCenterPositions(host, effectiveCenters(), centerContainers, lineGap);
       edit.positionEditDecorations();
       edit.positionEditAffordance();
       onSubtitleLayout?.();
@@ -437,6 +476,10 @@ function createSubtitleOverlay({
 
     hideEditAffordance() {
       edit.hideEditAffordance();
+    },
+
+    isEditAffordanceCorridor(clientX, clientY) {
+      return edit.isEditAffordanceCorridor(clientX, clientY);
     },
 
     isEditAffordanceTarget(target) {

@@ -29,6 +29,8 @@ export interface PlayerAppearanceEditDeps {
   /** 复用播放器的状态胶囊：写入失败必须可见，不能静默。 */
   notify(message: string): void;
   clearNotice(): void;
+  /** 从就地浮动编辑胶囊一键打开外观设置抽屉。 */
+  openSettings?(): void;
   /** 把模式事实推给设置抽屉，保持按钮与分段切换同步。 */
   publish(state: AppearanceEditState): void;
 }
@@ -60,6 +62,7 @@ export function createPlayerAppearanceEdit({
   text,
   notify,
   clearNotice,
+  openSettings,
   publish,
 }: PlayerAppearanceEditDeps): PlayerAppearanceEdit {
   let editing = false;
@@ -88,6 +91,7 @@ export function createPlayerAppearanceEdit({
       widthReadout: text("appearanceEditReadoutWidth"),
       rolePrimary: text("appearanceSubtitleFirst"),
       roleSecondary: text("appearanceSubtitleSecond"),
+      more: text("playerMenuSettings"),
       escHint: text("appearanceEditEscHint"),
     };
   }
@@ -137,6 +141,10 @@ export function createPlayerAppearanceEdit({
     }
     if (intent.type === "commit") {
       commit(intent.edit);
+      return;
+    }
+    if (intent.type === "openSettings") {
+      openSettings?.();
       return;
     }
     if (intent.type === "exit") exit();

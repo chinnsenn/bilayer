@@ -186,7 +186,8 @@ test("D148 4669feb3 degenerate frame gestures do not capture or commit; large hi
     h.primary.children[0].rect = { left: 0, top: 300, width, height: 50 };
     h.overlay.setEditMode({ role: "primary", labels });
     assert.equal(Number.parseFloat(h.edit.band.style.width), width);
-    assert.ok(Number.parseFloat(h.edit.grips["size-top"].style.left) + 25 <= Number.parseFloat(h.edit.grips["width-right"].style.left) - 8);
+    assert.equal(h.edit.grips["size-top"].hidden, true);
+    assert.equal(h.edit.grips["width-right"].hidden, false);
     for (const [index, [edge, sign]] of [["right", 1], ["left", -1]].entries()) {
       const handle = h.edit.grips[`width-${edge}`];
       const down = { clientX: width / 2, clientY: 325, pointerId: 11, pointerType: "touch", button: 0 };
@@ -249,7 +250,7 @@ test("D174 7b5fd43d c3d0822a e8a7ab62 frame growth restores configured font with
       h.primary.rect = { left: 0, top: 20, width: size[0], height: 60 };
       cue.rect = { left: 0, top: 20, width: size[0], height: 50 };
       h.overlay.setEditMode({ role: "primary", labels });
-      h.edit.grips["size-top"].dispatch("keydown", { key: "ArrowDown", preventDefault() {}, stopPropagation() {} });
+      h.edit.sizeDec.dispatch("click");
       const desired = Math.max(18, configured - 1);
       const reported = scale >= 1 ? desired : Math.min(desired, Math.max(12, Math.round(size[1] * 1.05) / 10));
       assert.equal(h.edit.readout.textContent, `size ${reported}px`, `${configured}:${size}`);

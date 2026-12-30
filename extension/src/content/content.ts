@@ -192,7 +192,13 @@ export function startContent() {
       void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab }).catch(() => null);
     },
     openReason: openPlaybackReason,
-    viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
+    viewport: () => {
+      const bounds = adapter.geometry.getFrame().playerBounds;
+      if (bounds && bounds.width > 0 && bounds.height > 0) {
+        return { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
+      }
+      return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    },
     isEntryReady: () => {
       const frame = adapter.geometry.getFrame();
       if ("playerBounds" in frame) {
@@ -409,6 +415,9 @@ export function startContent() {
     },
     clearNotice: () => {
       if (state.prompt?.key.startsWith("appearance:")) view.dismissPrompt();
+    },
+    openSettings: () => {
+      void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "appearance" }).catch(() => null);
     },
     publish: (value) => {
       settingsDrawer.setAppearanceState(value);

@@ -38,7 +38,7 @@ test("指针停在字幕行上经一帧后显示入口，同一角色不重复�
   assert.equal(p.result.context.overlayAffordance.showCount, 1, "节流后同一行只显示一次");
 });
 
-test("离开字幕行 250ms 后隐藏，指针在按钮上时保持", async () => {
+test("离开字幕行 400ms 后隐藏，指针在按钮上时保持", async () => {
   const p = await page({}, { siteId: "youtube" });
   hitPrimary(p);
   move(p);
@@ -55,11 +55,30 @@ test("离开字幕行 250ms 后隐藏，指针在按钮上时保持", async () =
   p.result.context.overlayContextTarget = () => null;
   move(p);
   p.runFrames();
-  await p.advance(249);
-  assert.equal(affordance.shown?.role, "primary", "未到 250ms 仍显示");
+  await p.advance(399);
+  assert.equal(affordance.shown?.role, "primary", "未到 400ms 仍显示");
   await p.advance(1);
   assert.equal(affordance.shown, null);
   assert.equal(affordance.hideCount >= 1, true);
+});
+
+test("子元素 pointerleave 与视口内跨 shadow 的 pointerout 不撤下入口", async () => {
+  const p = await page({}, { siteId: "youtube" });
+  hitPrimary(p);
+  move(p);
+  p.runFrames();
+  await p.advance(175);
+  const affordance = p.result.context.overlayAffordance;
+  assert.equal(affordance.shown?.role, "primary");
+
+  p.events["doc:pointerleave"]({ target: {} });
+  assert.equal(affordance.shown?.role, "primary", "子元素离开不隐藏入口");
+
+  p.events["doc:pointerout"]({ target: {}, relatedTarget: null, clientX: 320, clientY: 260 });
+  assert.equal(affordance.shown?.role, "primary", "视口内 relatedTarget=null 的 pointerout 不隐藏入口");
+
+  p.events["doc:pointerout"]({ target: {}, relatedTarget: null, clientX: -1, clientY: 260 });
+  assert.equal(affordance.shown, null, "移出视口边缘立即隐藏入口");
 });
 
 test("pointerleave, viewport exit, and window blur hide immediately and cancel pending intent", async () => {

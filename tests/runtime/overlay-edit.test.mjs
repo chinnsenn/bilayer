@@ -2,6 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createOverlay } from "./helpers/overlayHarness.mjs";
 import { DEFAULT_SETTINGS } from "../../extension/src/settingsDefaults";
+import { createSubtitleHoverEdit } from "../../extension/src/content/subtitleHoverEdit";
 
 const labels = {
   done: "完成", move: "移动", size: "字号", width: "宽度", band: "最大宽度",
@@ -49,7 +50,7 @@ test("empty selected roles get a localized temporary sample line only while edit
   assert.equal(primary.children.length, 0, "the sample is removed when edit mode exits");
 });
 
-test("single-line full-width resize hitboxes remain separate and expose resize cursors", () => {
+test("single-line full-width resize hitboxes keep side handles visible and hide corner squares", () => {
   const { overlay, primary, edit, root } = createOverlay();
   overlay.applySettings(settings);
   overlay.render({ primaryCues: ["全宽字幕"] });
@@ -57,12 +58,13 @@ test("single-line full-width resize hitboxes remain separate and expose resize c
   primary.children[0].rect = { left: 0, top: 300, width: 1280, height: 50 };
   overlay.setEditMode({ role: "primary", labels });
 
-  const cornerLeft = Number.parseFloat(edit.grips["size-top"].style.left);
-  const sideLeft = Number.parseFloat(edit.grips["width-right"].style.left);
-  assert.ok(cornerLeft + 25 <= sideLeft - 8, "corner pseudo hit box ends before the side handle hit box");
-  assert.match(root.html, /cursor: nesw-resize/);
-  assert.match(root.html, /cursor: nwse-resize/);
+  assert.equal(edit.grips["size-top"].hidden, true);
+  assert.equal(edit.grips["size-bottom"].hidden, true);
+  assert.equal(edit.grips["width-left"].hidden, false);
+  assert.equal(edit.grips["width-right"].hidden, false);
+  assert.equal(edit.hud.hidden, false);
   assert.match(root.html, /cursor: ew-resize/);
+  assert.match(root.html, /cursor: ns-resize/);
 });
 
 test("非调整模式没有手柄、宽度带与指针事件", () => {
@@ -97,8 +99,10 @@ test("行体拖动实时改 CenterY，松手只提交一次，清草稿回到持
   assert.equal(edit.band.style.top, "300px");
   assert.equal(edit.band.style.width, "800px");
   assert.equal(edit.band.style.height, "60px");
-  assert.equal(edit.grips["size-top"].style.left, `${200 + 800 - 39}px`);
-  assert.equal(edit.grips["size-top"].style.top, `${300 - 11}px`);
+  assert.equal(edit.grips["size-top"].hidden, true);
+  assert.equal(edit.grips["size-bottom"].hidden, true);
+  assert.equal(edit.grips["width-left"].style.left, `${200 - 4}px`);
+  assert.equal(edit.grips["width-right"].style.left, `${200 + 800 - 4}px`);
 
   primary.dispatch("pointerdown", {
     target: primary.children[0], clientY: 325, pointerId: 7, pointerType: "touch", button: 0,
@@ -141,31 +145,38 @@ test("取消手势回滚草稿且零提交", () => {
   assert.equal(edit.readout.hidden, true);
 });
 
-test("角手柄按距离比缩放字号，边手柄改最大宽度，各自松手单次提交", () => {
-  const { overlay, primary, secondary, edit } = createOverlay();
+test("浮动胶囊步进字号，左右边手柄改最大宽度并同步高亮与百分比", () => {
+  const { overlay, primary, secondary, host, edit } = createOverlay();
   overlay.applySettings(settings);
   measure(overlay, primary, secondary);
   const intents = [];
   overlay.setEditIntentHandler((intent) => intents.push(intent));
-  overlay.setEditMode({ role: "primary", labels });
+  overlay.setEditMode({ role: "primary", labels: { ...labels, rolePrimary: "第一字幕", roleSecondary: "第二字幕", more: "更多设置" } });
 
-  // 文字盒中心 (500, 325)；指针从 200px 移到 400px 距离
-  edit.grips["size-bottom"].dispatch("pointerdown", { clientX: 700, clientY: 325, pointerId: 11, pointerType: "touch" });
-  edit.grips["size-bottom"].dispatch("pointermove", { clientX: 900, clientY: 325, pointerId: 11 });
-  assert.equal(edit.readout.textContent, "字号 48px");
-  edit.grips["size-bottom"].dispatch("pointerup", { clientX: 900, clientY: 325, pointerId: 11 });
+  assert.equal(edit.sizeValue.textContent, "24px");
+  assert.equal(edit.widthValue.textContent, "↔ 86%");
+  edit.sizeInc.dispatch("click");
+  assert.equal(edit.sizeValue.textContent, "25px");
+  assert.equal(edit.readout.textContent, "字号 25px");
+  edit.sizeDec.dispatch("click");
+  assert.equal(edit.sizeValue.textContent, "24px");
 
   edit.grips["width-right"].dispatch("pointerdown", { clientX: 100, clientY: 330, pointerId: 12, pointerType: "touch" });
+  assert.equal(host.dataset.widthDragging, "true");
   edit.grips["width-right"].dispatch("pointermove", { clientX: 132, clientY: 330, pointerId: 12 });
   assert.equal(edit.readout.textContent, "最大宽度 91% · 画面宽度");
+  assert.equal(edit.widthValue.textContent, "↔ 91%");
   edit.grips["width-right"].dispatch("pointerup", { clientX: 132, clientY: 330, pointerId: 12 });
+  assert.equal(host.dataset.widthDragging, undefined);
 
-
+  edit.more.dispatch("click");
   const commits = intents.filter((intent) => intent.type === "commit").map((intent) => intent.edit);
   assert.deepEqual(JSON.parse(JSON.stringify(commits)), [
-    { role: "primary", field: "FontSize", value: 48 },
+    { role: "primary", field: "FontSize", value: 25 },
+    { role: "primary", field: "FontSize", value: 24 },
     { role: "primary", field: "MaxWidth", value: 91 },
   ]);
+  assert.equal(intents.at(-1).type, "openSettings");
 });
 
 test("player 坐标空间按画面原点与高度换算，宽度带使用局部坐标", () => {
@@ -254,9 +265,9 @@ test("悬停按钮贴在有文字的行右上角外侧，重复显示不重建�
 
   assert.equal(overlay.showEditAffordance("primary", "调整字幕外观"), true);
   assert.equal(edit.affordance.hidden, false);
-  // 文字盒 right = 300 + 400 = 700，left = right + 6；top = 300 - 2。
+  // 文字盒 right = 300 + 400 = 700，left = right + 6；按钮高 30px，垂直居中于 300..350 → top = 310。
   assert.equal(edit.affordance.style.left, "706px");
-  assert.equal(edit.affordance.style.top, "298px");
+  assert.equal(edit.affordance.style.top, "310px");
   assert.equal(edit.affordance["aria-label"], "调整字幕外观");
   assert.equal(edit.affordance.title, "调整字幕外观");
   const node = edit.affordance;
@@ -264,7 +275,7 @@ test("悬停按钮贴在有文字的行右上角外侧，重复显示不重建�
   assert.equal(overlay.showEditAffordance("primary"), true);
   assert.equal(overlay.showEditAffordance("secondary"), true);
   assert.equal(edit.affordance, node, "同一按钮节点，不重建 DOM");
-  assert.equal(edit.affordance.style.top, "498px", "切到第二行后跟随其行盒");
+  assert.equal(edit.affordance.style.top, "510px", "切到第二行后跟随其行盒并垂直居中");
 
   overlay.hideEditAffordance();
   assert.equal(edit.affordance.hidden, true);
@@ -322,12 +333,12 @@ test("player 坐标空间按画面原点换算按钮位置并夹在画面内", (
   measure(overlay, primary, secondary);
   assert.equal(overlay.showEditAffordance("primary", "调整字幕外观"), true);
   assert.equal(edit.affordance.style.left, "606px");
-  assert.equal(edit.affordance.style.top, "248px");
+  assert.equal(edit.affordance.style.top, "260px");
 
-  // 行盒越过画面右缘时夹回画面内（800 - 24 - 4）。
+  // 行盒越过画面右缘时夹回画面内（800 - 30 = 770）。
   primary.children[0].rect = { left: 300, top: 300, width: 900, height: 50 };
   overlay.showEditAffordance("primary");
-  assert.equal(edit.affordance.style.left, "772px");
+  assert.equal(edit.affordance.style.left, "770px");
   assert.equal(overlay.isEditAffordanceTarget({}), false);
 });
 
@@ -454,35 +465,33 @@ test("方向键移动选中行 CenterY：1% / Shift 5%，读数与提交同步",
   ]);
 });
 
-test("Done uses measured width and readout anchors beside top edit bar or below Done when narrow", () => {
-  const { overlay, primary, edit, window } = createOverlay();
+test("浮动胶囊贴在选中行上方（靠顶翻到下方），读数跟随胶囊上下锚定", () => {
+  const { overlay, primary, secondary, edit } = createOverlay();
   overlay.applySettings(settings);
-  overlay.render({ primaryCues: ["原文"] });
-  primary.rect = { left: 0, top: 10, width: 1280, height: 60 };
-  primary.children[0].rect = { left: 0, top: 10, width: 1280, height: 30 };
-  edit.done.rect = { left: 0, top: 0, width: 120, height: 32 };
-  edit.meta.rect = { left: 0, top: 0, width: 140, height: 24 };
+  measure(overlay, primary, secondary);
+  edit.hud.rect = { left: 0, top: 0, width: 320, height: 34 };
   edit.readout.rect = { left: 0, top: 0, width: 180, height: 24 };
   overlay.setEditMode({
     role: "primary",
-    labels: { ...labels, rolePrimary: "第一字幕", escHint: "Esc 退出" },
+    labels: { ...labels, rolePrimary: "第一字幕", roleSecondary: "第二字幕" },
   });
 
-  primary.dispatch("keydown", keydown("ArrowUp").event);
-  assert.equal(edit.done.style.left, "1152px");
-  assert.equal(edit.done.style.top, "8px");
-  assert.equal(edit.meta.hidden, false);
-  assert.equal(edit.meta.textContent, "第一字幕 · Esc 退出");
-  assert.equal(edit.meta.style.left, "1004px");
-  assert.equal(edit.readout["data-placement"], "bar");
-  assert.equal(edit.readout.style.left, "816px");
-  assert.equal(edit.readout.style.top, "12px");
+  // 行在 y=300..350，中心 x=500 → 胶囊 centered left=340, top=300-34-10=256。
+  assert.equal(edit.hud.hidden, false);
+  assert.equal(edit.hud.style.left, "340px");
+  assert.equal(edit.hud.style.top, "256px");
+  assert.equal(edit.rolePrimary.getAttribute("aria-pressed"), "true");
+  assert.equal(edit.roleSecondary.getAttribute("aria-pressed"), "false");
+  assert.equal(edit.meta.hidden, true);
 
-  // 窄视口放不下并排时，读数退到完成按钮正下方且不重叠。
-  window.innerWidth = 300;
   primary.dispatch("keydown", keydown("ArrowUp").event);
-  assert.equal(edit.readout["data-placement"], "below-bar");
-  assert.equal(edit.readout.style.top, "48px");
+  assert.equal(edit.readout["data-placement"], "above");
+
+  // 字幕靠顶时胶囊翻到字幕下方（10 + 30 + 10 = 50px）。
+  primary.rect = { left: 0, top: 10, width: 1280, height: 40 };
+  primary.children[0].rect = { left: 0, top: 10, width: 1280, height: 30 };
+  overlay.setEditMode({ role: "primary", labels: { ...labels, rolePrimary: "第一字幕", roleSecondary: "第二字幕" } });
+  assert.equal(edit.hud.style.top, "50px");
 });
 
 test("keyboard micro-adjustment readout persists for one second and clears on exit", () => {
@@ -490,10 +499,10 @@ test("keyboard micro-adjustment readout persists for one second and clears on ex
   overlay.applySettings(settings);
   measure(overlay, primary, secondary);
   overlay.setEditMode({ role: "primary", labels });
-  edit.grips["size-top"].dispatch("keydown", keydown("ArrowUp").event);
+  edit.sizeInc.dispatch("click");
   assert.equal(edit.readout.hidden, false);
   clock.advance(500);
-  edit.grips["size-top"].dispatch("keydown", keydown("ArrowUp").event);
+  edit.sizeInc.dispatch("click");
 
   overlay.applySettings({ ...settings, primaryFontSize: 26 });
   clock.advance(999);
@@ -521,32 +530,25 @@ test("small player font readout exposes the capped effective pixel size", () => 
   primary.rect = { left: 0, top: 100, width: 360, height: 60 };
   primary.children[0].rect = { left: 0, top: 100, width: 360, height: 50 };
   overlay.setEditMode({ role: "primary", labels });
-  edit.grips["size-top"].dispatch("keydown", keydown("ArrowDown").event);
+  edit.sizeDec.dispatch("click");
   assert.equal(edit.readout.textContent, "字号 28.4px");
-  assert.equal(edit.grips["size-top"].getAttribute("aria-valuenow"), "69");
-  assert.equal(edit.grips["size-top"].getAttribute("aria-valuetext"), "字号 28.4px");
+  assert.equal(edit.sizeValue.textContent, "28.4px");
 });
-test("手柄可用方向键调整：字号 1px / Shift 5px，宽度按边缘镜像，aria-valuetext 同步", () => {
+
+test("宽度手柄可用方向键镜像调整，胶囊分段按钮可切换角色", () => {
   const { overlay, primary, secondary, edit } = createOverlay();
   overlay.applySettings(settings);
   measure(overlay, primary, secondary);
   const intents = [];
   overlay.setEditIntentHandler((intent) => intents.push(intent));
-  overlay.setEditMode({ role: "primary", labels });
+  overlay.setEditMode({ role: "primary", labels: { ...labels, rolePrimary: "第一字幕", roleSecondary: "第二字幕" } });
 
-  const size = edit.grips["size-top"];
-  assert.equal(size.getAttribute("role"), "slider");
-  assert.equal(size.getAttribute("tabindex"), "0");
-  assert.equal(size.getAttribute("aria-orientation"), "vertical");
-  assert.equal(size.getAttribute("aria-valuenow"), "24");
-  assert.equal(size.getAttribute("aria-valuetext"), "字号 24px");
+  assert.equal(edit.grips["size-top"].hidden, true);
+  assert.equal(edit.grips["size-top"].getAttribute("role"), null);
 
-  size.dispatch("keydown", keydown("ArrowUp").event);
-  assert.equal(edit.readout.textContent, "字号 25px");
-  assert.equal(size.getAttribute("aria-valuenow"), "25");
-  assert.equal(size.getAttribute("aria-valuetext"), "字号 25px");
-  size.dispatch("keydown", keydown("ArrowUp", { shiftKey: true }).event);
-  assert.equal(edit.readout.textContent, "字号 30px");
+  edit.roleSecondary.dispatch("click");
+  assert.equal(edit.rolePrimary.getAttribute("aria-pressed"), "false");
+  assert.equal(edit.roleSecondary.getAttribute("aria-pressed"), "true");
 
   const right = edit.grips["width-right"];
   right.dispatch("keydown", keydown("ArrowLeft").event);
@@ -564,12 +566,10 @@ test("手柄可用方向键调整：字号 1px / Shift 5px，宽度按边缘镜�
 
   const commits = intents.filter((intent) => intent.type === "commit").map((intent) => intent.edit);
   assert.deepEqual(JSON.parse(JSON.stringify(commits)), [
-    { role: "primary", field: "FontSize", value: 25 },
-    { role: "primary", field: "FontSize", value: 30 },
-    { role: "primary", field: "MaxWidth", value: 85 },
-    { role: "primary", field: "MaxWidth", value: 90 },
-    { role: "primary", field: "MaxWidth", value: 91 },
-    { role: "primary", field: "MaxWidth", value: 90 },
+    { role: "secondary", field: "MaxWidth", value: 85 },
+    { role: "secondary", field: "MaxWidth", value: 90 },
+    { role: "secondary", field: "MaxWidth", value: 91 },
+    { role: "secondary", field: "MaxWidth", value: 90 },
   ]);
 
   overlay.setEditMode(null);
@@ -579,7 +579,34 @@ test("手柄可用方向键调整：字号 1px / Shift 5px，宽度按边缘镜�
   }
 });
 
-test("多行字幕角手柄对齐边框四角，且拖动到下边缘按实测盒高夹取不裁出视口", () => {
+test("点击视频空白处退出编辑态并拦截冒泡，点击 host 内部保持编辑态", () => {
+  const { overlay, primary, secondary, document, host } = createOverlay();
+  overlay.applySettings(settings);
+  measure(overlay, primary, secondary);
+  const intents = [];
+  overlay.setEditIntentHandler((intent) => intents.push(intent));
+  overlay.setEditMode({ role: "primary", labels });
+
+  const inside = { prevented: 0, stopped: 0 };
+  document.dispatch("pointerdown", {
+    target: host,
+    preventDefault() { inside.prevented++; },
+    stopPropagation() { inside.stopped++; },
+  });
+  assert.deepEqual(inside, { prevented: 0, stopped: 0 });
+  assert.equal(intents.length, 0);
+
+  const outside = { prevented: 0, stopped: 0 };
+  document.dispatch("pointerdown", {
+    target: { id: "video-blank" },
+    preventDefault() { outside.prevented++; },
+    stopPropagation() { outside.stopped++; },
+  });
+  assert.deepEqual(outside, { prevented: 1, stopped: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(intents)), [{ type: "exit" }]);
+});
+
+test("多行字幕拖动到下边缘按实测盒高夹取不裁出视口", () => {
   const { overlay, primary, secondary, edit } = createOverlay();
   overlay.applySettings({ ...settings, primaryCenterY: 20, secondaryCenterY: 85 });
   overlay.render({ primaryCues: ["原文"], secondaryCues: ["较长的\n双行译文"] });
@@ -589,10 +616,10 @@ test("多行字幕角手柄对齐边框四角，且拖动到下边缘按实测�
   secondary.children[0].rect = { left: 260, top: 540, width: 520, height: 100 };
   overlay.setEditMode({ role: "secondary", labels });
 
-  assert.equal(edit.grips["size-top"].style.left, `${200 + 800 - 11}px`);
-  assert.equal(edit.grips["size-top"].style.top, `${540 - 11}px`);
-  assert.equal(edit.grips["size-bottom"].style.left, `${200 + 800 - 11}px`);
-  assert.equal(edit.grips["size-bottom"].style.top, `${540 + 100 - 11}px`);
+  assert.equal(edit.grips["size-top"].hidden, true);
+  assert.equal(edit.grips["size-bottom"].hidden, true);
+  assert.equal(edit.grips["width-left"].style.left, `${200 - 4}px`);
+  assert.equal(edit.grips["width-right"].style.left, `${200 + 800 - 4}px`);
 
   secondary.dispatch("pointerdown", { target: secondary.children[0], clientY: 590, pointerId: 91, pointerType: "touch" });
   secondary.dispatch("pointermove", { clientY: 718, pointerId: 91 });
@@ -601,23 +628,134 @@ test("多行字幕角手柄对齐边框四角，且拖动到下边缘按实测�
   secondary.dispatch("pointerup", { clientY: 718, pointerId: 91 });
 });
 
-test("setRightInset 将设置抽屉宽度映射为舞台右内缩并收窄顶部编辑条宽度", () => {
+test("setRightInset 将设置抽屉宽度映射为舞台右内缩并夹住浮动胶囊位置", () => {
   const { overlay, primary, host, edit, root } = createOverlay();
   overlay.applySettings(settings);
   overlay.render({ primaryCues: ["原文"] });
   primary.rect = { left: 100, top: 300, width: 500, height: 50 };
   primary.children[0].rect = { left: 100, top: 300, width: 500, height: 50 };
-  edit.done.rect = { left: 0, top: 0, width: 80, height: 24 };
+  edit.hud.rect = { left: 0, top: 0, width: 320, height: 34 };
   overlay.setEditMode({ role: "primary", labels });
 
   assert.match(root.html, /:host\(\[data-drawer-inset="true"\]\) \.subtitle-stack/);
   overlay.setRightInset(440);
   assert.equal(host.dataset.drawerInset, "true");
   assert.equal(host.style["--bilayer-drawer-inset"], "440px");
-  // 1280 - 440 = 840px 舞台宽度，完成按钮落在 840 - 80 - 8 = 752px。
-  assert.equal(edit.done.style.left, "752px");
+  // 1280 - 440 = 840px 舞台宽度，胶囊宽度 320，居中于 x=350 → left=190。
+  assert.equal(edit.hud.style.left, "190px");
 
   overlay.setRightInset(0);
   assert.equal(host.dataset.drawerInset, undefined);
   assert.equal(host.style["--bilayer-drawer-inset"], undefined);
+});
+
+test("单行显示时第一字幕自动下沉到第二行中心，双行显示或编辑模式恢复真实位置", () => {
+  const { overlay, primary, secondary, host } = createOverlay();
+  host.clientHeight = 1000;
+  primary.offsetHeight = 60;
+  secondary.offsetHeight = 60;
+  overlay.applySettings(settings);
+
+  // 仅第一字幕可见：下沉到 secondaryCenterY (79%) → 790 - 30 = 760px。
+  overlay.render({ primaryCues: ["仅第一字幕"], secondaryCues: [] });
+  assert.equal(host.style["--primary-subtitle-top"], "760px");
+
+  // 进入编辑模式：立即回到真实配置 primaryCenterY (67%) → 670 - 30 = 640px。
+  overlay.setEditMode({ role: "primary", labels });
+  assert.equal(host.style["--primary-subtitle-top"], "640px");
+
+  // 退出编辑模式且仍只有第一字幕：再次下沉到 760px。
+  overlay.setEditMode(null);
+  assert.equal(host.style["--primary-subtitle-top"], "760px");
+
+  // 第二字幕出现：立即恢复双行各自位置。
+  overlay.render({ primaryCues: ["原文"], secondaryCues: ["译文"] });
+  assert.equal(host.style["--primary-subtitle-top"], "640px");
+  assert.equal(host.style["--secondary-subtitle-top"], "760px");
+});
+
+test("player 空间页面滚动导致 lastFrame 过期时，悬停按钮按 host 实时视口盒定位", () => {
+  const target = { append(node) { node.parentNode = this; } };
+  let liveFrame = { left: 100, top: 50, width: 800, height: 450 };
+  const { overlay, host, primary, secondary, edit } = createOverlay({
+    coordinateSpace: "player",
+    getMountTarget: () => target,
+    getMountFrame: () => liveFrame,
+  });
+  overlay.mount();
+  overlay.applySettings(settings);
+  measure(overlay, primary, secondary);
+
+  // 模拟页面向下滚动 120px：host 实时视口盒已移到 top = -70，但 lastFrame 仍缓存 top = 50。
+  host.getBoundingClientRect = () => ({ left: 100, top: -70, width: 800, height: 450 });
+  primary.children[0].rect = { left: 300, top: 180, width: 400, height: 50 };
+  assert.equal(overlay.showEditAffordance("primary", "调整字幕外观"), true);
+  // 180 + (50 - 30) / 2 - (-70) = 260px；若误用过期 lastFrame (50) 会漂移到 140px。
+  assert.equal(edit.affordance.style.left, "606px");
+  assert.equal(edit.affordance.style.top, "260px");
+});
+
+test("悬停安全走廊覆盖字幕行与铅笔按钮之间的缝隙并阻止提前隐藏", () => {
+  const { overlay, primary, secondary, clock, window: fakeWindow } = createOverlay();
+  overlay.applySettings(settings);
+  measure(overlay, primary, secondary);
+  assert.equal(overlay.showEditAffordance("primary", "调整字幕外观"), true);
+
+  // 行右缘 700，按钮在 706..736、310..340；缝隙 703, 325 属于安全走廊。
+  assert.equal(overlay.isEditAffordanceCorridor(703, 325), true);
+  assert.equal(overlay.isEditAffordanceCorridor(703, 200), false);
+  assert.equal(overlay.isEditAffordanceCorridor(900, 325), false);
+
+  overlay.hideEditAffordance();
+  assert.equal(overlay.isEditAffordanceCorridor(703, 325), false);
+
+  // 验证 createSubtitleHoverEdit 穿过走廊时不触发 hide。
+  const origWindow = globalThis.window;
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancelRaf = globalThis.cancelAnimationFrame;
+  const origSetTimeout = globalThis.setTimeout;
+  const origClearTimeout = globalThis.clearTimeout;
+  const rafQueue = [];
+  globalThis.window = fakeWindow;
+  globalThis.setTimeout = (...args) => fakeWindow.setTimeout(...args);
+  globalThis.clearTimeout = (...args) => fakeWindow.clearTimeout(...args);
+  globalThis.requestAnimationFrame = (fn) => { rafQueue.push(fn); return rafQueue.length; };
+  globalThis.cancelAnimationFrame = () => {};
+  let hideCalls = 0;
+  try {
+    const hover = createSubtitleHoverEdit({
+      getContextTarget: (x, y) => (x >= 300 && x <= 700 && y >= 300 && y <= 350 ? { role: "primary" } : null),
+      isAffordanceTarget: () => false,
+      isInAffordanceCorridor: (x, y) => overlay.isEditAffordanceCorridor(x, y),
+      showAffordance: (role, label) => overlay.showEditAffordance(role, label),
+      hideAffordance: () => { hideCalls += 1; overlay.hideEditAffordance(); },
+      label: () => "调整字幕外观",
+      blocked: () => false,
+    });
+    hover.handlePointerMove({ clientX: 500, clientY: 325, pointerType: "mouse", target: null });
+    while (rafQueue.length) rafQueue.shift()();
+    clock.advance(200);
+    assert.equal(overlay.isEditAffordanceCorridor(703, 325), true);
+
+    // 指针进入字幕与铅笔按钮之间的缝隙：停留 600ms（超过 HIDE_DELAY_MS=400ms）仍不隐藏。
+    hover.handlePointerMove({ clientX: 703, clientY: 325, pointerType: "mouse", target: null });
+    while (rafQueue.length) rafQueue.shift()();
+    clock.advance(600);
+    assert.equal(hideCalls, 0);
+
+    // 指针彻底离开走廊：400ms 后隐藏。
+    hover.handlePointerMove({ clientX: 900, clientY: 100, pointerType: "mouse", target: null });
+    while (rafQueue.length) rafQueue.shift()();
+    clock.advance(399);
+    assert.equal(hideCalls, 0);
+    clock.advance(1);
+    assert.equal(hideCalls, 1);
+    hover.dispose();
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = origCancelRaf;
+    globalThis.setTimeout = origSetTimeout;
+    globalThis.clearTimeout = origClearTimeout;
+  }
 });
