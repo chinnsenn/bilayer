@@ -6,7 +6,7 @@ import { EDIT_RANGES, appearanceEditKey, clampToRange, quantizeToStep } from "..
 import { DEFAULT_SETTINGS } from "../settingsDefaults";
 import type { RuntimeSettings } from "./types";
 import { readClientRect, unionLineRects } from "./overlayTemplate";
-import type { SubtitleEditIntent, SubtitleEditMode, SubtitleRole } from "./overlay";
+import type { SubtitleEditIntent, SubtitleEditMode, SubtitleRole } from "./overlayTypes";
 
 const AFFORDANCE_SIZE = 30;
 const AFFORDANCE_GAP = 6;

@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS } from "../settingsDefaults";
 import type { GeometryFrame, RuntimeSettings } from "./types";
 import { isLineElement, readClientRect, setElementBox, unionLineRects, type SubtitleLine } from "./overlayTemplate";
 import type { OverlayFocusController } from "./overlayFocus";
-import type { SubtitleEditIntent, SubtitleEditMode, SubtitleRole } from "./overlay";
+import type { SubtitleEditIntent, SubtitleEditMode, SubtitleRole } from "./overlayTypes";
 import { createOverlayEditHud, type OverlayEditHudElements } from "./overlayEditHud";
 
 /** 键盘编辑步长：字号 / 宽度用范围步长，粗粒度复用位置编辑既有的 Shift 5 常量。 */

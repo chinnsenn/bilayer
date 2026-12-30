@@ -2,7 +2,9 @@
 // [OUTPUT]: 提供播放器原生轨能力、菜单状态、动作与控制器合同。
 // [POS]: UI 与 content 之间的无词条正文播放边界。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import type { PlaybackSession, SecondSubtitleChoice, SessionAiSource, SettingsTab, StoredSettings, TargetLanguage } from "../../../extension/src/settingsTypes";
+import type { PlayerMenuAction } from "./playerMenuAction";
+export type { PlayerMenuAction };
+import type { PlaybackSession, SecondSubtitleChoice, SettingsTab, StoredSettings } from "../../../extension/src/settingsTypes";
 import type { NativeSelectionSnapshot, Track } from "../../../extension/src/runtimeTypes";
 import type { AdapterControls, AdapterGeometry } from "../../../extension/src/content/siteAdapter";
 import type { ResolvedSubtitle, RowStatus } from "./view";
@@ -64,24 +66,6 @@ export interface PlayerMenuState {
   readiness: PlayerMenuReadiness | null;
   glossary?: PlayerMenuGlossary;
 }
-
-/** 所有字幕切换只写 PlaybackSession；firstSubtitle 写宿主当前文本轨，不写 Bilayer 存储。
- * AI 未连接仍可选择并进入连接流程；仅非文本来源禁用。显示开关不清缓存、不暂停、不重新派发 AI。
- */
-export type PlayerMenuAction =
-  | { type: "firstSubtitle"; trackKey: string }
-  | { type: "secondSubtitle"; value: SecondSubtitleChoice }
-  | { type: "swap" }
-  | { type: "targetLanguage"; language: TargetLanguage }
-  | { type: "aiSource"; value: SessionAiSource }
-  | { type: "translationOnly"; value: boolean }
-  | { type: "visibility"; value: boolean }
-  | { type: "timingOffset"; value: number }
-  | { type: "restoreFirstSubtitle" }
-  | { type: "reload" }
-  | { type: "connectProvider" }
-  | { type: "glossaryChanged"; mediaId: string; contextKey: string; sourceLanguage: string; targetLanguage: string; title: string }
-  | { type: "openGlossary"; intent: "view" | "edit" | "add" | "select"; entityId?: string };
 
 export interface PlayerMenuOptions {
   adapter: { geometry: AdapterGeometry; controls: AdapterControls };

@@ -5,7 +5,7 @@ import {
 import type { PlayerAppearance } from "../subtitleGeometry";
 import { pickMountTarget } from "./fullscreenMount";
 import type { CueRequestRef, GeometryFrame, RuntimeSettings } from "./types";
-import type { SubtitleOverlayOptions, SubtitleRole } from "./overlay";
+import type { SubtitleOverlayOptions, SubtitleRole } from "./overlayTypes";
 
 export interface ClientRect { left: number; top: number; width: number; height: number }
 

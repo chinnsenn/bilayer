@@ -8,13 +8,9 @@ import { createVimeoAdapter } from "./vimeoAdapter";
 import { createTedAdapter } from "./tedAdapter";
 import { createYouTubeAdapter } from "./youtubeAdapter";
 import type { SiteAdapter } from "./siteAdapter";
-import type { ContentRuntime } from "./ports";
-import type * as siteRegistry from "../siteRegistry";
+import type { SiteAdapterFactoryOptions } from "./siteAdapterFactory";
 
-export interface SiteAdapterFactoryOptions {
-  runtime: ContentRuntime;
-  registry: typeof siteRegistry;
-}
+export type { SiteAdapterFactoryOptions };
 
 export type SiteAdapterFactory = (options: SiteAdapterFactoryOptions) => SiteAdapter;
 

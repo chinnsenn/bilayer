@@ -6,7 +6,7 @@ import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTy
 import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
 import { bindFullscreenChange } from "./fullscreenMount";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
-import type { SiteAdapterFactoryOptions } from "./siteAdapterRegistry";
+import type { SiteAdapterFactoryOptions } from "./siteAdapterFactory";
 import { readVimeoCues, readVimeoTracks, type VimeoTrack } from "./vimeoSubtitles";
 
 const CC = 'button[data-cc-button="true"]';

@@ -1,5 +1,17 @@
 import { MAX_BRIDGE_SCAN_NODES, oversizeBodyText } from "../ingestLimits";
-import type { NetflixWorkMetadata } from "./netflix-work-metadata";
+import type { NetflixPlotMetadata } from "../episodePlotContext";
+
+export interface NetflixWorkMetadata {
+  netflixId: string;
+  netflixKind: "series" | "standalone";
+  title?: string;
+  titles?: string[];
+  year?: number;
+  originalLanguage?: string;
+  seasonCount?: number;
+  episodeCount?: number;
+  plot?: NetflixPlotMetadata;
+}
 
 export type UnknownRecord = Record<string, unknown>;
 export interface NetflixDownloadableEntry { downloadUrls?: Record<string, string>; urls?: Array<{ url: string }> }

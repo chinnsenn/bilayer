@@ -6,7 +6,7 @@ import type { NativeSelectionEvent, NativeSelectionSnapshot } from "../runtimeTy
 import { createBilibiliAdapterGeometry } from "./bilibiliGeometry";
 import { bindFullscreenChange } from "./fullscreenMount";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
-import type { SiteAdapterFactoryOptions } from "./siteAdapterRegistry";
+import type { SiteAdapterFactoryOptions } from "./siteAdapterFactory";
 import { TED_CONTROLS_BEHAVIOR, observeTedSubtitleMenu, tedControlAnchor, tedControlBar, tedSubtitlePreference } from "./tedPlayer";
 import { readTedCues, readTedSource, readTedTracks, type TedTrack } from "./tedSubtitles";
 

@@ -1,5 +1,5 @@
 import type { Cue, MediaContext, NativeSelectionEvent, NativeSelectionSnapshot, Track } from "../runtimeTypes";
-import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenu";
+import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenuAction";
 import type { NetflixPlotMetadata } from "../episodePlotContext";
 export interface GeometryFrame {
   left: number;

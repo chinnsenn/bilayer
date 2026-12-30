@@ -4,7 +4,7 @@
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { GlossarySource } from "./glossary";
 import type { UiLanguage } from "./localeRegistry";
-import type { NativeSelectionSnapshot } from "./runtimeTypes";
+import type { NativeSelectionSnapshot } from "./selectionTypes";
 
 export type Role = "primary" | "secondary";
 export type TargetLanguage = "zh-Hans" | "zh-Hant" | "ja" | "ko" | "en" | "es" | "fr" | "de" | "it" | "pt-BR" | "ru" | "ar" | "hi";
