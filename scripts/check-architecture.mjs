@@ -681,6 +681,22 @@ export function checkArchitecture(root = defaultRoot) {
     }
   }
 
+  // 12. PromptArbiter is the single writer for playback prompts in extension/src/content/.
+  const contentDir = join(root, "extension/src/content");
+  if (existsSync(contentDir)) {
+    for (const file of listFiles(contentDir, (f) => f.endsWith(".ts"))) {
+      const relativePath = rel(root, file);
+      if (relativePath === "extension/src/content/promptArbiter.ts") continue;
+      const stripped = stripCommentsAndStringsForLint(readFileSync(file, "utf8"));
+      if (/\bstate\.prompt\b|\bpendingSecondMissingPrompt\b|\bpresentedError\b|\bisLowerPriorityPrompt\b/.test(stripped)) {
+        push("prompt-arbiter-single-writer", `${relativePath} must route playback prompts through promptArbiter.ts`);
+      }
+      if (/\.prompts\.update\s*\(/.test(stripped)) {
+        push("prompt-arbiter-single-writer", `${relativePath} must not call .prompts.update() outside promptArbiter.ts`);
+      }
+    }
+  }
+
   return [...errors];
 }
 

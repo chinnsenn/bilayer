@@ -49,6 +49,7 @@ L2 · [父级](../AGENTS.md)
 - `playerPrompts.ts`　播放提示与操作。
 - `playerSettingsButton.ts`　按站点策略布置入口，交接焦点和快捷菜单。
 - `ports.ts`　播放依赖接口。
+- `promptArbiter.ts`　仲裁播放页单一提示槽位、优先级与去重周期。
 - `secondarySubtitleColumn.ts`　投影第二字幕列与译轨来源。
 - `settingsDrawer.ts`　窗口级设置面板、全屏迁移与字幕避让。
 - `siteAdapter.ts`　站点适配能力合同。
