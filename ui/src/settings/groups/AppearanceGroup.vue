@@ -1,226 +1,89 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
 import BlConfirmDialog from "@/components/soft/BlConfirmDialog.vue";
 import BlCard from "@/components/soft/BlCard.vue";
 import BlDisclosure from "@/components/soft/BlDisclosure.vue";
-import BlColorField from "@/components/soft/BlColorField.vue";
 import BlSegmented from "@/components/soft/BlSegmented.vue";
-import BlSelect from "@/components/soft/BlSelect.vue";
 import BlSettingRow from "@/components/soft/BlSettingRow.vue";
 import BlSlider from "@/components/soft/BlSlider.vue";
 import BlSwitch from "@/components/soft/BlSwitch.vue";
-import type { Role, StyleSuffix } from "../../../../extension/src/settingsTypes";
-import type { SettingsState } from "../../lib/storage";
+import type { Role } from "../../../../extension/src/settingsTypes";
 import GroupHeader from "../GroupHeader.vue";
 import AppearanceStage from "../appearance/AppearanceStage.vue";
+import AppearanceStyleCards from "../appearance/AppearanceStyleCards.vue";
 import NumberField from "../appearance/NumberField.vue";
-import {
-  FONT_FAMILIES, FONT_WEIGHTS, POSITION_MIN_GAP, POSITION_RANGE, RANGES, centerKey, styleKey,
-  type RangedSuffix, type StageStyleSuffix,
-} from "../appearance/constants";
-import { defaultCenter, defaultStyleValue } from "../appearance/numeric";
-import { constrainCenter, planPositionCommit, planRoleReset, stepCenter } from "../appearance/position";
-import type { CenterBounds } from "../appearance/stageLayout";
+import { POSITION_RANGE, RANGES } from "../appearance/constants";
+import { useTranslation } from "i18next-vue";
 import { useSettingsContext } from "../context";
+import {
+  formatPercent as percent,
+  formatPx as px,
+  SLOT_ROLES,
+  useAppearanceEditor,
+} from "../appearance/useAppearanceEditor";
 
-const { t } = useTranslation();
-const { store, drawerAppearance } = useSettingsContext();
-const settings = computed(() => store.settings.value);
-const playerEditing = computed(() => drawerAppearance?.active.value === true);
-
-const role = ref<Role>("primary");
-const resetConfirmOpen = ref(false);
-const resetConfirmRole = ref<Role>("primary");
-const resetTrigger = ref<HTMLElement>();
-const resetBusy = ref(false);
-const resetFailed = ref(false);
-const longText = ref(false);
-const draft = ref<number | null>(null);
-/* 画板按实测盒高换算；未测量前沿用共享兜底间隔与边缘范围。所有位置输入共享同一约束。 */
-const minGap = ref(POSITION_MIN_GAP);
-const centerBounds = ref<Record<Role, CenterBounds>>({
-  primary: { min: POSITION_RANGE.min, max: POSITION_RANGE.max },
-  secondary: { min: POSITION_RANGE.min, max: POSITION_RANGE.max },
-});
-const styleDrafts = ref<Partial<Record<keyof SettingsState, { value: number; revision: number }>>>({});
-const previewSettings = computed(() => ({
-  ...settings.value!,
-  ...Object.fromEntries(Object.entries(styleDrafts.value).map(([key, draft]) => [key, draft!.value])),
-}));
-
-/* 两个屏幕槽位独立命名，消除与“显示顺序（firstSubtitleOnTop）”的语义冲突 */
-const ROW_TITLES: Record<Role, string> = {
-  primary: "appearanceSubtitleFirst",
-  secondary: "appearanceSubtitleSecond",
-};
-const SLOT_ROLES: readonly Role[] = ["primary", "secondary"];
-const styleTitle = computed(() => t(ROW_TITLES[role.value]));
-const resetLabel = computed(() => t("appearanceReset"));
-const resetRoleTitle = computed(() => roleTitle(resetConfirmRole.value));
-const roleOptions = computed(() => [
-  { value: "primary", label: t("appearanceSubtitleFirst") },
-  { value: "secondary", label: t("appearanceSubtitleSecond") },
-]);
-function roleTitle(target: Role): string {
-  return t(ROW_TITLES[target]);
-}
-function slotReadout(target: Role): string {
-  const pos = target === role.value && draft.value !== null ? draft.value : settings.value![centerKey(target)];
-  const size = Number(previewSettings.value[styleKey(target, "FontSize")]);
-  const width = Number(previewSettings.value[styleKey(target, "MaxWidth")]);
-  return t("appearanceSlotGeometrySummary", {
-    p1: String(pos),
-    p2: String(size),
-    p3: String(width),
-  });
-}
-/* 当前行的位置：CenterY 是必填数字；拖动/滑块的临时值优先。模板由 v-if 保证 settings 已加载 */
-const centerY = computed(() => settings.value![centerKey(role.value)]);
-const positionValue = computed(() => draft.value ?? centerY.value);
-
-const num = (suffix: StyleSuffix): number => Number(previewSettings.value[styleKey(role.value, suffix)]);
-const str = (suffix: StyleSuffix): string => String(settings.value![styleKey(role.value, suffix)]);
-const range = (suffix: RangedSuffix) => RANGES[suffix];
-/* 每个控件的可访问名都带当前位置，避免同名字号 / 位置滑杆在读屏里无法区分 */
-const controlLabel = (key: string): string => `${styleTitle.value} · ${t(key)}`;
-
-/* 字体、字重与颜色保持即时写入。 */
-function setStyle(suffix: StyleSuffix, value: number | string): void {
-  void store.apply({ [styleKey(role.value, suffix)]: value });
-}
-
-/* 保存完成只能清理本次编辑的草稿，切行或后续提交使旧完成事件失效。 */
-let editRevision = 0;
-function draftStyle(suffix: RangedSuffix, value: number): void {
-  styleDrafts.value[styleKey(role.value, suffix)] = { value, revision: ++editRevision };
-}
-/* 画板手柄（角字号 / 边宽度）：拖动期间只写草稿，取消时清掉草稿回到已保存值 */
-function draftStageStyle(suffix: StageStyleSuffix, value: number | null): void {
-  if (value === null) {
-    delete styleDrafts.value[styleKey(role.value, suffix)];
-    return;
-  }
-  draftStyle(suffix, value);
-}
-async function commitStyleFor(targetRole: Role, suffix: RangedSuffix, value: number): Promise<void> {
-  const key = styleKey(targetRole, suffix);
-  const revision = ++editRevision;
-  styleDrafts.value[key] = { value, revision };
-  await store.apply({ [key]: value });
-  if (role.value === targetRole && styleDrafts.value[key]?.revision === revision) delete styleDrafts.value[key];
-}
-function commitStyle(suffix: RangedSuffix, value: number): void {
-  void commitStyleFor(role.value, suffix, value);
-}
-function commitStageStyle(suffix: StageStyleSuffix, value: number, targetRole: Role): void {
-  void commitStyleFor(targetRole, suffix, value);
-}
-/* 位置提交是两行不交叉且不贴边裁切的唯一落点：拖动、方向键、位置滑杆与数字输入都经这里夹一次 */
-function constrainPosition(y: number, targetRole: Role): number {
-  const bounds = centerBounds.value[targetRole];
-  const bounded = Math.min(bounds.max, Math.max(bounds.min, y));
-  return constrainCenter(bounded, targetRole, settings.value!, minGap.value);
-}
-async function commitPosition(y: number, targetRole: Role = role.value): Promise<void> {
-  const revision = ++editRevision;
-  const value = constrainPosition(y, targetRole);
-  draft.value = value;
-  await store.apply(planPositionCommit(targetRole, value));
-  if (editRevision === revision && role.value === targetRole && draft.value === value) draft.value = null;
-}
-function draftPosition(value: number): void {
-  draft.value = constrainPosition(value, role.value);
-}
-function stepPosition(direction: -1 | 1, shift: boolean, targetRole: Role = role.value): void {
-  void commitPosition(stepCenter(positionValue.value, direction, shift), targetRole);
-}
-function requestResetRole(event: MouseEvent): void {
-  resetConfirmRole.value = role.value;
-  resetTrigger.value = event.currentTarget as HTMLElement;
-  resetFailed.value = false;
-  resetConfirmOpen.value = true;
-}
-async function resetRole(): Promise<void> {
-  if (resetBusy.value) return;
-  resetBusy.value = true;
-  resetFailed.value = false;
-  editRevision += 1;
-  draft.value = null;
-  styleDrafts.value = {};
-  try {
-    if (await store.apply(planRoleReset(resetConfirmRole.value))) resetConfirmOpen.value = false;
-    else resetFailed.value = true;
-  } finally {
-    resetBusy.value = false;
-  }
-}
-function applyRole(value: Role): void {
-  editRevision += 1;
-  role.value = value;
-  draft.value = null;
-  styleDrafts.value = {};
-}
-function selectRole(value: Role): void {
-  if (role.value === value) return;
-  applyRole(value);
-  drawerAppearance?.setRole(value);
-}
-/* 播放器上点选另一行时，抽屉分段原地跟随；不重建 iframe、不写存储。 */
-watch(() => drawerAppearance?.role.value, (value) => {
-  if (value && value !== role.value) applyRole(value);
-});
-
-function togglePlayerEdit(): void {
-  if (!drawerAppearance) return;
-  if (drawerAppearance.active.value) drawerAppearance.exit();
-  else drawerAppearance.enter(role.value);
-}
-
-const FAMILY_LABELS: Record<string, string> = {
-  system: "styleFontSystem", sans: "styleFontSans",
-  serif: "styleFontSerif", rounded: "styleFontRounded",
-};
-/* 字重选项就是数字，名字由行标签「字重 / Weight」承担 */
-const familyOptions = computed(() => FONT_FAMILIES.map((value) => ({
-  value, label: t(FAMILY_LABELS[value]),
-})));
-const weightOptions = FONT_WEIGHTS.map((value) => ({ value: String(value), label: String(value) }));
-
-/* 输出格式：位置与透明度用 %，字号与描边用 px，行高两位小数，颜色是 #RRGGBB */
-const percent = (value: number) => `${value}%`;
-const px = (value: number) => `${value}px`;
-const ratio = (value: number) => value.toFixed(2);
-const hex = (suffix: StyleSuffix) => str(suffix).toUpperCase();
-
-const roleSelectorLabel = computed(() => t("appearanceRoleSelector"));
-const orderHint = computed(() => (settings.value?.firstSubtitleOnTop === false
-  ? t("appearanceOrderBottomHint")
-  : t("appearanceOrderTopHint")));
-const globalScopeNote = computed(() => t("appearanceGlobalScopeNote"));
-const drawerGeometryTitle = computed(() => t("appearanceDrawerGeometryTitle"));
-const drawerGeometryHint = computed(() => t("appearanceDrawerGeometryHint"));
-const editActiveHint = computed(() => t("appearanceEditActiveHint"));
-const offlineTip = computed(() => t("appearanceOfflineTip"));
-const playerEditLabel = computed(() => playerEditing.value
-  ? t("appearanceEditFinish")
-  : t("appearanceEditStart"));
-const previewCaption = computed(() => t("appearancePreviewCaption"));
-const previewHint = computed(() => t("appearancePreviewHint"));
-const stageHint = computed(() => t("appearanceStageHint"));
-const longTextLabel = computed(() => t("appearanceLongText"));
-const longTextHint = computed(() => t("appearanceLongTextHint"));
-const numberHint = computed(() => t("appearanceNumberHint"));
-const previewScaleNote = computed(() => t("appearancePreviewScaleNote"));
-const previewUnits = computed(() => t("appearancePreviewUnits"));
-const exactTitle = computed(() => t("appearanceExactTitle"));
-const exactHint = computed(() => (drawerAppearance
-  ? t("appearanceExactHintDrawer")
-  : t("appearanceExactHint")));
-const groupType = computed(() => `${t("appearanceGroupType")} · ${styleTitle.value}`);
-const groupDecor = computed(() => `${t("appearanceGroupDecor")} · ${styleTitle.value}`);
-const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize")}px · ${num("MaxWidth")}%`);
+const {
+  t,
+  drawerAppearance,
+  settings,
+  playerEditing,
+  role,
+  resetConfirmOpen,
+  resetTrigger,
+  resetBusy,
+  resetFailed,
+  longText,
+  draft,
+  minGap,
+  centerBounds,
+  previewSettings,
+  styleTitle,
+  resetLabel,
+  resetRoleTitle,
+  roleOptions,
+  roleTitle,
+  slotReadout,
+  positionValue,
+  num,
+  str,
+  range,
+  hex,
+  controlLabel,
+  setStyle,
+  draftStyle,
+  draftStageStyle,
+  commitStyle,
+  commitStageStyle,
+  commitPosition,
+  draftPosition,
+  stepPosition,
+  requestResetRole,
+  resetRole,
+  selectRole,
+  togglePlayerEdit,
+  familyOptions,
+  roleSelectorLabel,
+  orderHint,
+  globalScopeNote,
+  drawerGeometryTitle,
+  drawerGeometryHint,
+  editActiveHint,
+  offlineTip,
+  playerEditLabel,
+  previewCaption,
+  previewHint,
+  stageHint,
+  longTextLabel,
+  longTextHint,
+  numberHint,
+  previewScaleNote,
+  previewUnits,
+  exactTitle,
+  exactHint,
+  groupType,
+  groupDecor,
+  exactSummary,
+} = useAppearanceEditor({ ...useSettingsContext(), t: useTranslation().t });
 </script>
 
 <template>
@@ -426,178 +289,24 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
         </BlDisclosure>
       </BlCard>
 
-      <section class="section" aria-labelledby="appearance-type-title">
-        <h2 id="appearance-type-title" class="section-label bl2-meta">{{ groupType }}</h2>
-        <BlCard>
-          <BlSettingRow :label='t("styleFontFamily")'>
-            <template #control>
-              <BlSelect
-                :model-value="str('FontFamily')"
-                :options="familyOptions"
-                :aria-label='controlLabel("styleFontFamily")'
-                @update:model-value="(value: string) => setStyle('FontFamily', value)"
-              />
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleFontWeight")'>
-            <template #control>
-              <BlSelect
-                :model-value="String(num('FontWeight'))"
-                :options="weightOptions"
-                :aria-label='controlLabel("styleFontWeight")'
-                @update:model-value="(value: string) => setStyle('FontWeight', Number(value))"
-              />
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleLineHeight")'>
-            <template #control>
-              <span class="control-cluster">
-                <BlSlider
-                  :model-value="num('LineHeight')"
-                  v-bind="range('LineHeight')"
-                  :format-value="ratio"
-                  :hide-output="true"
-                  :aria-label='controlLabel("styleLineHeight")'
-                  @update:model-value="(value: number) => draftStyle('LineHeight', value)"
-                  @value-commit="(value: number) => commitStyle('LineHeight', value)"
-                />
-                <NumberField
-                  :model-value="num('LineHeight')"
-                  :range="RANGES.LineHeight"
-                  :label='controlLabel("styleLineHeight")'
-                  @commit="(value: number) => commitStyle('LineHeight', value)"
-                />
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleTextColor")'>
-            <template #control>
-              <span class="style-color">
-                <BlColorField
-                  :model-value="str('TextColor')"
-                  :aria-label='controlLabel("styleTextColor")'
-                  @update:model-value="(value: string) => setStyle('TextColor', value)"
-                />
-                <output class="style-value">{{ hex('TextColor') }}</output>
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleTextOpacity")'>
-            <template #control>
-              <span class="control-cluster">
-                <BlSlider
-                  :model-value="num('TextOpacity')"
-                  v-bind="range('TextOpacity')"
-                  :format-value="percent"
-                  :hide-output="true"
-                  :aria-label='controlLabel("styleTextOpacity")'
-                  @update:model-value="(value: number) => draftStyle('TextOpacity', value)"
-                  @value-commit="(value: number) => commitStyle('TextOpacity', value)"
-                />
-                <NumberField
-                  :model-value="num('TextOpacity')"
-                  :range="RANGES.TextOpacity"
-                  :label='controlLabel("styleTextOpacity")'
-                  suffix="%"
-                  @commit="(value: number) => commitStyle('TextOpacity', value)"
-                />
-              </span>
-            </template>
-          </BlSettingRow>
-        </BlCard>
-      </section>
-
-      <section class="section" aria-labelledby="appearance-decor-title">
-        <h2 id="appearance-decor-title" class="section-label bl2-meta">{{ groupDecor }}</h2>
-        <BlCard>
-          <BlSettingRow :label='t("styleStrokeWidth")'>
-            <template #control>
-              <span class="control-cluster">
-                <BlSlider
-                  :model-value="num('StrokeWidth')"
-                  v-bind="range('StrokeWidth')"
-                  :format-value="px"
-                  :hide-output="true"
-                  :aria-label='controlLabel("styleStrokeWidth")'
-                  @update:model-value="(value: number) => draftStyle('StrokeWidth', value)"
-                  @value-commit="(value: number) => commitStyle('StrokeWidth', value)"
-                />
-                <NumberField
-                  :model-value="num('StrokeWidth')"
-                  :range="RANGES.StrokeWidth"
-                  :label='controlLabel("styleStrokeWidth")'
-                  suffix="px"
-                  @commit="(value: number) => commitStyle('StrokeWidth', value)"
-                />
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleStrokeColor")'>
-            <template #control>
-              <span class="style-color">
-                <BlColorField
-                  :model-value="str('StrokeColor')"
-                  :aria-label='controlLabel("styleStrokeColor")'
-                  @update:model-value="(value: string) => setStyle('StrokeColor', value)"
-                />
-                <output class="style-value">{{ hex('StrokeColor') }}</output>
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleBackgroundColor")'>
-            <template #control>
-              <span class="style-color">
-                <BlColorField
-                  :model-value="str('BackgroundColor')"
-                  :aria-label='controlLabel("styleBackgroundColor")'
-                  @update:model-value="(value: string) => setStyle('BackgroundColor', value)"
-                />
-                <output class="style-value">{{ hex('BackgroundColor') }}</output>
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow :label='t("styleBackgroundOpacity")'>
-            <template #control>
-              <span class="control-cluster">
-                <BlSlider
-                  :model-value="num('BackgroundOpacity')"
-                  v-bind="range('BackgroundOpacity')"
-                  :format-value="percent"
-                  :hide-output="true"
-                  :aria-label='controlLabel("styleBackgroundOpacity")'
-                  @update:model-value="(value: number) => draftStyle('BackgroundOpacity', value)"
-                  @value-commit="(value: number) => commitStyle('BackgroundOpacity', value)"
-                />
-                <NumberField
-                  :model-value="num('BackgroundOpacity')"
-                  :range="RANGES.BackgroundOpacity"
-                  :label='controlLabel("styleBackgroundOpacity")'
-                  suffix="%"
-                  @commit="(value: number) => commitStyle('BackgroundOpacity', value)"
-                />
-              </span>
-            </template>
-          </BlSettingRow>
-
-          <BlSettingRow
-            :label="resetLabel"
-            :hint="t('appearanceResetConfirmDescription', { p1: styleTitle })"
-          >
-            <template #control>
-              <BlButton size="sm" variant="secondary" @click="requestResetRole">
-                {{ resetLabel }} · {{ roleTitle(role) }}
-              </BlButton>
-            </template>
-          </BlSettingRow>
-        </BlCard>
-      </section>
+      <AppearanceStyleCards
+        :role="role"
+        :style-title="styleTitle"
+        :group-type="groupType"
+        :group-decor="groupDecor"
+        :reset-label="resetLabel"
+        :family-options="familyOptions"
+        :num="num"
+        :str="str"
+        :hex="hex"
+        :range="range"
+        :control-label="controlLabel"
+        :role-title="roleTitle"
+        :set-style="setStyle"
+        :draft-style="draftStyle"
+        :commit-style="commitStyle"
+        :request-reset-role="requestResetRole"
+      />
 
       <BlConfirmDialog
         v-model:open="resetConfirmOpen"
@@ -618,26 +327,6 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
 /* 消除 GroupHeader 24px 下距与 grid gap-6 叠加产生的 48px 双倍空距 */
 .appearance-group > :deep(.group-head) {
   margin-bottom: 0;
-}
-
-/* ---- 外部 mono 分区标签 + 卡片组 ---- */
-.section {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.section-label {
-  margin: 0;
-  color: var(--bl2-subtle);
-  font: 500 11.5px / 1.3 var(--bl2-font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.section-label:is(:lang(zh), :lang(ja)) {
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .form-head-meta {
@@ -953,20 +642,4 @@ const exactSummary = computed(() => `${positionValue.value}% · ${num("FontSize"
   }
 }
 
-.style-color {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.style-value {
-  color: var(--bl2-muted);
-  font-family: var(--bl2-font-mono);
-  font-size: 12px;
-}
-
-/* DESIGN：下拉 168px；两个下拉共用同一右边缘（选择器在 BlSelect 内部，需要 deep） */
-:deep([data-bl2-part="select"]) {
-  min-width: 168px;
-}
 </style>

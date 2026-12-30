@@ -14,6 +14,7 @@ import * as position from "./position";
 import * as stageLayout from "./stageLayout";
 import * as lineStyle from "./lineStyle";
 import * as numeric from "./numeric";
+import * as useAppearanceEditor from "./useAppearanceEditor";
 
 /* 滑杆宽度归样式表：夹具读真实声明，样式表没有宽度时回落到拇指宽（缺陷形态）。 */
 const controlsCss = postcss.parse(readFileSync(
@@ -265,6 +266,12 @@ async function mountAppearance(
     "./theme": { useSoftTheme: () => ({ language: Vue.computed(() => "zh-CN") }) },
   });
   const numberField = component("./NumberField.vue", { "./numeric": numeric });
+  const styleCards = component("./AppearanceStyleCards.vue", {
+    "./constants": constants,
+    "./NumberField.vue": { __esModule: true, default: numberField },
+    "./useAppearanceEditor": useAppearanceEditor,
+    "@/components/soft/BlSlider.vue": { __esModule: true, default: slider },
+  });
   const stage = component("./AppearanceStage.vue", {
     "./constants": constants, "./position": position, "./stageLayout": stageLayout, "./lineStyle": lineStyle,
     "./numeric": numeric,
@@ -275,7 +282,9 @@ async function mountAppearance(
       ...(drawerAppearance ? { drawerAppearance } : {}),
     }) },
     "../appearance/constants": constants, "../appearance/position": position, "../appearance/numeric": numeric,
+    "../appearance/useAppearanceEditor": useAppearanceEditor,
     "../appearance/AppearanceStage.vue": { __esModule: true, default: stage },
+    "../appearance/AppearanceStyleCards.vue": { __esModule: true, default: styleCards },
     "../appearance/NumberField.vue": { __esModule: true, default: numberField },
     "@/components/soft/BlSlider.vue": { __esModule: true, default: slider },
     "@/components/soft/BlDisclosure.vue": { __esModule: true, default: disclosure },
