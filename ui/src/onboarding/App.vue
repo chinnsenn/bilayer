@@ -42,7 +42,7 @@ const attempted = ref(new Set<string>());
 const requesting = ref(false);
 const busy = ref(false);
 const {
-  sites, STATUS, statusOf, pending, authorize, toggle, error: siteError, readAccess,
+  sites, STATUS, statusOf, granted, pending, authorize, error: siteError, readAccess,
 } = useSiteAccess();
 const inProgress = computed(() => busy.value || requesting.value || !!pending.value);
 /* 权限结果说明：部分站点缺失 / 全部缺失 */
@@ -90,7 +90,7 @@ const secondLine = computed(() => previewLine("second", language.value, false));
 const allSitesAllowed = computed(
   () => accessState.value === "ready"
     && batchSites.every((site) => access.value[site.id] === true)
-    && sites.filter((site) => site.registration === "optional").every((site) => statusOf(site.id) === "dynamic"),
+    && sites.filter((site) => site.registration === "optional").every((site) => granted(site.id)),
 );
 
 function siteTag({ id, registration }: (typeof sites)[number]) {
@@ -132,11 +132,22 @@ async function read(): Promise<void> {
   }
 }
 onMounted(read);
+async function enableGrantedOptionalSites(): Promise<void> {
+  const optionalSites = sites.filter((site) => site.registration === "optional");
+  let changed = false;
+  for (const site of optionalSites) {
+    if (statusOf(site.id) === "disabled") {
+      if (await setOptionalSiteEnabled(site.id, true)) changed = true;
+    }
+  }
+  if (changed) await readAccess(true);
+}
+
 watch(step, async () => {
   flowError.value = "";
   if (step.value === 2) {
     void refreshAccess();
-    void readAccess();
+    void readAccess().then(() => enableGrantedOptionalSites());
   }
   await nextTick();
   stepHeading.value?.focus({ preventScroll: true });
@@ -325,10 +336,6 @@ async function saved(): Promise<void> {
                   <BlButton v-else-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
                     :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="authorizeSite(site.id)">
                     {{ allowSiteLabel(site.label) }}
-                  </BlButton>
-                  <BlButton v-else-if="statusOf(site.id) === 'disabled'" size="sm" variant="secondary"
-                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="toggle(site.id, true)">
-                    {{ t("subtitlesSiteEnable") }}
                   </BlButton>
                   <BlButton v-else-if="statusOf(site.id) === 'unavailable'" size="sm" variant="secondary"
                     :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="readAccess(true)">

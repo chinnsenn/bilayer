@@ -515,13 +515,18 @@ describe.each([
     } finally { app.unmount(); }
   });
 
-  it.each([false, true])("仅在缺少许可时申请权限，确认已注册后显示启用（原许可 %s）", async (granted) => {
+  it.each([false, true])("仅在缺少许可时申请权限，已授权时无多余启用按钮（原许可 %s）", async (granted) => {
     const { request, set } = optionalSite(granted, true);
     const { app, root } = await mount({});
     await goToSites(root);
     try {
-      press(byText(row(root), "button", granted ? "subtitlesSiteEnable" : `Allow ${name}`)!);
-      await flush();
+      if (!granted) {
+        press(byText(row(root), "button", `Allow ${name}`)!);
+        await flush();
+      } else {
+        await flush();
+        expect(byText(row(root), "button", "subtitlesSiteEnable")).toBeUndefined();
+      }
       expect(request).toHaveBeenCalledTimes(granted ? 0 : 1);
       expect(set).toHaveBeenCalledWith({ sites: { netflix: true, youtube: false, bilibili: true, [siteId]: true } });
       expect(nodeText(row(root))).toContain("subtitlesSiteAllowed");

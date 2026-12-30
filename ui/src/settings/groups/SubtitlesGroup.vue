@@ -87,10 +87,17 @@ const siteRows = computed(() => sites.map((site) => {
   const isStatic = site.registration === "static";
   return {
     ...site, status, hasAccess, isStatic,
-    canRequest: isStatic ? !hasAccess && status !== "loading" : status === "denied",
-    canReread: status === "read-failure" || status === "unknown" || (isStatic && status === "denied"),
+    canRequest: !hasAccess && status !== "loading",
+    canReread: status === "read-failure" || status === "unknown",
   };
 }));
+
+function rowBadge(site: (typeof siteRows.value)[number]) {
+  if (site.hasAccess && site.status !== "unavailable") {
+    return { key: "subtitlesSiteAllowed", variant: "neutral" as const };
+  }
+  return SITE_STATUS[site.status];
+}
 
 const firstSubtitle = ref<PlaybackFirstSubtitleSnapshot | null>(null);
 
@@ -323,8 +330,8 @@ function setSite(id: string, value: boolean) {
         </BlSettingRow>
         <BlSettingRow v-for="site in siteRows" :key="site.id" :label="site.label">
           <template #badge>
-            <BlTag :variant="SITE_STATUS[site.status].variant" role="status">
-              {{ t(SITE_STATUS[site.status].key) }}
+            <BlTag :variant="rowBadge(site).variant" role="status">
+              {{ t(rowBadge(site).key) }}
             </BlTag>
           </template>
           <template #control>
@@ -346,7 +353,7 @@ function setSite(id: string, value: boolean) {
               {{ t("subtitlesSiteReread") }}
             </BlButton>
             <BlSwitch
-              v-if="site.isStatic || site.hasAccess"
+              v-if="site.hasAccess"
               :model-value="siteEnabled(site.id)"
               :disabled="site.isStatic ? undefined : !!pending"
               :aria-label="siteSwitchLabel(site)"

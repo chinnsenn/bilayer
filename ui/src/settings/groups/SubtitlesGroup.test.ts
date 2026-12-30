@@ -283,7 +283,7 @@ describe("站点授权的逐站状态", () => {
     } finally { view.dispose(); }
   });
 
-  it("设置页不单独渲染撤销按钮，外部撤销权限后自动刷新为待授权", async () => {
+  it("设置页不单独渲染撤销按钮，外部撤销权限后自动刷新为待授权并隐藏开关", async () => {
     const access: SiteAccessResult = { ok: true, sites: { ted: { granted: true, registration: "dynamic" } } };
     const view = mount({ sites: { ted: true } }, { access, sync: access });
     try {
@@ -292,6 +292,7 @@ describe("站点授权的逐站状态", () => {
         (node) => node.tag === "action" && descendants(node).some((child) => child.text === "subtitlesSiteRevoke"),
       )).toBeUndefined();
       expect(view.text()).toContain("subtitlesSiteAllowed");
+      expect(view.find("TED")).toBeDefined();
       view.link.access = sites({ ted: false });
       view.link.refresh!();
       await view.flush();
@@ -301,7 +302,32 @@ describe("站点授权的逐站状态", () => {
     expect(view.link.refresh).toBeUndefined();
   });
 
-  it("读取回包区分已授权、缺条目的未知与未授权，站点偏好开关不依赖授权", async () => {
+  it("已授权站点切换开关时，授权徽章保持中性已授权不变", async () => {
+    const access: SiteAccessResult = {
+      ok: true,
+      sites: {
+        netflix: { granted: true, registration: "static" },
+        ted: { granted: true, registration: "dynamic" },
+      },
+    };
+    const view = mount({ sites: { netflix: true, ted: true } }, { access, sync: access });
+    try {
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+      await view.choose("Netflix", false);
+      await view.choose("TED", false);
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+      expect(view.text()).not.toContain("subtitlesSiteEnabled");
+      expect(view.text()).not.toContain("subtitlesSiteDisabled");
+      await view.choose("Netflix", true);
+      await view.choose("TED", true);
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+    } finally { view.dispose(); }
+  });
+
+  it("读取回包区分已授权、缺条目的未知与未授权，未授权站点隐藏启用开关", async () => {
     const view = mount({ sites: { netflix: true, youtube: false, bilibili: true } }, { access: sites({ netflix: true, bilibili: false }) });
     try {
       await view.flush();
@@ -311,25 +337,21 @@ describe("站点授权的逐站状态", () => {
       expect(text).toContain("subtitlesSiteUnknown");
       expect(text).toContain("subtitlesSiteDenied");
       expect(view.find("Netflix")?.props.disabled).toBeUndefined();
-      expect(view.find("YouTube")?.props.disabled).toBeUndefined();
-      expect(view.find("Bilibili")?.props.disabled).toBeUndefined();
+      expect(view.find("YouTube")).toBeUndefined();
+      expect(view.find("Bilibili")).toBeUndefined();
       // 可访问名称与原型一致：站点 + 开关状态（状态另有 aria-checked）
       expect(view.find("Netflix")?.props["aria-label"]).toBe("Netflix: subtitlesSiteSwitchOn");
-      expect(view.find("YouTube")?.props["aria-label"]).toBe("YouTube: subtitlesSiteSwitchOff");
-      expect(view.find("Bilibili")?.props["aria-label"]).toBe("Bilibili: subtitlesSiteSwitchOn");
     } finally { view.dispose(); }
   });
 
-  it("未授权站点的偏好开关仍可操作，许可由独立授权动作处理", async () => {
+  it("未授权站点不展示开关，仅提供统一授权入口", async () => {
     const view = mount({}, { access: sites({ netflix: true, youtube: false, bilibili: false }) });
     try {
       await view.flush();
-      expect(view.find("Netflix")?.props.disabled).toBeUndefined();
-      expect(view.find("YouTube")?.props.disabled).toBeUndefined();
-      expect(view.find("Bilibili")?.props.disabled).toBeUndefined();
-      (view.find("YouTube")!.props.choose as (value: boolean) => void)(true);
-      await view.flush();
-      expect(view.writes.at(-1)).toMatchObject({ sites: { netflix: true, youtube: true, bilibili: true } });
+      expect(view.find("Netflix")).toBeDefined();
+      expect(view.find("YouTube")).toBeUndefined();
+      expect(view.find("Bilibili")).toBeUndefined();
+      expect(view.text().match(/subtitlesSiteAllow/g)?.length).toBeGreaterThanOrEqual(2);
     } finally { view.dispose(); }
   });
 
@@ -355,7 +377,7 @@ describe("站点授权的逐站状态", () => {
       expect(view.link.requests).toEqual(["netflix"]);
       expect(view.link.syncs).toBe(0);
       expect(view.text()).toContain("subtitlesSiteDenied");
-      expect(view.find("Netflix")?.props.disabled).toBeUndefined();
+      expect(view.find("Netflix")).toBeUndefined();
     } finally { view.dispose(); }
   });
 
