@@ -2,6 +2,7 @@ import { createNetflixAdapter } from "../../../extension/src/content/netflixAdap
 import { createPlaybackState } from "../../../extension/src/content/playbackState";
 import { createPlaybackSession } from "../../../extension/src/content/playbackSession";
 import { createPlaybackView } from "../../../extension/src/content/playbackView";
+import { createPromptArbiter } from "../../../extension/src/content/promptArbiter";
 import { createSubtitleLoading } from "../../../extension/src/content/subtitleLoading";
 import { createSubtitleStore } from "../../../extension/src/content/subtitleStore";
 import { createSubtitleOverlay } from "../../../extension/src/content/overlay";
@@ -101,7 +102,15 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
   };
   const annotation = { update() {}, clear() {}, decorate: <T>(cues: readonly T[] | null | undefined) => [...(cues ?? [])],
     requestFor: () => null, status: () => ({ enabled: false, count: 0, pending: 0, failed: 0, sessionEntries: 0 }) };
-  const view = createPlaybackView({ state, adapter, overlay, prompts: { update() {} },
+  const arbiter = createPromptArbiter({
+    prompts: { update() {} },
+    isActive: () => activeView?.active() ?? false,
+    isDisposed: () => state.disposal.disposed,
+    hasSession: () => state.session !== null,
+    text: (key) => activeView?.text(key) ?? key,
+    onTracksNoticeExpired: (mediaId) => { if (state.session?.mediaId === mediaId) activeView?.render(); },
+  });
+  const view = createPlaybackView({ state, adapter, overlay, prompts: { update() {} }, arbiter,
     getTranslation: () => translation, getAnnotation: () => annotation, getToggle: () => null,
     getColumn: () => ({ status: "unavailable", update() {}, dispose() {} }),
     getButton: () => ({ update() {}, refresh() {}, dispose() {} }), refreshTranslator() {}, openSettings() {},
@@ -109,7 +118,7 @@ export async function createRenderingFixture(): Promise<RenderingFixture> {
   activeView = view;
   const store = createSubtitleStore(adapter);
   const sessionPort: SubtitleLoadingSessionPort = { dispatch() {}, action: async () => true, syncContext() {}, readSelection() {}, evaluateMissing() {} };
-  const loading = createSubtitleLoading({ state, adapter, store, view,
+  const loading = createSubtitleLoading({ state, adapter, store, view, arbiter,
     translation: { sync() {}, clearSchedulers() {} }, session: sessionPort,
     openSubtitlePicker() { throw new Error("rendering fixture has no missing subtitle picker"); } });
   const stopSelection = adapter.nativeSelection.observe((event) => { state.session!.nativeSelection = event.snapshot; });
