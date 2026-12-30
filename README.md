@@ -94,11 +94,11 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | Site | Player integration | Scope |
 | :--- | :--- | :--- |
 | **Netflix** | Second subtitle choices sit inside the native **Audio & Subtitles** panel; hides cleanly when the native panel is open. | Movies & series (episodes share one glossary binding). |
-| **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` pages (per-video binding). |
+| **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` and `/live/{id}` pages (per-video binding). |
 | **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` and privacy-enhanced `www.youtube-nocookie.com/embed/…` players. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
 | **TED** | Click Bilayer in place of TED’s captions button to choose tracks or turn captions off. TED captions stay visible until Bilayer is ready. Disabling Bilayer restores TED’s button and captions. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
-| **Vimeo** | Open the player directly for optional AI translation. In an embed, choose the player’s own text tracks or turn captions off. | Grant access to `player.vimeo.com` for `https://player.vimeo.com/video/{numeric-id}`. This does not cover the video details page on `vimeo.com`. |
+| **Vimeo** | Open `vimeo.com/{numeric-id}` or `player.vimeo.com/video/{numeric-id}` directly for optional AI translation. In an embed, choose the player’s own text tracks or turn captions off. | Grant access to Vimeo (`vimeo.com`, `www.vimeo.com`, `player.vimeo.com`). Embeds do not need access to the surrounding page. |
 
 **Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 

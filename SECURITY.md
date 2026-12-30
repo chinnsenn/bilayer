@@ -18,7 +18,7 @@ These are sample-specific observations, not guarantees for every title or browse
 
 ## Vimeo player access
 
-Vimeo requires separate permission for `https://player.vimeo.com/*`. Bilayer uses readable text tracks on `https://player.vimeo.com/video/{numeric-id}`. Standalone players can use the configured translation provider. Embedded players keep track selection and caption visibility local to the frame. They use platform captions only, without AI requests or permission to read the surrounding page.
+Vimeo requires separate permission for `https://vimeo.com/*`, `https://www.vimeo.com/*`, and `https://player.vimeo.com/*`. Bilayer uses readable text tracks on `https://vimeo.com/{numeric-id}` and `https://player.vimeo.com/video/{numeric-id}`. Standalone watch pages and players can use the configured translation provider. Embedded players keep track selection and caption visibility local to the frame. They use platform captions only, without AI requests or permission to read the surrounding page.
 
 ## Credentials and stored data
 

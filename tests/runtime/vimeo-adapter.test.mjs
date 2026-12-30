@@ -161,3 +161,50 @@ for (const action of ["abort", "clearPlayerContext", "dispose"]) {
     adapter.dispose();
   });
 }
+
+test("Vimeo adapter attaches to vimeo.com watch page player container and hides captions via .player selector", async () => {
+  const rows = [row(325571670, "en-x-autogen")];
+  const attrs = new Set();
+  const styles = [];
+  const video = {
+    querySelectorAll: () => rows,
+    setAttribute: key => attrs.add(key), removeAttribute: key => attrs.delete(key),
+  };
+  const button = { parentElement: {} };
+  const bar = { querySelector: () => button };
+  const root = {
+    querySelector(selector) {
+      if (selector === '[role="alert"][data-overlay="true"]') return null;
+      return selector.includes("video") ? video : bar;
+    },
+  };
+  const pageWindow = { location: { href: "https://vimeo.com/146022717" } };
+  const copies = [];
+  const pageDocument = {
+    documentElement: { lang: "en" },
+    head: { append(node) { styles.push(node.textContent); } },
+    querySelector(selector) {
+      if (selector === "#player.player") return null;
+      if (selector === '[data-testid="vh-player-container"] .player') return root;
+      return null;
+    },
+    createElement(name) {
+      if (name === "video") return { append(track) { copies.push(track); } };
+      return { track: {}, textContent: "", remove() { this.removed = true; }, removeAttribute(key) { delete this[key]; } };
+    },
+  };
+  const adapter = createVimeoAdapter({ registry, pageWindow, pageDocument });
+  const reports = [];
+  adapter.observePageData(report => reports.push(report));
+  assert.equal(adapter.requestTracks(), true);
+  assert.equal(reports[0].mediaId, "vimeo:146022717");
+  assert.equal(reports[0].tracks[0].key, "vimeo:146022717:325571670");
+  adapter.setNativeSubtitlesHidden(true);
+  const reading = adapter.getSubtitleCues(reports[0].tracks[0]);
+  copies[0].track.cues = [{ startTime: 1, endTime: 2, getCueAsHTML: () => ({ textContent: "Hi" }) }];
+  copies[0].onload();
+  await reading;
+  assert.equal(attrs.size, 1);
+  assert.match(styles.at(-1), /\.player:has\(video\[data-bilayer-vimeo-hidden\]\) \.vp-captions/);
+  adapter.dispose();
+});

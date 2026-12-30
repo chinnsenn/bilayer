@@ -327,7 +327,7 @@ describe("AboutGroup compatibility statement (UI-06)", () => {
     try {
       const rendered = about.text();
       expect(rendered).toContain("桌面浏览器：Safari 18（macOS 13.3+）、Chrome / Edge 111+、Firefox 140+。");
-      expect(rendered).toContain("Netflix、桌面版 YouTube /watch、Bilibili 普通 BV/av 视频、TED 演讲和 Vimeo 独立播放器（player.vimeo.com）。");
+      expect(rendered).toContain("Netflix、桌面版 YouTube（/watch、/live）、Bilibili 普通 BV/av 视频、TED 演讲和 Vimeo（vimeo.com、player.vimeo.com）。");
       expect(rendered).toContain("YouTube（含增强隐私模式）和 Vimeo 的嵌入播放器仅支持平台字幕。");
       expect(rendered).toContain("直播和 Bilibili 剧集不在支持范围内。");
       expect(rendered).not.toContain("16.4");

@@ -41,7 +41,7 @@ npm run package:firefox
 3. 设置分为**字幕、外观、AI 翻译、翻译状态、关于**五组。外观可按行编辑。AI 翻译包含来源偏好、提示词、上下文和服务。可以在**关于**备份和恢复设置，备份不含 API 密钥、自定义请求头和服务配置。
 4. 播放器菜单只改**本次播放**的字幕轨、目标语言、AI 来源、只显示译文、显示开关、上下顺序与时间偏移。“更多”提供重译、清除本片缓存、设置，以及开启高级诊断后的本片诊断。换片恢复默认。Netflix 在原生“音频与字幕”面板加入第二字幕列，“更多…”打开精简菜单。
 5. YouTube 的 CC / c 显示或隐藏本片 Bilayer 字幕，保留原生轨、共用默认与译文缓存；阶段五原生齿轮菜单注入已在代码与合成测试落地（实站验收由 Issue #7 跟踪），原生菜单不可用时自动回落。Bilibili 显示开关留在 Bilayer 菜单中，原生字幕菜单仍由站点管理。
-6. 授权 Vimeo 的 `player.vimeo.com` 后刷新视频页。独立或嵌入的 `https://player.vimeo.com/video/{数字编号}` 播放器需有可读取的文字字幕轨。独立播放器可按需使用 AI 翻译。嵌入播放器只使用平台字幕，无需授权外层网页。范围不含 Vimeo 视频详情页。
+6. 授权 Vimeo（`vimeo.com`、`www.vimeo.com`、`player.vimeo.com`）后刷新视频页。`https://vimeo.com/{数字编号}` 详情页及独立/嵌入的 `https://player.vimeo.com/video/{数字编号}` 播放器均需有可读取的文字字幕轨。独立播放支持按需使用 AI 翻译。嵌入播放器只使用平台字幕，无需授权外层网页。
 
 服务对话框的**高级**区包含自定义请求头与 `temperature`、`top_p`、`max_tokens`；留空不发送。规范参数加入缓存身份：改值使用另一份译文缓存，改回时可复用仍保留的旧缓存；请求头不参与身份。Safari 拒绝自定义 `User-Agent`，Chrome 使用精确 DNR 规则，Firefox 使用 fetch。OpenAI 推理/GPT-5 系列模型（`o1`、`o3`、`o4`、`gpt-5`，含 `openai/` 前缀）会自动将 `max_tokens` 映射为 `max_completion_tokens`。
 

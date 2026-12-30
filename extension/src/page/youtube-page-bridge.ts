@@ -244,7 +244,17 @@ export function installYouTubePageBridge(): void {
       transaction.tap = installNativeXhrTap(transaction);
       if (!transaction.tap || !isCurrentTransaction(transaction)) { resultCode = "transport_unavailable"; return; }
 
-      if (isRestorableExpected(transaction, transaction.target)) {
+      const currentSelection = selection.readSelection(player);
+      const sameBaseActive = Boolean(
+        currentSelection?.identity
+        && currentSelection.identity.languageCode === transaction.identity.languageCode
+        && currentSelection.identity.kind === transaction.identity.kind
+        && (transaction.identity.vssId
+          ? currentSelection.identity.vssId === transaction.identity.vssId
+          : !currentSelection.identity.vssId && Boolean(transaction.identity.name)
+            && currentSelection.identity.name === transaction.identity.name),
+      );
+      if (isRestorableExpected(transaction, transaction.target) || sameBaseActive) {
         transaction.mutationAttempted = true;
         transaction.intermediateOff = true;
         player?.setOption?.("captions", "track", {});
@@ -335,8 +345,7 @@ export function installYouTubePageBridge(): void {
 
     function wrappedSend(this: XMLHttpRequest): void {
       const request = active ? (urls.get(this) ?? null) : null;
-      if (request && listenerCount < MAX_NATIVE_XHR_LISTENERS && requestMatches(request, transaction) &&
-          selection.selectionMatches(transaction.player, transaction.target)) {
+      if (request && listenerCount < MAX_NATIVE_XHR_LISTENERS && requestMatches(request, transaction)) {
         const xhr = this;
         const onLoadEnd: EventListener = () => {
           xhr.removeEventListener?.("loadend", onLoadEnd);
@@ -574,9 +583,13 @@ export function installYouTubePageBridge(): void {
   function currentPageVideoId(): string {
     const embed = embedVideoId();
     if (embed) return embed;
-    if (win.location.hostname !== "www.youtube.com" || !/^\/watch\/?$/.test(win.location.pathname)) return "";
-    const values = new URLSearchParams(win.location.search).getAll("v");
-    return values.length === 1 && VIDEO_ID_PATTERN.test(values[0]) ? values[0] : "";
+    if (win.location.hostname !== "www.youtube.com") return "";
+    if (/^\/watch\/?$/.test(win.location.pathname)) {
+      const values = new URLSearchParams(win.location.search).getAll("v");
+      return values.length === 1 && VIDEO_ID_PATTERN.test(values[0]) ? values[0] : "";
+    }
+    const liveId = /^\/live\/([A-Za-z0-9_-]{6,64})\/?$/.exec(win.location.pathname)?.[1] ?? "";
+    return liveId && VIDEO_ID_PATTERN.test(liveId) ? liveId : "";
   }
 
   function sanitizeTrack(rawTrack: unknown, videoId: string): SanitizedCaptionTrack | null {

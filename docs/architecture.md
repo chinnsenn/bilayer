@@ -52,7 +52,7 @@ flowchart LR
   Pages -. "version check" .-> GH
 ```
 
-TED and Vimeo have separate site permissions. The Vimeo adapter runs on standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}` and reads text tracks exposed by the player. Its permission covers only `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
+TED and Vimeo have separate site permissions. The Vimeo adapter runs on `https://vimeo.com/{numeric-id}` watch pages as well as standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}`, reading text tracks exposed by the player. Its permission covers `vimeo.com`, `www.vimeo.com`, and `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
 
 ## 2. Translation, Cache, and Glossary Flow
 

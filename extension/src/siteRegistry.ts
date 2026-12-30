@@ -65,6 +65,7 @@ const bilibiliPlaybackPath = /^\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?video\/(BV[
 const bilibiliEpisodePath = /^\/bangumi\/play\//;
 const netflixPlaybackPath = /^\/watch\/([A-Za-z0-9_-]{1,128})(?:\/|$)/;
 const youtubePlaybackPath = /^\/watch\/?$/;
+const youtubeLivePath = /^\/live\/([A-Za-z0-9_-]{6,64})\/?$/;
 
 const manifestSitesById = new Map<string, ManifestSiteEntry>(
   (siteManifest.staticSites as readonly ManifestSiteEntry[]).map((entry) => [entry.id, entry]),
@@ -92,9 +93,15 @@ export function youtubeEmbedId(value: unknown): string {
 }
 
 function youtubeVideoId(url: URL): string {
-  if (!youtubePlaybackPath.test(url.pathname)) return youtubeEmbedId(url);
-  const values = url.searchParams.getAll("v");
-  return values.length === 1 ? values[0] : "";
+  if (youtubePlaybackPath.test(url.pathname)) {
+    const values = url.searchParams.getAll("v");
+    return values.length === 1 ? values[0] : "";
+  }
+  if (url.hostname === "www.youtube.com") {
+    const liveId = youtubeLivePath.exec(url.pathname)?.[1] ?? "";
+    if (liveId) return liveId;
+  }
+  return youtubeEmbedId(url);
 }
 
 function makeStaticDefinition(
@@ -140,9 +147,12 @@ const definitions: SiteDefinition[] = [
     homeUrl: "https://vimeo.com",
     mediaPattern: /^vimeo:[1-9][0-9]{0,15}$/,
     mediaId(id) { return "vimeo:" + id; },
-    watchUrl(id) { return "https://player.vimeo.com/video/" + encodeURIComponent(id); },
+    watchUrl(id) { return "https://vimeo.com/" + encodeURIComponent(id); },
     resolveRoute(url) {
-      const watchId = /^\/video\/([1-9][0-9]{0,15})\/?$/.exec(url.pathname)?.[1];
+      const match = url.hostname === "player.vimeo.com"
+        ? /^\/video\/([1-9][0-9]{0,15})\/?$/.exec(url.pathname)
+        : /^\/(?:(?:channels\/[A-Za-z0-9_-]+|groups\/[A-Za-z0-9_-]+\/videos|album\/[1-9][0-9]{0,15}\/video|showcase\/[1-9][0-9]{0,15}\/video)\/)?([1-9][0-9]{0,15})(?:\/[0-9a-f]{6,32})?\/?$/i.exec(url.pathname);
+      const watchId = match?.[1];
       if (!watchId) return null;
       const mediaId = this.mediaId(watchId);
       return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };

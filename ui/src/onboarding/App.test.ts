@@ -475,9 +475,9 @@ describe("欢迎页语言与站点", () => {
 });
 
 describe.each([
-  { siteId: "ted", name: "TED", origin: "https://www.ted.com/*" },
-  { siteId: "vimeo", name: "Vimeo", origin: "https://player.vimeo.com/*" },
-])("欢迎页逐站授权 $name", ({ siteId, name, origin }) => {
+  { siteId: "ted", name: "TED", origins: ["https://www.ted.com/*"] },
+  { siteId: "vimeo", name: "Vimeo", origins: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"] },
+])("欢迎页逐站授权 $name", ({ siteId, name, origins }) => {
   const row = (root: Host) => byText(root, "b", name)!.parent!;
   function optionalSite(initiallyGranted = false, allow = false) {
     let granted = initiallyGranted;
@@ -505,7 +505,7 @@ describe.each([
       expect(nodeText(row(root))).toContain("welcomeNeedsAccess");
       expect(request).not.toHaveBeenCalled();
       press(byText(row(root), "button", `Allow ${name}`)!);
-      expect(request).toHaveBeenCalledWith({ origins: [origin] });
+      expect(request).toHaveBeenCalledWith({ origins });
       await flush();
       expect(nodeText(root)).toContain("welcomeDenied");
       expect(set).not.toHaveBeenCalled();

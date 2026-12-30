@@ -318,7 +318,7 @@
   "aboutLanguageHint": "Choose the language for Bilayer menus and settings.",
   "aboutNoticesSummary": "Bilayer · MIT · Copyright (c) 2026 Senn. Third-party data: Wikidata (CC0 1.0), mecab-ipadic-2.7.0-20070801; version comparison: semver (ISC). Bundled notices follow.",
   "aboutSupportedTitle": "Supported sites & browsers",
-  "aboutSupportedBody": "Netflix, desktop YouTube /watch, regular Bilibili BV/av videos, TED talks and the standalone Vimeo player (player.vimeo.com). YouTube embeds (including privacy-enhanced mode) and Vimeo embeds support platform subtitles only.",
+  "aboutSupportedBody": "Netflix, desktop YouTube (/watch, /live), regular Bilibili BV/av videos, TED talks and Vimeo (vimeo.com, player.vimeo.com). YouTube embeds (including privacy-enhanced mode) and Vimeo embeds support platform subtitles only.",
   "aboutSupportedLimit": "Live streams and Bilibili series are outside the supported scope.",
   "aboutCompatSupported": "Desktop browsers: Safari {{p1}}, Chrome / Edge {{p2}}+, Firefox {{p3}}+.",
   "subtitlesEnabled": "Bilayer subtitles",

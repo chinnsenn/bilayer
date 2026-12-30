@@ -400,11 +400,11 @@ export const COPY: Record<Locale, SiteCopy> = {
         vimeo: {
           label: "Vimeo",
           title: "Choose two tracks inside a Vimeo player",
-          summary: "Enable Vimeo in Settings › Subtitles, allow player.vimeo.com, then reload the video. Open the player directly or watch it inside another page.",
+          summary: "Enable Vimeo in Settings › Subtitles, allow vimeo.com and player.vimeo.com, then reload the video. Watch directly on vimeo.com or inside embeds.",
           points: [
             "Open the player directly to use your AI service when a translation is missing.",
             "In an embed, select the player’s own captions or turn them off. No AI requests or access to the surrounding page are needed.",
-            "Look for a player.vimeo.com/video/ link with a numeric video ID. This excludes video detail pages on vimeo.com.",
+            "Supports vimeo.com/{numeric-id} video pages and player.vimeo.com/video/{numeric-id} standalone or embedded players.",
           ],
           panelTitleLeft: "Video captions",
           panelTitleRight: "Second subtitle",
@@ -753,11 +753,11 @@ export const COPY: Record<Locale, SiteCopy> = {
         vimeo: {
           label: "Vimeo",
           title: "直接在 Vimeo 播放器里选两种字幕",
-          summary: "在「设置 › 字幕」启用 Vimeo，授权 player.vimeo.com 后刷新视频页。可直接打开播放器，也可在其他网页内观看。",
+          summary: "在「设置 › 字幕」启用 Vimeo，授权 vimeo.com 与 player.vimeo.com 后刷新视频页。可在官网详情页或嵌入播放器内观看。",
           points: [
             "单独打开播放器时，缺少译文可用自己的 AI 服务翻译。",
             "嵌入播放时，可选择平台字幕或关闭字幕。不调用 AI，无需授权外层网页。",
-            "支持 player.vimeo.com/video/ 后接数字编号的播放器链接，不含 vimeo.com 视频详情页。",
+            "同时支持 vimeo.com/{数字编号} 详情页与 player.vimeo.com/video/{数字编号} 独立/嵌入播放器。",
           ],
           panelTitleLeft: "视频字幕",
           panelTitleRight: "第二字幕",
@@ -1106,11 +1106,11 @@ export const COPY: Record<Locale, SiteCopy> = {
         vimeo: {
           label: "Vimeo",
           title: "Vimeo プレーヤーで2言語の字幕を選択",
-          summary: "「設定 › 字幕」で Vimeo を有効にし、player.vimeo.com へのアクセスを許可してページを再読み込みします。単独のプレーヤーでも埋め込み動画でも利用できます。",
+          summary: "「設定 › 字幕」で Vimeo を有効にし、vimeo.com と player.vimeo.com へのアクセスを許可してページを再読み込みします。視聴ページでも埋め込み動画でも利用できます。",
           points: [
             "プレーヤーを直接開くと、翻訳がない場合にご自身の AI サービスを使えます。",
             "埋め込み動画では、サイトの字幕を選択したりオフにしたりできます。AI は使わず、埋め込み先サイトへのアクセス権も不要です。",
-            "対象は player.vimeo.com/video/ の後に数字の ID が続くプレーヤーです。vimeo.com の動画詳細ページは対象外です。",
+            "対象は vimeo.com/{数字ID} の視聴ページと player.vimeo.com/video/{数字ID} の単独・埋め込みプレーヤーです。",
           ],
           panelTitleLeft: "動画の字幕",
           panelTitleRight: "第2字幕",

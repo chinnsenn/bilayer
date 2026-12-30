@@ -1,6 +1,6 @@
 # Product
 
-Bilayer 面向只想看懂外语视频的观众。它在 Netflix、YouTube 桌面版 `/watch`、Bilibili 普通投稿、TED 演讲页和 Vimeo 播放器提供第二字幕。YouTube 和 Vimeo 的嵌入播放器仅使用平台字幕。Vimeo 支持独立或嵌入的 `https://player.vimeo.com/video/{数字编号}` 播放器，需有可读取的文字字幕轨，无需授权外层网页。初次使用先选「界面语言」和「我的语言」，再选择网站。TED 和 Vimeo 各自授权。平台有合适字幕时优先采用，AI 用来补缺，由观众自行连接服务。设置路径见[信息架构](docs/ia.md)。
+Bilayer 面向只想看懂外语视频的观众。它在 Netflix、YouTube 桌面版 `/watch` 与 `/live`、Bilibili 普通投稿、TED 演讲页和 Vimeo 播放页提供第二字幕。YouTube 和 Vimeo 的嵌入播放器仅使用平台字幕。Vimeo 同时支持 `https://vimeo.com/{数字编号}` 详情页及独立或嵌入的 `https://player.vimeo.com/video/{数字编号}` 播放器，需有可读取的文字字幕轨，嵌入时无需授权外层网页。初次使用先选「界面语言」和「我的语言」，再选择网站。TED 和 Vimeo 各自授权。平台有合适字幕时优先采用，AI 用来补缺，由观众自行连接服务。设置路径见[信息架构](docs/ia.md)。
 
 第一字幕反映站点选轨，Bilayer 接手字幕绘制以提供统一外观。原生模式面向只想看平台字幕的人，显式 AI 模式面向主动选择翻译的人。AI 目标语言默认跟随「我的语言」，也可独立指定。本片调整留在本片，共用默认留在设置页。观看顺畅时界面保持安静，遇到问题时说明原因和当下可用的恢复方式。
 

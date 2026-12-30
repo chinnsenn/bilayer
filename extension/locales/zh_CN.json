@@ -317,7 +317,7 @@
   "aboutLanguageHint": "选择 Bilayer 菜单和设置的显示语言。",
   "aboutNoticesSummary": "Bilayer · MIT · Copyright (c) 2026 Senn。第三方数据：Wikidata（CC0 1.0）、mecab-ipadic-2.7.0-20070801；版本比较：semver（ISC）。下方为随包许可原文。",
   "aboutSupportedTitle": "支持范围",
-  "aboutSupportedBody": "Netflix、桌面版 YouTube /watch、Bilibili 普通 BV/av 视频、TED 演讲和 Vimeo 独立播放器（player.vimeo.com）。YouTube（含增强隐私模式）和 Vimeo 的嵌入播放器仅支持平台字幕。",
+  "aboutSupportedBody": "Netflix、桌面版 YouTube（/watch、/live）、Bilibili 普通 BV/av 视频、TED 演讲和 Vimeo（vimeo.com、player.vimeo.com）。YouTube（含增强隐私模式）和 Vimeo 的嵌入播放器仅支持平台字幕。",
   "aboutSupportedLimit": "直播和 Bilibili 剧集不在支持范围内。",
   "aboutCompatSupported": "桌面浏览器：Safari {{p1}}、Chrome / Edge {{p2}}+、Firefox {{p3}}+。",
   "subtitlesEnabled": "Bilayer 字幕",

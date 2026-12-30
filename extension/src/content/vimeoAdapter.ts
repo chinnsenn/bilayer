@@ -42,7 +42,12 @@ export function createVimeoAdapter({
     const context = registry.siteForUrl(url);
     return context?.siteId === "vimeo" && context.active && context.isPlaybackPage ? context : null;
   }
-  const root = () => pageDocument.querySelector("#player.player");
+  const root = () =>
+    pageDocument.querySelector("#player.player")
+    ?? pageDocument.querySelector('[data-testid="vh-player-container"] .player')
+    ?? pageDocument.querySelector(".player.js-player")
+    ?? pageDocument.querySelector(".player:has(.vp-video-wrapper video)")
+    ?? null;
   function findVideo() {
     const player = mediaContext() ? root() : null;
     if (!player || player.querySelector('[role="alert"][data-overlay="true"]')) return null;
@@ -72,7 +77,7 @@ export function createVimeoAdapter({
     if (!video) return;
     video.setAttribute(HIDDEN, "");
     style = pageDocument.createElement("style");
-    style.textContent = "#player:has(video[" + HIDDEN + "]) .vp-captions{visibility:hidden!important}" +
+    style.textContent = ".player:has(video[" + HIDDEN + "]) .vp-captions{visibility:hidden!important}" +
       "video[" + HIDDEN + "]::cue{color:transparent!important;background:transparent!important;text-shadow:none!important}";
     pageDocument.head.append(style);
   }

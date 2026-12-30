@@ -118,9 +118,9 @@ describe("站点授权", () => {
 
 describe("可选站点的许可、启用与注册", () => {
   it.each([
-    ["ted", "https://www.ted.com/*"],
-    ["vimeo", "https://player.vimeo.com/*"],
-  ])("%s 在当前手势内只申请目标域名，再合并最新站点偏好并核对后台注册", async (siteId, origin) => {
+    ["ted", ["https://www.ted.com/*"]],
+    ["vimeo", ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"]],
+  ])("%s 在当前手势内只申请目标域名，再合并最新站点偏好并核对后台注册", async (siteId, origins) => {
     const get = vi.fn(async () => ({ sites: { youtube: false } }));
     const set = vi.fn(async () => {});
     const request = vi.fn(async () => true);
@@ -131,7 +131,7 @@ describe("可选站点的许可、启用与注册", () => {
       storage: { local: { get, set } }, permissions: { request }, runtime: { sendMessage },
     };
     const result = authorizeAndEnableSite(siteId);
-    expect(request).toHaveBeenCalledWith({ origins: [origin] });
+    expect(request).toHaveBeenCalledWith({ origins });
     expect(get).not.toHaveBeenCalled();
     await expect(result).resolves.toBe("granted");
     expect(get).toHaveBeenCalledWith(["sites"]);

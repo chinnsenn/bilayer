@@ -94,11 +94,11 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 | 站点 | 播放器集成方式 | 范围 |
 | :--- | :--- | :--- |
 | **Netflix** | 第二字幕选项融入原生**音频与字幕**面板；打开原生面板时自动避让隐藏。 | 电影与剧集（剧集自动共享同一份术语表绑定）。 |
-| **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 页面（按单视频绑定）。 |
+| **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 与 `/live/{id}` 页面（按单视频绑定）。 |
 | **YouTube 嵌入播放器** | 与 YouTube 共用开关。只显示平台字幕，不调用 AI，无需授权嵌入视频的外层网页。 | `www.youtube.com/embed/…` 与增强隐私模式的 `www.youtube-nocookie.com/embed/…`。 |
 | **Bilibili** | 在播放器栏放置轻量 Bilayer 按钮并校验视频与分 P 身份；右键字幕可复制或加入术语表。 | 普通 BV/av 投稿（按单视频绑定）。 |
 | **TED** | Bilayer 图标替换原生字幕按钮，点击即可在精简面板选轨或关闭字幕。加载时保留 TED 字幕，就绪后隐藏。停用 Bilayer 后恢复原生按钮和字幕。 | `www.ted.com/talks/{slug}` 演讲页，需单独授权。 |
-| **Vimeo** | 独立播放器可按需使用 AI 翻译。嵌入播放器可选用平台文字字幕轨或关闭字幕。 | 单独授权 `player.vimeo.com`，适用于 `https://player.vimeo.com/video/{数字编号}`，不含 `vimeo.com` 视频详情页。 |
+| **Vimeo** | 打开 `vimeo.com/{数字编号}` 或独立 `player.vimeo.com/video/{数字编号}` 可按需使用 AI 翻译。嵌入播放器可选用平台文字字幕轨或关闭字幕。 | 单独授权 Vimeo（`vimeo.com`、`www.vimeo.com`、`player.vimeo.com`）；嵌入无需授权外层网页。 |
 
 **支持浏览器：** macOS Ventura 13.3 及以上的 Safari 18 及以上、Chrome 111 及以上、Microsoft Edge 111 及以上、Firefox 140 及以上。
 

@@ -313,7 +313,7 @@
   "aboutLanguageHint": "Bilayer のメニューと設定の表示言語です。",
   "aboutNoticesSummary": "Bilayer · MIT · Copyright (c) 2026 Senn。サードパーティデータ：Wikidata（CC0 1.0）、mecab-ipadic-2.7.0-20070801。バージョン比較：semver（ISC）。同梱ライセンス原文は以下をご覧ください。",
   "aboutSupportedTitle": "対応サイト・ブラウザ",
-  "aboutSupportedBody": "Netflix、PC 版 YouTube /watch、Bilibili の一般動画（BV/av）、TED 講演、Vimeo の単独プレーヤー（player.vimeo.com）に対応。YouTube（プライバシー強化モードを含む）と Vimeo の埋め込みでは、サイト提供の字幕のみ利用できます。",
+  "aboutSupportedBody": "Netflix、PC 版 YouTube（/watch、/live）、Bilibili の一般動画（BV/av）、TED 講演、Vimeo（vimeo.com、player.vimeo.com）に対応。YouTube（プライバシー強化モードを含む）と Vimeo の埋め込みでは、サイト提供の字幕のみ利用できます。",
   "aboutSupportedLimit": "ライブ配信とBilibiliのシリーズ作品は対象外です。",
   "aboutCompatSupported": "デスクトップブラウザ：Safari {{p1}}、Chrome / Edge {{p2}}+、Firefox {{p3}}+。",
   "subtitlesEnabled": "Bilayer字幕",

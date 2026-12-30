@@ -256,6 +256,36 @@ test("auto-translate JSON3 uses exact ASR+tlang identity and restores the prior 
   assert.equal(selected.translationLanguage, undefined);
 });
 
+test("same-base auto-translate toggles off first and captures XHR sent before getOption updates", async () => {
+  const harness = makeMainBridge({ initialSelection: "manual", responseDelayMs: 20 });
+  const setCalls = [];
+  const originalSetOption = harness.player.setOption.bind(harness.player);
+  harness.player.setOption = (category, option, value) => {
+    setCalls.push(value);
+    if (category === "captions" && option === "track" && value?.translationLanguage?.languageCode === "zh-Hans") {
+      // Simulate YouTube firing the timedtext XHR before getOption("captions", "track") reflects tlang.
+      const xhr = new harness.pageWindow.XMLHttpRequest();
+      xhr.open("GET", `https://www.youtube.com/api/timedtext?v=${VIDEO_ID}&lang=en&tlang=zh-Hans&fmt=json3`);
+      xhr.send();
+      originalSetOption(category, option, value);
+      return;
+    }
+    originalSetOption(category, option, value);
+  };
+  harness.dispatch(cueRequest({
+    ...manualIdentity(),
+    translationLanguageCode: "zh-Hans",
+  }));
+  const result = await waitForResult(harness, "youtube-cue:abcdefgh:1");
+  assert.equal(result.status, "ok");
+  assert.equal(result.identity.vssId, ".en");
+  assert.equal(result.identity.translationLanguageCode, "zh-Hans");
+  assert.equal(Object.keys(setCalls[0]).length, 0, "must toggle native track Off before switching same base track to tlang");
+  const restored = harness.player.getOption("captions", "track");
+  assert.equal(restored.vss_id, ".en");
+  assert.equal(restored.translationLanguage, undefined);
+});
+
 test("cold native track API is polled with a bound while the original native CC Off state is preserved", async () => {
   const harness = makeMainBridge({ initialSelection: "off", readyAfterMs: 90 });
   harness.dispatch(cueRequest(manualIdentity()));
@@ -743,3 +773,12 @@ for (const host of ["www.youtube.com", "www.youtube-nocookie.com"]) {
     assert.ok(!JSON.stringify(harness.posted).includes("private-synthetic-value"));
   });
 }
+
+test("YouTube /live/{id} watch page resolves current video id and returns captions", async () => {
+  const harness = makeMainBridge({ frameUrl: `https://www.youtube.com/live/${VIDEO_ID}` });
+  const request = cueRequest(manualIdentity());
+  harness.dispatch(request);
+  const payload = await waitForResult(harness, request.requestId);
+  assert.equal(payload.status, "ok");
+  assert.equal(harness.posted.length > 0, true);
+});

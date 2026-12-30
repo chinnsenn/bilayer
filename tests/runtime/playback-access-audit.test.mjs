@@ -254,7 +254,7 @@ test("TED and Vimeo players get the settings UI but no main-world page bridges",
   const entry = { matches: ["https://www.ted.com/*"], resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"] };
   manifest.web_accessible_resources.push(entry);
   assert.throws(audit, /missing grant.*vimeo[.]com/);
-  entry.matches.push("https://player.vimeo.com/*");
+  entry.matches.push("https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*");
   audit();
   entry.resources.push("netflix-page-bridge.js");
   assert.throws(audit, /unapproved value/);

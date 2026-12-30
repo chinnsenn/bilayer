@@ -314,7 +314,7 @@
   "aboutLanguageHint": "Wähle die Sprache für die Menüs und Einstellungen von Bilayer.",
   "aboutNoticesSummary": "Bilayer · MIT · Copyright (c) 2026 Senn. Drittanbieterdaten: Wikidata (CC0 1.0), mecab-ipadic-2.7.0-20070801; Versionsvergleich: semver (ISC). Mitgelieferte Hinweise folgen.",
   "aboutSupportedTitle": "Unterstützte Seiten & Browser",
-  "aboutSupportedBody": "Netflix, YouTube /watch am Desktop, normale Bilibili-Videos (BV/av), TED-Vorträge und der eigenständige Vimeo-Player (player.vimeo.com). Eingebettete Player von YouTube (auch im erweiterten Datenschutzmodus) und Vimeo unterstützen nur Plattformuntertitel.",
+  "aboutSupportedBody": "Netflix, YouTube am Desktop (/watch, /live), normale Bilibili-Videos (BV/av), TED-Vorträge und Vimeo (vimeo.com, player.vimeo.com). Eingebettete Player von YouTube (auch im erweiterten Datenschutzmodus) und Vimeo unterstützen nur Plattformuntertitel.",
   "aboutSupportedLimit": "Livestreams und Bilibili-Serien werden nicht unterstützt.",
   "aboutCompatSupported": "Desktop-Browser: Safari {{p1}}, Chrome / Edge {{p2}}+, Firefox {{p3}}+.",
   "subtitlesEnabled": "Bilayer-Untertitel",

@@ -202,16 +202,25 @@ test("顶层播放页不查询嵌入播放器", async () => {
 });
 
 describe.each([
-  { siteId: "ted", tabUrl: "https://www.ted.com/talks/demo" },
-  { siteId: "vimeo", tabUrl: "https://player.vimeo.com/video/76979871" },
-])("工具栏逐站授权 $siteId", ({ siteId, tabUrl }) => {
+  { siteId: "ted", tabUrl: "https://www.ted.com/talks/demo", origins: ["https://www.ted.com/*"] },
+  {
+    siteId: "vimeo",
+    tabUrl: "https://player.vimeo.com/video/76979871",
+    origins: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"],
+  },
+  {
+    siteId: "vimeo",
+    tabUrl: "https://vimeo.com/1252536313",
+    origins: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"],
+  },
+])("工具栏逐站授权 $siteId", ({ siteId, tabUrl, origins }) => {
   test.each([false, true])("单次授权并启用后核对注册，失败态 %s", async (registrationFails) => {
     const popup = await mountPopup(true, false, null, {
       tabUrl, authorize: false, registrationFails,
     });
     try {
       expect(popup.statusText()).toBe("popupStatusUnauthorized");
-      expect(popup.checkedPermissions).toEqual([{ origins: [new URL(tabUrl).origin + "/*"] }]);
+      expect(popup.checkedPermissions).toEqual([{ origins }]);
       popup.click(actionButton(popup)[0]);
       await popup.flush();
       expect(popup.writes).toEqual([{ sites: { youtube: false, netflix: true, bilibili: true, [siteId]: true } }]);
