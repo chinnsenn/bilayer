@@ -1070,7 +1070,7 @@ browserTest("D068 086fc8a3 ff7ca292 a rendered demand prompt records once and a 
     await observeClosedRoots(page);
     await localHost(page, '<!doctype html><main style="position:relative;width:800px;height:600px"></main>');
     await page.evaluate(async (urls) => {
-      const [guidanceModule, promptsModule, workerModule, settingsModule, sessions, policy] = await Promise.all(urls.map((url) => import(url)));
+      const [guidanceModule, promptsModule, workerModule, settingsModule, sessions, policy, arbiterModule] = await Promise.all(urls.map((url) => import(url)));
       const store = { guidance: { aiPromptCount: 2, entrySeen: true } };
       const messages = [];
       const runtime = { runtime: { id: "history-test" }, storage: { local: {
@@ -1099,19 +1099,23 @@ browserTest("D068 086fc8a3 ff7ca292 a rendered demand prompt records once and a 
       const identity = { mediaId: "netflix:42", contextKey: "netflix:42" };
       const english = { key: "en", label: "English", language: "en", type: "native", format: "text", origin: "human" };
       const state = { settings, session: sessions.createPlaybackSession(identity, settings), tracks: [english],
-        availability: "available", readiness: { configured: false }, disposal: { disposed: false }, prompt: null };
+        availability: "available", readiness: { configured: false }, disposal: { disposed: false } };
       state.session = sessions.reducePlaybackSession(state.session, { type: "promptShown", prompt: "entry" });
       state.session = sessions.reducePlaybackSession(state.session, { type: "selection", observedAt: Date.now(), event: {
         cause: "external", snapshot: { contextKey: identity.contextKey, revision: 0, state: "selected", trackKey: "en", siteLanguage: "en" },
       } });
-      const controls = () => prompts.update(state.prompt);
+      const arbiter = arbiterModule.createPromptArbiter({
+        prompts, isActive: () => true, isDisposed: () => state.disposal.disposed, hasSession: () => Boolean(state.session),
+        text: (key) => key, onTracksNoticeExpired: () => {},
+      });
+      const controls = () => arbiter.flush();
       const guides = guidanceModule.createPlaybackGuides({
-        state, port, guidance, siteId: "netflix", viewport: () => ({ width: innerWidth, height: innerHeight }),
+        state, arbiter, port, guidance, siteId: "netflix", viewport: () => ({ width: innerWidth, height: innerHeight }),
         dispatch(event) { state.session = sessions.reducePlaybackSession(state.session, event); },
         openSettings() {}, openReason: async () => {},
         view: { controls, active: () => true, text: (key) => key,
           resolution: () => policy.resolveSubtitles(state.settings, state.session, state.tracks, false),
-          dismissPrompt() { state.prompt = null; controls(); }, coach: (steps) => prompts.coach(steps),
+          dismissPrompt() { arbiter.dismiss(); }, coach: (steps) => prompts.coach(steps),
         },
       });
       guides.setPlayback(state.session);
@@ -1121,12 +1125,12 @@ browserTest("D068 086fc8a3 ff7ca292 a rendered demand prompt records once and a 
           const element = document.getElementById("bilayer-playback-prompt");
           const anchor = window.historyRoots.get(element)?.querySelector(".bl2-prompt-anchor");
           const card = anchor?.firstElementChild;
-          return { count: store.guidance.aiPromptCount, messages, key: state.prompt?.key, visible: Boolean(card?.checkVisibility()),
+          return { count: store.guidance.aiPromptCount, messages, key: arbiter.current()?.key, visible: Boolean(card?.checkVisibility()),
             cardTop: card?.getBoundingClientRect().top, anchorTop: anchor?.getBoundingClientRect().top,
             text: card?.textContent, shown: state.session.promptsShown.aiDemand };
         },
-        preempt() { state.prompt = { key: "aiCost:42", title: "Cost", close() {} }; controls(); guides.evaluate(); },
-        reopen() { state.prompt = null; controls(); guides.evaluate(); },
+        preempt() { arbiter.present("aiCost", { key: "aiCost:42", title: "Cost", close() {} }); guides.evaluate(); },
+        reopen() { arbiter.dismiss(); guides.evaluate(); },
         draw() { geometryReady = true; host.style.top = "650px"; prompts.refreshPosition(); },
         bringIntoView() { host.style.top = "0px"; prompts.refreshPosition(); },
         refresh() { controls(); prompts.refreshPosition(); guides.evaluate(); },
@@ -1134,7 +1138,8 @@ browserTest("D068 086fc8a3 ff7ca292 a rendered demand prompt records once and a 
       };
     }, [moduleUrl("../../extension/src/content/guidancePort.ts"), moduleUrl("../../extension/src/content/playerPrompts.ts"),
       moduleUrl("../../extension/src/background/guidance_service.ts"), moduleUrl("../../extension/src/settingsDefaults.ts"),
-      moduleUrl("../../extension/src/content/playbackSession.ts"), moduleUrl("../../extension/src/subtitleSourcePolicy.ts")]);
+      moduleUrl("../../extension/src/content/playbackSession.ts"), moduleUrl("../../extension/src/subtitleSourcePolicy.ts"),
+      moduleUrl("../../extension/src/content/promptArbiter.ts")]);
     const read = () => page.evaluate(() => window.historyDemand.state());
     const exposed = async () => (await read()).messages.filter((type) => type === "BILAYER_RECORD_AI_PROMPT_EXPOSURE").length;
     await expect.poll(async () => (await read()).key).toBe("aiDemand:netflix:42");

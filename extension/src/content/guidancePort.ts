@@ -15,7 +15,7 @@ import type { PlayerCoachRequest } from "./playerPrompts";
 import type { PanelGuideStep, PromptView } from "../../../ui/src/player-menu/promptView";
 import type { SubtitleRect } from "../../../ui/src/contracts/playerMenu";
 import type { PlaybackState } from "./playbackState";
-import { isLowerPriorityPrompt } from "./playbackView";
+import type { PromptArbiter } from "./promptArbiter";
 import type { RuntimeSend } from "./ports";
 import { createDeferred } from "./deferred";
 
@@ -126,6 +126,7 @@ export interface GuideViewPort {
 
 export interface PlaybackGuidesDeps {
   state: PlaybackState;
+  arbiter: PromptArbiter;
   guidance: PlaybackGuidance;
   port: ContentGuidancePort;
   view: GuideViewPort;
@@ -164,6 +165,7 @@ const EXPOSURE_RETRY_MS = 500;
 
 export function createPlaybackGuides({
   state,
+  arbiter,
   guidance,
   port,
   view,
@@ -195,10 +197,10 @@ export function createPlaybackGuides({
     return state.session?.targetLanguageOverride ?? state.settings.myLanguage;
   }
   function hasBlockingPrompt(): boolean {
-    return Boolean(state.prompt) && !isLowerPriorityPrompt(state.prompt?.key);
+    return arbiter.hasBlocking();
   }
   function dismiss(): void {
-    if (unshown && state.prompt === unshown.prompt) unshown.release();
+    if (unshown && arbiter.isShowingPrompt(unshown.prompt)) unshown.release();
     view.dismissPrompt();
     view.controls();
   }
@@ -239,7 +241,7 @@ export function createPlaybackGuides({
             : siteId === "netflix" ? "promptHintNetflix"
             : siteId === "ted" ? "promptHintTED"
             : siteId === "vimeo" ? "promptHintVimeo" : "promptHintBilibili");
-          state.prompt = {
+          arbiter.present("entry", {
             key: `entry:${mediaId}`,
             title: view.text("promptEntry"),
             message: hint,
@@ -253,7 +255,7 @@ export function createPlaybackGuides({
               },
             },
             close: dismiss,
-          };
+          }, { flush: false });
           view.controls();
         });
       })
@@ -330,7 +332,7 @@ export function createPlaybackGuides({
           exposure: {
             expiresAt: displayUntil,
             observe() {
-              if (unshown?.prompt !== prompt || state.prompt !== prompt
+              if (unshown?.prompt !== prompt || !arbiter.isShowingPrompt(prompt)
                 || token !== generation || state.disposal.disposed || Date.now() >= displayUntil
                 || !aiDemandContext(view.resolution())) return;
               unshown = null;
@@ -364,10 +366,10 @@ export function createPlaybackGuides({
         };
         const expiry = setTimeout(() => {
           release();
-          if (state.prompt === prompt) dismiss();
+          if (arbiter.isShowingPrompt(prompt)) dismiss();
         }, Math.max(0, displayUntil - Date.now()));
         unshown = { prompt, release };
-        state.prompt = prompt;
+        arbiter.present("aiDemand", prompt, { flush: false });
         view.controls();
       });
   }
@@ -437,23 +439,22 @@ export function createPlaybackGuides({
       if (evaluating || state.disposal.disposed) return;
       const session = state.session;
       if (!session) return;
-      if (unshown && state.prompt !== unshown.prompt) unshown.release();
-      if (hasBlockingPrompt() && state.prompt?.key !== `aiDemand:${session.mediaId}`
-        && state.prompt?.key !== `secondMissing:${session.mediaId}`) return;
+      if (unshown && !arbiter.isShowingPrompt(unshown.prompt)) unshown.release();
+      if (hasBlockingPrompt() && !arbiter.isShowing("aiDemand", `aiDemand:${session.mediaId}`)
+        && !arbiter.isShowing("secondMissing", `secondMissing:${session.mediaId}`)) return;
       const resolved = view.resolution();
       const demand = aiDemandContext(resolved);
       if (!aiClaimPending && !demand) aiRequested = false;
       // 只按当前业务事实撤下本模块负责的缺失卡，入口 / 费用 / 来源消失等其他卡不动。
-      if (state.prompt?.key === `aiDemand:${session.mediaId}` && !demand) {
+      if (arbiter.isShowing("aiDemand", `aiDemand:${session.mediaId}`) && !demand) {
         dismiss();
-      } else if (state.prompt?.key === `secondMissing:${session.mediaId}` && !resolved.secondMissing) dismiss();
+      } else if (arbiter.isShowing("secondMissing", `secondMissing:${session.mediaId}`) && !resolved.secondMissing) dismiss();
       if (hasBlockingPrompt() || !view.active()) return;
-      if (state.pendingSecondMissingPrompt) {
-        const prompt = state.pendingSecondMissingPrompt;
-        state.pendingSecondMissingPrompt = null;
+      const pendingSecondMissing = arbiter.takePendingSecondMissing();
+      if (pendingSecondMissing) {
         if (view.resolution().secondMissing && !session.promptsShown.secondMissing) {
           dispatch({ type: "promptShown", prompt: "secondMissing" });
-          state.prompt = prompt;
+          arbiter.present("secondMissing", pendingSecondMissing, { flush: false });
           view.controls();
           return;
         }
@@ -463,7 +464,7 @@ export function createPlaybackGuides({
         // 入口与 AI 需求是两条独立的一次性曝光：入口已看过 / 已处理时仍要继续评估 AI。
         if (!session.promptsShown.entry && !entryRequested && (!isEntryReady || isEntryReady())) offerEntry(session);
         const live = state.session;
-        if (!live || state.prompt || live.promptsShown.aiDemand || aiRequested) return;
+        if (!live || arbiter.current() || live.promptsShown.aiDemand || aiRequested) return;
         // 入口请求在途时先等它落地，避免同一时刻抢同一张卡片。
         if (!live.promptsShown.entry && entryRequested) return;
         offerAiDemand(live);
@@ -493,7 +494,7 @@ export function createPlaybackGuides({
       panelEpoch++;
       view.coach([]);
       unshown?.release();
-      state.prompt = null;
+      arbiter.dispose();
     },
   };
 }

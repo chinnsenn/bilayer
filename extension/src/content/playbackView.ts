@@ -1,5 +1,5 @@
 import { resolveSubtitles } from "../subtitleSourcePolicy";
-import type { JapaneseAnnotationScheduler, TranslationRenderProjection, TimerHandle } from "./types";
+import type { JapaneseAnnotationScheduler, TranslationRenderProjection } from "./types";
 import { mapPlaybackStatus, type PlaybackStatusActionCopy } from "../playbackStatusCopy";
 import { translator as uiTranslator } from "../i18n";
 import { createPlaybackSession } from "./playbackSession";
@@ -13,8 +13,8 @@ import type { SubtitleOverlay } from "./overlay";
 import type { SiteAdapter, SubtitleToggleState } from "./siteAdapter";
 import type { PlaybackState } from "./playbackState";
 import type { PlaybackSession } from "../settingsTypes";
+import type { PromptArbiter, PromptSink } from "./promptArbiter";
 
-const SUBTITLE_TRACKS_NOTICE_DURATION_MS = 5000;
 const STATUS_PREFIX = "status:";
 const FAILURE_PREFIX = "translation:";
 
@@ -50,16 +50,8 @@ export function classifyPlayerFailureReason(reason: string): PlayerFailureReason
   }
 }
 
-/** 低优先级胶囊（失败 / 一般状态）：一次性卡片（入口 / AI 需求 / 费用 / 本片缺失 / 显式来源消失）始终优先于它们。 */
-export function isLowerPriorityPrompt(key: string | undefined): boolean {
-  if (!key) return false;
-  return key.startsWith(FAILURE_PREFIX) || (key.startsWith(STATUS_PREFIX) && !key.startsWith(`${STATUS_PREFIX}vanished:`));
-}
-
 /** 提示控制器端口：playerPrompts 的 update 子集。 */
-export interface PlaybackPromptsPort {
-  update(view: PlaybackPromptView | null): void;
-}
+export type PlaybackPromptsPort = PromptSink;
 /** CC / c 显示意愿控制器端口。 */
 export interface PlaybackTogglePort {
   update(state: SubtitleToggleState): void;
@@ -85,6 +77,7 @@ export interface PlaybackViewDeps {
   adapter: SiteAdapter;
   overlay: SubtitleOverlay;
   prompts: PlaybackPromptsPort;
+  arbiter: PromptArbiter;
   getTranslation(): TranslationRenderProjection;
   getAnnotation(): JapaneseAnnotationScheduler;
   getToggle(): PlaybackTogglePort | null;
@@ -96,11 +89,11 @@ export interface PlaybackViewDeps {
   openSettings(): void;
   /** 打开当前播放对应的安全诊断记录或翻译状态页。 */
   openReason(request: { mediaId: string; contextKey: string; batchId: string | null }): Promise<void>;
-  privateWindow?: boolean;
 }
 
 export interface PlaybackView {
   readonly prompts: PlaybackPromptsPort;
+  readonly arbiter: PromptArbiter;
   active(): boolean;
   resolution(): SubtitleResolution;
   menuState(): PlayerMenuState;
@@ -110,6 +103,7 @@ export interface PlaybackView {
   render(): void;
   setOverlayCueVisible(visible: boolean): void;
   dismissPrompt(): void;
+  resetPromptMedia(): void;
   /** 首次引导评估落地后再允许隐身告知卡出场，避免抢在入口 / 缺失卡之前。 */
   enablePrivateWindowNotice(): void;
   text(key: string, values?: Record<string, unknown>): string;
@@ -120,6 +114,7 @@ export function createPlaybackView({
   adapter,
   overlay,
   prompts,
+  arbiter,
   getTranslation,
   getAnnotation,
   getToggle,
@@ -128,14 +123,9 @@ export function createPlaybackView({
   refreshTranslator,
   openSettings,
   openReason,
-  privateWindow = false,
 }: PlaybackViewDeps): PlaybackView {
-  const noticedTracks = new Set<string>();
-  let tracksNotice: { key: string; mediaId: string; visible: boolean; timer: TimerHandle } | null = null;
   let nativeHidden: boolean | undefined;
   let overlayCueVisible = false;
-  let dismissedStatusMediaId = "";
-  const dismissedStatusKeys = new Set<string>();
 
   function syncNativeVisibility(): void {
     if (state.disposal.disposed) return;
@@ -149,28 +139,6 @@ export function createPlaybackView({
     if (nativeHidden === hidden) return;
     adapter.setNativeSubtitlesHidden(hidden);
     nativeHidden = hidden;
-  }
-
-  function subtitleTracksNotice(mediaId: string, kind: "none" | "unread", noticeText: string) {
-    // readiness 尚未返回文案时不消耗曝光；同媒体的两种提示分别去重，重复 render 不重新计时。
-    if (!noticeText) return null;
-    const key = `${kind}:${mediaId}`;
-    if (!noticedTracks.has(key)) {
-      noticedTracks.add(key);
-      if (tracksNotice) clearTimeout(tracksNotice.timer);
-      const notice = {
-        key,
-        mediaId,
-        visible: true,
-        timer: setTimeout(() => {
-          if (state.disposal.disposed || tracksNotice !== notice) return;
-          notice.visible = false;
-          if (state.session?.mediaId === mediaId) render();
-        }, SUBTITLE_TRACKS_NOTICE_DURATION_MS),
-      };
-      tracksNotice = notice;
-    }
-    return tracksNotice?.key === key && tracksNotice.visible ? noticeText : null;
   }
 
   function text(key: string, values: Record<string, unknown> = {}) {
@@ -214,56 +182,13 @@ export function createPlaybackView({
     column.update();
     state.nativeMenuStatus = column.status;
     getButton().update();
-    prompts.update(visiblePrompt());
+    arbiter.flush();
   }
   function mountOverlay() {
     overlay.mount();
   }
-  /** 提示只有一条：一次性卡片（入口 / AI 需求 / 费用 / 本片缺失）优先，其余按失败→状态排列。 */
-  const PRIVATE_WINDOW_KEY = "private-window";
-  let presentedKey = "";
-  let privateWindowReady = false;
-  let privateWindowDismissed = false;
-
-  /** 隐身告知卡是最低优先级的兜底：从不占用 state.prompt，任何一次性卡片都能直接覆盖它。 */
-  function privateWindowPrompt(): PlaybackPromptView | null {
-    if (!privateWindow || !privateWindowReady || privateWindowDismissed || !state.session) return null;
-    return {
-      key: PRIVATE_WINDOW_KEY,
-      title: text("privateWindowTitle"),
-      message: text("privateWindowBody"),
-      tone: "warning",
-      close: dismissPrivateWindow,
-    };
-  }
-  function visiblePrompt(): PlaybackPromptView | null {
-    const fallback = privateWindowPrompt();
-    return active() ? state.prompt ?? fallback : fallback;
-  }
-  function dismissPrivateWindow() {
-    privateWindowDismissed = true;
-    prompts.update(visiblePrompt());
-  }
   function dismissPrompt() {
-    presentedKey = "";
-    state.prompt = null;
-    prompts.update(visiblePrompt());
-  }
-  function dismissStatusPrompt(key: string): void {
-    dismissedStatusKeys.add(key);
-    dismissPrompt();
-  }
-
-  function ownsPrompt(key: string | undefined): boolean {
-    return !key || key.startsWith(STATUS_PREFIX) || key.startsWith(FAILURE_PREFIX);
-  }
-  /** 只在身份变化时推送：逐帧重绘不得重建提示 DOM 或重新播报。 */
-  function pushPrompt(view: PlaybackPromptView | null): void {
-    const key = view?.key ?? "";
-    if (key === presentedKey) return;
-    presentedKey = key;
-    state.prompt = view;
-    prompts.update(visiblePrompt());
+    arbiter.dismiss();
   }
   function promptAction(
     copyAction: PlaybackStatusActionCopy | null,
@@ -283,16 +208,8 @@ export function createPlaybackView({
       run: () => openReason({ mediaId: session.mediaId, contextKey: session.contextKey, batchId }),
     };
   }
-  function failurePrompt(session: PlaybackSession): PlaybackPromptView | null {
-    const failure = getTranslation().failure();
-    if (!failure) {
-      state.presentedError = "";
-      return null;
-    }
-    const errorKey = JSON.stringify([session.mediaId, state.generations.cacheRevision,
-      failure.reason, failure.classification]);
-    if (state.presentedError === errorKey) return state.prompt;
-    state.presentedError = errorKey;
+  function buildFailurePrompt(session: PlaybackSession, errorKey: string): PlaybackPromptView {
+    const failure = getTranslation().failure()!;
     const copy = mapPlaybackStatus({ source: "ai", cue: null, inFlight: 0, failure,
       retryAt: failure.retryAt ?? null }, text, { nowMs: Date.now() });
     return {
@@ -311,114 +228,120 @@ export function createPlaybackView({
     };
   }
   /** 状态行：无文字轨 / 读取受限 / 来源回落 / 本片来源消失；与失败共用同一位置，绝不叠加。 */
-  function statusPrompt(session: PlaybackSession, resolved: SubtitleResolution): PlaybackPromptView | null {
+  function buildStatusPrompt(
+    session: PlaybackSession,
+    resolved: SubtitleResolution,
+  ): { slot: "vanished" | "status"; prompt: PlaybackPromptView } | null {
     if (!state.readiness.configured && state.readiness.notice && resolved.second.source.kind === "ai") {
       const key = `${STATUS_PREFIX}provider:${session.mediaId}`;
-      const dismiss = () => dismissStatusPrompt(key);
+      const dismiss = () => arbiter.dismissStatus(key);
       const copy = mapPlaybackStatus({ source: "ai", cue: null, inFlight: 0,
         failure: { classification: "user_action", reason: "provider_missing" }, retryAt: null }, text);
       return {
-        key,
-        title: copy.title,
-        shortTitle: copy.shortTitle,
-        message: copy.detail,
-        shortMessage: copy.shortDetail,
-        variant: "pill",
-        tone: "error",
-        errorLabel: text("playbackViewReasonFailed"),
-        primary: promptAction(copy.primaryAction, session, null, dismiss),
-        secondary: promptAction(copy.secondaryAction, session, null, dismiss),
-        close: dismiss,
+        slot: "status",
+        prompt: {
+          key,
+          title: copy.title,
+          shortTitle: copy.shortTitle,
+          message: copy.detail,
+          shortMessage: copy.shortDetail,
+          variant: "pill",
+          tone: "error",
+          errorLabel: text("playbackViewReasonFailed"),
+          primary: promptAction(copy.primaryAction, session, null, dismiss),
+          secondary: promptAction(copy.secondaryAction, session, null, dismiss),
+          close: dismiss,
+        },
       };
     }
     if (state.availability === "none") {
-      const noticeText = subtitleTracksNotice(session.mediaId, "none",
+      const noticeText = arbiter.tracksNotice(session.mediaId, "none",
         resolved.secondChoice.kind === "ai" ? state.readiness.tracksNotice : state.readiness.noSubtitlesNotice);
       const copy = mapPlaybackStatus({ source: "none", cue: null, inFlight: 0, failure: null, retryAt: null }, text);
       const key = `${STATUS_PREFIX}tracks:${session.mediaId}:${noticeText}`;
       return noticeText ? {
-        key,
-        title: copy.title,
-        shortTitle: copy.shortTitle,
-        message: noticeText || copy.detail,
-        shortMessage: copy.shortDetail,
-        variant: "pill",
-        tone: copy.tone === "error" ? "error" : "neutral",
-        close: () => dismissStatusPrompt(key),
+        slot: "status",
+        prompt: {
+          key,
+          title: copy.title,
+          shortTitle: copy.shortTitle,
+          message: noticeText || copy.detail,
+          shortMessage: copy.shortDetail,
+          variant: "pill",
+          tone: copy.tone === "error" ? "error" : "neutral",
+          close: () => arbiter.dismissStatus(key),
+        },
       } : null;
     }
     if (state.availability === "unread") {
       // 读取受限原因优先取适配器给出的具体键：登录限制、桥未安装等必须彼此可区分。
       const readNoticeKey = state.readDiagnostic?.noticeKey;
-      const noticeText = subtitleTracksNotice(
+      const noticeText = arbiter.tracksNotice(
         session.mediaId,
         "unread",
         readNoticeKey ? text(readNoticeKey) : state.readiness.unreadNotice,
       );
       const key = `${STATUS_PREFIX}unread:${session.mediaId}:${noticeText}`;
       return noticeText ? {
-        key,
-        title: noticeText,
-        variant: "pill",
-        tone: "error",
-        close: () => dismissStatusPrompt(key),
+        slot: "status",
+        prompt: {
+          key,
+          title: noticeText,
+          variant: "pill",
+          tone: "error",
+          close: () => arbiter.dismissStatus(key),
+        },
       } : null;
     }
     if (resolved.second.reason === "sourceUnavailable") {
       // D3：显式本片来源消失时不回落第一字幕，第二行留空并要求重选。
       const key = `${STATUS_PREFIX}vanished:${session.mediaId}`;
-      const dismiss = () => dismissStatusPrompt(key);
+      const dismiss = () => arbiter.dismissStatus(key);
       return {
-        key,
-        title: text("playbackSourceVanishedTitle"),
-        message: text("playbackSourceVanishedBody"),
-        errorLabel: text("playbackSessionChangeFailed"),
-        primary: { label: text("playbackReselectSource"), run: () => { dismiss(); openSettings(); } },
-        close: dismiss,
+        slot: "vanished",
+        prompt: {
+          key,
+          title: text("playbackSourceVanishedTitle"),
+          message: text("playbackSourceVanishedBody"),
+          errorLabel: text("playbackSessionChangeFailed"),
+          primary: { label: text("playbackReselectSource"), run: () => { dismiss(); openSettings(); } },
+          close: dismiss,
+        },
       };
     }
     if (resolved.second.source.kind === "ai" && resolved.aiSourceFallsBackToFirst) {
       const key = `${STATUS_PREFIX}fallback:${session.mediaId}`;
       return {
-        key,
-        title: text("playbackSourceFallback"),
-        variant: "pill",
-        tone: "neutral",
-        close: () => dismissStatusPrompt(key),
+        slot: "status",
+        prompt: {
+          key,
+          title: text("playbackSourceFallback"),
+          variant: "pill",
+          tone: "neutral",
+          close: () => arbiter.dismissStatus(key),
+        },
       };
     }
     return null;
   }
   function presentPrompt(session: PlaybackSession, resolved: SubtitleResolution, controlling: boolean): void {
-    // 未接管（总开关 / 本站关闭 / 撤权）不显示任何提示，并把上一帧的状态撤掉。
-    if (!controlling) {
-      if (ownsPrompt(state.prompt?.key)) pushPrompt(null);
-      return;
-    }
-    if (session.mediaId !== dismissedStatusMediaId) {
-      dismissedStatusMediaId = session.mediaId;
-      dismissedStatusKeys.clear();
-    }
-    // 一次性卡片在场时不消耗状态曝光：卡片关闭后的第一帧仍能看到状态。
-    if (!ownsPrompt(state.prompt?.key)) return;
-    const failure = failurePrompt(session);
-    if (failure) {
-      pushPrompt(failure);
-      return;
-    }
-    const status = statusPrompt(session, resolved);
-    if (!status && (resolved.second.source.kind !== "ai" || state.readiness.configured)) {
-      dismissedStatusKeys.delete(`${STATUS_PREFIX}provider:${session.mediaId}`);
-    }
-    pushPrompt(status && dismissedStatusKeys.has(status.key) ? null : status);
+    const failure = controlling ? getTranslation().failure() : null;
+    const failureKey = failure
+      ? JSON.stringify([session.mediaId, state.generations.cacheRevision, failure.reason, failure.classification])
+      : null;
+    arbiter.syncDerived({
+      controlling,
+      mediaId: session.mediaId,
+      failureKey,
+      buildFailure: () => buildFailurePrompt(session, failureKey!),
+      buildStatus: () => buildStatusPrompt(session, resolved),
+      resetProviderDismissal: resolved.second.source.kind !== "ai" || state.readiness.configured,
+    });
   }
   function render() {
     if (state.disposal.disposed) return;
     const session = state.session;
-    if (tracksNotice && tracksNotice.mediaId !== session?.mediaId) {
-      clearTimeout(tracksNotice.timer);
-      tracksNotice = null;
-    }
+    arbiter.syncMedia(session?.mediaId ?? "");
     const video = state.video;
     if (!session || !video) {
       overlay.render();
@@ -446,6 +369,7 @@ export function createPlaybackView({
   }
   return {
     prompts,
+    arbiter,
     active,
     resolution,
     menuState,
@@ -458,11 +382,8 @@ export function createPlaybackView({
       syncNativeVisibility();
     },
     dismissPrompt,
-    enablePrivateWindowNotice() {
-      if (!privateWindow || privateWindowReady) return;
-      privateWindowReady = true;
-      prompts.update(visiblePrompt());
-    },
+    resetPromptMedia: () => arbiter.resetMedia(),
+    enablePrivateWindowNotice: () => arbiter.enablePrivateWindowNotice(),
     text,
   };
 }

@@ -29,7 +29,8 @@ import type {
 } from "./types";
 import type { GuidancePort } from "../../../ui/src/player-menu/guidance";
 import type { PlaybackState } from "./playbackState";
-import { isLowerPriorityPrompt, type PlaybackView } from "./playbackView";
+import type { PlaybackView } from "./playbackView";
+import type { PromptArbiter } from "./promptArbiter";
 import type { Cue } from "../runtimeTypes";
 import type { GlossaryCueHitEvidence, GlossaryPlaybackCue } from "../glossary";
 
@@ -39,6 +40,7 @@ export interface PlaybackTranslationDeps {
   /** 单块消息适配器：每次调用创建独立 PortLike，失效判定由注入的消息传输负责。 */
   openPort(): PortLike;
   getView(): PlaybackView;
+  arbiter: PromptArbiter;
   /** 就绪度变化后重建字幕源；由加载模块提供。 */
   refreshSubtitles(): Promise<void>;
   /** 引导 IO：AI 需求卡次数由后台原子领取，保存失败不宣称记住。 */
@@ -80,6 +82,7 @@ export function createPlaybackTranslation({
   send,
   openPort,
   getView,
+  arbiter,
   refreshSubtitles,
   guidance,
   isEditing,
@@ -257,8 +260,8 @@ export function createPlaybackTranslation({
     ]);
     if (promptSource !== nextPromptSource) {
       promptSource = nextPromptSource;
-      state.presentedError = "";
-      if (state.prompt?.key.startsWith("translation:")) view.dismissPrompt();
+      arbiter.clearFailureDedup();
+      arbiter.dismiss("failure");
       clearTranslator();
     }
     const cacheIdentity = state.readiness.cacheIdentity;
@@ -278,7 +281,7 @@ export function createPlaybackTranslation({
     if (
       !state.settings.guidance.aiCostAcknowledged &&
       aiCostPromptedGeneration !== state.generations.media &&
-      (!state.prompt || isLowerPriorityPrompt(state.prompt.key))
+      !arbiter.hasBlocking()
     ) {
       aiCostPromptedGeneration = state.generations.media;
       // 首次 AI 费用告知只与本机状态绑定：后台确认保存成功后才收起并更新本地事实，失败留在卡片上可重试。
@@ -289,10 +292,10 @@ export function createPlaybackTranslation({
           ...state.settings,
           guidance: { ...state.settings.guidance, aiCostAcknowledged: true },
         };
-        view.dismissPrompt();
+        arbiter.dismiss("aiCost");
       };
-        const { billing } = state.readiness;
-      state.prompt = {
+      const { billing } = state.readiness;
+      arbiter.present("aiCost", {
         key: `aiCost:${session.mediaId}`,
         title: view.text("playbackAiCostTitle"),
         message: view.text({
@@ -303,9 +306,8 @@ export function createPlaybackTranslation({
         link: { href: billing.pricingUrl, label: view.text("aiCostPricing") },
         errorLabel: view.text("playbackAiCostNotSaved"),
         primary: { label: view.text("playbackAiCostAgree"), run: acknowledge },
-        close: view.dismissPrompt,
-      };
-      view.prompts.update(state.prompt);
+        close: () => arbiter.dismiss("aiCost"),
+      });
     }
     const source = resolved.aiSource;
     const nextTimeline = state.timelines.source;

@@ -1,7 +1,6 @@
 import type { Track } from "../runtimeTypes";
 import { providerCostInfo } from "../providerPresets";
 import type { PlaybackSession, ContentSettings } from "../settingsTypes";
-import type { PromptView as PlaybackPromptView } from "../../../ui/src/player-menu/promptView";
 import type { PlaybackTimelines } from "./playbackRendering";
 import type { AiReadiness, NormalizedReadDiagnostic, SubtitleAvailability } from "./types";
 import type { NoticeReadDiagnostic } from "./playerPresentation";
@@ -38,9 +37,6 @@ export interface PlaybackState {
   /** 播放器事件解绑与逐帧重绘句柄；换 video 时先解绑再重挂。 */
   unbindPlayback: (() => void) | null;
   frame: number;
-  prompt: PlaybackPromptView | null;
-  pendingSecondMissingPrompt: PlaybackPromptView | null;
-  presentedError: string;
   nativeMenuStatus: "mounted" | "unavailable";
   glossary: PlayerMenuGlossary | null;
 }
@@ -74,9 +70,6 @@ export function createPlaybackState(settings: ContentSettings): PlaybackState {
     selectionController: null,
     unbindPlayback: null,
     frame: 0,
-    prompt: null,
-    pendingSecondMissingPrompt: null,
-    presentedError: "",
     nativeMenuStatus: "unavailable",
     glossary: null,
   };

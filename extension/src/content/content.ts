@@ -14,6 +14,7 @@ import { createSiteAdapter } from "./siteAdapterRegistry";
 import { createPlayerSettingsButton } from "./playerSettingsButton";
 import { createSecondarySubtitleColumn } from "./secondarySubtitleColumn";
 import { createPlayerPrompts } from "./playerPrompts";
+import { createPromptArbiter } from "./promptArbiter";
 import { createSubtitleOverlay } from "./overlay";
 import { createSettingsDrawer } from "./settingsDrawer";
 import { createSubtitleStore } from "./subtitleStore";
@@ -93,6 +94,17 @@ export function startContent() {
     secondary: contentEnglishFallback["playbackLineMenuSecondary"] ?? "",
   });
   const prompts = createPlayerPrompts({ adapter, getSubtitleRects: overlay.getSubtitleRects });
+  const arbiter = createPromptArbiter({
+    prompts,
+    isActive: () => view.active(),
+    isDisposed: () => state.disposal.disposed,
+    hasSession: () => state.session !== null,
+    text: (key, values) => view.text(key, values),
+    onTracksNoticeExpired: (mediaId) => {
+      if (state.session?.mediaId === mediaId) view.render();
+    },
+    privateWindow,
+  });
 
   let settingsDrawerUrl = runtime.runtime.getURL("settings.html");
   let settingsDrawerContextKey = "";
@@ -176,6 +188,7 @@ export function startContent() {
   // 引导只读写已本地化的本片事实：入口提示、AI 需求卡与面板 coach 共用一份去重。
   const guides = createPlaybackGuides({
     state,
+    arbiter,
     guidance,
     port: guidancePort,
     view: {
@@ -249,6 +262,7 @@ export function startContent() {
     guidance: guidancePort,
     isEditing: () => editPause.active(),
     getView: () => view,
+    arbiter,
     refreshSubtitles: () => loading.refresh(),
     onGlossaryCueDisplayed: glossary.observeDisplayed,
   });
@@ -257,6 +271,7 @@ export function startContent() {
     adapter,
     overlay,
     prompts,
+    arbiter,
     getTranslation: () => translation.render,
     getAnnotation: () => translation.annotation,
     getToggle: () => toggle ?? null,
@@ -265,13 +280,13 @@ export function startContent() {
     refreshTranslator: () => translation.sync(),
     openSettings: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai" }); },
     openReason: openPlaybackReason,
-    privateWindow,
   });
   const loading = createSubtitleLoading({
     state,
     adapter,
     store,
     view,
+    arbiter,
     translation: {
       sync: () => { glossary.sync(); translation.sync(); },
       clearSchedulers: () => translation.clearSchedulers(),
@@ -404,17 +419,16 @@ export function startContent() {
     send,
     text: (key) => view.text(key),
     notify: (message) => {
-      state.prompt = {
+      arbiter.present("appearance", {
         key: "appearance:save-failed",
         title: message,
         variant: "pill",
         tone: "error",
-        close: () => view.dismissPrompt(),
-      };
-      view.prompts.update(state.prompt);
+        close: () => arbiter.dismiss("appearance"),
+      });
     },
     clearNotice: () => {
-      if (state.prompt?.key.startsWith("appearance:")) view.dismissPrompt();
+      arbiter.dismiss("appearance");
     },
     openSettings: () => {
       void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "appearance" }).catch(() => null);
@@ -601,7 +615,7 @@ export function startContent() {
         settingsDrawerContextKey = "";
       }
       guides.evaluate();
-      // 首次评估（入口 / AI 需求）先落地，再允许隐身告知卡作为兜底出场；它从不占用 state.prompt。
+      // 首次评估（入口 / AI 需求）先落地，再允许隐身告知卡作为兜底出场；它从不占用 PromptArbiter 活动槽。
       if (privateWindow && !privateWindowNoticeArmed) {
         privateWindowNoticeArmed = true;
         enablePrivateWindowNoticeWhenReady();
@@ -656,6 +670,7 @@ export function startContent() {
     button.dispose();
     column.dispose();
     guides.dispose();
+    arbiter.dispose();
     prompts.dispose();
     contextMenuController?.dispose();
     contentRuntime.runtime.onMessage.removeListener(onRuntimeMessage);
