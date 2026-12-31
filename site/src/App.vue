@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// [INPUT]: 依赖浏览器发布状态、三语文案、内嵌文档与演示组件。
+// [INPUT]: 依赖浏览器发布状态、已发布版本号、三语文案、内嵌文档与演示组件。
 // [OUTPUT]: 提供官网页面、下载入口与按语言打开的安装指南。
 // [POS]: 官网根组件，协调语言、主题、导航与文档阅读器。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -24,6 +24,7 @@ import PlatformShowcase from "./components/PlatformShowcase.vue";
 import DocReaderModal from "./components/DocReaderModal.vue";
 import StoreBadgeIcon from "./components/StoreBadgeIcon.vue";
 import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
+import { RELEASED_VERSION, withVersion } from "./lib/release";
 import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
 import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
 import { COPY, type Locale } from "./content/copy";
@@ -37,7 +38,7 @@ const LATEST_RELEASE_API = "https://api.github.com/repos/chinnsenn/bilayer/relea
 const locale = ref<Locale>("en");
 const theme = ref<"light" | "dark">("light");
 const scrolled = ref(false);
-const latestVersion = ref("0.4.0");
+const latestVersion = ref(RELEASED_VERSION);
 const latestDmgUrl = ref(RELEASES_PAGE);
 const copiedKey = ref<"" | "chrome" | "firefox">("");
 const activeDoc = ref<DocKey | null>(null);
@@ -526,7 +527,7 @@ onBeforeUnmount(() => {
           <header class="panel-group-head">
             <span class="panel-kicker">{{ t.install.kicker }}</span>
             <h2 class="panel-heading">{{ t.install.heading }}</h2>
-            <p class="panel-lead">{{ t.install.lead }}</p>
+            <p class="panel-lead">{{ withVersion(t.install.lead, latestVersion) }}</p>
           </header>
 
           <div class="install-grid">

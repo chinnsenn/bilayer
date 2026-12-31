@@ -272,7 +272,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       pauseLabel: "Pause animations",
       playingBadge: "Animated WebP",
       pausedBadge: "Static frame",
-      recordedNote: "Recorded from v0.4.0 UI",
+      recordedNote: "Recorded from Bilayer's real UI",
       items: {
         playerMenu: {
           label: "Player menu",
@@ -476,7 +476,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "INSTALLATION",
       heading: "Install on your browser.",
-      lead: "Bilayer is currently a 0.4.0 beta. Install from the Chrome Web Store, Microsoft Edge Add-ons, or Firefox Add-ons, download the Safari DMG, or build from source.",
+      lead: "Bilayer is currently a {version} beta. Install from the Chrome Web Store, Microsoft Edge Add-ons, or Firefox Add-ons, download the Safari DMG, or build from source.",
       copy: "Copy",
       copied: "Copied",
       safari: {
@@ -625,7 +625,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       pauseLabel: "暂停动图",
       playingBadge: "动态 WebP",
       pausedBadge: "静态帧",
-      recordedNote: "录制自 v0.4.0 真实界面",
+      recordedNote: "录制自 Bilayer 真实界面",
       items: {
         playerMenu: {
           label: "播放器菜单",
@@ -829,7 +829,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "安装方式",
       heading: "在你的浏览器上安装。",
-      lead: "当前为 0.4.0 beta。可从 Chrome Web Store、Microsoft Edge 外接程序商店或 Firefox Add-ons 直接安装，下载 Safari DMG，或从源码构建。",
+      lead: "当前为 {version} beta。可从 Chrome Web Store、Microsoft Edge 外接程序商店或 Firefox Add-ons 直接安装，下载 Safari DMG，或从源码构建。",
       copy: "复制",
       copied: "已复制",
       safari: {
@@ -978,7 +978,7 @@ export const COPY: Record<Locale, SiteCopy> = {
       pauseLabel: "アニメを停止",
       playingBadge: "アニメ WebP",
       pausedBadge: "静止フレーム",
-      recordedNote: "v0.4.0 実機 UI より録画",
+      recordedNote: "Bilayer の実機 UI より録画",
       items: {
         playerMenu: {
           label: "プレイヤーメニュー",
@@ -1182,7 +1182,7 @@ export const COPY: Record<Locale, SiteCopy> = {
     install: {
       kicker: "インストール",
       heading: "お使いのブラウザにインストール。",
-      lead: "現在は 0.4.0 beta です。Chrome Web Store・Microsoft Edge アドオン・Firefox Add-ons からインストール、Safari 版 DMG のダウンロード、またはソースからのビルドが可能です。",
+      lead: "現在は {version} beta です。Chrome Web Store・Microsoft Edge アドオン・Firefox Add-ons からインストール、Safari 版 DMG のダウンロード、またはソースからのビルドが可能です。",
       copy: "コピー",
       copied: "コピー済",
       safari: {
