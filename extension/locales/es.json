@@ -704,6 +704,8 @@
   "subtitlesSiteReadFailure": "Error al leer",
   "subtitlesSiteReread": "Releer",
   "subtitlesSiteFootnote": "La activación del sitio y la autorización del navegador son independientes. Puedes revocar el permiso en el navegador.",
+  "subtitlesPrivacyEmbeds": "YouTube · Inserciones con privacidad mejorada",
+  "subtitlesPrivacyEmbedsHint": "Para vídeos insertados desde youtube-nocookie.com. Sigue el ajuste de YouTube. Recarga la página después de autorizar.",
   "subtitlesTrackRule": "Bilayer selecciona automáticamente una pista de texto disponible para el primer subtítulo.",
   "subtitlesPreview": "Vista previa sintética de subtítulos",
   "subtitlesPreviewHint": "Escena de prueba · sin contenido de video",

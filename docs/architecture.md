@@ -52,7 +52,7 @@ flowchart LR
   Pages -. "version check" .-> GH
 ```
 
-TED and Vimeo have separate site permissions. The Vimeo adapter runs on `https://vimeo.com/{numeric-id}` watch pages as well as standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}`, reading text tracks exposed by the player. Its permission covers `vimeo.com`, `www.vimeo.com`, and `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
+Standard YouTube embeds use the static content script. The privacy-enhanced host `www.youtube-nocookie.com` is an optional permission that follows the YouTube switch: `site_access.ts` registers its `/embed/*` frame script only after the user authorizes it, so an upgrade adds no required host. TED and Vimeo have separate site permissions. The Vimeo adapter runs on `https://vimeo.com/{numeric-id}` watch pages as well as standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}`, reading text tracks exposed by the player. Its permission covers `vimeo.com`, `www.vimeo.com`, and `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
 
 ## 2. Translation, Cache, and Glossary Flow
 

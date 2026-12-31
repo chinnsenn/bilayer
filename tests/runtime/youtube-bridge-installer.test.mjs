@@ -239,6 +239,8 @@ test("two embedded players switch focus across origins, reject page claims and u
     let mounted = false;
     let mountCount = 0;
     let changed;
+    let access = true;
+    let starts = 0;
     const appearances = [];
     const compact = host === "www.youtube-nocookie.com";
     const element = { setAttribute() {}, remove() { mounted = false; } };
@@ -263,21 +265,29 @@ test("two embedded players switch focus across origins, reject page claims and u
       window: target, navigator: { language: "en" }, adapter,
       overlay: { render: noop, applySettings(settings) { appearances.push(plain(settings)); }, unmount: noop },
     });
-    const controller = modules.embed.startYouTubeEmbed({
+    const api = {
       runtime: {
         id: owner.id,
         onMessage: { addListener: listener => listeners.add(listener), removeListener: listener => listeners.delete(listener) },
-        async sendMessage({ token }) {
+        async sendMessage({ type, token }) {
+          if (type === "BILAYER_GET_CONTENT_SITE_ACCESS") return { ok: true, granted: access };
           for (const receive of listeners) receive({ type: "BILAYER_YOUTUBE_EMBED_TARGET", token }, owner, noop);
         },
       },
       storage: { local: { get: async () => ({}) }, onChanged: {
-        addListener(listener) { changed = listener; }, removeListener: noop,
+        addListener(listener) { changed = listener; starts++; }, removeListener: noop,
       } },
-    });
+    };
+    const controller = modules.embed.startYouTubeEmbed(api);
     return {
       ...controller, mounted: () => mounted, mountCount: () => mountCount, appearances,
-      change: patch => changed(patch, "local"),
+      change: patch => changed(patch, "local"), starts: () => starts,
+      again: () => modules.embed.startYouTubeEmbed(api),
+      async setAccess(value) {
+        access = value;
+        for (const receive of [...listeners]) receive({ type: "BILAYER_CONTENT_SITE_ACCESS_CHANGED" }, owner, noop);
+        await new Promise(resolve => setTimeout(resolve, 0));
+      },
       toggle: () => element.onclick({ isTrusted: true, stopPropagation: noop }),
       async emit(type, isTrusted = true) {
         events.get(type)({ isTrusted, type });
@@ -313,6 +323,20 @@ test("two embedded players switch focus across origins, reject page claims and u
     await second.emit("fullscreenchange");
     assert.deepEqual([first.mounted(), second.mounted()], [false, true]);
     assert.deepEqual(states().map(value => value.url), ["https://www.youtube-nocookie.com/embed/" + videoId]);
+    second.again();
+    assert.equal(second.starts(), 1, "attaching after a grant must not start a second instance in the same document");
+    await second.setAccess(true);
+    assert.equal(second.mountCount(), 1, "an unrelated permission change keeps the player");
+    await second.setAccess(false);
+    assert.equal(second.mounted(), false, "revoking the privacy-enhanced host stops its subtitles");
+    await second.setAccess(true);
+    assert.deepEqual([second.mounted(), second.mountCount()], [true, 2]);
+    await first.emit("pointerdown");
+    const mounts = first.mountCount();
+    await first.setAccess(false);
+    assert.deepEqual([first.mounted(), first.mountCount()], [true, mounts], "standard embeds do not depend on the optional grant");
+    await second.setAccess(true);
+    await second.emit("pointerdown");
     await second.emit("pagehide");
     assert.equal(second.mounted(), false);
     assert.deepEqual(states(), []);

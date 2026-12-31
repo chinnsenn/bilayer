@@ -704,6 +704,8 @@
   "subtitlesSiteReadFailure": "Échec de lecture",
   "subtitlesSiteReread": "Relire",
   "subtitlesSiteFootnote": "L’activation du site et l’autorisation du navigateur sont distinctes. Vous pouvez révoquer l’autorisation dans le navigateur.",
+  "subtitlesPrivacyEmbeds": "YouTube · Lecteurs à confidentialité avancée",
+  "subtitlesPrivacyEmbedsHint": "Pour les vidéos intégrées depuis youtube-nocookie.com. Suit le réglage de YouTube. Rechargez la page après l’autorisation.",
   "subtitlesTrackRule": "Bilayer sélectionne automatiquement une piste de texte disponible pour le premier sous-titre.",
   "subtitlesPreview": "Aperçu des sous-titres",
   "subtitlesPreviewHint": "Scène de substitution · sans contenu vidéo",

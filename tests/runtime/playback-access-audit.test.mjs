@@ -232,17 +232,20 @@ test("rejects repeated injection across identical and partially overlapping entr
   }
 });
 
-test("only the two single-host embed patterns can opt into all_frames, with no top-level duplicate", (context) => {
+test("only the standard YouTube embed can opt into static all_frames, with no top-level duplicate", (context) => {
   const { manifest, audit } = fixture(context);
   const [top] = manifest.content_scripts;
-  const embed = { ...top, matches: ["https://www.youtube.com/embed/*", "https://www.youtube-nocookie.com/embed/*"], all_frames: true };
+  const embed = { ...top, matches: ["https://www.youtube.com/embed/*"], all_frames: true };
   manifest.content_scripts.push(embed);
   assert.throws(audit, /top-frame exclusion/);
   top.exclude_matches = [embed.matches[0]];
   audit();
-  embed.matches.push("https://www.youtube.com/*");
-  assert.throws(audit);
-  embed.matches.pop();
+  // 增强隐私域名按需授权。写进静态脚本同样会扩大升级时的权限范围。
+  for (const extra of ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/embed/*"]) {
+    embed.matches.push(extra);
+    assert.throws(audit);
+    embed.matches.pop();
+  }
   manifest.content_scripts.push(embed);
   assert.throws(audit, /one restricted/);
 });

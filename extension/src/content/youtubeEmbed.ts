@@ -1,8 +1,8 @@
-// [INPUT]: 浏览器私有消息、帧内手势、YouTube 适配器与本地字幕偏好。
+// [INPUT]: 浏览器私有消息、帧内手势、YouTube 适配器、单帧授权与本地字幕偏好。
 // [OUTPUT]: 提供单帧双语字幕、实时外观、局部开关与焦点帧状态快照。
 // [POS]: 嵌入页独立组合根。字幕与轨道留在当前文档，后台只仲裁焦点与安装桥。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { youtubeEmbedId } from "../siteRegistry";
+import { optionalSiteSpecs, youtubeEmbedId } from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
 import { recommendedFirst, resolveSubtitles } from "../subtitleSourcePolicy";
 import { createPlaybackSession } from "./playbackSession";
@@ -19,6 +19,13 @@ const presentationKeys = [
 ];
 
 export function startYouTubeEmbed(api: typeof chrome) {
+  // 增强隐私域名按需授权。动态注册与已打开页面补装可先后到达，同一文档只留一份实例。
+  const scope = globalThis as typeof globalThis & { bilayerOptionalDispose?: () => void };
+  if (scope.bilayerOptionalDispose) return { dispose: scope.bilayerOptionalDispose };
+  scope.bilayerOptionalDispose = dispose;
+  const optional = optionalSiteSpecs().some(site => site.matches.includes(location.origin + "/*"));
+  let granted = true;
+  let accessEpoch = 0;
   const token = crypto.randomUUID().replaceAll("-", "");
   let player: ReturnType<typeof mountPlayer> | undefined;
   let active = false;
@@ -34,12 +41,21 @@ export function startYouTubeEmbed(api: typeof chrome) {
   async function refresh() {
     stop();
     const current = revision;
-    if (!active || disposed || suspended || !youtubeEmbedId(location.href)) return;
+    if (!active || disposed || suspended || !granted || !youtubeEmbedId(location.href)) return;
     const keys = Object.keys(createContentSettings({}, navigator.language));
     const raw = await api.storage.local.get(keys).catch(() => null);
     if (!raw || revision !== current) return;
     const settings = createContentSettings(raw, navigator.language);
     if (settings.enabled === true && settings.sites?.youtube === true) player = mountPlayer(api, settings);
+  }
+  // 其他站点授权变化也会广播。只有本帧许可真的改变才重建播放器。
+  async function recheckAccess() {
+    const current = ++accessEpoch;
+    const access = await api.runtime.sendMessage({ type: "BILAYER_GET_CONTENT_SITE_ACCESS" }).catch(() => null);
+    const next = access?.ok === true && access.granted === true;
+    if (disposed || current !== accessEpoch || next === granted) return;
+    granted = next;
+    void refresh();
   }
   function claim(event: Event) {
     if (!event.isTrusted || disposed || suspended || active) return;
@@ -54,6 +70,7 @@ export function startYouTubeEmbed(api: typeof chrome) {
   function receive(message: unknown, sender: chrome.runtime.MessageSender, respond: (value: unknown) => void) {
     if (disposed || sender.id !== api.runtime.id || sender.tab || !message || typeof message !== "object" ||
         !("type" in message)) return false;
+    if (message.type === "BILAYER_CONTENT_SITE_ACCESS_CHANGED" && optional) void recheckAccess();
     if (message.type === "BILAYER_YOUTUBE_EMBED_PROBE" && !suspended &&
         ("token" in message ? message.token === token : active)) respond(location.href);
     // 只有后台仲裁出的活动帧答复。地址只含受支持的嵌入路径，不带文章地址或查询参数。
@@ -106,6 +123,7 @@ export function startYouTubeEmbed(api: typeof chrome) {
     window.removeEventListener("pageshow", show);
     api.runtime.onMessage.removeListener(receive);
     api.storage.onChanged.removeListener(changed);
+    delete scope.bilayerOptionalDispose;
   }
   api.runtime.onMessage.addListener(receive);
   api.storage.onChanged.addListener(changed);

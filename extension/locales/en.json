@@ -709,6 +709,8 @@
   "subtitlesSiteReadFailure": "Read failure",
   "subtitlesSiteReread": "Reread",
   "subtitlesSiteFootnote": "Site enablement and browser authorization are separate. Authorization can be revoked in your browser.",
+  "subtitlesPrivacyEmbeds": "YouTube · Privacy-enhanced embeds",
+  "subtitlesPrivacyEmbedsHint": "For videos embedded from youtube-nocookie.com. Follows the YouTube switch. Reload the page after authorizing.",
   "subtitlesTrackRule": "Bilayer automatically keeps an available text track selected for the first subtitle.",
   "subtitlesPreview": "Synthetic subtitle preview",
   "subtitlesPreviewHint": "Scene substitute · no film content",

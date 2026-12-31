@@ -684,6 +684,8 @@
   "subtitlesSiteReadFailure": "読み込み失敗",
   "subtitlesSiteReread": "再読み込み",
   "subtitlesSiteFootnote": "サイトの有効化とブラウザのアクセス許可は別々に管理されます。許可はブラウザから取り消せます。",
+  "subtitlesPrivacyEmbeds": "YouTube · プライバシー強化の埋め込み",
+  "subtitlesPrivacyEmbedsHint": "youtube-nocookie.com から埋め込まれた動画が対象です。オン・オフは YouTube の設定に従います。許可したら、動画のあるページを再読み込みしてください。",
   "subtitlesTrackRule": "Bilayer は第1字幕に利用できるテキストトラックを自動で選択します。",
   "subtitlesPreview": "字幕プレビュー（合成）",
   "subtitlesPreviewHint": "イメージ背景・実際の映像ではありません",

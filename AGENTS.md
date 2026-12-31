@@ -28,7 +28,7 @@ Use the repository’s existing build, check, and test commands.
 
 - 站点清单与可选权限单一真相在 `extension/src/siteManifest.json`，注册解析在 `extension/src/siteRegistry.ts` 与 `extension/src/content/siteAdapterRegistry.ts`。
 - 内置站点适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
-- YouTube 嵌入页由 `extension/src/content/youtubeEmbed.ts` 按帧挂载。后台仲裁焦点。
+- YouTube 嵌入页由 `extension/src/content/youtubeEmbed.ts` 按帧挂载。后台仲裁焦点。增强隐私域名 `www.youtube-nocookie.com` 按需授权并动态注册（`siteRegistry.ts` 的 `youtubePrivacyEmbed`），不得进入必需权限。
 - TED 的按需适配与字幕读取在 `extension/src/content/tedAdapter.ts` 和 `tedSubtitles.ts`。
 - Vimeo 独立与嵌入播放器共用 `extension/src/content/vimeoAdapter.ts` 与 `vimeoSubtitles.ts`。
 - 播放主控与字幕渲染在 `extension/src/content/content.ts`、`playbackCoordinator.ts`、`overlay.ts`。

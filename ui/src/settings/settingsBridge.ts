@@ -32,9 +32,9 @@ function api(): RuntimeApi | undefined {
   return scope.browser ?? scope.chrome;
 }
 
-/** 逐站 origin 匹配模式；与 onboarding/environment 同一来源，不另写站点表 */
+/** 逐站 origin 匹配模式；与 onboarding/environment 同一来源，不另写站点表。附属授权项没有站点定义，直接取其匹配模式。 */
 export function siteOrigins(id: string): string[] {
-  return getSite(id)?.active ? siteMatchPatterns(id) : [];
+  return getSite(id)?.active === false ? [] : siteMatchPatterns(id);
 }
 
 /* 保持 Chrome 111 / Safari 18 支持，不用 Promise.withResolvers。 */

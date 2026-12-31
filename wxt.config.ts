@@ -37,7 +37,6 @@ const HOST_PERMISSIONS = [
     ...site.hosts.map((host) => `https://${host}/*`),
     ...site.subtitleHostPermissions,
   ]),
-  ...siteManifest.youtubeEmbedHosts.map(host => `https://${host}/*`).filter(match => !SITE_MATCHES.includes(match)),
   ...siteManifest.defaultAiHostPermissions,
 ];
 const OPTIONAL_HOST_PERMISSIONS = [...siteManifest.optionalHostPermissions];
@@ -162,9 +161,11 @@ export default defineConfig({
     "build:manifestGenerated": (_wxt, manifest) => {
       const playback = manifest.content_scripts?.find(script => script.js?.includes("content-scripts/bilayer.js"));
       if (!playback || !manifest.content_scripts) return;
-      const matches = siteManifest.youtubeEmbedHosts.map(host => `https://${host}/embed/*`);
+      // 静态脚本只覆盖已在必需权限里的嵌入域名。增强隐私域名在用户授权后由 site_access.ts 动态注册。
+      const matches = siteManifest.youtubeEmbedHosts.filter(host => SITE_MATCHES.includes(`https://${host}/*`))
+        .map(host => `https://${host}/embed/*`);
       manifest.content_scripts.push({ ...playback, matches, all_frames: true });
-      playback.exclude_matches = matches.filter(match => SITE_MATCHES.includes(new URL(match).origin + "/*"));
+      playback.exclude_matches = [...matches];
     },
     "build:publicAssets": async (wxt, files) => {
       files.push(...await publicAssets(wxt.config.browser));

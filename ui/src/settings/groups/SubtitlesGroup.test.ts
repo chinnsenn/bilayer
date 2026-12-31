@@ -6,7 +6,7 @@ import { Host, createHostRenderer, compileSfc } from "../../../../tests/runtime/
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSiteAccess } from "../useSiteAccess";
-import { listSites } from "../../../../extension/src/siteRegistry";
+import * as siteRegistry from "../../../../extension/src/siteRegistry";
 import { createDefaultSettings } from "../../../../extension/src/settingsDefaults";
 import type { StoredSettings } from "../../../../extension/src/settingsTypes";
 import * as aboutModel from "../about/aboutModel";
@@ -41,6 +41,8 @@ type FirstSubtitleSnapshot = {
     | { state: "failed" };
 };
 
+const { listSites, optionalSiteSpecs } = siteRegistry;
+
 interface Bridge {
   refresh?: () => void;
   revokeResult?: boolean;
@@ -71,7 +73,8 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
     reads: 0, syncs: 0, requests: [], selected: [],
     firstSubtitle: null, reloadedFirstSubtitle: null, firstSubtitleReloads: 0, ...bridge,
   };
-  const idFor = (origins: string[]) => listSites().find((site) => site.matches[0] === origins[0])?.id ?? "unknown";
+  const idFor = (origins: string[]) => [...listSites(), ...optionalSiteSpecs()]
+    .find((site) => site.matches[0] === origins[0])?.id ?? "unknown";
   vi.stubGlobal("browser", {
     runtime: {
       async sendMessage({ type }: { type: string }) {
@@ -126,6 +129,7 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
     if (id === "../groups") return groups;
     if (id === "./subtitlePreview") return preview;
     if (id === "../useSiteAccess") return { useSiteAccess };
+    if (id === "../../../../extension/src/siteRegistry") return siteRegistry;
     if (id === "../settingsBridge") return {
       readFirstSubtitleStatus: async () => link.firstSubtitle,
       reloadFirstSubtitle: async () => {
@@ -255,6 +259,31 @@ describe("站点授权的逐站状态", () => {
     } finally { view.dispose(); }
   });
 
+  it("增强隐私嵌入排在 YouTube 之后，只申请自己的域名，开关沿用 YouTube", async () => {
+    const access = sites({ netflix: true, youtube: true, bilibili: true, "youtube-nocookie": false });
+    const view = mount({}, { access, outcome: "denied" });
+    const row = () => descendants(view.root).find((node) => node.tag === "div" && node.props.label === "subtitlesPrivacyEmbeds")!;
+    const action = () => descendants(row()).find((node) => node.tag === "action");
+    try {
+      await view.flush();
+      const labels = descendants(view.root).filter((node) => node.tag === "div" && node.parent === row().parent).map((node) => node.props.label);
+      expect(labels.indexOf("subtitlesPrivacyEmbeds")).toBe(labels.indexOf("YouTube") + 1);
+      expect(row().props.hint).toBe("subtitlesPrivacyEmbedsHint");
+      await activate(action());
+      await view.flush();
+      expect(view.link.requests).toEqual(["youtube-nocookie"]);
+      expect(view.link.syncs).toBe(0);
+      view.link.outcome = "granted";
+      view.link.sync = { ok: true, sites: { ...(access.ok ? access.sites : {}), "youtube-nocookie": { granted: true, registration: "dynamic" } } };
+      await activate(action());
+      await view.flush();
+      expect(view.link.syncs).toBe(1);
+      expect(descendants(row()).some((node) => node.text === "subtitlesSiteAllowed")).toBe(true);
+      expect(descendants(row()).some((node) => node.tag === "control" || node.tag === "action")).toBe(false);
+      expect(view.writes).toHaveLength(0);
+    } finally { view.dispose(); }
+  });
+
   it("停用保留许可，重新启用和注册失败重试都不重复申请权限", async () => {
     const state = (registration: string): SiteAccessResult => ({
       ok: true, sites: { ted: { granted: true, registration } },
@@ -360,7 +389,7 @@ describe("站点授权的逐站状态", () => {
     try {
       await view.flush();
       expect(view.text()).not.toContain("subtitlesSiteAllowed");
-      expect(view.text().match(/subtitlesSiteReadFailure/g)?.length).toBe(listSites().length);
+      expect(view.text().match(/subtitlesSiteReadFailure/g)?.length).toBe(listSites().length + 1);
       expect(view.text()).toContain("subtitlesSiteReread");
     } finally { view.dispose(); }
   });

@@ -127,6 +127,16 @@ test("grant and revoke notify supported top-level tabs without exposing permissi
   }
 });
 
+test("privacy-enhanced YouTube embeds follow the default YouTube switch when no site preference is stored", async () => {
+  const worker = createWorker(noNetwork, {}, true, {}, {}, { manifest: { optional_host_permissions: ["https://*/*"] } });
+  await flush();
+  const response = await worker({ type: "BILAYER_SYNC_SITE_ACCESS" }, settingsSender);
+  const entry = response.sites.find((site) => site.siteId === "youtube-nocookie");
+  assert.equal(entry.granted, true);
+  assert.notEqual(entry.registration, "disabled");
+  assert.equal(response.sites.find((site) => site.siteId === "vimeo").registration, "disabled");
+});
+
 test("revocation still notifies existing content when host permission loss hides its tab URL", async () => {
   const hiddenTabIds = [];
   const worker = createWorker(noNetwork, {}, true, {}, {}, { hiddenTabIds });

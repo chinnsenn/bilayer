@@ -33,9 +33,10 @@ const youtubeMatch = "https://www.youtube.com/*";
 const playbackMatches = new Set(
   siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`)),
 );
-const embedMatches = new Set(siteManifest.youtubeEmbedHosts.map(host => `https://${host}/embed/*`));
+// 增强隐私嵌入域名按需授权，不得进入必需权限或静态脚本，否则 Chrome / Edge 升级时会停用扩展。
+const embedMatches = new Set(siteManifest.youtubeEmbedHosts
+  .filter(host => playbackMatches.has(`https://${host}/*`)).map(host => `https://${host}/embed/*`));
 const requiredHostPermissions = new Set([
-  ...siteManifest.youtubeEmbedHosts.map(host => `https://${host}/*`),
   ...siteManifest.staticSites.flatMap((site) => [
     ...site.hosts.map((host) => `https://${host}/*`),
     ...site.subtitleHostPermissions,

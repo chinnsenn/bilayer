@@ -684,6 +684,8 @@
   "subtitlesSiteReadFailure": "읽기 실패",
   "subtitlesSiteReread": "다시 읽기",
   "subtitlesSiteFootnote": "사이트 활성화와 브라우저 권한은 별개입니다. 권한은 브라우저에서 언제든 철회할 수 있습니다.",
+  "subtitlesPrivacyEmbeds": "YouTube · 개인정보 보호 강화 임베드",
+  "subtitlesPrivacyEmbedsHint": "youtube-nocookie.com에서 삽입된 동영상에 적용됩니다. YouTube 설정을 따릅니다. 권한을 허용한 뒤 페이지를 새로 고침하세요.",
   "subtitlesTrackRule": "Bilayer가 첫 번째 자막에 사용할 수 있는 텍스트 트랙을 자동으로 선택합니다.",
   "subtitlesPreview": "합성 자막 미리보기",
   "subtitlesPreviewHint": "대체 배경 · 영상 내용 없음",

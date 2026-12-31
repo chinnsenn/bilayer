@@ -5,7 +5,7 @@
 import * as siteRegistry from "../siteRegistry";
 import { type JsonObject } from "./types";
 import type { Sender } from "./sender_context";
-export interface OptionalSiteAccess { id: string; matches: readonly string[]; allFrames?: boolean }
+export type OptionalSiteAccess = siteRegistry.OptionalSiteSpec;
 
 const STRICT_HTTPS_SINGLE_HOST_PATTERN = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\/\*$/i;
 
@@ -14,6 +14,12 @@ export function matchPatternCoveredBy(matchPattern: string, approvedPermissions:
   if (approvedPermissions.has(matchPattern)) return true;
   if (approvedPermissions.has("https://*/*") && STRICT_HTTPS_SINGLE_HOST_PATTERN.test(matchPattern)) return true;
   return false;
+}
+
+/** 权限按整个域名申请，脚本只注入声明的路径。 */
+function scriptMatches(site: OptionalSiteAccess): string[] {
+  const path = site.scriptPath;
+  return path ? site.matches.map((match) => new URL(match).origin + path) : [...site.matches];
 }
 
 export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, optionalSites = [], readEnabled }: {
@@ -26,6 +32,8 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
   const prefix = "bilayer-site-";
   const staticMatches = siteRegistry.staticSiteIds().flatMap(siteRegistry.siteMatchPatterns);
   let queue: Promise<unknown> = Promise.resolve();
+  // 曾有按子帧注入的站点生效，撤权时须通知到帧。注册表跨后台重启保留，所以不必另存状态。
+  let framesInUse = false;
   const contains = (matches: readonly string[]) => new Promise<boolean>((resolve, reject) => {
     if (globalThis.browser && runtime === globalThis.browser) {
       runtime.permissions.contains({ origins: [...matches] }).then(resolve, reject);
@@ -36,9 +44,10 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     });
   });
   // 已打开的页面不触发 document_start。仅补装刚注册的站点，页面端再核验权限和实例。
-  async function attachOpenTabs(matches: readonly string[], files: string[], css: string[]) {
+  async function attachOpenTabs(site: OptionalSiteAccess, files: string[], css: string[]) {
+    const { matches } = site;
     if (!runtime.tabs?.query || !runtime.scripting.executeScript) return;
-    const tabs = await runtime.tabs.query({ url: [...matches] });
+    const tabs = await runtime.tabs.query({ url: scriptMatches(site) });
     await Promise.allSettled(tabs.map(async ({ id, url }) => {
       if (id === undefined || !url || !matches.includes(new URL(url).origin + "/*")) return;
       if (!await contains(matches)) return;
@@ -71,25 +80,27 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     for (const site of sites) granted.set(site.id, await contains(site.matches));
     const content = manifest.content_scripts?.find((script) =>
       !("world" in script && script.world === "MAIN") && !script.all_frames && script.js?.length && script.matches?.some((match) => staticMatches.includes(match)));
-    const active = (id: string) => granted.get(id) && (!enabled || enabled[id] === true);
+    const active = (site: OptionalSiteAccess) => granted.get(site.id) && (!enabled || enabled[site.enabledBy ?? site.id] === true);
     const remove = registered.filter((script) => script.id.startsWith(prefix) && !sites.some((site) =>
-      script.id === prefix + site.id && active(site.id) && content?.js?.length &&
+      script.id === prefix + site.id && active(site) && content?.js?.length &&
       Boolean(script.allFrames) === Boolean(site.allFrames) && script.world !== "MAIN" &&
       JSON.stringify(script.js) === JSON.stringify(content.js) &&
       JSON.stringify(script.css ?? []) === JSON.stringify(content.css ?? []) &&
-      JSON.stringify(script.matches) === JSON.stringify(site.matches))).map((script) => script.id);
+      JSON.stringify(script.matches) === JSON.stringify(scriptMatches(site)))).map((script) => script.id);
+    framesInUse ||= registered.some((script) => script.id.startsWith(prefix) && script.allFrames) ||
+      sites.some((site) => site.allFrames && active(site));
     if (remove.length) await scripting.unregisterContentScripts({ ids: remove });
     for (const site of sites) {
       const allowed = granted.get(site.id) === true;
-      let registration = !allowed ? "permission_denied" : !active(site.id) ? "disabled" : "unavailable";
-      if (supported && active(site.id) && content?.js?.length) {
+      let registration = !allowed ? "permission_denied" : !active(site) ? "disabled" : "unavailable";
+      if (supported && active(site) && content?.js?.length) {
         const id = prefix + site.id;
         const present = registered.some((script) => script.id === id && !remove.includes(id));
         try {
           if (!present) {
-            await scripting.registerContentScripts([{ id, matches: [...site.matches], js: [...content.js],
+            await scripting.registerContentScripts([{ id, matches: scriptMatches(site), js: [...content.js],
               ...(content.css?.length ? { css: [...content.css] } : {}), runAt: content.run_at ?? "document_start", allFrames: Boolean(site.allFrames), persistAcrossSessions: false }]);
-            await attachOpenTabs(site.matches, [...content.js], [...(content.css ?? [])]).catch(() => undefined);
+            await attachOpenTabs(site, [...content.js], [...(content.css ?? [])]).catch(() => undefined);
           }
           registration = "dynamic";
         } catch {
@@ -107,7 +118,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
   }
   async function hasOptionalAccess(siteId: string): Promise<boolean> {
     const site = optionalSites.find((candidate) => candidate.id === siteId);
-    if (!site?.matches.length || (readEnabled && (await readEnabled())[siteId] !== true)) return false;
+    if (!site?.matches.length || (readEnabled && (await readEnabled())[site.enabledBy ?? siteId] !== true)) return false;
     return contains(site.matches);
   }
   async function contentAccess(sender: Sender): Promise<JsonObject> {
@@ -118,14 +129,15 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
       return { ok: false, errorCode: "configuration" };
     }
     const origin = new URL(route.url).origin;
+    // 增强隐私嵌入页的路由属于 YouTube，授权却单独核对，所以按来源找到对应的可选项。
+    const optional = optionalSites.find(site => (site.enabledBy ?? site.id) === route.siteId && site.matches.includes(origin + "/*"));
     if (sender.frameId !== 0) {
       // 浏览器提供帧地址。只返回该帧自身的授权状态，父页不参与授权。
       if (typeof sender.frameId !== "number" || !Number.isSafeInteger(sender.frameId) || sender.frameId < 1 ||
-          !route.isPlaybackPage || (sender.origin !== undefined && sender.origin !== origin) ||
-          !optionalSites.some(site => site.id === route.siteId && site.allFrames && site.matches.includes(origin + "/*"))) {
+          !route.isPlaybackPage || (sender.origin !== undefined && sender.origin !== origin) || !optional?.allFrames) {
         return { ok: false, errorCode: "configuration" };
       }
-      return { ok: true, granted: await hasOptionalAccess(route.siteId) };
+      return { ok: true, granted: await hasOptionalAccess(optional.id) };
     }
     const matchesSenderOrigin = (url: string) => {
       const liveRoute = siteRegistry.siteForUrl(url);
@@ -134,8 +146,8 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
     if (!matchesSenderOrigin(sender.tab?.url ?? "") || !matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
-    const granted = siteRegistry.getSite(route.siteId)?.registration === "optional"
-      ? await hasOptionalAccess(route.siteId) : await contains([`${origin}/*`]);
+    const granted = optional || siteRegistry.getSite(route.siteId)?.registration === "optional"
+      ? await hasOptionalAccess(optional?.id ?? route.siteId) : await contains([`${origin}/*`]);
     if (!matchesSenderOrigin(await currentTabUrl(tabId))) {
       return { ok: false, errorCode: "configuration" };
     }
@@ -143,8 +155,7 @@ export function createSiteAccess({ runtime, isAllowedSender, currentTabUrl, opti
   }
   async function notifyContent() {
     // 撤权后浏览器可能隐藏 tab.url；不能用 URL 查询漏掉仍在运行的 content。
-    const enabled = optionalSites.some(site => site.allFrames) && readEnabled ? await readEnabled() : null;
-    const includeFrames = optionalSites.some(site => site.allFrames && (!enabled || enabled[site.id] === true));
+    const includeFrames = framesInUse;
     const tabs = await runtime.tabs.query({});
     await Promise.all(tabs.map(async (tab) => {
       if (tab.id === undefined || (!includeFrames && tab.url && !siteRegistry.siteForUrl(tab.url))) return;

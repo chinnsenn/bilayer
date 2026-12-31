@@ -5,7 +5,10 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
-const { modules: { access } } = await loadModuleGraph({ modules: { access: new URL("../../extension/src/background/site_access.ts", import.meta.url) } });
+const { modules: { access, registry } } = await loadModuleGraph({ modules: {
+  access: new URL("../../extension/src/background/site_access.ts", import.meta.url),
+  registry: new URL("../../extension/src/siteRegistry.ts", import.meta.url),
+} });
 function environment() {
   const scripts = new Map();
   const listeners = {};
@@ -209,4 +212,66 @@ test("Vimeo frame receives only its own access flag and loses it on revocation",
   await service.refresh();
   assert.equal(env.scripts.size, 0);
   assert.equal((await check()).granted, false);
+});
+
+test("privacy-enhanced YouTube embeds register only after their own grant and follow the YouTube switch", async () => {
+  const env = environment();
+  const origin = "https://www.youtube-nocookie.com";
+  const manifest = env.runtime.runtime.getManifest();
+  manifest.optional_host_permissions = ["https://*/*"];
+  env.runtime.runtime.getManifest = () => manifest;
+  env.runtime.runtime.id = "own";
+  const allowed = new Set(["https://www.youtube.com/*"]);
+  env.runtime.permissions.contains = ({ origins }, done) => done(origins.every((value) => allowed.has(value)));
+  const attached = [];
+  const queries = [];
+  env.runtime.tabs = { query: async ({ url }) => {
+    queries.push(url && [...url]);
+    return url ? [{ id: 7, url: origin + "/embed/abcdefgh" }] : [{ id: 7 }, { id: 8, url: "https://blog.invalid/post" }];
+  }, sendMessage: async (...args) => { notices.push(JSON.parse(JSON.stringify(args))); } };
+  const notices = [];
+  env.runtime.scripting.executeScript = async ({ target }) => attached.push(target.tabId);
+  const prefs = { youtube: true };
+  const create = () => env.create(registry.optionalSiteSpecs(), async () => prefs);
+  const service = create();
+  const state = async (from = service) => {
+    const entry = (await from.refresh()).sites.find((site) => site.siteId === "youtube-nocookie");
+    return [entry.granted, entry.registration];
+  };
+  const frame = (host) => service.handle({ type: "BILAYER_GET_CONTENT_SITE_ACCESS" },
+    { id: "own", tab: { id: 8 }, frameId: 3, origin: host, url: host + "/embed/abcdefgh" });
+
+  assert.deepEqual(await state(), [false, "permission_denied"]);
+  assert.deepEqual([...env.scripts.keys()], []);
+  assert.equal((await frame(origin)).granted, false);
+  assert.equal((await frame("https://www.youtube.com")).errorCode, "configuration", "standard embeds need no extra grant");
+
+  allowed.add(origin + "/*");
+  assert.deepEqual(await state(), [true, "dynamic"]);
+  const script = env.scripts.get("bilayer-site-youtube-nocookie");
+  assert.deepEqual([...script.matches], [origin + "/embed/*"]);
+  assert.equal(script.allFrames, true);
+  assert.deepEqual(attached, [7]);
+  assert.deepEqual(queries, [[origin + "/embed/*"]]);
+  await service.refresh();
+  assert.equal(env.scripts.get(script.id), script, "an unchanged grant keeps the registered script");
+  assert.equal((await frame(origin)).granted, true);
+
+  prefs.youtube = false;
+  assert.deepEqual(await state(), [true, "disabled"]);
+  assert.equal(env.scripts.size, 0);
+  assert.equal((await frame(origin)).granted, false);
+  prefs.youtube = true;
+  await service.refresh();
+  assert.equal(env.scripts.size, 1);
+
+  // 后台重启后收到撤权：注册表仍记得子帧脚本，通知要到达文章里的嵌入帧。
+  const restarted = create();
+  restarted.install();
+  allowed.delete(origin + "/*");
+  env.listeners.removed();
+  await restarted.refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(env.scripts.size, 0);
+  assert.deepEqual(notices, [7, 8].map((id) => [id, { type: "BILAYER_CONTENT_SITE_ACCESS_CHANGED" }]));
 });

@@ -684,6 +684,8 @@
   "subtitlesSiteReadFailure": "讀取失敗",
   "subtitlesSiteReread": "重新讀取",
   "subtitlesSiteFootnote": "網站啟用與瀏覽器授權彼此獨立。你隨時可在瀏覽器中撤銷授權。",
+  "subtitlesPrivacyEmbeds": "YouTube · 隱私強化嵌入",
+  "subtitlesPrivacyEmbedsHint": "適用於從 youtube-nocookie.com 嵌入的影片，沿用 YouTube 開關。授權後請重新整理影片所在頁面。",
   "subtitlesTrackRule": "Bilayer 會自動為第一字幕選用可用的文字軌。",
   "subtitlesPreview": "合成字幕預覽",
   "subtitlesPreviewHint": "情境示意圖 · 不含影片內容",
