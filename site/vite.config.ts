@@ -1,6 +1,7 @@
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
@@ -33,10 +34,24 @@ function preloadCoreFonts(): Plugin {
   };
 }
 
+/** 把本次部署用的商店状态原样发布出去，下一次定时查询从线上读回来作为上一次的结果。 */
+function publishStoreStatus(): Plugin {
+  return {
+    name: "bilayer-publish-store-status",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "store-status.json",
+        source: readFileSync(resolve(root, "src/content/storeStatus.json"), "utf8"),
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root,
   base: "./",
-  plugins: [vue(), tailwindcss(), preloadCoreFonts()],
+  plugins: [vue(), tailwindcss(), preloadCoreFonts(), publishStoreStatus()],
   resolve: {
     dedupe: ["vue"],
     alias: {

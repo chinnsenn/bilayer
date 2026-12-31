@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// [INPUT]: 依赖浏览器发布状态、已发布版本号、各语言文案、浏览器识别、内嵌文档与演示组件。
+// [INPUT]: 依赖浏览器发布状态、商店版本与审核状态、已发布版本号、各语言文案、浏览器识别、内嵌文档与演示组件。
 // [OUTPUT]: 提供官网页面、按浏览器突出的下载入口与按语言打开的安装指南。
 // [POS]: 官网根组件，协调语言、主题、导航与文档阅读器。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -24,11 +24,13 @@ import PlatformShowcase from "./components/PlatformShowcase.vue";
 import DocReaderModal from "./components/DocReaderModal.vue";
 import LanguageMenu from "./components/LanguageMenu.vue";
 import StoreBadgeIcon from "./components/StoreBadgeIcon.vue";
+import StoreVersionNote from "./components/StoreVersionNote.vue";
 import { detectStore, type StoreId } from "./lib/browser";
 import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
 import { localeOption, resolveSiteLocale } from "./lib/locale";
 import { RELEASED_VERSION, withVersion } from "./lib/release";
 import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
+import { STORE_STATUS, storeVersionNotes } from "./lib/storeStatus";
 import { COPY, type Locale } from "./content/copy";
 import { BROWSER_STORES } from "./content/stores";
 
@@ -64,6 +66,13 @@ let desktopNavQuery: MediaQueryList | null = null;
 
 const t = computed(() => COPY[locale.value]);
 const activeLocale = computed(() => localeOption(locale.value));
+const storeNotes = computed(() => ({
+  chrome: storeVersionNotes(STORE_STATUS.chrome, t.value.storeVersions),
+  edge: storeVersionNotes(STORE_STATUS.edge, t.value.storeVersions),
+  firefox: storeVersionNotes(STORE_STATUS.firefox, t.value.storeVersions),
+  // Safari 的版本号已经写在下载按钮上。
+  safari: [],
+}));
 const heroStores = computed<Array<{ id: StoreId; live: boolean; url: string; label: string; status: string }>>(() => {
   const { chrome, edge, firefox } = BROWSER_STORES;
   const { install, hero } = t.value;
@@ -328,18 +337,20 @@ onBeforeUnmount(() => {
 
           <div class="hero-store-strip" :aria-label="t.hero.ariaStoreStrip">
             <template v-for="store in heroStores" :key="store.id">
-              <a
-                v-if="store.live"
-                class="hero-store-btn"
-                :class="storeButtonClass(store.id)"
-                :href="store.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <StoreBadgeIcon :store="store.id" :size="17" />
-                <span>{{ store.label }}</span>
-                <ArrowUpRight v-if="store.id !== 'safari'" class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
-              </a>
+              <div v-if="store.live" class="store-entry">
+                <a
+                  class="hero-store-btn"
+                  :class="storeButtonClass(store.id)"
+                  :href="store.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <StoreBadgeIcon :store="store.id" :size="17" />
+                  <span>{{ store.label }}</span>
+                  <ArrowUpRight v-if="store.id !== 'safari'" class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
+                </a>
+                <StoreVersionNote :notes="storeNotes[store.id]" />
+              </div>
               <a v-else href="#install" class="store-badge store-badge-hero is-pending">
                 <span class="store-badge-main">
                   <StoreBadgeIcon :store="store.id" :size="17" />
@@ -517,18 +528,20 @@ onBeforeUnmount(() => {
               <p>{{ t.install.chrome.summary }}</p>
               <div class="install-card-action">
                 <div class="install-store-actions">
-                  <a
-                    v-if="BROWSER_STORES.chrome.status === 'live'"
-                    class="install-store-btn"
-                    :class="storeButtonClass('chrome')"
-                    :href="BROWSER_STORES.chrome.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <StoreBadgeIcon store="chrome" :size="17" />
-                    <span>{{ t.install.chrome.storeCta }}</span>
-                    <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
-                  </a>
+                  <div v-if="BROWSER_STORES.chrome.status === 'live'" class="store-entry">
+                    <a
+                      class="install-store-btn"
+                      :class="storeButtonClass('chrome')"
+                      :href="BROWSER_STORES.chrome.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <StoreBadgeIcon store="chrome" :size="17" />
+                      <span>{{ t.install.chrome.storeCta }}</span>
+                      <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                    </a>
+                    <StoreVersionNote :notes="storeNotes.chrome" />
+                  </div>
                   <div v-else class="store-badge is-pending" role="status">
                     <span class="store-badge-main">
                       <StoreBadgeIcon store="chrome" :size="18" />
@@ -539,18 +552,20 @@ onBeforeUnmount(() => {
                       <span>{{ t.install.chrome.storeStatus }}</span>
                     </span>
                   </div>
-                  <a
-                    v-if="BROWSER_STORES.edge.status === 'live'"
-                    class="install-store-btn"
-                    :class="storeButtonClass('edge')"
-                    :href="BROWSER_STORES.edge.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <StoreBadgeIcon store="edge" :size="17" />
-                    <span>{{ t.install.edge.storeCta }}</span>
-                    <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
-                  </a>
+                  <div v-if="BROWSER_STORES.edge.status === 'live'" class="store-entry">
+                    <a
+                      class="install-store-btn"
+                      :class="storeButtonClass('edge')"
+                      :href="BROWSER_STORES.edge.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <StoreBadgeIcon store="edge" :size="17" />
+                      <span>{{ t.install.edge.storeCta }}</span>
+                      <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                    </a>
+                    <StoreVersionNote :notes="storeNotes.edge" />
+                  </div>
                   <div v-else class="store-badge is-pending" role="status">
                     <span class="store-badge-main">
                       <StoreBadgeIcon store="edge" :size="18" />
@@ -589,18 +604,20 @@ onBeforeUnmount(() => {
               </div>
               <p>{{ t.install.firefox.summary }}</p>
               <div class="install-card-action">
-                <a
-                  v-if="BROWSER_STORES.firefox.status === 'live'"
-                  class="install-store-btn"
-                  :class="storeButtonClass('firefox')"
-                  :href="BROWSER_STORES.firefox.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <StoreBadgeIcon store="firefox" :size="17" />
-                  <span>{{ t.install.firefox.storeCta }}</span>
-                  <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
-                </a>
+                <div v-if="BROWSER_STORES.firefox.status === 'live'" class="store-entry">
+                  <a
+                    class="install-store-btn"
+                    :class="storeButtonClass('firefox')"
+                    :href="BROWSER_STORES.firefox.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <StoreBadgeIcon store="firefox" :size="17" />
+                    <span>{{ t.install.firefox.storeCta }}</span>
+                    <ArrowUpRight :size="14" :stroke-width="2.2" aria-hidden="true" />
+                  </a>
+                  <StoreVersionNote :notes="storeNotes.firefox" />
+                </div>
                 <div v-else class="store-badge is-pending" role="status">
                   <span class="store-badge-main">
                     <StoreBadgeIcon store="firefox" :size="18" />

@@ -304,6 +304,10 @@ export const zh_TW: SiteCopy = {
       beta: "已知的 Beta 限制",
     },
   },
+  storeVersions: {
+    available: "{version} 可安裝",
+    inReview: "{version} 審查中",
+  },
   install: {
     kicker: "安裝方式",
     heading: "安裝到你的瀏覽器。",

@@ -229,6 +229,20 @@
 .install-card-action .code-box { width: 100%; }
 .install-store-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; width: 100%; }
 .install-store-btn { min-height: 38px; padding: 0 14px; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.store-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.store-version-note {
+  margin: 0;
+  padding-inline: 2px;
+  overflow: hidden;
+  font: 500 11.5px / 1.4 var(--bl2-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--bl2-muted);
+}
+.install-card p.store-version-note { font-size: 11.5px; line-height: 1.4; }
+/* 分隔点画在每项左侧，整体左移一格：换行后行首的点落在裁切区外，不会留下孤零零的点 */
+.store-version-items { display: flex; flex-wrap: wrap; margin-left: -13px; }
+.store-version-item { position: relative; padding-left: 13px; white-space: nowrap; }
+.store-version-item::before { content: "·"; position: absolute; left: 5px; }
 .store-badge {
   width: 100%;
   display: flex;
