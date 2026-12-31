@@ -95,7 +95,7 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | :--- | :--- | :--- |
 | **Netflix** | Second subtitle choices sit inside the native **Audio & Subtitles** panel; hides cleanly when the native panel is open. | Movies & series (episodes share one glossary binding). |
 | **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` and `/live/{id}` pages (per-video binding). |
-| **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` and privacy-enhanced `www.youtube-nocookie.com/embed/…` players. |
+| **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` players, plus privacy-enhanced `www.youtube-nocookie.com/embed/…` players once you authorize them in **Settings › Subtitles**. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
 | **TED** | Click Bilayer in place of TED’s captions button to choose tracks or turn captions off. TED captions stay visible until Bilayer is ready. Disabling Bilayer restores TED’s button and captions. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
 | **Vimeo** | Open `vimeo.com/{numeric-id}` or `player.vimeo.com/video/{numeric-id}` directly for optional AI translation. In an embed, choose the player’s own text tracks or turn captions off. | Grant access to Vimeo (`vimeo.com`, `www.vimeo.com`, `player.vimeo.com`). Embeds do not need access to the surrounding page. |
@@ -130,7 +130,7 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, choose which sites to use. For TED or Vimeo, click **Authorize and enable** in the corresponding row, then reload the video. You can connect an AI service now or later.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
-4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED and Vimeo are off by default. Turning either off keeps its permission until you revoke access. Importing settings never grants browser permissions.
+4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED and Vimeo are off by default. Turning either off keeps its permission until you revoke access. To use privacy-enhanced YouTube embeds, click **Authorize** in the row below YouTube, then reload the page. Importing settings never grants browser permissions.
 
 On YouTube, the **CC** button or the **c** key shows or hides Bilayer's subtitles for the current video. **Subtitles › Japanese ruby** pairs a local IPADIC candidate lexicon with your AI service to place context-aware furigana over kanji stems only. Right-click any subtitle line to copy the first line, the second line, or both.
 

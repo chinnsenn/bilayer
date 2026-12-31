@@ -15,6 +15,7 @@ import BlTag from "@/components/soft/BlTag.vue";
 import GroupHeader from "../GroupHeader.vue";
 import { AI_GROUP } from "../groups";
 import type { TargetLanguage } from "../../../../extension/src/settingsTypes";
+import { YOUTUBE_PRIVACY_EMBED_ID } from "../../../../extension/src/siteRegistry";
 import { interfaceLanguageOptions } from "../about/aboutModel";
 import { useSiteAccess } from "../useSiteAccess";
 import { useSettingsContext } from "../context";
@@ -81,7 +82,15 @@ const {
   readAccess, allow, authorize, toggle,
 } = useSiteAccess(setSite);
 
-const siteRows = computed(() => sites.map((site) => {
+/* 增强隐私嵌入紧跟 YouTube：只单独授权，开关沿用 YouTube，所以这一行没有自己的开关。 */
+const siteEntries = computed(() => sites.flatMap((site) => site.id === "youtube"
+  ? [{ ...site, hint: undefined, sharesSwitch: false }, {
+      id: YOUTUBE_PRIVACY_EMBED_ID, label: t("subtitlesPrivacyEmbeds"), hint: t("subtitlesPrivacyEmbedsHint"),
+      registration: "optional" as const, sharesSwitch: true,
+    }]
+  : [{ ...site, hint: undefined, sharesSwitch: false }]));
+
+const siteRows = computed(() => siteEntries.value.map((site) => {
   const status = statusOf(site.id);
   const hasAccess = granted(site.id);
   const isStatic = site.registration === "static";
@@ -328,7 +337,7 @@ function setSite(id: string, value: boolean) {
             </BlButton>
           </template>
         </BlSettingRow>
-        <BlSettingRow v-for="site in siteRows" :key="site.id" :label="site.label">
+        <BlSettingRow v-for="site in siteRows" :key="site.id" :label="site.label" :hint="site.hint">
           <template #badge>
             <BlTag :variant="rowBadge(site).variant" role="status">
               {{ t(rowBadge(site).key) }}
@@ -338,7 +347,7 @@ function setSite(id: string, value: boolean) {
             <BlButton
               v-if="site.canRequest"
               variant="secondary" size="sm" :disabled="!!pending"
-              @click="site.isStatic ? allow(site.id) : authorize(site.id)"
+              @click="site.isStatic || site.sharesSwitch ? allow(site.id) : authorize(site.id)"
             >
               {{ t("subtitlesSiteAllow") }}
             </BlButton>
@@ -353,7 +362,7 @@ function setSite(id: string, value: boolean) {
               {{ t("subtitlesSiteReread") }}
             </BlButton>
             <BlSwitch
-              v-if="site.hasAccess"
+              v-if="site.hasAccess && !site.sharesSwitch"
               :model-value="siteEnabled(site.id)"
               :disabled="site.isStatic ? undefined : !!pending"
               :aria-label="siteSwitchLabel(site)"

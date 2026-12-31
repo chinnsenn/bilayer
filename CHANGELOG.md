@@ -6,7 +6,7 @@ Version numbering restarts at 0.1.0. The new Safari app identity requires enabli
 
 ### Added
 
-- Add optional TED subtitles and a focused YouTube embed player with native tracks.
+- Add optional TED subtitles and a focused YouTube embed player with native tracks. Privacy-enhanced embeds (`www.youtube-nocookie.com`) work after you authorize them in Settings › Subtitles. Upgrading from 0.4.0 adds no required site access.
 - Add optional Vimeo native and embedded player dual subtitles.
 - Redesign the Safari native installation guide with all 9 supported languages, visual step schematics, a streamlined 3-step ad-hoc setup flow, and a dedicated temporary-extension fallback screen.
 

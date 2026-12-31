@@ -323,7 +323,7 @@ function createWorker(
       getURL(path) {
         return `extension://${path}`;
       },
-      getManifest: () => ({ content_scripts: [] }),
+      getManifest: () => ({ content_scripts: [], ...platform.manifest }),
       sendMessage(change, callback) {
         broadcasts.push({ change: structuredClone(change), rows: idbHarness.snapshot("bilayer-background").diagnosticSummaries });
         if (platform.broadcastThrows) throw new Error("no receiver");

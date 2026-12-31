@@ -704,6 +704,8 @@
   "subtitlesSiteReadFailure": "Falha ao ler",
   "subtitlesSiteReread": "Reler",
   "subtitlesSiteFootnote": "Ativar o site e autorizar no navegador são ações separadas. Você pode revogar a permissão no navegador.",
+  "subtitlesPrivacyEmbeds": "YouTube · Incorporação com privacidade avançada",
+  "subtitlesPrivacyEmbedsHint": "Para vídeos incorporados de youtube-nocookie.com. Segue a opção do YouTube. Recarregue a página depois de autorizar.",
   "subtitlesTrackRule": "O Bilayer seleciona automaticamente uma faixa de texto disponível para a primeira legenda.",
   "subtitlesPreview": "Prévia sintética de legendas",
   "subtitlesPreviewHint": "Cena substituta · sem conteúdo do vídeo",

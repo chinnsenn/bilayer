@@ -694,6 +694,8 @@
   "subtitlesSiteReadFailure": "Lesefehler",
   "subtitlesSiteReread": "Neu lesen",
   "subtitlesSiteFootnote": "Website-Aktivierung und Browser-Berechtigung sind getrennt und im Browser widerrufbar.",
+  "subtitlesPrivacyEmbeds": "YouTube · Erweiterter Datenschutzmodus",
+  "subtitlesPrivacyEmbedsHint": "Für Videos, die über youtube-nocookie.com eingebettet sind. Folgt der YouTube-Einstellung. Seite nach dem Erlauben neu laden.",
   "subtitlesTrackRule": "Bilayer wählt für den ersten Untertitel automatisch eine verfügbare Textspur aus.",
   "subtitlesPreview": "Synthetische Vorschau",
   "subtitlesPreviewHint": "Platzhalterszene · kein Filminhalt",

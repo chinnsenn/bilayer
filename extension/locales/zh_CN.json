@@ -699,6 +699,8 @@
   "subtitlesSiteReadFailure": "读取失败",
   "subtitlesSiteReread": "重新读取",
   "subtitlesSiteFootnote": "站点启用与浏览器授权相互独立。可随时在浏览器中撤销授权。",
+  "subtitlesPrivacyEmbeds": "YouTube · 增强隐私嵌入",
+  "subtitlesPrivacyEmbedsHint": "用于从 youtube-nocookie.com 嵌入的视频，沿用 YouTube 开关。授权后请刷新视频所在页面。",
   "subtitlesTrackRule": "Bilayer 会自动为第一字幕选用可用的文本轨。",
   "subtitlesPreview": "合成字幕预览",
   "subtitlesPreviewHint": "场景替代图 · 不含影片内容",

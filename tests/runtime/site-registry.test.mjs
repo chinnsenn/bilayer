@@ -130,7 +130,11 @@ test("single-source registry helpers expose descriptors, static IDs, match patte
   assert.deepEqual(JSON.parse(JSON.stringify(registry.optionalSiteSpecs())), [
     { id: "ted", matches: ["https://www.ted.com/*"] },
     { id: "vimeo", matches: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"], allFrames: true },
+    { id: "youtube-nocookie", matches: ["https://www.youtube-nocookie.com/*"], allFrames: true, scriptPath: "/embed/*", enabledBy: "youtube" },
   ]);
+  assert.deepEqual([...registry.siteMatchPatterns(registry.YOUTUBE_PRIVACY_EMBED_ID)], ["https://www.youtube-nocookie.com/*"]);
+  assert.equal(registry.getSite(registry.YOUTUBE_PRIVACY_EMBED_ID), null, "privacy-enhanced embeds are not a separate site");
+  assert.equal(registry.activeMatchPatterns().includes("https://www.youtube-nocookie.com/*"), false);
   assert.deepEqual([...registry.siteMatchPatterns("youtube")], ["https://www.youtube.com/*"]);
   assert.deepEqual([...registry.siteMatchPatterns("missing")], []);
   const sites = registry.listSites({ registration: "static" });

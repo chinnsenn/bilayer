@@ -356,7 +356,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "Press CC or c to toggle Bilayer subtitles alongside the native track.",
             "Manual, ASR, and site-translated captions are resolved before AI.",
-            "Standard and privacy-enhanced embeds share the YouTube switch and use only platform captions, without AI.",
+            "Embeds share the YouTube switch and use only platform captions, without AI. Privacy-enhanced embeds need separate authorization.",
           ],
           panelTitleLeft: "Subtitles/CC",
           panelTitleRight: "Second subtitle",
@@ -709,7 +709,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "按 CC 按钮或 c 键同步显示或隐藏 Bilayer 字幕。",
             "依次检查人工、自动生成与平台翻译字幕后再走 AI。",
-            "普通与增强隐私嵌入播放器共用 YouTube 开关，只显示平台字幕，不调用 AI。",
+            "嵌入播放器共用 YouTube 开关，只显示平台字幕，不调用 AI。增强隐私模式需单独授权。",
           ],
           panelTitleLeft: "字幕/CC",
           panelTitleRight: "第二字幕",
@@ -1062,7 +1062,7 @@ export const COPY: Record<Locale, SiteCopy> = {
           points: [
             "CC ボタンまたは c キーで Bilayer 字幕をまとめて切替。",
             "手動・自動生成・サイト翻訳を確認したうえで AI に回します。",
-            "通常とプライバシー強化モードの埋め込み動画は YouTube と設定を共有し、AI を使わずサイト字幕のみを表示します。",
+            "埋め込み動画は YouTube と設定を共有し、AI を使わずサイト字幕のみを表示します。プライバシー強化モードは個別に許可が必要です。",
           ],
           panelTitleLeft: "字幕/CC",
           panelTitleRight: "第2字幕",

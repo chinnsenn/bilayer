@@ -6,7 +6,7 @@
  */
 import { createDefaultSettings, CACHE_DEFAULTS } from "../../extension/src/settingsDefaults";
 import { prepareImportedSettingsUpdate, validateSettingsImportPatch } from "../../extension/src/settingsTransfer";
-import { getSite, listSites, siteForUrl } from "../../extension/src/siteRegistry";
+import { getSite, listSites, optionalSiteSpecs, siteForUrl, YOUTUBE_PRIVACY_EMBED_ID } from "../../extension/src/siteRegistry";
 import type { Provider, ProviderMutation } from "../../extension/src/settingsTypes";
 import type { DailyUsageRow } from "../../extension/src/diagnosticsTypes";
 import { GLOSSARY_SOURCE_ORIGINS, type GlossaryMessage } from "../../extension/src/glossary";
@@ -330,6 +330,10 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
     site.id,
     site.registration === "static" && (site.id !== "bilibili" || options.partialSiteAccess === false),
   ]));
+  // 增强隐私嵌入单独授权，启停沿用 YouTube 偏好。
+  grantedSites[YOUTUBE_PRIVACY_EMBED_ID] = false;
+  const siteIdForOrigin = (origin: string): string | undefined =>
+    optionalSiteSpecs().find((site) => site.matches.includes(origin))?.id ?? siteForUrl(origin.replace("*", ""))?.siteId;
 
   let diagnosticsEnabled = playbackScenario === null;
   let diagnosticsGeneration = 1;
@@ -634,9 +638,8 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
               siteId,
               granted,
               registration: !granted ? "permission_denied"
-                : getSite(siteId)?.registration === "optional"
-                  ? (store.sites as Record<string, boolean>)[siteId] ? "dynamic" : "disabled"
-                  : "static",
+                : getSite(siteId)?.registration === "static" ? "static"
+                  : (store.sites as Record<string, boolean>)[siteId === YOUTUBE_PRIVACY_EMBED_ID ? "youtube" : siteId] ? "dynamic" : "disabled",
             })),
           };
         } else if (type === "BILAYER_MUTATE_PROVIDER") {
@@ -730,7 +733,7 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
         const origins = req?.origins ?? [];
         const allGranted = origins.every((o) => {
           if (o === tmdbOrigin) return previewTmdbPermission;
-          const id = siteForUrl(o.replace("*", ""))?.siteId;
+          const id = siteIdForOrigin(o);
           return id ? grantedSites[id] === true : true;
         });
         return reply(allGranted, cb);
@@ -742,14 +745,14 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
         }
         for (const o of req?.origins ?? []) {
           if (o === tmdbOrigin) previewTmdbPermission = true;
-          const id = siteForUrl(o.replace("*", ""))?.siteId;
+          const id = siteIdForOrigin(o);
           if (id) grantedSites[id] = true;
         }
         return reply(true, cb);
       },
       remove: (req: { origins?: string[] }, cb?: (removed: boolean) => void) => {
         for (const origin of req.origins ?? []) {
-          const id = siteForUrl(origin.replace("*", ""))?.siteId;
+          const id = siteIdForOrigin(origin);
           if (id) grantedSites[id] = false;
           if (origin === tmdbOrigin) previewTmdbPermission = false;
         }

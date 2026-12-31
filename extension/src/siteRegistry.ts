@@ -15,6 +15,15 @@ export interface SiteDescriptor {
   readonly matches: readonly string[];
 }
 
+/** 需单独授权的动态注册项。scriptPath 收窄注入路径，enabledBy 指向共用开关的站点。 */
+export interface OptionalSiteSpec {
+  id: string;
+  matches: readonly string[];
+  allFrames?: boolean;
+  scriptPath?: string;
+  enabledBy?: string;
+}
+
 interface ManifestSiteEntry {
   id: string;
   name: string;
@@ -242,6 +251,20 @@ const definitions: SiteDefinition[] = [
 
 const byId = new Map(definitions.map((site) => [site.id, site]));
 
+/**
+ * 增强隐私模式的嵌入域名不属于必需权限：新增必需域名会让 Chrome / Edge 在升级时停用扩展，直到用户重新同意。
+ * 域名从嵌入清单里减去 YouTube 静态域名得出，与 YouTube 共用开关，不是独立站点。
+ */
+export const YOUTUBE_PRIVACY_EMBED_ID = "youtube-nocookie";
+const youtubePrivacyEmbed: Readonly<OptionalSiteSpec> = Object.freeze({
+  id: YOUTUBE_PRIVACY_EMBED_ID,
+  matches: Object.freeze(siteManifest.youtubeEmbedHosts
+    .filter((host) => !requireManifestSite("youtube").hosts.includes(host)).map((host) => `https://${host}/*`)),
+  allFrames: true,
+  scriptPath: "/embed/*",
+  enabledBy: "youtube",
+});
+
 function parseUrl(value: unknown, base?: string): URL | null {
   try { return new URL(String(value), base); } catch { return null; }
 }
@@ -316,6 +339,7 @@ function activeMatchPatterns(registration?: SiteRegistration): string[] {
 }
 
 function siteMatchPatterns(siteId: string): string[] {
+  if (siteId === youtubePrivacyEmbed.id) return [...youtubePrivacyEmbed.matches];
   const site = byId.get(siteId);
   return site ? matchesForDefinition(site) : [];
 }
@@ -342,10 +366,13 @@ function staticSiteIds(): string[] {
   return definitions.filter((site) => site.active && site.registration === "static").map((site) => site.id);
 }
 
-function optionalSiteSpecs(): Array<{ id: string; matches: readonly string[]; allFrames?: boolean }> {
-  return definitions
-    .filter((site) => site.active && site.registration === "optional")
-    .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)), ...(site.allFrames ? { allFrames: true } : {}) }));
+function optionalSiteSpecs(): OptionalSiteSpec[] {
+  return [
+    ...definitions
+      .filter((site) => site.active && site.registration === "optional")
+      .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)), ...(site.allFrames ? { allFrames: true } : {}) })),
+    youtubePrivacyEmbed,
+  ];
 }
 
 function allowsSubtitleUrl(pageUrl: string, subtitleUrl: string): boolean {

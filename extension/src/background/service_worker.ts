@@ -31,6 +31,7 @@ import { createGlossaryTransport } from "./glossary_transport";
 import { work as readGlossaryWork } from "./glossary_store";
 import { createTranslationPlotContext } from "./translation_plot_context";
 import { isRegisteredLocale, type Locale } from "../localeRegistry";
+import { normalizeSitePreferences } from "../settingsDefaults";
 export function installBackground() {
   const scope = globalThis as { browser?: typeof chrome; chrome?: typeof chrome };
   const runtime = (scope.browser ?? scope.chrome) as typeof chrome;
@@ -73,10 +74,7 @@ export function installBackground() {
     currentTabUrl: senderContext.currentTabUrl,
     isAllowedSender: senderContext.isOwnUiSender,
     optionalSites: siteRegistry.optionalSiteSpecs(),
-    readEnabled: async () => {
-      const { sites } = await settings.read(["sites"]);
-      return sites && typeof sites === "object" ? sites as Record<string, unknown> : {};
-    },
+    readEnabled: async () => normalizeSitePreferences((await settings.read(["sites"])).sites),
   });
   siteAccess.install();
   const settingsNavigation = createSettingsNavigation({ runtime, senderContext, diagnostics,
