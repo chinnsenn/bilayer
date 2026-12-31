@@ -3,6 +3,7 @@
 // [POS]: 全仓库唯一的站点元数据与路由事实源，供后台、内容脚本与 UI 共用。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import siteManifest from "./siteManifest.json";
+import { isCredentialFreeHttpsUrl } from "./urlSafety";
 
 export type SiteRegistration = "static" | "optional";
 
@@ -95,7 +96,7 @@ function bilibiliPage(url: URL): number {
 
 export function youtubeEmbedId(value: unknown): string {
   const url = parseUrl(value);
-  if (!url || url.protocol !== "https:" || url.port || url.username || url.password ||
+  if (!url || !isCredentialFreeHttpsUrl(url) ||
       !siteManifest.youtubeEmbedHosts.includes(url.hostname) || url.searchParams.has("v")) return "";
   const id = /^\/embed\/([A-Za-z0-9_-]{6,64})\/?$/.exec(url.pathname)?.[1] ?? "";
   return id === "videoseries" || id === "live_stream" ? "" : id;
@@ -270,7 +271,7 @@ function parseUrl(value: unknown, base?: string): URL | null {
 }
 
 function hostMatches(site: SiteDefinition, url: URL): boolean {
-  return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+  return isCredentialFreeHttpsUrl(url) &&
     (site.hosts.has(url.hostname) || (site.id === "youtube" && Boolean(youtubeEmbedId(url))));
 }
 

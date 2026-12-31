@@ -19,6 +19,7 @@ import { createProviderHeadersTransport, providerSnapshot, ProviderTransportErro
 import type { ApiKind } from "../settingsTypes";
 import { normalizeProviderProtocol } from "../providerHeaders";
 import { LOCAL_ENDPOINT, providerCostInfo, type ProviderCostInfo } from "../providerPresets";
+import { hasUrlCredentials } from "../urlSafety";
 import { defaultEndpoint, endpointMatchesApiKind } from "../providerProtocol";
 import { modelsUrl } from "./provider_protocol_adapter";
 export function parseRetryAfterMs(value: string | null, now = Date.now()): number {
@@ -240,7 +241,7 @@ export function createProviderService({ runtime, settings, context }: {
     try {
       const url = new URL(raw);
       const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-      return (url.protocol === "https:" || url.protocol === "http:" && loopback) && !url.username && !url.password && !url.search && !url.hash &&
+      return (url.protocol === "https:" || url.protocol === "http:" && loopback) && !hasUrlCredentials(url) && !url.search && !url.hash &&
         endpointMatchesApiKind(raw, apiKind) && url.href === raw;
     } catch { return false; }
   }

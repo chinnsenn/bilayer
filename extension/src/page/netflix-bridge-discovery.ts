@@ -1,4 +1,5 @@
 import { MAX_BRIDGE_SCAN_NODES, oversizeBodyText } from "../ingestLimits";
+import { hasUrlCredentials } from "../urlSafety";
 import type { NetflixPlotMetadata } from "../episodePlotContext";
 
 export interface NetflixWorkMetadata {
@@ -71,7 +72,7 @@ export function safeSubtitleUrl(value: unknown): string {
     const url = new URL(value, window.location.href);
     const host = url.hostname.toLowerCase();
     const allowed = host === "netflix.com" || host.endsWith(".netflix.com") || host === "nflxvideo.net" || host.endsWith(".nflxvideo.net");
-    if (url.protocol !== "https:" || !allowed || url.username || url.password || (url.port && url.port !== "443")) return "";
+    if (url.protocol !== "https:" || !allowed || hasUrlCredentials(url) || (url.port && url.port !== "443")) return "";
     return url.href;
   } catch { return ""; }
 }

@@ -36,6 +36,7 @@ L2 · [父级](../AGENTS.md)
 - `translationBlockContract.ts`　字幕块消息和状态合同。
 - `translationBlockLimits.ts`　翻译块大小与请求限制。
 - `translationCacheKey.ts`　翻译缓存身份计算。
+- `urlSafety.ts`　URL 内嵌凭证与标准 HTTPS 安全校验。
 - `youtubeCaptionIdentity.ts`　比对选轨和正文回包的字幕身份。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

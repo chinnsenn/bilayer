@@ -1,5 +1,6 @@
 import type { ApiKind } from "../../../../extension/src/settingsTypes";
 import { API_KINDS, apiKindEndpointSuffix } from "../../../../extension/src/providerProtocol";
+import { hasUrlCredentials } from "../../../../extension/src/urlSafety";
 
 /** 全部 API 类型的路径后缀，只由共享推导函数生成，避免后缀字符串在 UI 再写一遍 */
 const PROTOCOL_SUFFIXES: readonly string[] = API_KINDS.map(apiKindEndpointSuffix);
@@ -10,7 +11,7 @@ export type EndpointIssue = "invalid" | "credentials" | "query" | "http";
 /** 补全为所选 API 类型的完整地址；不安全或无法解析时抛错 */
 export function normalizeProviderEndpoint(raw: string, apiKind: ApiKind = "chat_completions"): string {
   const url = new URL(raw);
-  if (url.username || url.password || url.search || url.hash) throw new Error("unsafe endpoint");
+  if (hasUrlCredentials(url) || url.search || url.hash) throw new Error("unsafe endpoint");
   const suffix = apiKindEndpointSuffix(apiKind);
   if (url.pathname.endsWith(suffix)) return url.href;
   if (PROTOCOL_SUFFIXES.some((other) => other !== suffix && url.pathname.endsWith(other))) return url.href;
@@ -47,7 +48,7 @@ export function inspectEndpointInput(
     return { endpoint: null, issue: "invalid" };
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return { endpoint: null, issue: "invalid" };
-  if (url.username || url.password) return { endpoint: null, issue: "credentials" };
+  if (hasUrlCredentials(url)) return { endpoint: null, issue: "credentials" };
   if (url.search || url.hash) return { endpoint: null, issue: "query" };
   const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol === "http:" && !loopback) return { endpoint: null, issue: "http" };

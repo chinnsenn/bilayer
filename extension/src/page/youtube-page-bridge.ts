@@ -8,6 +8,7 @@ import {
   type YouTubeNativeTrack, type YouTubePlayer, type YouTubePlayerResponse,
   type YouTubeReadSelectionResult, type YouTubeRestorableSelection
 } from "./youtube-selection-bridge";
+import { isCredentialFreeHttpsUrl } from "../urlSafety";
 
 interface YouTubeWindow extends Window {
   __BilayerYouTubeBridgeInstalled?: boolean;
@@ -579,15 +580,9 @@ export function installYouTubePageBridge(): void {
     return url.origin === win.location.origin || (Boolean(embedVideoId()) && url.origin === "https://www.youtube.com");
   }
 
-  function hasUrlCredentials(url: URL): boolean {
-    return Boolean(url.username || url.password); // ggignore
-  }
-
   function isSafeTimedtextUrl(url: URL): boolean {
-    return url.protocol === "https:" &&
+    return isCredentialFreeHttpsUrl(url) &&
       allowedCaptionOrigin(url) &&
-      !hasUrlCredentials(url) &&
-      !url.port &&
       url.pathname === "/api/timedtext";
   }
 

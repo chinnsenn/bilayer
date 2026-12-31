@@ -3,6 +3,7 @@
 // [POS]: TED 适配器的字幕读取边界。清单地址与分片地址只在当前媒体内流转。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Track } from "../runtimeTypes";
+import { hasUrlCredentials } from "../urlSafety";
 import { mergeSubtitleSegments, parseHlsSubtitlePlaylist, type SubtitleSegmentInput } from "./hlsSubtitle";
 
 const HLS_ORIGIN = "https://hls.ted.com";
@@ -42,7 +43,7 @@ type TedSource = NonNullable<ReturnType<typeof readTedSource>>;
 export type TedTrack = { track: Track; playlist: URL };
 
 function allowed(url: URL) {
-  return url.origin === HLS_ORIGIN && !url.username && !url.password && !url.hash;
+  return url.origin === HLS_ORIGIN && !hasUrlCredentials(url) && !url.hash;
 }
 
 async function readPublicText(url: URL, fetcher: typeof fetch, signal: AbortSignal, maxBytes = MAX_BYTES) {

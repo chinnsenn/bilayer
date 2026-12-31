@@ -5,6 +5,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { API_KINDS, apiKindEndpointSuffix } from "./providerProtocol";
+import { hasUrlCredentials } from "./urlSafety";
 
 export interface ProviderPreset {
   id: string;
@@ -87,7 +88,7 @@ export function isLocalCostEndpoint(endpoint: unknown): boolean {
   try {
     const url = new URL(endpoint.trim());
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
-    if (url.username || url.password) return false;
+    if (hasUrlCredentials(url)) return false;
     const hostname = url.hostname.toLowerCase();
     return hostname === "localhost" || /^127(?:\.\d+){3}$/.test(hostname) || hostname === "[::1]";
   } catch {

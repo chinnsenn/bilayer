@@ -3,6 +3,7 @@
 // [POS]: content/ 的 Vimeo 字幕边界。离屏读轨保留站点的原生选择。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { Cue, Track } from "../runtimeTypes";
+import { hasUrlCredentials } from "../urlSafety";
 
 const LOAD_TIMEOUT_MS = 12_000;
 const MAX_CUES = 50_000;
@@ -28,7 +29,7 @@ export function readVimeoTracks(video: HTMLVideoElement, mediaId: string) {
     if (!id) continue;
     let url: URL;
     try { url = new URL(src); } catch { continue; }
-    if (url.origin !== "https://captions.vimeo.com" || url.username || url.password ||
+    if (url.origin !== "https://captions.vimeo.com" || hasUrlCredentials(url) ||
         url.pathname !== "/captions/" + id + ".vtt") continue;
     const key = mediaId + ":" + id;
     if (tracks.has(key)) continue;
