@@ -40,6 +40,11 @@ const DOC_CONTENT: Record<DocKey, string> = {
   "safari-install": safariInstallRaw,
 };
 
+/** 长文档只有中英文，安装指南另有日文。繁体中文读者看简体版，其余语言看英文版。 */
+function readsChinese(locale: Locale): boolean {
+  return locale === "zh_CN" || locale === "zh_TW";
+}
+
 const DOC_CONTENT_ZH: Partial<Record<DocKey, string>> = {
   notices: noticesZhRaw,
   beta: betaZhRaw,
@@ -64,7 +69,7 @@ export function isDocKey(value: string): value is DocKey {
 }
 
 function safariGuide(locale: Locale): string {
-  const heading = { zh: "简体中文", ja: "日本語", en: "English" }[locale];
+  const heading = readsChinese(locale) ? "简体中文" : locale === "ja" ? "日本語" : "English";
   const sections = safariInstallRaw.split(/^## (简体中文|日本語|English)\s*$/m);
   const index = sections.indexOf(heading);
   return (index > 0 && sections[index + 1]?.trim()) || safariInstallRaw;
@@ -77,9 +82,9 @@ export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
   else if (key === "security") filePath = "SECURITY.md";
   else if (key === "safari-install") filePath = "docs/safari-install.md";
   else if (key === "notices") {
-    filePath = locale === "zh" ? "docs/third-party-licenses_cn.md" : "docs/third-party-licenses.md";
+    filePath = readsChinese(locale) ? "docs/third-party-licenses_cn.md" : "docs/third-party-licenses.md";
   } else if (key === "beta") {
-    filePath = locale === "zh" ? "BETA_cn.md" : "BETA.md";
+    filePath = readsChinese(locale) ? "BETA_cn.md" : "BETA.md";
   } else if (key === "readme") {
     filePath = "README.md";
   } else if (key === "readme-zh") {
@@ -88,7 +93,7 @@ export function resolveDocMeta(key: DocKey, locale: Locale): DocMeta {
 
   const content = key === "safari-install"
     ? safariGuide(locale)
-    : (locale === "zh" ? DOC_CONTENT_ZH[key] : undefined) ?? DOC_CONTENT[key];
+    : (readsChinese(locale) ? DOC_CONTENT_ZH[key] : undefined) ?? DOC_CONTENT[key];
   return {
     key,
     filePath,

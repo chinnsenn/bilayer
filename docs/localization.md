@@ -62,6 +62,16 @@ Keep these proper nouns and technical identifiers verbatim:
   - `ar`: `_zero`, `_one`, `_two`, `_few`, `_many`, `_other`.
 - **Single-pass interpolation**: Parameter values are never re-expanded, so `{{p2}}` inside user input renders literally.
 
+## Website Copy
+
+The landing page in `site/` offers every language in `extension/locales/index.json`.
+
+- `site/src/content/copy.ts` defines the `SiteCopy` contract and collects the languages. Each language lives in `site/src/content/locales/<id>.ts`, translated from `en.ts`.
+- Use the same product terms as `extension/locales/<id>.json`, and the Safari menu names in `scripts/safari-native/Script.js`.
+- Languages marked `machineTranslated` are grouped under that notice in the language menu, and the notice also appears in the footer. Remove the flag from the registry only after a human has reviewed both the extension and the website copy.
+- Long documents opened on the site are not translated further: Chinese readers get the Simplified Chinese version where one exists, Japanese readers get the Japanese Safari guide, and everyone else reads English.
+- `tests/runtime/site-locales.test.mjs` fails when a registered language has no website copy, or when any string is missing or empty.
+
 ## Tone & Space Budgets
 
 - Use concise, direct, action-oriented language. Avoid exclamation marks and filler.
@@ -84,6 +94,7 @@ Keep these proper nouns and technical identifiers verbatim:
    }
    ```
    Set `"machineTranslated": true` if the draft is AI-assisted so the settings selector displays a clear indicator.
+   The website lists its languages from the same registry, so also add `site/src/content/locales/<id>.ts` and register it in `site/src/content/copy.ts` (see [Website Copy](#website-copy)).
 2. **Create `extension/locales/<id>.json`** translated from `extension/locales/en.json`, keeping placeholders intact and matching CLDR plural keys for `bcp47`.
 3. **Update source hashes and generate derived files**:
    ```bash

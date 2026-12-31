@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// [INPUT]: 依赖浏览器发布状态、已发布版本号、三语文案、内嵌文档与演示组件。
-// [OUTPUT]: 提供官网页面、下载入口与按语言打开的安装指南。
+// [INPUT]: 依赖浏览器发布状态、已发布版本号、各语言文案、浏览器识别、内嵌文档与演示组件。
+// [OUTPUT]: 提供官网页面、按浏览器突出的下载入口与按语言打开的安装指南。
 // [POS]: 官网根组件，协调语言、主题、导航与文档阅读器。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
@@ -22,11 +22,13 @@ import SubtitleTheater from "./components/SubtitleTheater.vue";
 import FeatureDemos from "./components/FeatureDemos.vue";
 import PlatformShowcase from "./components/PlatformShowcase.vue";
 import DocReaderModal from "./components/DocReaderModal.vue";
+import LanguageMenu from "./components/LanguageMenu.vue";
 import StoreBadgeIcon from "./components/StoreBadgeIcon.vue";
+import { detectStore, type StoreId } from "./lib/browser";
 import { isDocKey, resolveDocMeta, type DocKey } from "./lib/docs";
+import { localeOption, resolveSiteLocale } from "./lib/locale";
 import { RELEASED_VERSION, withVersion } from "./lib/release";
 import { observeScrollFade, syncScrollFade } from "./lib/scrollFade";
-import { useSegmentedIndicator } from "./lib/useSegmentedIndicator";
 import { COPY, type Locale } from "./content/copy";
 import { BROWSER_STORES } from "./content/stores";
 
@@ -34,8 +36,19 @@ const REPO_URL = "https://github.com/chinnsenn/bilayer";
 const DISCUSSIONS_URL = "https://github.com/chinnsenn/bilayer/discussions";
 const RELEASES_PAGE = "https://github.com/chinnsenn/bilayer/releases";
 const LATEST_RELEASE_API = "https://api.github.com/repos/chinnsenn/bilayer/releases/latest";
+const LOCALIZATION_GUIDE_URL = `${REPO_URL}/blob/main/docs/localization.md`;
+const LOCALE_KEY = "bilayer-site-locale";
 
-const locale = ref<Locale>("en");
+function readSavedLocale(): string | null {
+  try {
+    return localStorage.getItem(LOCALE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+const locale = ref<Locale>(resolveSiteLocale(readSavedLocale(), navigator.languages));
+const recommendedStore = detectStore(navigator);
 const theme = ref<"light" | "dark">("light");
 const scrolled = ref(false);
 const latestVersion = ref(RELEASED_VERSION);
@@ -44,19 +57,23 @@ const copiedKey = ref<"" | "chrome" | "firefox">("");
 const activeDoc = ref<DocKey | null>(null);
 const activeDocAnchor = ref<string | undefined>(undefined);
 const mobileNavOpen = ref(false);
-const langGroupRef = ref<HTMLElement | null>(null);
 const chromeCodeRef = ref<HTMLElement | null>(null);
 const firefoxCodeRef = ref<HTMLElement | null>(null);
 const fadeCleanups: Array<() => void> = [];
 let desktopNavQuery: MediaQueryList | null = null;
 
-const {
-  indicatorStyle: langIndicatorStyle,
-  indicatorReady: langIndicatorReady,
-  hasIndicator: langHasIndicator,
-} = useSegmentedIndicator(langGroupRef, [locale]);
-
 const t = computed(() => COPY[locale.value]);
+const activeLocale = computed(() => localeOption(locale.value));
+const heroStores = computed<Array<{ id: StoreId; live: boolean; url: string; label: string; status: string }>>(() => {
+  const { chrome, edge, firefox } = BROWSER_STORES;
+  const { install, hero } = t.value;
+  return [
+    { id: "chrome", live: chrome.status === "live", url: chrome.url, label: install.chrome.storeLabel, status: install.chrome.storeStatus },
+    { id: "edge", live: edge.status === "live", url: edge.url, label: install.edge.storeLabel, status: install.edge.storeStatus },
+    { id: "safari", live: true, url: latestDmgUrl.value, label: `${hero.safariCta} v${latestVersion.value}`, status: "" },
+    { id: "firefox", live: firefox.status === "live", url: firefox.url, label: install.firefox.storeLabel, status: install.firefox.storeStatus },
+  ];
+});
 const activeDocTitle = computed(() => {
   const key = activeDoc.value;
   if (!key) return "";
@@ -100,9 +117,6 @@ function syncDocFromHash() {
     activeDocAnchor.value = undefined;
   }
 }
-const htmlLang = computed(() =>
-  locale.value === "zh" ? "zh-CN" : locale.value === "ja" ? "ja" : "en",
-);
 const capabilityIcons = [BookOpen, Languages, SlidersHorizontal, Activity];
 
 function applyTheme(next: "light" | "dark") {
@@ -121,11 +135,16 @@ function toggleTheme() {
   applyTheme(theme.value === "dark" ? "light" : "dark");
 }
 
-function setLocale(next: Locale) {
+/** 当前浏览器对应的下载按钮用主按钮样式，其余用次要样式。 */
+function storeButtonClass(store: StoreId): string {
+  return store === recommendedStore ? "btn-primary" : "keycap-btn";
+}
+
+/** 只保存访客自己选的语言，自动判断的结果不写入。 */
+function selectLocale(next: Locale) {
   locale.value = next;
-  document.documentElement.lang = next === "zh" ? "zh-CN" : next === "ja" ? "ja" : "en";
   try {
-    localStorage.setItem("bilayer-site-locale", next);
+    localStorage.setItem(LOCALE_KEY, next);
   } catch {
     // Ignore storage failures in restricted contexts.
   }
@@ -162,19 +181,6 @@ function handleScroll() {
 onMounted(async () => {
   const docTheme = document.documentElement.dataset.bl2Theme ?? document.documentElement.dataset.theme;
   applyTheme(docTheme === "dark" ? "dark" : "light");
-
-  try {
-    const savedLocale = localStorage.getItem("bilayer-site-locale");
-    if (savedLocale === "zh" || savedLocale === "ja" || savedLocale === "en") {
-      setLocale(savedLocale);
-    } else if (navigator.language.toLowerCase().startsWith("ja")) {
-      setLocale("ja");
-    } else if (navigator.language.toLowerCase().startsWith("zh")) {
-      setLocale("zh");
-    }
-  } catch {
-    // Keep default English locale.
-  }
 
   window.addEventListener("scroll", handleScroll, { passive: true });
   window.addEventListener("hashchange", syncDocFromHash);
@@ -215,6 +221,10 @@ onMounted(async () => {
   }
 });
 
+watch(activeLocale, ({ bcp47 }) => {
+  document.documentElement.lang = bcp47;
+}, { immediate: true });
+
 watch(locale, () => {
   void nextTick(() => {
     if (chromeCodeRef.value) syncScrollFade(chromeCodeRef.value);
@@ -238,7 +248,7 @@ onBeforeUnmount(() => {
     data-bl2-root
     data-bl2-surface="page"
     :data-bl2-theme="theme"
-    :lang="htmlLang"
+    :lang="activeLocale.bcp47"
   >
     <div class="site-page-content" :inert="Boolean(activeDoc)">
     <header class="site-header" :class="{ 'is-scrolled': scrolled }">
@@ -257,18 +267,7 @@ onBeforeUnmount(() => {
         </nav>
 
         <div class="site-header-actions">
-          <div
-            ref="langGroupRef"
-            class="segmented"
-            :class="{ 'has-indicator': langHasIndicator, 'is-indicator-ready': langIndicatorReady }"
-            role="group"
-            aria-label="Language"
-          >
-            <span class="segmented-indicator" aria-hidden="true" :style="langIndicatorStyle" />
-            <button type="button" class="segmented-item" data-label="EN" :aria-pressed="locale === 'en'" @click="setLocale('en')">EN</button>
-            <button type="button" class="segmented-item" data-label="中文" :aria-pressed="locale === 'zh'" @click="setLocale('zh')">中文</button>
-            <button type="button" class="segmented-item" data-label="JP" aria-label="日本語" :aria-pressed="locale === 'ja'" @click="setLocale('ja')">JP</button>
-          </div>
+          <LanguageMenu :locale="locale" :copy="t.nav" @select="selectLocale" />
 
           <button
             type="button"
@@ -328,81 +327,30 @@ onBeforeUnmount(() => {
           <p class="hero-copy">{{ t.hero.copy }}</p>
 
           <div class="hero-store-strip" :aria-label="t.hero.ariaStoreStrip">
-            <a
-              v-if="BROWSER_STORES.chrome.status === 'live'"
-              class="btn-primary hero-store-btn"
-              :href="BROWSER_STORES.chrome.url"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <StoreBadgeIcon store="chrome" :size="17" />
-              <span>{{ t.install.chrome.storeLabel }}</span>
-              <ArrowUpRight class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
-            </a>
-            <a v-else href="#install" class="store-badge store-badge-hero is-pending">
-              <span class="store-badge-main">
-                <StoreBadgeIcon store="chrome" :size="17" />
-                <span class="store-badge-name">{{ t.install.chrome.storeLabel }}</span>
-              </span>
-              <span class="store-badge-status">
-                <span class="store-badge-dot" aria-hidden="true" />
-                <span>{{ t.install.chrome.storeStatus }}</span>
-              </span>
-            </a>
-
-            <a
-              v-if="BROWSER_STORES.edge.status === 'live'"
-              class="keycap-btn hero-store-btn"
-              :href="BROWSER_STORES.edge.url"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <StoreBadgeIcon store="edge" :size="17" />
-              <span>{{ t.install.edge.storeLabel }}</span>
-              <ArrowUpRight class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
-            </a>
-            <a v-else href="#install" class="store-badge store-badge-hero is-pending">
-              <span class="store-badge-main">
-                <StoreBadgeIcon store="edge" :size="17" />
-                <span class="store-badge-name">{{ t.install.edge.storeLabel }}</span>
-              </span>
-              <span class="store-badge-status">
-                <span class="store-badge-dot" aria-hidden="true" />
-                <span>{{ t.install.edge.storeStatus }}</span>
-              </span>
-            </a>
-
-            <a
-              class="keycap-btn hero-store-btn"
-              :href="latestDmgUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <StoreBadgeIcon store="safari" :size="17" />
-              <span>{{ t.hero.safariCta }} v{{ latestVersion }}</span>
-            </a>
-
-            <a
-              v-if="BROWSER_STORES.firefox.status === 'live'"
-              class="keycap-btn hero-store-btn"
-              :href="BROWSER_STORES.firefox.url"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <StoreBadgeIcon store="firefox" :size="17" />
-              <span>{{ t.install.firefox.storeLabel }}</span>
-              <ArrowUpRight class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
-            </a>
-            <a v-else href="#install" class="store-badge store-badge-hero is-pending">
-              <span class="store-badge-main">
-                <StoreBadgeIcon store="firefox" :size="17" />
-                <span class="store-badge-name">{{ t.install.firefox.storeLabel }}</span>
-              </span>
-              <span class="store-badge-status">
-                <span class="store-badge-dot" aria-hidden="true" />
-                <span>{{ t.install.firefox.storeStatus }}</span>
-              </span>
-            </a>
+            <template v-for="store in heroStores" :key="store.id">
+              <a
+                v-if="store.live"
+                class="hero-store-btn"
+                :class="storeButtonClass(store.id)"
+                :href="store.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <StoreBadgeIcon :store="store.id" :size="17" />
+                <span>{{ store.label }}</span>
+                <ArrowUpRight v-if="store.id !== 'safari'" class="hero-store-ext" :size="13" :stroke-width="2.2" aria-hidden="true" />
+              </a>
+              <a v-else href="#install" class="store-badge store-badge-hero is-pending">
+                <span class="store-badge-main">
+                  <StoreBadgeIcon :store="store.id" :size="17" />
+                  <span class="store-badge-name">{{ store.label }}</span>
+                </span>
+                <span class="store-badge-status">
+                  <span class="store-badge-dot" aria-hidden="true" />
+                  <span>{{ store.status }}</span>
+                </span>
+              </a>
+            </template>
           </div>
 
           <div class="hero-meta-line">
@@ -531,7 +479,7 @@ onBeforeUnmount(() => {
           </header>
 
           <div class="install-grid">
-            <article class="panel-card install-card" :class="{ 'is-featured': !(BROWSER_STORES.chrome.status === 'live' || BROWSER_STORES.edge.status === 'live') }">
+            <article class="panel-card install-card" :class="{ 'is-featured': recommendedStore === 'safari' }">
               <div class="install-card-head">
                 <h3>{{ t.install.safari.title }}</h3>
                 <span class="panel-tag" data-variant="accent">DMG</span>
@@ -539,7 +487,8 @@ onBeforeUnmount(() => {
               <p>{{ t.install.safari.summary }}</p>
               <div class="install-card-action">
                 <a
-                  class="btn-primary"
+                  class="install-store-btn"
+                  :class="storeButtonClass('safari')"
                   :href="latestDmgUrl"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -559,7 +508,7 @@ onBeforeUnmount(() => {
               <p class="install-note">{{ t.install.safari.note }}</p>
             </article>
 
-            <article class="panel-card install-card" :class="{ 'is-featured': BROWSER_STORES.chrome.status === 'live' || BROWSER_STORES.edge.status === 'live' }">
+            <article class="panel-card install-card" :class="{ 'is-featured': recommendedStore === 'chrome' || recommendedStore === 'edge' }">
               <div class="install-card-head">
                 <h3>{{ t.install.chrome.title }}</h3>
                 <span v-if="BROWSER_STORES.chrome.status === 'live' || BROWSER_STORES.edge.status === 'live'" class="panel-tag" data-variant="success">Store</span>
@@ -570,7 +519,8 @@ onBeforeUnmount(() => {
                 <div class="install-store-actions">
                   <a
                     v-if="BROWSER_STORES.chrome.status === 'live'"
-                    class="btn-primary"
+                    class="install-store-btn"
+                    :class="storeButtonClass('chrome')"
                     :href="BROWSER_STORES.chrome.url"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -591,7 +541,8 @@ onBeforeUnmount(() => {
                   </div>
                   <a
                     v-if="BROWSER_STORES.edge.status === 'live'"
-                    class="keycap-btn install-store-btn"
+                    class="install-store-btn"
+                    :class="storeButtonClass('edge')"
                     :href="BROWSER_STORES.edge.url"
                     target="_blank"
                     rel="noopener noreferrer"
@@ -630,7 +581,7 @@ onBeforeUnmount(() => {
               <p class="install-note">{{ t.install.chrome.note }}</p>
             </article>
 
-            <article class="panel-card install-card">
+            <article class="panel-card install-card" :class="{ 'is-featured': recommendedStore === 'firefox' }">
               <div class="install-card-head">
                 <h3>{{ t.install.firefox.title }}</h3>
                 <span v-if="BROWSER_STORES.firefox.status === 'live'" class="panel-tag" data-variant="success">AMO</span>
@@ -640,7 +591,8 @@ onBeforeUnmount(() => {
               <div class="install-card-action">
                 <a
                   v-if="BROWSER_STORES.firefox.status === 'live'"
-                  class="btn-primary"
+                  class="install-store-btn"
+                  :class="storeButtonClass('firefox')"
                   :href="BROWSER_STORES.firefox.url"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -708,6 +660,9 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="footer-legal">
+          <p v-if="activeLocale.machineTranslated">
+            <a class="footer-translation-link" :href="LOCALIZATION_GUIDE_URL" target="_blank" rel="noopener noreferrer">{{ t.nav.machineTranslated }}</a>
+          </p>
           <p>{{ t.footer.affiliation }}</p>
           <p>{{ t.footer.tmdb }}</p>
         </div>

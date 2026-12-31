@@ -1,4 +1,4 @@
-// [INPUT]: 官网版本解析、三语文案与 CHANGELOG 标题。
+// [INPUT]: 官网版本解析、各语言文案与 CHANGELOG 标题。
 // [OUTPUT]: 校验官网只展示已发布版本，文案不写死版本号。
 // [POS]: 运行时测试中的官网版本回归。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

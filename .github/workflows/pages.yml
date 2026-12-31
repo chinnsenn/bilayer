@@ -8,6 +8,8 @@ on:
       - "ui/src/assets/fonts/**"
       - "ui/src/components/soft/BlBrandMark.vue"
       - "ui/src/styles/soft-theme.css"
+      - "extension/locales/index.json"
+      - "extension/src/localeRegistry.ts"
       - "README.md"
       - "README_cn.md"
       - "PRIVACY.md"
