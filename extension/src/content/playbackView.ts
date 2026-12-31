@@ -87,6 +87,8 @@ export interface PlaybackViewDeps {
   refreshTranslator(): void;
   /** 用户修复类提示的设置入口。 */
   openSettings(): void;
+  /** 快捷直达当前服务的更换模型弹窗。 */
+  openChangeModel?(): void;
   /** 打开当前播放对应的安全诊断记录或翻译状态页。 */
   openReason(request: { mediaId: string; contextKey: string; batchId: string | null }): Promise<void>;
 }
@@ -109,6 +111,8 @@ export interface PlaybackView {
   text(key: string, values?: Record<string, unknown>): string;
 }
 
+const NATIVE_RELEASE_GRACE_MS = 600;
+
 export function createPlaybackView({
   state,
   adapter,
@@ -122,19 +126,39 @@ export function createPlaybackView({
   getButton,
   refreshTranslator,
   openSettings,
+  openChangeModel,
   openReason,
 }: PlaybackViewDeps): PlaybackView {
   let nativeHidden: boolean | undefined;
   let overlayCueVisible = false;
+  let holdingNativeAfterCue = false;
+  let nativeReleaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function clearNativeReleaseGrace(): void {
+    if (nativeReleaseTimer !== undefined) {
+      clearTimeout(nativeReleaseTimer);
+      nativeReleaseTimer = undefined;
+    }
+    holdingNativeAfterCue = false;
+  }
 
   function syncNativeVisibility(): void {
-    if (state.disposal.disposed) return;
+    if (state.disposal.disposed) {
+      clearNativeReleaseGrace();
+      return;
+    }
     const session = state.session;
+    const isActive = active();
+    const nativeOff = session?.nativeSelection.state === "off";
+    if (!session || !state.video || !isActive || nativeOff) {
+      clearNativeReleaseGrace();
+    }
     const hidden = Boolean(session && state.video && nativeSubtitleShouldHide({
-      active: active(),
-      nativeOff: session.nativeSelection.state === "off",
+      active: isActive,
+      nativeOff,
       subtitlesVisible: session.subtitlesVisible,
       hasActiveCue: overlayCueVisible,
+      ownsRendering: holdingNativeAfterCue,
     }));
     if (nativeHidden === hidden) return;
     adapter.setNativeSubtitlesHidden(hidden);
@@ -201,6 +225,11 @@ export function createPlaybackView({
       label: copyAction.label,
       shortLabel: copyAction.shortLabel,
       run: () => { onDismiss(); openSettings(); },
+    };
+    if (copyAction.kind === "change-model") return {
+      label: copyAction.label,
+      shortLabel: copyAction.shortLabel,
+      run: () => { onDismiss(); (openChangeModel ?? openSettings)(); },
     };
     return {
       label: copyAction.label,
@@ -383,11 +412,28 @@ export function createPlaybackView({
     timeMs,
     render,
     setOverlayCueVisible(visible) {
+      const wasVisible = overlayCueVisible;
       overlayCueVisible = visible;
+      if (visible) {
+        clearNativeReleaseGrace();
+      } else if (wasVisible && state.video && !state.video.paused && !state.video.seeking && active()) {
+        holdingNativeAfterCue = true;
+        if (nativeReleaseTimer !== undefined) clearTimeout(nativeReleaseTimer);
+        nativeReleaseTimer = setTimeout(() => {
+          nativeReleaseTimer = undefined;
+          holdingNativeAfterCue = false;
+          syncNativeVisibility();
+        }, NATIVE_RELEASE_GRACE_MS);
+      } else {
+        clearNativeReleaseGrace();
+      }
       syncNativeVisibility();
     },
     dismissPrompt,
-    resetPromptMedia: () => arbiter.resetMedia(),
+    resetPromptMedia: () => {
+      clearNativeReleaseGrace();
+      arbiter.resetMedia();
+    },
     enablePrivateWindowNotice: () => arbiter.enablePrivateWindowNotice(),
     text,
   };

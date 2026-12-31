@@ -53,12 +53,21 @@ const button = Vue.defineComponent({
   setup(_props, { attrs, slots }) { return () => Vue.h("button", attrs, slots.default?.()); },
 });
 const disclosure = Vue.defineComponent({
-  props: ["open", "label"],
+  props: { open: { type: Boolean, default: undefined }, label: String },
   emits: ["update:open"],
   setup(props, { emit, slots }) {
+    const local = Vue.ref(false);
+    const expanded = Vue.computed(() => props.open ?? local.value);
     return () => Vue.h("section", [
-      Vue.h("button", { "aria-expanded": props.open, onClick: () => emit("update:open", !props.open) }, props.label),
-      props.open ? slots.default?.() : null,
+      Vue.h("button", {
+        "aria-expanded": expanded.value,
+        onClick: () => {
+          const next = !expanded.value;
+          local.value = next;
+          emit("update:open", next);
+        },
+      }, props.label),
+      expanded.value ? slots.default?.() : null,
     ]);
   },
 });
@@ -154,6 +163,7 @@ const headers = component("./ServiceHeaders.vue", {
 const testResult = component("./ServiceTestResult.vue", {
   vue: Vue, "i18next-vue": i18n,
   "@/components/soft/BlButton.vue": { default: button },
+  "@/components/soft/BlDisclosure.vue": { default: disclosure },
 });
 
 const tag = Vue.defineComponent({
@@ -1027,14 +1037,16 @@ describe("saved service inline editing", () => {
     expect(text(root)).toContain("providerErrorInvalidResponse");
     expect(text(root)).toContain("serviceTestHint");
     expect(named(root, "commonSave").props.disabled).toBe(true);
-    const details = descendants(root).find((node) => node.tag === "details");
-    expect(details).toBeDefined();
-    const log = text(details!);
+    const panel = descendants(root).find((node) => node.props.class === "service-failure-log");
+    expect(panel).toBeDefined();
+    let log = text(panel!);
     expect(log).toContain("serviceTestLog");
     expect(log).toContain("response.created → response.in_progress");
     expect(log).toContain("serviceTestLogTextNotAccepted");
     expect(log).toContain("connection 你好。");
     expect(log).toContain("serviceTestLogRaw");
+    await click(named(root, "serviceTestLogRaw"));
+    log = text(panel!);
     expect(log).toContain("raw event dump");
     expect(log).toContain("serviceTestLogTruncated");
     const writeText = vi.fn(async () => {});
@@ -1052,11 +1064,13 @@ describe("saved service inline editing", () => {
     pending[0].reply({ ok: false, errorCode: "auth", requestCount: 1, status: 401, detail: "bad model key" });
     await settle();
     expect(text(root)).toContain("providerErrorAuth");
-    const details = descendants(root).find((node) => node.tag === "details");
-    expect(details).toBeDefined();
-    const log = text(details!);
+    const panel = descendants(root).find((node) => node.props.class === "service-failure-log");
+    expect(panel).toBeDefined();
+    let log = text(panel!);
     expect(log).toContain("serviceTestLog");
     expect(log).toContain("401");
+    await click(named(root, "serviceTestLogRaw"));
+    log = text(panel!);
     expect(log).toContain("bad model key");
   });
 

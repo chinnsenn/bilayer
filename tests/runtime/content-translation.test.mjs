@@ -349,7 +349,7 @@ test("three consecutive transient batch failures show one retry notice and a lat
   const prompt = p.prompt();
   assert.equal(prompt.variant, "pill", "瞬态失败是单行状态胶囊，不是卡片");
   assert.equal(prompt.tone, "warning", "瞬态失败用可自动恢复的警告色");
-  assert.equal(prompt.primary, undefined, "瞬态提示不提供手动重试动作");
+  assert.equal(prompt.primary?.label, "serviceChangeModel", "瞬态提示提供快捷更换模型动作");
   p.video.currentTime = 601;
   p.video.emit("seeked");
   await waitFor(() => p.translations.length === 4, "成功前的第四块未开");
@@ -408,7 +408,7 @@ test("rate limits pause dispatch until Retry-After expires and then resume", asy
   await waitFor(() => p.prompt()?.title === "playbackTranslationRateLimited", "限流提示未显示");
   assert.equal(p.prompt().variant, "pill");
   assert.equal(p.prompt().tone, "warning");
-  assert.equal(p.prompt().primary, undefined, "429 由调度器自动恢复，不给手动重试");
+  assert.equal(p.prompt().primary?.label, "serviceChangeModel", "429 限流提示提供快捷更换模型动作");
   await p.advance(6999);
   assert.equal(p.translations.length, 1, "限流冷却期间不得派发");
   await p.advance(1);
@@ -486,7 +486,7 @@ test("user-action failures without a language match still offer settings and rea
   await waitFor(() => p.translations.length === 1, "AI 批次未派发");
   p.translations[0].respond({ ok: false, errorCode: "quota" });
   await waitFor(() => p.prompt()?.title === "playbackTranslationQuota", "额度提示未显示");
-  assert.equal(p.prompt().primary.label, "playbackOpenSettings");
+  assert.equal(p.prompt().primary.label, "serviceChangeModel");
   assert.equal(p.prompt().secondary.label, "playbackViewReason");
   p.video.emit("seeked");
   await p.advance(30000);

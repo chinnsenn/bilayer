@@ -19,5 +19,6 @@ export type PlayerMenuAction =
   | { type: "restoreFirstSubtitle" }
   | { type: "reload" }
   | { type: "connectProvider" }
+  | { type: "changeModel" }
   | { type: "glossaryChanged"; mediaId: string; contextKey: string; sourceLanguage: string; targetLanguage: string; title: string }
   | { type: "openGlossary"; intent: "view" | "edit" | "add" | "select"; entityId?: string };

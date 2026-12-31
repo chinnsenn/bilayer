@@ -36,6 +36,7 @@ const emit = defineEmits<{
   navigate: [group: "ai"];
   status: [diagnostics: PlaybackDiagnosticsState | null, mediaId: string | null];
   "open-reason": [];
+  "change-model": [];
 }>();
 
 interface PlaybackTarget { tabId: number; mediaId: string }
@@ -380,7 +381,9 @@ async function confirmAction(): Promise<void> {
   void refresh();
 }
 function runPrimaryAction(): void {
-  if (statusCopy.value?.primaryAction?.kind === "open-ai-settings") emit("navigate", "ai");
+  const kind = statusCopy.value?.primaryAction?.kind;
+  if (kind === "open-ai-settings") emit("navigate", "ai");
+  else if (kind === "change-model") emit("change-model");
 }
 function openLiveModal(event: MouseEvent): void {
   liveTrigger.value = event.currentTarget as HTMLElement;
@@ -492,8 +495,10 @@ onBeforeUnmount(() => {
         </template>
         <div v-if="statusCopy.primaryAction || statusCopy.secondaryAction || canRunActions" class="pb-footer">
           <div class="pb-actions">
-            <BlButton v-if="statusCopy.primaryAction?.kind === 'open-ai-settings'" variant="primary" size="sm" @click="runPrimaryAction">
-              {{ statusTone === 'danger' ? t('diagnosticsPlaybackOpenAiSettings', { defaultValue: 'Open AI settings' }) : statusCopy.primaryAction.label }}
+            <BlButton v-if="statusCopy.primaryAction?.kind === 'open-ai-settings' || statusCopy.primaryAction?.kind === 'change-model'" variant="primary" size="sm" @click="runPrimaryAction">
+              {{ statusCopy.primaryAction.kind === 'change-model'
+                ? statusCopy.primaryAction.label
+                : statusTone === 'danger' ? t('diagnosticsPlaybackOpenAiSettings', { defaultValue: 'Open AI settings' }) : statusCopy.primaryAction.label }}
             </BlButton>
             <BlButton v-if="statusCopy.secondaryAction?.kind === 'view-reason'" size="sm" @click="emit('open-reason')">
               {{ statusCopy.secondaryAction.label }}

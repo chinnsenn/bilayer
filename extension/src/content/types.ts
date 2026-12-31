@@ -278,6 +278,8 @@ export interface NativeSubtitleVisibilityInput {
   nativeOff: boolean;
   subtitlesVisible: boolean;
   hasActiveCue: boolean;
+  /** Bilayer 已接管并持有当前已加载的文本轨时，句间空隙保持隐藏原生字幕防闪现。 */
+  ownsRendering?: boolean;
 }
 
 // ---- overlay 挂载（fullscreenMount）----

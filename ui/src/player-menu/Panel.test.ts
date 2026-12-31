@@ -604,8 +604,8 @@ describe("三档尺寸", () => {
     const standard = await mountPanel("std");
     const compact = await mountPanel("compact");
     const min = await mountPanel("min");
-    expect(standard.rows().map((row) => row.props["data-fid"] ?? textOf(row).slice(0, 12))).toHaveLength(8);
-    expect(compact.rows()).toHaveLength(8);
+    expect(standard.rows().map((row) => row.props["data-fid"] ?? textOf(row).slice(0, 12))).toHaveLength(9);
+    expect(compact.rows()).toHaveLength(9);
     expect(min.rows()).toHaveLength(2);
     const [firstRow, secondRow] = min.rows().map(textOf);
     expect(firstRow).toContain("playerMenuFirst");
@@ -613,7 +613,7 @@ describe("三档尺寸", () => {
     expect(secondRow).toContain("playerMenuSecond");
     expect(textOf(min.root)).not.toContain("playerMenuTiming");
     expect(min.height()).toBe(106);
-    expect(compact.height() - min.height()).toBe(8 * 32 - 2 * 32);
+    expect(compact.height() - min.height()).toBe(9 * 32 - 2 * 32);
   });
 
   it.each(["bar", "tiny"] as const)("%s 只保留标题栏的单个设置入口", async (density) => {
@@ -814,7 +814,7 @@ describe("状态", () => {
     });
     await panel.change("second", "auto");
     expect(panel.failed.value).toBe(true);
-    expect(panel.rows()).toHaveLength(8);
+    expect(panel.rows()).toHaveLength(9);
     const message = panel.messageNode()!;
     expect(textOf(message)).toContain("playerMenuActionFailed");
     expect(hasClass(message, "is-error")).toBe(true);

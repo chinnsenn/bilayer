@@ -18,7 +18,8 @@ async function setup() {
   const service = modules.service.createDiagnosticsService({ runtime, store: modules.store });
   await modules.store.initialize();
   const resolve = async (query) => plain(await service.resolveCueRequest(query));
-  return { service, store: modules.store, resolve };
+  const resolveBatch = async (query) => plain(await service.resolveBatchRequest(query));
+  return { service, store: modules.store, resolve, resolveBatch };
 }
 
 function annotationBody(ids) {
@@ -58,6 +59,18 @@ test("a translation request resolves only when the stable batch and cue belong t
     { ok: false, errorCode: "not_found" });
   assert.deepEqual(await resolve({ mediaId: "netflix:42", task: "translation", batchId: "missing", cueId: "3" }),
     { ok: false, errorCode: "not_found" });
+});
+
+test("a batch request resolves a unique batch without requiring a cueId", async () => {
+  const { store, resolveBatch } = await setup();
+  const { id, generation } = await seed(store, { batchId: "batch-only", mediaId: "netflix:42", task: "translation", cueIds: ["1"] });
+  assert.deepEqual(await resolveBatch({ mediaId: "netflix:42", task: "translation", batchId: "batch-only" }),
+    { ok: true, record: { id, generation, task: "translation" } });
+  assert.deepEqual(await resolveBatch({ mediaId: "netflix:43", task: "translation", batchId: "batch-only" }),
+    { ok: false, errorCode: "not_found" });
+  await seed(store, { batchId: "batch-only", mediaId: "netflix:42", task: "translation", cueIds: ["2"] });
+  assert.deepEqual(await resolveBatch({ mediaId: "netflix:42", task: "translation", batchId: "batch-only" }),
+    { ok: false, errorCode: "ambiguous" });
 });
 
 test("a completed translation without expectedIds cannot pass an arbitrary cueId", async () => {

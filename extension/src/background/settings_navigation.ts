@@ -24,7 +24,7 @@ import {
 export function createSettingsNavigation({ runtime, senderContext, diagnostics, hasOptionalAccess }: {
   runtime: typeof chrome;
   senderContext: ReturnType<typeof createSenderContext>;
-  diagnostics: Pick<DiagnosticsService, "resolveCueRequest">;
+  diagnostics: Pick<DiagnosticsService, "resolveCueRequest"> & Partial<Pick<DiagnosticsService, "resolveBatchRequest">>;
   hasOptionalAccess: (siteId: string) => Promise<boolean>;
 }) {
   const SETTINGS_PAGE = "settings.html";
@@ -112,6 +112,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics, 
       const url = new URL(runtime.runtime.getURL(SETTINGS_PAGE));
       url.searchParams.set("drawer", "1");
       url.searchParams.set("tab", settingsTabOf(message.tab) || "subtitles");
+      if (message.action === "change-model") url.searchParams.set("action", "change-model");
       url.hash = token;
       return new Promise<JsonObject>((resolve) => {
         runtime.tabs.sendMessage(source.tabId, { type: "BILAYER_SHOW_SETTINGS_DRAWER", url: url.href,
@@ -137,7 +138,11 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics, 
     const mediaId = await verifiedPlaybackMediaId(sender, message.mediaId, message.contextKey);
     if (!mediaId) return { ok: false, errorCode: "context_changed" };
     const cueId = typeof message.cueId === "string" && message.cueId ? message.cueId : null;
-    const primary = await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId });
+    const primary = cueId
+      ? await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId })
+      : diagnostics.resolveBatchRequest
+        ? await diagnostics.resolveBatchRequest({ mediaId, task, batchId })
+        : await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId });
     if (!primary.ok) return primary;
     let related: DiagnosticRecordRef | undefined;
     if (task === "translation" && isRecord(message.related) && message.related.task === "annotation"

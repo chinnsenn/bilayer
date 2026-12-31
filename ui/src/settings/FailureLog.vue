@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
+import BlDisclosure from "@/components/soft/BlDisclosure.vue";
 import type { FailureTrace } from "./services/diagnostics";
 
 const props = defineProps<{ trace: FailureTrace }>();
@@ -25,8 +26,13 @@ async function copyDetails(): Promise<void> {
 
 <template>
   <div class="service-failure-controls">
-    <details class="service-failure-log">
-      <summary>{{ t("serviceTestLog") }}</summary>
+    <div class="service-failure-log">
+      <div class="service-failure-header">
+        <strong class="service-failure-title">{{ t("serviceTestLog") }}</strong>
+        <BlButton variant="secondary" size="sm" @click="copyDetails">
+          {{ t("serviceTestLogCopy") }}
+        </BlButton>
+      </div>
       <dl class="service-failure-facts">
         <div>
           <dt>{{ t("serviceTestLogCode") }}</dt>
@@ -64,17 +70,13 @@ async function copyDetails(): Promise<void> {
       <p v-if="trace.errorCode === 'invalid_response'" class="service-failure-hint">
         {{ trace.text ? t("serviceTestLogTextNotAccepted") : t("serviceTestLogInvalidResponse") }}
       </p>
-      <details v-if="trace.detail" class="service-failure-raw">
-        <summary>{{ t("serviceTestLogRaw") }}</summary>
+      <BlDisclosure v-if="trace.detail" class="service-failure-raw" :label="t('serviceTestLogRaw')">
         <p v-if="trace.detailTotal && trace.detailTotal > (trace.detail?.length ?? 0)" class="service-failure-truncated">
           {{ t("serviceTestLogTruncated", { p1: trace.detailTotal }) }}
         </p>
         <pre class="service-failure-response" :aria-label="t('serviceTestLogResponse')">{{ trace.detail }}</pre>
-      </details>
-    </details>
-    <BlButton variant="secondary" @click="copyDetails">
-      {{ t("serviceTestLogCopy") }}
-    </BlButton>
+      </BlDisclosure>
+    </div>
     <p v-if="copyStatus === 'copied'" class="service-failure-copy-status" role="status" aria-live="polite">
       {{ t("serviceTestLogCopied") }}
     </p>
@@ -86,27 +88,32 @@ async function copyDetails(): Promise<void> {
 
 <style scoped>
 .service-failure-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: 8px;
   min-width: 0;
 }
 .service-failure-log {
-  flex: 1 1 200px;
+  display: grid;
+  gap: 8px;
   min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--bl2-rule);
+  border-radius: var(--bl2-ref-radius-sm);
+  background-color: var(--bl2-inset);
   color: var(--bl2-muted);
   font-size: 12px;
   line-height: 1.45;
 }
-.service-failure-log summary {
+.service-failure-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-height: 44px;
-  width: fit-content;
-  padding: 0 8px;
-  cursor: pointer;
-  color: var(--bl2-action-fg);
+  justify-content: space-between;
+  gap: 8px;
+}
+.service-failure-title {
+  color: var(--bl2-fg);
+  font-size: 12.5px;
   font-weight: 700;
 }
 .service-failure-copy-status {

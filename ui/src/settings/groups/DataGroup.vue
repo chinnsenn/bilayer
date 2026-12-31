@@ -248,6 +248,10 @@ async function enableCapture(): Promise<void> {
 function navigateGroup(group: GroupId): void {
   settingsContext.selectGroup?.(group);
 }
+function openChangeModel(): void {
+  if (settingsContext.requestChangeModel) settingsContext.requestChangeModel();
+  else navigateGroup("ai");
+}
 function toggleAdvanced(next: boolean, trigger?: HTMLElement): void {
   if (next === historyVisible.value) return;
   reasonAttempt++;
@@ -280,7 +284,7 @@ async function openPlaybackReason(): Promise<void> {
   const attempt = ++reasonAttempt;
   const trigger = page.value?.ownerDocument.activeElement as HTMLElement | null;
   reasonState.value = "loading";
-  const result = await queryDiagnostics({ filter: "abnormal", search: batchId, limit: 30 });
+  let result = await queryDiagnostics({ filter: "abnormal", search: batchId, limit: 30 });
   if (attempt !== reasonAttempt) return;
   if (mediaId.value !== id || playback.value?.failure?.batchId !== batchId) {
     reasonState.value = null;
@@ -290,8 +294,21 @@ async function openPlaybackReason(): Promise<void> {
     reasonState.value = "error";
     return;
   }
-  const exact = (result.records as DiagnosticRecord[]).find((record) =>
+  let exact = (result.records as DiagnosticRecord[]).find((record) =>
     record.mediaId === id && record.batchId === batchId && record.task === "translation");
+  if (!exact) {
+    const allResult = await queryDiagnostics({ filter: "all", search: batchId, limit: 30 });
+    if (attempt !== reasonAttempt) return;
+    if (mediaId.value !== id || playback.value?.failure?.batchId !== batchId) {
+      reasonState.value = null;
+      return;
+    }
+    if (allResult.ok === true && Array.isArray(allResult.records)) {
+      result = allResult;
+      exact = (allResult.records as DiagnosticRecord[]).find((record) =>
+        record.mediaId === id && record.batchId === batchId && record.task === "translation");
+    }
+  }
   if (!exact || !Number.isSafeInteger(result.generation)) {
     reasonState.value = "missing";
     return;
@@ -330,6 +347,7 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
       :provider-name="activeProvider?.name ?? ''"
       :provider-model="activeProvider?.model ?? ''"
       @navigate="navigateGroup"
+      @change-model="openChangeModel"
       @status="acceptPlayback"
       @open-reason="openPlaybackReason"
     />

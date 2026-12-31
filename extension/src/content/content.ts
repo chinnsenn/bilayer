@@ -164,7 +164,7 @@ export function startContent() {
       const result = await send<{ ok?: boolean; errorCode?: string }>({ type: "BILAYER_OPEN_CUE_DIAGNOSTICS",
         mediaId, contextKey, task: "translation", batchId }).catch(() => null);
       if (result?.ok === true) return;
-      if (result?.errorCode !== "not_found" && result?.errorCode !== "ambiguous") throw new Error("reason_unavailable");
+      if (result?.errorCode === "context_changed") throw new Error("context_changed");
     }
     const result = await send<{ ok?: boolean }>({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "data" }).catch(() => null);
     if (result?.ok !== true) throw new Error("status_unavailable");
@@ -248,6 +248,7 @@ export function startContent() {
     getButton: () => button,
     refreshTranslator: () => translation.sync(),
     openSettings: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai" }); },
+    openChangeModel: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }); },
     openReason: openPlaybackReason,
   });
   const loading = createSubtitleLoading({

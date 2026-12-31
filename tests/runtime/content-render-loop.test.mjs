@@ -100,3 +100,22 @@ test("playing and seek still select the cue at the playback head", async () => {
   assert.equal(p.frame().primaryCues[0].text, "Hello.");
   assert.equal(p.hidden.length, visibilityWrites, "active frames must not rewrite native visibility");
 });
+
+test("playing across a cue gap keeps native captions hidden during the 600ms release grace window", async () => {
+  const p = await page();
+  p.setCues("en", [
+    { startMs: 0, endMs: 1000, text: "First." },
+    { startMs: 2500, endMs: 4000, text: "Second." },
+  ]);
+  p.report([english]);
+  await waitFor(() => p.frame()?.primaryCues?.[0]?.text === "First.", "首条字幕未渲染");
+  assert.equal(p.hidden.at(-1), true);
+  p.video.play();
+  await flush();
+  p.video.currentTime = 1.2;
+  p.runFrames();
+  assert.equal(p.frame().primaryCues.length, 0);
+  assert.equal(p.hidden.at(-1), true, "播放态句末 600ms 内应保持隐藏原生字幕防闪现");
+  await p.advance(601);
+  assert.equal(p.hidden.at(-1), false, "超过宽限窗口后释放原生字幕");
+});

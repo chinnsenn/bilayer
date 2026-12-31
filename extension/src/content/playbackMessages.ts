@@ -109,6 +109,10 @@ export function createPlaybackMessages({
         const response = await send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai" }) as { ok?: boolean } | undefined;
         return response?.ok === true;
       }
+      case "changeModel": {
+        const response = await send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }) as { ok?: boolean } | undefined;
+        return response?.ok === true;
+      }
     }
     await loading.refresh();
     view.controls();
