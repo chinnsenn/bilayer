@@ -1,5 +1,5 @@
 // [INPUT]: 依赖 TED 适配器、合成 HLS 数据与运行时模块加载器。
-// [OUTPUT]: 覆盖多栏 CC 交接、广告隔离、原生选轨与显隐、双语清单、片头校时、跨片去重与来源隔离。
+// [OUTPUT]: 覆盖多栏 CC 交接、广告隔离、原生选轨与显隐、双语清单、片头校时、站内换片、跨片去重与来源隔离。
 // [POS]: TED 公开演讲的离线回归用例。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
@@ -23,6 +23,14 @@ function media(lang) {
     "#EXTINF:30,", lang + ".vtt?segment=0&duration=30",
     "#EXTINF:30,", lang + ".vtt?segment=1&duration=30", "#EXT-X-ENDLIST",
   ].join("\n");
+}
+
+const talkUrl = slug => "https://www.ted.com/talks/" + slug;
+
+function talkPage(videoData) {
+  const json = JSON.stringify({ props: { pageProps: { videoData } } }).replaceAll("<", "\\u003c");
+  return '<!DOCTYPE html><html><head><script src="/_next/static/main.js"></script></head><body><main></main>' +
+    '<script id="__NEXT_DATA__" type="application/json">' + json + "</script></body></html>";
 }
 
 function fixture() {
@@ -106,8 +114,8 @@ test("TED rejects cross-origin, wrong-project and stale talk inputs before reque
   await adapter.requestTracks();
   source.hlsUrl = master;
   source.slug = "previous";
-  await adapter.requestTracks();
-  assert.equal(requests.length, 0);
+  assert.equal(await adapter.requestTracks(), false);
+  assert.deepEqual(requests.splice(0).map(({ url }) => url), [talkUrl("example")], "stale data only leads to the current talk's page");
   source.slug = "example";
   data.set(master, manifest.replaceAll("subtitles/", "/project_masters/999/subtitles/"));
   assert.equal(await adapter.requestTracks(), false);
@@ -120,12 +128,12 @@ test("TED rejects cross-origin, wrong-project and stale talk inputs before reque
 });
 
 test("TED ignores late manifest after navigation, restores native captions on failed read and dispose", async () => {
-  const { adapter, data, reports, pageWindow, source, attrs } = fixture();
+  const { adapter, data, reports, pageWindow, attrs } = fixture();
   let release;
   data.set(master, new Promise(resolve => { release = resolve; }));
   const pending = adapter.requestTracks();
-  pageWindow.location.href = "https://www.ted.com/talks/second";
-  source.slug = "second";
+  pageWindow.location.href = talkUrl("second");
+  data.set(talkUrl("second"), talkPage({ slug: "second", hlsUrl: master, language: "en" }));
   adapter.clearPlayerContext();
   release(manifest);
   await pending;
@@ -146,6 +154,80 @@ test("TED ignores late manifest after navigation, restores native captions on fa
   assert.equal(attrs.size, 1);
   adapter.dispose();
   assert.equal(attrs.size, 0);
+});
+
+test("TED reads the next talk's own page because in-site navigation leaves __NEXT_DATA__ on the first talk", async () => {
+  const { adapter, data, reports, requests, pageWindow } = fixture();
+  await adapter.requestTracks();
+  assert.ok(requests.every(({ url }) => !url.startsWith("https://www.ted.com/")), "a directly opened talk needs no extra page read");
+
+  const next = "https://hls.ted.com/project_masters/2002/manifest.m3u8?intro_master_id=7";
+  data.set(next, manifest.replaceAll("9294", "7"));
+  data.set(talkUrl("second"), talkPage({ slug: "second", title: "a </script> b", hlsUrl: next, audioInternalLanguageCode: "zh-cn" }));
+  requests.length = 0;
+  pageWindow.location.href = talkUrl("second");
+  adapter.clearPlayerContext();
+  assert.equal(await adapter.requestTracks(), true);
+  assert.deepEqual(requests.map(({ url }) => url), [talkUrl("second"), next]);
+  assert.ok(requests.every(({ options }) => options.credentials === "omit" && options.redirect === "error" &&
+    options.referrerPolicy === "no-referrer"));
+  assert.equal(reports.at(-1).mediaId, "ted:second");
+  assert.deepEqual(Array.from(reports.at(-1).tracks, track => track.key), ["ted:second:en", "ted:second:zh-cn"]);
+  assert.equal((await adapter.nativeSelection.read()).audioLanguage, "zh-cn");
+
+  requests.length = 0;
+  pageWindow.location.href = talkUrl("example");
+  adapter.clearPlayerContext();
+  assert.equal(await adapter.requestTracks(), true);
+  assert.deepEqual(requests.map(({ url }) => url), [master], "going back uses the data already in the document");
+  adapter.dispose();
+});
+
+test("TED finds subtitles for a talk opened from a list and leaves a loading document alone", async () => {
+  const { adapter, data, reports, requests, pageDocument } = fixture();
+  pageDocument.getElementById = () => ({ textContent: JSON.stringify({ props: { pageProps: { talks: [] } } }) });
+  pageDocument.readyState = "loading";
+  assert.equal(await adapter.requestTracks(), false);
+  assert.equal(requests.length, 0);
+  pageDocument.readyState = "complete";
+  data.set(talkUrl("example"), talkPage({ slug: "example", hlsUrl: master, language: "en" }));
+  assert.equal(await adapter.requestTracks(), true);
+  assert.equal(reports.at(-1).tracks.length, 2);
+  adapter.dispose();
+});
+
+test("TED downloads a talk page once per talk and reads it again only on a forced reload", async () => {
+  const { adapter, data, requests, pageWindow } = fixture();
+  const pageReads = () => requests.filter(({ url }) => url === talkUrl("second")).length;
+  pageWindow.location.href = talkUrl("second");
+  data.set(talkUrl("second"), talkPage({ slug: "second", hlsUrl: null }));
+  for (let attempt = 0; attempt < 3; attempt++) assert.equal(await adapter.requestTracks(), false);
+  assert.equal(pageReads(), 1, "a talk without a playlist is not downloaded again");
+  data.set(talkUrl("second"), talkPage({ slug: "second", hlsUrl: master }));
+  const saved = data.get(master);
+  data.delete(master);
+  assert.equal(await adapter.requestTracks({ force: true }), false);
+  data.set(master, saved);
+  assert.equal(await adapter.requestTracks(), true);
+  assert.equal(pageReads(), 2, "a playlist retry reuses the page already read");
+  adapter.dispose();
+});
+
+test("TED drops a talk page that arrives after the viewer has moved on", async () => {
+  const { adapter, data, reports, requests, pageWindow } = fixture();
+  let release;
+  pageWindow.location.href = talkUrl("second");
+  data.set(talkUrl("second"), new Promise(resolve => { release = resolve; }));
+  const pending = adapter.requestTracks();
+  pageWindow.location.href = talkUrl("example");
+  adapter.clearPlayerContext();
+  release(talkPage({ slug: "second", hlsUrl: master }));
+  assert.equal(await pending, false);
+  assert.equal(reports.length, 0);
+  assert.equal(await adapter.requestTracks(), true);
+  assert.equal(reports.at(-1).mediaId, "ted:example");
+  assert.equal(requests.filter(({ url }) => url === master).length, 1);
+  adapter.dispose();
 });
 
 function playerFixture() {

@@ -8,7 +8,7 @@ import { bindFullscreenChange } from "./fullscreenMount";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
 import type { SiteAdapterFactoryOptions } from "./siteAdapterFactory";
 import { TED_CONTROLS_BEHAVIOR, observeTedSubtitleMenu, tedControlAnchor, tedControlBar, tedSubtitlePreference } from "./tedPlayer";
-import { readTedCues, readTedSource, readTedTracks, type TedTrack } from "./tedSubtitles";
+import { fetchTedSource, readTedCues, readTedSource, readTedTracks, type TedTrack } from "./tedSubtitles";
 
 interface TedOptions extends SiteAdapterFactoryOptions {
   pageWindow?: Window & typeof globalThis;
@@ -30,6 +30,7 @@ export function createTedAdapter({
   let mediaId = "";
   let lifetime = new AbortController();
   let pending: Promise<boolean> | null = null;
+  let talkPage: { mediaId: string; source: Awaited<ReturnType<typeof fetchTedSource>> } | null = null;
   const controlsListeners = new Set<() => void>();
   let hiddenVideo: HTMLVideoElement | null = null;
   let hiddenStyle: HTMLStyleElement | null = null;
@@ -141,12 +142,22 @@ export function createTedAdapter({
     if (mediaId && mediaId !== context.mediaId) clearPlayerContext();
     if (pending) return pending;
     if (tracks.size && !force) return true;
-    mediaId = context.mediaId;
-    const source = readTedSource(pageDocument.getElementById("__NEXT_DATA__")?.textContent ?? "", mediaId);
-    if (!source) return false;
+    const talk = context.mediaId;
+    mediaId = talk;
+    if (force) talkPage = null;
+    // 站内换片不会更新 __NEXT_DATA__，它始终描述首次打开的页面。数据对不上时改读这场演讲自己的页面。
+    const inline = readTedSource(pageDocument.getElementById("__NEXT_DATA__")?.textContent ?? "", talk);
+    const known = inline === undefined && talkPage?.mediaId === talk ? talkPage.source : inline;
+    if (known === null || (!known && pageDocument.readyState === "loading")) return false;
     const { signal } = lifetime;
-    const current = () => !signal.aborted && source.mediaId === mediaContext()?.mediaId;
-    pending = readTedTracks(source, fetcher, signal).then(entries => {
+    const current = () => !signal.aborted && talk === mediaContext()?.mediaId;
+    const load = async () => {
+      const source = known ?? await fetchTedSource(talk, fetcher, signal);
+      if (!known) talkPage = { mediaId: talk, source };
+      if (!source) throw new Error("TED talk data unavailable");
+      return { source, entries: await readTedTracks(source, fetcher, signal) };
+    };
+    pending = load().then(({ source, entries }) => {
       if (!current()) return false;
       tracks = entries;
       language = source.language;

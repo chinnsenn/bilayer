@@ -178,7 +178,7 @@ Bilayer 扩展本体没有自有后台、账户系统或遥测。高开销与外
 
 完整隐私说明：
 
-- 授权并启用 TED 后，Bilayer 从 `hls.ted.com` 获取播放清单和字幕片段，请求不带凭据且拒绝重定向。
+- 授权并启用 TED 后，Bilayer 从 `hls.ted.com` 获取播放清单和字幕片段；从站内其他页面进入演讲时，还会从 `www.ted.com` 读取这场演讲的公开页面。请求均不带凭据且拒绝重定向。
 - YouTube 和 Vimeo 嵌入播放器均无需授权外层网页。Bilayer 不会把 Vimeo 或 YouTube 嵌入播放器的字幕发送到 AI 服务，包含 YouTube 增强隐私模式。
 - Bilayer 将选中的字幕及设置指定的相邻字幕发给你配置的 AI 服务。开启术语表后，翻译请求还会包含当前字幕块及其上下文中命中的术语。后台会向该服务发送保存的 API 密钥和自定义请求头。API 密钥保存在本机，**未加密**。Bilayer 不收集遥测数据，也没有账户后台。
 - 按作品专有名词术语表**默认关闭**。开启并授予可选域名权限后，Bilayer 向已授权的 `www.wikidata.org`、`query.wikidata.org`、`api.tvmaze.com` 和 `graphql.anilist.co` 发送作品或实体标识、标题或搜索词，以及原语言和目标语言代码，不向这些站点发送字幕正文、API 密钥或账户信息。
