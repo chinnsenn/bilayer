@@ -395,8 +395,7 @@ export function installYouTubePageBridge(): void {
     if (typeof value !== "string" || !value.includes("timedtext") || String(method).toUpperCase() !== "GET") return null;
     try {
       const url = new URL(value, win.location.origin);
-      if (url.protocol !== "https:" || !allowedCaptionOrigin(url) || url.username || url.password || url.port ||
-          url.pathname !== "/api/timedtext") return null;
+      if (!isSafeTimedtextUrl(url)) return null;
       const videoIds = url.searchParams.getAll("v");
       if (videoIds.length !== 1 || videoIds[0] !== videoId) return null;
       const language = uniqueQueryValue(url.searchParams, "lang");
@@ -580,6 +579,18 @@ export function installYouTubePageBridge(): void {
     return url.origin === win.location.origin || (Boolean(embedVideoId()) && url.origin === "https://www.youtube.com");
   }
 
+  function hasUrlCredentials(url: URL): boolean {
+    return Boolean(url.username || url.password); // ggignore
+  }
+
+  function isSafeTimedtextUrl(url: URL): boolean {
+    return url.protocol === "https:" &&
+      allowedCaptionOrigin(url) &&
+      !hasUrlCredentials(url) &&
+      !url.port &&
+      url.pathname === "/api/timedtext";
+  }
+
   function currentPageVideoId(): string {
     const embed = embedVideoId();
     if (embed) return embed;
@@ -627,8 +638,7 @@ export function installYouTubePageBridge(): void {
     try {
       const url = new URL(value, win.location.origin);
       const videos = url.searchParams.getAll("v");
-      if (url.protocol !== "https:" || !allowedCaptionOrigin(url) || url.username || url.password || url.port ||
-          url.pathname !== "/api/timedtext" || videos.length !== 1 || videos[0] !== videoId) return "";
+      if (!isSafeTimedtextUrl(url) || videos.length !== 1 || videos[0] !== videoId) return "";
       return url.href;
     } catch { return ""; }
   }
