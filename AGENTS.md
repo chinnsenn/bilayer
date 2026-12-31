@@ -10,7 +10,7 @@ Use the repository’s existing build, check, and test commands.
 - [extension/](extension/AGENTS.md) 包含运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
 - `ui/`：Vue 3 + Tailwind 4 界面（`settings/`、`onboarding/`、`popup/`、`player-menu/`、`styles/`）。
 - `entrypoints/`：WXT 入口（`background.ts`、`bilayer.content.ts`、`*-page-bridge.ts`、`settings/`、`onboarding/`、`popup/`）。
-- `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店状态与外链在 `site/src/content/stores.ts`，三语文案在 `site/src/content/copy.ts`。
+- `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店状态与外链在 `site/src/content/stores.ts`，文案合同在 `site/src/content/copy.ts`，各语言文案在 `site/src/content/locales/<id>.ts`（语言与扩展注册表一致），语言判断与浏览器识别在 `site/src/lib/locale.ts` 和 `browser.ts`。
 - [scripts/](scripts/AGENTS.md) 包含构建审计、后台启动探针、多语言生成、打包与 Safari 签名脚本。
 - [tests/](tests/AGENTS.md) 包含 Vitest 运行时与架构不变量测试（`tests/runtime/`）。
 - `dev/ui-preview/`：独立 UI 预览与 Playwright 检查（不进入扩展产物）。

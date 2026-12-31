@@ -189,7 +189,9 @@ L2 · [父级](../AGENTS.md)
 - `site-access.test.mjs`　可选站点授权与本机开关。
 - `site-adapter-registry.test.mjs`　站点适配器注册。
 - `site-registry.test.mjs`　站点路由。
-- `site-version.test.mjs`　官网已发布版本与三语文案。
+- `site-browser.test.mjs`　官网按浏览器突出下载入口。
+- `site-locales.test.mjs`　官网语言齐全、首次访问语言与旧选择。
+- `site-version.test.mjs`　官网已发布版本与各语言文案。
 - `storage-schema.test.mjs`　存储结构。
 - `subtitle-position.test.mjs`　字幕位置。
 - `subtitle-protocol-parsers.test.mjs`　字幕协议解析。

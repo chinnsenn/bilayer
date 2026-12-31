@@ -112,7 +112,7 @@ Key invariants are enforced mechanically rather than by prose conventions:
 | `extension/src/` | Core runtime: shared contracts, `background/` services/stores, `content/` overlay & schedulers, `locales/`, and shipped notices. |
 | `ui/src/` | Vue 3 + Tailwind 4 + Reka UI components for Settings, Onboarding, Popup, and Player Menu. |
 | `dev/ui-preview/` | Isolated development preview gallery and Playwright visual/a11y checks (excluded from extension bundles). |
-| `site/` | Standalone bilingual landing page (Vite + Vue 3 + Tailwind 4) reusing Frosted Slate tokens and Twin Aperture mark. |
+| `site/` | Standalone landing page in every registered UI language (Vite + Vue 3 + Tailwind 4) reusing Frosted Slate tokens and Twin Aperture mark. |
 | `scripts/` | Build, audit, architecture, licensing, localization, benchmark, and Safari signing helpers. |
 | `cases/` | Synthetic and redistributable fixtures for parser regressions and model benchmarks. |
 | `tests/runtime/` | Vitest runtime, contract, package, architecture, and notice-generation regression suites. |

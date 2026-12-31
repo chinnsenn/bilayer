@@ -213,7 +213,7 @@ function onKeyDown(event: KeyboardEvent) {
             <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
             <div class="theater-glossary-pair">
               <span>{{ copy.glossaryTerm }}</span>
-              <span>佐藤葵</span>
+              <span>{{ copy.glossaryTermTranslated }}</span>
             </div>
             <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
           </div>
@@ -287,7 +287,7 @@ function onKeyDown(event: KeyboardEvent) {
         <div class="theater-glossary-meta">{{ copy.glossaryCardSource }}</div>
         <div class="theater-glossary-pair">
           <span>{{ copy.glossaryTerm }}</span>
-          <span>佐藤葵</span>
+          <span>{{ copy.glossaryTermTranslated }}</span>
         </div>
         <div class="theater-glossary-fold">{{ copy.glossaryCardFold }}</div>
       </div>
