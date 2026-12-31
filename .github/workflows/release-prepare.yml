@@ -1,0 +1,71 @@
+
+# [INPUT]: dev 分支与 CHANGELOG 的首个版本标题。
+# [OUTPUT]: 填好发布日期的 dev，以及 dev 到 main 的发布 PR 或打开它的链接。
+# [POS]: 发布前的准备。只改 dev，不碰 main，也不发布任何内容。
+# [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+name: Prepare Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+
+      - name: Fill in the release date on dev
+        run: |
+          version="$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).version')"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]]; then
+            echo "::error::v$version 已经发布过，先把 package.json 换成下一个版本" >&2
+            exit 1
+          fi
+          node scripts/release-version.mjs date "$(date -u +%F)"
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): date $version"
+          git push origin HEAD:dev
+
+      # GITHUB_TOKEN 推送的提交不会自动触发检查，main 又要求 verify 通过，所以在 dev 上明确启动
+      - name: Run the required checks on dev
+        run: |
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref dev
+          gh workflow run ui-verify.yml --repo "$GITHUB_REPOSITORY" --ref dev
+
+      - name: Open the release pull request
+        run: |
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head dev --state open --json url --jq '.[0].url // empty')"
+          if [[ -n "$existing" ]]; then
+            echo "发布 PR 已经开着：$existing" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "把 $VERSION 合进 main。合并本身不会发布，只会更新官网。"
+            echo
+            echo "合并后在 Actions › Release › Run workflow 勾选正式发布，才会创建 Release 并提交三家商店。"
+          } > "$body"
+          # 仓库没有允许 Actions 开 PR 时，改为给出打开 PR 的链接
+          if url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head dev --title "release: $VERSION" --body-file "$body")"; then
+            echo "发布 PR：$url" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::仓库没有允许 Actions 创建 PR，请从运行摘要里的链接打开"
+            echo "请打开这个链接创建发布 PR：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...dev?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi

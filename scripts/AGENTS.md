@@ -24,11 +24,15 @@ L2 · [父级](../AGENTS.md)
 - `package-firefox.mjs`　归档 Firefox XPI。
 - `package-safari-temporary.mjs`　归档独立于原生宿主的 Safari 临时扩展 ZIP。
 - `release-notes.mjs`　提取版本说明。
+- `release-version.mjs`　填写发布日期，发布后换到下一个补丁版本。
 - `safari-app-icon.swift`　绘制 macOS 应用图标。
 - `safari-native/`　Safari 安装导航、位置检测、临时扩展路径、主题资源与原生诊断文件。
 - `safari-registration.mjs`　解析应用注册信息与路径。
 - `safari-registration.sh`　校验构建路径，撤销指定 Safari 副本登记。
 - `sign-app.sh`　按团队与开发证书指纹签署应用和扩展，按选项登记。
+- `store-status.mjs`　查询三家商店的可安装与审核中版本，写入官网状态文件。
+- `stores.mjs`　三家商店的公开标识、密钥名与令牌签发。
+- `submit-store.mjs`　用 wxt submit 提交一家商店，缺密钥时跳过。
 - `versioning.mjs`　读取与校验项目版本。
 - `xcode-env.sh`　选择 Xcode 工具环境。
 

@@ -179,6 +179,7 @@ L2 · [父级](../AGENTS.md)
 - `provider-protocol-adapter.test.mjs`　协议请求与响应。
 - `provider-sse.test.mjs`　流式事件解析。
 - `release-notes.test.mjs`　发布说明提取。
+- `release-version.test.mjs`　发布日期与下一版本登记。
 - `safari-install.test.mjs`　Safari 主执行器边界、离线主题打包、三语引导与宿主操作。
 - `safari-registration.test.mjs`　Safari 应用注册。
 - `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
@@ -191,8 +192,11 @@ L2 · [父级](../AGENTS.md)
 - `site-registry.test.mjs`　站点路由。
 - `site-browser.test.mjs`　官网按浏览器突出下载入口。
 - `site-locales.test.mjs`　官网语言齐全、首次访问语言与旧选择。
+- `site-store-status.test.mjs`　官网商店版本说明。
 - `site-version.test.mjs`　官网已发布版本与各语言文案。
 - `storage-schema.test.mjs`　存储结构。
+- `store-status.test.mjs`　商店可安装与审核状态查询。
+- `store-submit.test.mjs`　商店提交与密钥隔离。
 - `subtitle-position.test.mjs`　字幕位置。
 - `subtitle-protocol-parsers.test.mjs`　字幕协议解析。
 - `subtitle-source-policy.test.mjs`　字幕来源优先级与译轨配对。

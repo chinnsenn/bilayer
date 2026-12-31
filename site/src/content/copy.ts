@@ -133,6 +133,11 @@ export interface SiteCopy {
       beta: string;
     };
   };
+  /** 商店按钮下的版本说明，{version} 换成版本号。 */
+  storeVersions: {
+    available: string;
+    inReview: string;
+  };
   install: {
     kicker: string;
     heading: string;

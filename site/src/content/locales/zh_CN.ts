@@ -304,6 +304,10 @@ export const zh_CN: SiteCopy = {
       beta: "已知 Beta 限制",
     },
   },
+  storeVersions: {
+    available: "{version} 可安装",
+    inReview: "{version} 审核中",
+  },
   install: {
     kicker: "安装方式",
     heading: "在你的浏览器上安装。",

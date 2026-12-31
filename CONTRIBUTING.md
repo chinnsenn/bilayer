@@ -68,9 +68,9 @@ Every `npm run build:chrome|firefox|safari` embeds a display name in SemVer buil
 The About page and exported diagnostic JSON (`versionName`) use the same WXT build constant on all three browsers. Chrome also exposes it as manifest `version_name`; Firefox and Safari do not need that manifest key. Packaging preserves the build identity. Manifest `version` remains the plain package version, artifact names remain `Bilayer-<version>-build.<stamp><suffix>` without SHA, and Safari `CFBundleVersion` remains the numeric timestamp.
 When a storage shape changes incompatibly, increment `STORAGE_SCHEMA_VERSION` and append one migration; this is independent of the package version. Before 1.0, old fields are deleted directly and the migration list remains empty.
 
-At release preparation, choose the version from the unreleased changelog entries. For 0.x releases, use the next patch by default; use the next minor version if the release adds or changes user-visible functionality, discards or resets user data, raises a platform minimum, or changes permissions. Only the maintainer decides when to release 1.0.0; afterward, use standard SemVer, including a major version increase for breaking changes. Replace `(unreleased)` with the release date in `YYYY-MM-DD` format, then tag that release commit on `main` as `v<version>`.
+At release preparation, choose the version from the unreleased changelog entries. For 0.x releases, use the next patch by default; use the next minor version if the release adds or changes user-visible functionality, discards or resets user data, raises a platform minimum, or changes permissions. Only the maintainer decides when to release 1.0.0; afterward, use standard SemVer, including a major version increase for breaking changes. The Prepare Release workflow replaces `(unreleased)` with the release date in `YYYY-MM-DD` format on `dev`. After that commit reaches `main`, the Release workflow tags it as `v<version>` and publishes it. [One-click release](docs/distribution.md#one-click-release) lists each step.
 
-Immediately after publishing, set `package.json` to the next patch version and add a matching `## <next> (unreleased)` heading at the top of `CHANGELOG.md`. Features, fixes, merges, and other ordinary work do not change the version.
+Immediately after publishing, the Release workflow sets `package.json` and `package-lock.json` on `dev` to the next patch version and adds a matching `## <next> (unreleased)` heading at the top of `CHANGELOG.md`. To do this by hand, run `node scripts/release-version.mjs next <released-version> <YYYY-MM-DD>`. Features, fixes, merges, and other ordinary work do not change the version.
 
 The maintainer changes versions and creates release tags, unless a task explicitly assigns that work. Contributors must not change versions or create tags during ordinary tasks. Create tags only from release commits on `main`; never delete or reuse a published tag. The one-time reset on 2026-10-21 is the sole exception: old `v0.3.0`–`v0.5.0` tags were deleted.
 
@@ -78,7 +78,7 @@ Release packages and release notes are published directly to this repository (`c
 
 The Safari bundle identifier `com.chinnsenn.bilayer` and Firefox gecko ID `bilayer@chinnsenn.com` are persistent identities and do not change between versions.
 
-`npm run check` requires the first changelog version heading to match `package.json` and use one of the two supported forms. The release workflow also requires the heading to contain a release date.
+`npm run check` requires the first changelog version heading to match `package.json` and use one of the two supported forms. The release workflow also requires the heading to contain a release date before it publishes.
 
 ## Verify and submit
 

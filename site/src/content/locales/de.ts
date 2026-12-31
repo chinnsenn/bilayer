@@ -304,6 +304,10 @@ export const de: SiteCopy = {
       beta: "Bekannte Beta-Einschränkungen",
     },
   },
+  storeVersions: {
+    available: "{version} verfügbar",
+    inReview: "{version} in Prüfung",
+  },
   install: {
     kicker: "INSTALLATION",
     heading: "In deinem Browser installieren.",

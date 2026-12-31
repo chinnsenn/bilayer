@@ -304,6 +304,10 @@ export const ja: SiteCopy = {
       beta: "既知のベータ制限",
     },
   },
+  storeVersions: {
+    available: "{version} 公開中",
+    inReview: "{version} 審査中",
+  },
   install: {
     kicker: "インストール",
     heading: "お使いのブラウザにインストール。",

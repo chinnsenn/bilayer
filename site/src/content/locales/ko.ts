@@ -304,6 +304,10 @@ export const ko: SiteCopy = {
       beta: "알려진 베타 제한 사항",
     },
   },
+  storeVersions: {
+    available: "{version} 설치 가능",
+    inReview: "{version} 심사 중",
+  },
   install: {
     kicker: "설치",
     heading: "사용 중인 브라우저에 설치하세요.",
