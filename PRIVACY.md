@@ -46,7 +46,7 @@ Bilayer sends data off your device only when required by features you use or exp
 ### Video-site subtitle access
 - Bilayer reads subtitle tracks and cues exposed by supported players. Bilibili pagelist and subtitle-CDN requests omit credentials and reject redirects. Bilayer does not read or save video-site cookies, account fields, or session request headers.
 - On YouTube, desktop watch pages support optional AI translation. Standard (`www.youtube.com/embed/…`) and privacy-enhanced (`www.youtube-nocookie.com/embed/…`) embeds use platform captions only. Bilayer does not send embedded captions to an AI service or request access to the surrounding website for this feature.
-- TED is off by default. Once you grant access and enable TED, Bilayer reads talk metadata on `www.ted.com/talks/…` and requests public playlists and subtitle segments from `hls.ted.com` without credentials. These requests reject redirects.
+- TED is off by default. Once you grant access and enable TED, Bilayer reads talk metadata on `www.ted.com/talks/…` and requests public playlists and subtitle segments from `hls.ted.com` without credentials. When you open a talk from another page on the site, it also requests that talk’s public page from `www.ted.com` without credentials. These requests reject redirects.
 - On Vimeo, Bilayer reads text tracks from `https://vimeo.com/{numeric-id}` and `https://player.vimeo.com/video/{numeric-id}` after you grant access and enable Vimeo. Standalone watch pages and players support optional AI translation. An embedded player uses only its own text tracks. Bilayer does not send captions from an embed to AI services or request access to the surrounding page.
 - Bilayer requires readable text subtitles. It does not record or transcribe audio.
 

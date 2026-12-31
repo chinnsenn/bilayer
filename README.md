@@ -178,7 +178,7 @@ The Bilayer browser extension has no backend server, no account system, and no t
 
 Full privacy disclosures:
 
-- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com` without credentials and rejects redirects.
+- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com`, plus the talk’s public page from `www.ted.com` when you open it from another page on the site. These requests carry no credentials and reject redirects.
 - YouTube and Vimeo embeds work without permission to read the surrounding page. Bilayer never sends captions from Vimeo or YouTube embeds, including privacy-enhanced YouTube embeds, to AI services.
 - Bilayer sends selected subtitle text and the neighboring cues you configure to your AI service. With the glossary enabled, translation requests also include terms matched in the current subtitle block and its context. The background sends the saved API key and any configured custom headers to that service. API keys are stored locally **without encryption**. Bilayer has no telemetry or account backend of its own.
 - The per-work glossary is **off by default**. After you enable it and grant optional host permission, Bilayer sends work or entity identifiers, titles or search terms, and source and target language codes to the enabled sources at `www.wikidata.org`, `query.wikidata.org`, `api.tvmaze.com`, and `graphql.anilist.co`. It does not send those sites subtitle text, API keys, or account information.
