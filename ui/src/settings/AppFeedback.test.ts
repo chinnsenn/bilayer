@@ -80,11 +80,15 @@ function mount(drawer = false) {
     if (id === "@/composables/useSettingsStore") return { useSettingsStore: () => store };
     if (id === "@/lib/runtime") return {
       onSelectSettingsTab: () => () => {}, onGlossaryDrawer: () => () => {}, authorizeSettingsDrawer: async () => ({ ok: false }),
+      getProviderHealth: async () => null, onProviderHealthChanged: () => () => {}, retryProvider: async () => null,
       openSettingsPage: (tab: groups.GroupId) => {
         const pending = Promise.withResolvers<{ ok: boolean }>();
         opens.push({ tab, resolve: pending.resolve });
         return pending.promise;
       },
+    };
+    if (id === "../../../extension/src/providerHealth") return {
+      isNewerProviderHealthSnapshot: () => true,
     };
     if (id === "./about/aboutModel") return { readVersion: () => "0.2.0" };
     if (id === "./context") return { SETTINGS_CONTEXT: Symbol("settings-test") };

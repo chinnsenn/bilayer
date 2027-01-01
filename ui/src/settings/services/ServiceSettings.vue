@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, shallowRef, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import type { Provider } from "../../../../extension/src/settingsTypes";
+import type { ProviderHealthEntry } from "../../../../extension/src/providerHealth";
 import BlButton from "@/components/soft/BlButton.vue";
 import BlCard from "@/components/soft/BlCard.vue";
 import BlConfirmDialog from "@/components/soft/BlConfirmDialog.vue";
@@ -59,6 +60,11 @@ function removalOpenChanged(value: boolean): void {
 }
 function nameOf(provider: Provider): string {
   return provider.name || t("providerUnnamed");
+}
+function healthOf(provider: Provider): ProviderHealthEntry | null {
+  const entry = settingsContext.providerHealth?.value?.entries[provider.id];
+  if (!entry || entry.status === "unknown" || entry.status === "healthy") return null;
+  return entry;
 }
 /** 端点按模板默认地址补全；未知模板且空端点显示占位横线，不现编地址 */
 function endpointOf(provider: Provider): string {
@@ -182,6 +188,12 @@ async function remove(): Promise<void> {
             <div class="service-headline">
               <h3 class="service-name">{{ nameOf(provider) }}</h3>
               <BlTag v-if="provider.id === currentId" variant="success">{{ t("serviceCurrent") }}</BlTag>
+              <BlTag v-if="healthOf(provider)?.status === 'blocked'" variant="error">
+                {{ t("playbackStatusNeedsActionShortTitle", { defaultValue: "Action needed" }) }}
+              </BlTag>
+              <BlTag v-else-if="healthOf(provider)?.status === 'rate_limited'" variant="warning">
+                {{ t("playbackStatusRateLimitShortTitle", { defaultValue: "AI service rate limit" }) }}
+              </BlTag>
             </div>
             <p class="service-endpoint"><template v-if="provider.model">{{ provider.model }} · </template>{{ endpointOf(provider) }}</p>
           </div>

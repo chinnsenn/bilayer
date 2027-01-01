@@ -70,16 +70,19 @@ interface PlaybackPorts {
   activatePlaybackTab: (tabId: number) => Promise<BackgroundResult>;
   cacheAction: (tabId: number, action: CacheActionName, mediaId: string) => Promise<BackgroundResult | null>;
   clearCache: (mediaId: string) => Promise<BackgroundResult>;
+  retryProvider: (providerId?: string) => Promise<unknown>;
 }
 let ports: PlaybackPorts;
 let tick: () => void;
 let pollDelay: number;
 let diagnosticsChanged: (change: Pick<DiagnosticsChanged, "kind">) => void;
 let playbackChanged: (tabId: number) => void;
+let providerHealthChanged: () => void;
 let visibilityChanged: () => void;
 let doc: { hidden: boolean };
 const stopDiagnostics = vi.fn();
 const stopPlaybackDiagnostics = vi.fn();
+const stopProviderHealth = vi.fn();
 const clearTimeoutStub = vi.fn();
 let Playback: Vue.Component | undefined;
 function buildPlayback(): Vue.Component {
@@ -101,7 +104,9 @@ function buildPlayback(): Vue.Component {
       getTabState: (id: number, includeLivePreview?: boolean) => ports.getTabState(id, includeLivePreview),
       onDiagnosticsChanged: (handler: typeof diagnosticsChanged) => { diagnosticsChanged = handler; return stopDiagnostics; },
       onPlaybackDiagnosticsChanged: (handler: typeof playbackChanged) => { playbackChanged = handler; return stopPlaybackDiagnostics; },
+      onProviderHealthChanged: (handler: typeof providerHealthChanged) => { providerHealthChanged = handler; return stopProviderHealth; },
       queryActiveTabs: () => ports.queryActiveTabs(),
+      retryProvider: (providerId?: string) => ports.retryProvider(providerId),
     };
     if (id === "@/lib/pageState") return { mediaIdOf };
     if (id === "../../../../extension/src/siteRegistry") return { siteForUrl };
@@ -184,6 +189,7 @@ beforeEach(() => {
     activatePlaybackTab: vi.fn(async () => ({ ok: true })),
     cacheAction: vi.fn(async (_tabId: number, _action: CacheActionName, mediaId: string) => ({ ok: true, mediaId })),
     clearCache: vi.fn(async () => ({ ok: true })),
+    retryProvider: vi.fn(async () => null),
   };
   vi.clearAllMocks();
   doc = { hidden: false };
@@ -496,4 +502,32 @@ describe("CurrentPlayback cache actions", () => {
     expect(view.all().some((node) => node.props.role === "alertdialog")).toBe(true);
     expect(view.text()).toContain("Could not clear this video’s cache");
   }));
+});
+
+describe("CurrentPlayback provider health retry", () => {
+  it("shows Retry on user_action failure and calls retryProvider, then refreshes on health broadcast", async () => {
+    ports.getTabState = vi.fn(async () => netflixState(42, status("ai", {
+      failure: { classification: "user_action", reason: "configuration", batchId: "b1" },
+    })));
+    await withinPlayback(async (view) => {
+      await flush();
+      view.click(messages.settingsRetry);
+      await flush();
+      expect(ports.retryProvider).toHaveBeenCalledTimes(1);
+      ports.getTabState = vi.fn(async () => netflixState(42, status("ai")));
+      providerHealthChanged();
+      await flush();
+      expect(view.text()).not.toContain(messages.playbackStatusNeedsActionShortTitle);
+    })();
+  });
+
+  it("hides Retry when no provider is configured", async () => {
+    ports.getTabState = async () => netflixState(42, status("ai", {
+      failure: { classification: "user_action", reason: "provider_missing" },
+    }));
+    await withinPlayback(async (view) => {
+      await flush();
+      expect(view.all().some((node) => node.tag === "button" && hostText(node) === messages.settingsRetry)).toBe(false);
+    })();
+  });
 });
