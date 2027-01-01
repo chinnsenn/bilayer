@@ -13,7 +13,7 @@ import BlConfirmDialog from "@/components/soft/BlConfirmDialog.vue";
 import BlNotice from "@/components/soft/BlNotice.vue";
 import {
   activatePlaybackTab, cacheAction, clearCache, getSettingsSource, getTabState, onDiagnosticsChanged,
-  onPlaybackDiagnosticsChanged, queryActiveTabs,
+  onPlaybackDiagnosticsChanged, onProviderHealthChanged, queryActiveTabs, retryProvider,
   type CacheActionName, type PageState, type PlaybackDiagnosticsState, type TabRef,
 } from "@/lib/runtime";
 import { siteForUrl } from "../../../../extension/src/siteRegistry";
@@ -80,6 +80,8 @@ let pollTimer: number | undefined;
 let refreshScope = 0;
 let offDiagnostics: (() => void) | undefined;
 let offPlaybackDiagnostics: (() => void) | undefined;
+let offProviderHealth: (() => void) | undefined;
+const retryingProvider = ref(false);
 const liveModalOpen = ref(false);
 const liveTrigger = shallowRef<HTMLElement>();
 
@@ -107,6 +109,8 @@ function hasLiveMetrics(state: PlaybackDiagnosticsState | null): state is Playba
   return (state?.source === "ai" || state?.source === "cached") && !state.failure;
 }
 const isAiSource = computed(() => diagnostics.value?.source === "ai" || diagnostics.value?.source === "cached");
+const canRetryProvider = computed(() => diagnostics.value?.failure?.classification === "user_action"
+  && diagnostics.value.failure.reason !== "provider_missing");
 const canRunActions = computed(() => isAiSource.value && !diagnostics.value?.failure && target.value !== null);
 const statusCopy = computed(() => {
   const state = diagnostics.value;
@@ -385,6 +389,16 @@ function runPrimaryAction(): void {
   if (kind === "open-ai-settings") emit("navigate", "ai");
   else if (kind === "change-model") emit("change-model");
 }
+async function runRetryProvider(): Promise<void> {
+  if (retryingProvider.value) return;
+  retryingProvider.value = true;
+  try {
+    await retryProvider();
+    if (alive) void refresh();
+  } finally {
+    if (alive) retryingProvider.value = false;
+  }
+}
 function openLiveModal(event: MouseEvent): void {
   liveTrigger.value = event.currentTarget as HTMLElement;
   liveModalOpen.value = true;
@@ -421,6 +435,7 @@ onMounted(() => {
   offPlaybackDiagnostics = onPlaybackDiagnosticsChanged((tabId) => {
     if (!target.value || target.value.tabId === tabId) void refresh();
   });
+  offProviderHealth = onProviderHealthChanged(() => { void refresh(); });
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("focus", onFocus);
   void refresh();
@@ -430,6 +445,7 @@ onBeforeUnmount(() => {
   stopPolling();
   offDiagnostics?.();
   offPlaybackDiagnostics?.();
+  offProviderHealth?.();
   document.removeEventListener("visibilitychange", onVisibility);
   window.removeEventListener("focus", onFocus);
 });
@@ -493,7 +509,7 @@ onBeforeUnmount(() => {
             </div>
           </dl>
         </template>
-        <div v-if="statusCopy.primaryAction || statusCopy.secondaryAction || canRunActions" class="pb-footer">
+        <div v-if="statusCopy.primaryAction || statusCopy.secondaryAction || canRetryProvider || canRunActions" class="pb-footer">
           <div class="pb-actions">
             <BlButton v-if="statusCopy.primaryAction?.kind === 'open-ai-settings' || statusCopy.primaryAction?.kind === 'change-model'" variant="primary" size="sm" @click="runPrimaryAction">
               {{ statusCopy.primaryAction.kind === 'change-model'
@@ -502,6 +518,9 @@ onBeforeUnmount(() => {
             </BlButton>
             <BlButton v-if="statusCopy.secondaryAction?.kind === 'view-reason'" size="sm" @click="emit('open-reason')">
               {{ statusCopy.secondaryAction.label }}
+            </BlButton>
+            <BlButton v-if="canRetryProvider" size="sm" :disabled="retryingProvider" @click="runRetryProvider">
+              {{ t("settingsRetry", { defaultValue: "Retry" }) }}
             </BlButton>
             <template v-if="canRunActions">
               <BlButton size="sm" :disabled="actionBusy" @click="requestAction('retranslate', $event)">{{ retranslateLabel }}</BlButton>

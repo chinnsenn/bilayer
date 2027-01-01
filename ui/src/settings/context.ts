@@ -4,6 +4,7 @@ import type { GroupId } from "./groups";
 import type { DrawerAppearanceBridge } from "./drawerAppearance";
 import type { DiagnosticDrawerSelection } from "../../../extension/src/diagnosticsTypes";
 import type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
+import type { ProviderHealthSnapshot } from "../../../extension/src/providerHealth";
 
 export interface SettingsContext {
   /** 响应式设置与 apply(update)：保存失败自动回滚，“未保存 + 重试”由外壳统一展示 */
@@ -29,6 +30,9 @@ export interface SettingsContext {
   /** Playback identity survives local navigation; one-time form text and intent do not. */
   glossaryPlayback?: Readonly<Ref<GlossaryDrawerSelection | null>>;
   consumeDrawerGlossary?(): GlossaryDrawerSelection | null;
+  /** 后台权威 AI 服务健康态快照；全设置页顶层同源订阅。 */
+  providerHealth?: Readonly<Ref<ProviderHealthSnapshot | null>>;
+  retryProvider?(providerId?: string): Promise<void>;
 }
 
 export const SETTINGS_CONTEXT: InjectionKey<SettingsContext> = Symbol("bilayer.settings.context");
