@@ -18,6 +18,7 @@ L2 · [父级](../AGENTS.md)
 - `page/`　站点主世界脚本。
 - `playbackStatusCopy.ts`　播放状态到文案键的映射。
 - `providerHeaders.ts`　服务请求头规范化。
+- `providerHealth.ts`　AI 服务健康态合同、脱敏配置指纹与类型守卫。
 - `providerPresets.ts`　内置服务与地址预设。
 - `providerProtocol.ts`　接口协议与端点匹配。
 - `runtimeTypes.ts`　跨进程运行时类型。
