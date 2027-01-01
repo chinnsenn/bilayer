@@ -523,3 +523,39 @@ test("openPort throw releases its acquired lease so annotation can dispatch duri
     assert.equal(h.openAttempts.length, 1);
   } finally { h.scheduler.dispose(); annotationLease?.release(); capacity.dispose(); await annotation; }
 });
+
+test("setProviderGate blocks in-flight work and resumes cleanly without losing accepted cues", async () => {
+  const h = await harness(timeline(4));
+  const initialPort = h.current();
+  h.accept("cue-73");
+  h.scheduler.setProviderGate({ classification: "user_action", reason: "configuration", batchId: "b-remote" });
+  await flush();
+  assert.equal(initialPort.closed, true);
+  assert.equal(initialPort.messages[1].reason, "provider_blocked");
+  assert.equal(h.scheduler.getState().phase, "Blocked");
+  assert.deepEqual({ ...h.scheduler.lastFailure() }, { classification: "user_action", reason: "configuration", batchId: "b-remote" });
+  assert.equal(h.accepted.get("cue-73"), "翻译cue-73");
+
+  // Unblocking clears failure & prompt and resumes dispatching only remaining cues.
+  h.scheduler.setProviderGate(null);
+  await flush();
+  assert.equal(h.scheduler.lastFailure(), null);
+  assert.equal(h.prompts.at(-1), null);
+  assert.notEqual(h.current(), initialPort);
+  assert.equal(h.current().messages[0].expectedIds.includes("cue-73"), false);
+  h.scheduler.dispose();
+});
+
+test("block.completed clears providerGate after recovery", async () => {
+  const h = await harness(timeline(2));
+  await h.emit("block.failed", { classification: "user_action", reason: "auth", missingIds: h.current().messages[0].expectedIds });
+  await flush();
+  assert.equal(h.scheduler.getState().phase, "Blocked");
+  h.scheduler.setProviderGate(null);
+  await flush();
+  await h.finish();
+  assert.equal(h.scheduler.lastFailure(), null);
+  assert.equal(h.prompts.at(-1), null);
+  assert.equal(h.scheduler.getState().phase, "Full");
+  h.scheduler.dispose();
+});
