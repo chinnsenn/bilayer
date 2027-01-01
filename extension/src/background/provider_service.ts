@@ -22,6 +22,8 @@ import { LOCAL_ENDPOINT, providerCostInfo, type ProviderCostInfo } from "../prov
 import { hasUrlCredentials } from "../urlSafety";
 import { defaultEndpoint, endpointMatchesApiKind } from "../providerProtocol";
 import { modelsUrl } from "./provider_protocol_adapter";
+import { providerConfigFingerprint, type ProviderHealthEntry } from "../providerHealth";
+import { classifyHealthFailure, createProviderHealthStore, type ProviderHealthStore } from "./provider_health_store";
 export function parseRetryAfterMs(value: string | null, now = Date.now()): number {
   if (value === null || value.trim() === "") return 30000;
   const seconds = Number(value.trim());
@@ -53,7 +55,7 @@ interface ProviderContext { isAllowedTestSender(sender: Sender): boolean }
 export interface ProviderService {
   testProviderConnection(target: unknown, sender: Sender): Promise<JsonObject>;
   listProviderModels(message: JsonObject, sender: Sender): Promise<JsonObject>;
-  aiReadinessSnapshot(): Promise<{ configured: boolean; cacheIdentity: TranslationCacheIdentity | null; providerName: string | null; billing: ProviderCostInfo; notice: string | null; tracksNotice: string; noSubtitlesNotice: string; unreadNotice: string }>;
+  aiReadinessSnapshot(): Promise<{ configured: boolean; cacheIdentity: TranslationCacheIdentity | null; providerName: string | null; billing: ProviderCostInfo; notice: string | null; tracksNotice: string; noSubtitlesNotice: string; unreadNotice: string; health: ProviderHealthEntry | null; healthBootId: string }>;
   configurationFailure(provider: Provider | null, stored: JsonObject, annotation?: boolean): string | null;
   hasPermission(endpoint: string): Promise<boolean>;
   fetchCompletion(endpoint: string, options: ProviderRequestOptions & { snapshot: ProviderSnapshot; body: string }): Promise<{ response: Response; content: string }>;
@@ -63,9 +65,10 @@ export interface ProviderService {
   endpoint: string;
   /** provider HTTP 的唯一传输实例：块执行器复用同一份队列、DNR 规则池与初始化屏障。 */
   transport: ProviderTransport;
+  health: ProviderHealthStore;
 }
-export function createProviderService({ runtime, settings, context }: {
-  runtime: typeof chrome; settings: BackgroundSettings; context: ProviderContext
+export function createProviderService({ runtime, settings, context, health = createProviderHealthStore() }: {
+  runtime: typeof chrome; settings: BackgroundSettings; context: ProviderContext; health?: ProviderHealthStore;
 }): ProviderService {
   const { pickProvider } = settings;
   const OPENAI_ENDPOINT = defaultEndpoint("chat_completions");
@@ -145,18 +148,53 @@ export function createProviderService({ runtime, settings, context }: {
     return { accepted: false, text: received, acceptedAt: 0 };
   }
 
+  async function resolveHealthOwner(target: unknown, provider: Provider): Promise<{ providerId: string; fingerprint: string } | null> {
+    const fingerprint = providerConfigFingerprint(provider);
+    if (isRecord(target) && target.kind === "saved") {
+      return { providerId: provider.id, fingerprint };
+    }
+    if (isRecord(target) && target.kind === "draft") {
+      try {
+        const stored = await settings.read({ providers: [], aiProviderId: "" });
+        if (!Array.isArray(stored.providers)) return null;
+        const activeId = typeof stored.aiProviderId === "string" ? stored.aiProviderId : "";
+        let matchedId: string | null = null;
+        for (const item of stored.providers) {
+          if (!isRecord(item) || typeof item.id !== "string" || !PROVIDER_PATTERN.test(item.id)) continue;
+          const candidate = pickProvider(stored.providers, item.id);
+          if (!candidate || providerConfigFingerprint(candidate) !== fingerprint) continue;
+          if (candidate.id === activeId) return { providerId: candidate.id, fingerprint };
+          if (matchedId === null) matchedId = candidate.id;
+        }
+        return matchedId ? { providerId: matchedId, fingerprint } : null;
+      } catch { return null; }
+    }
+    return null;
+  }
+
   async function testProviderConnection(target: unknown, sender: Sender): Promise<JsonObject> {
     if (!context.isAllowedTestSender(sender)) return { ok: false, errorCode: "configuration", requestCount: 0 };
     let provider: Provider | null;
     let snapshot: ProviderSnapshot;
     try {
       provider = await resolveTarget(target);
-      if (!provider || configurationFailure(provider, {}, true)) return { ok: false, errorCode: "configuration", requestCount: 0 };
+      if (!provider) return { ok: false, errorCode: "configuration", requestCount: 0 };
+      const configError = configurationFailure(provider, {}, true);
+      if (configError) {
+        const owner = await resolveHealthOwner(target, provider);
+        const healthFailure = classifyHealthFailure(configError);
+        if (owner && healthFailure) health.recordFailure(owner.providerId, owner.fingerprint, healthFailure);
+        return { ok: false, errorCode: "configuration", requestCount: 0 };
+      }
       snapshot = providerSnapshot(provider);
     } catch { return { ok: false, errorCode: "configuration", requestCount: 0 }; }
+    const healthOwner = await resolveHealthOwner(target, provider);
     const apiKind = provider.apiKind ?? "chat_completions";
     const endpoint = String(provider.endpoint || defaultEndpoint(provider.apiKind));
-    if (!(await hasPermission(endpoint))) return { ok: false, errorCode: "permission_denied", requestCount: 0 };
+    if (!(await hasPermission(endpoint))) {
+      if (healthOwner) health.recordFailure(healthOwner.providerId, healthOwner.fingerprint, { classification: "user_action", reason: "permission_denied" });
+      return { ok: false, errorCode: "permission_denied", requestCount: 0 };
+    }
     const streamMode = provider.streamMode ?? "auto";
     const userPayload = { ...PROBE_LANGUAGES, contextBefore: [], items: PROBE_ITEMS };
     const systemInstruction = `${LINE_PROMPT_CONTRACT}\n源语言：${PROBE_LANGUAGES.sourceLanguage}\n目标语言：${PROBE_LANGUAGES.targetLanguage}`;
@@ -188,12 +226,17 @@ export function createProviderService({ runtime, settings, context }: {
           if (!fallback && shouldFallbackToNonStreaming({ streamMode, status: response.status, body: content, receivedDelta: false })) {
             fallback = true; stream = false; continue;
           }
-          return { ok: false, errorCode: classifyProviderError(response.status, content), requestCount, status: response.status, ...rawTrace(content), ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback) };
+          const errorCode = classifyProviderError(response.status, content);
+          const retryAt = errorCode === "rate_limit" ? Date.now() + parseRetryAfterMs(response.headers.get("Retry-After")) : null;
+          const healthFailure = classifyHealthFailure(errorCode, retryAt);
+          if (healthOwner && healthFailure) health.recordFailure(healthOwner.providerId, healthOwner.fingerprint, healthFailure);
+          return { ok: false, errorCode, requestCount, status: response.status, ...rawTrace(content), ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback) };
         }
         if (new TextEncoder().encode(content).byteLength > MAX_RESPONSE_BYTES) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback) };
         const probe = await probeAccepted(content, apiKind, stream, response.headers.get("Content-Type") ?? "",
           new AbortController().signal);
         if (!probe.accepted) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...rawTrace(content), ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback), ...modelText(probe.text) };
+        if (healthOwner) health.recordSuccess(healthOwner.providerId, healthOwner.fingerprint);
         const firstLineMs = (firstLineAt || probe.acceptedAt) - dispatchedAt;
         return { ok: true, requestCount, latencyMs: firstLineMs, firstLineMs };
       } catch (error) { return { ok: false, errorCode: transportFailure(error), requestCount, ...rawTrace(errorTrace(error)) }; }
@@ -262,11 +305,14 @@ export function createProviderService({ runtime, settings, context }: {
         if (isTranslationCacheIdentity(identity)) cacheIdentity = identity;
       } catch { configured = false; }
     }
+    const healthSnapshot = health.snapshot();
+    const healthEntry = provider ? health.entryOf(provider.id, providerConfigFingerprint(provider)) : null;
     await translator.initialize(runtime, { preference: stored.uiLanguage });
     await translator.changeLanguage(stored.uiLanguage);
     return { configured, cacheIdentity, providerName: typeof provider?.name === "string" && provider.name.trim() ? provider.name.trim() : null,
       billing: providerCostInfo(provider), notice: configured ? null : t("noticeProviderMissing", { defaultValue: "" }) || null,
-      tracksNotice: t("noticeSubtitleTracksMissing", { defaultValue: "" }), noSubtitlesNotice: t("noticeNoSubtitles", { defaultValue: "" }), unreadNotice: t("noticeSubtitleTracksUnread", { defaultValue: "" }) };
+      tracksNotice: t("noticeSubtitleTracksMissing", { defaultValue: "" }), noSubtitlesNotice: t("noticeNoSubtitles", { defaultValue: "" }), unreadNotice: t("noticeSubtitleTracksUnread", { defaultValue: "" }),
+      health: healthEntry, healthBootId: healthSnapshot.bootId };
   }
   function configurationFailure(provider: Provider | null, stored: JsonObject, annotation = false): string | null {
     if (!provider) return "provider_missing";
@@ -292,7 +338,7 @@ export function createProviderService({ runtime, settings, context }: {
   }
   return { testProviderConnection, listProviderModels, aiReadinessSnapshot, configurationFailure,
     hasPermission, fetchCompletion, classifyProviderError, isValidEndpoint, endpoint: OPENAI_ENDPOINT,
-    transport, initializeTransport: transport.initialize };
+    transport, initializeTransport: transport.initialize, health };
 }
 export async function fetchSubtitle(url: unknown): Promise<JsonObject> {
   const normalized = String(url ?? "").trim().replace(/\\\//g, "/").replace(/&amp;/g, "&");

@@ -11,6 +11,7 @@ import type { DailyUsageRecorder } from "./daily_usage_store";
 import type { InferenceScope } from "./glossary_inference_evidence";
 import type { GlossaryService } from "./glossary_service";
 import type { ProviderSnapshot, ProviderTransport } from "./provider_headers_transport";
+import type { ProviderHealthStore } from "./provider_health_store";
 import {
   BLOCK_GLOSSARY_LIMITS,
   blockGlossaryPayload,
@@ -47,6 +48,7 @@ export interface BlockGlossaryRuntimeDeps {
   blockSignal: AbortSignal;
   clock: Clock;
   usage?: DailyUsageRecorder;
+  health?: ProviderHealthStore;
   capturesRaw(): boolean;
   wait<T>(work: Promise<T>): Promise<T>;
   verifyContext(): Promise<void>;
@@ -162,6 +164,7 @@ export function createBlockGlossaryRuntime(deps: BlockGlossaryRuntimeDeps) {
         signal: completionSignal,
         clock: deps.clock,
         usage: deps.usage,
+        health: deps.health,
         scope: currentScope(),
         beforeDispatch: deps.verifyContext,
         verifyContext: deps.verifyContext,
@@ -190,6 +193,7 @@ export function createBlockGlossaryRuntime(deps: BlockGlossaryRuntimeDeps) {
       endpoint: deps.endpoint,
       snapshot: deps.snapshot,
       usage: deps.usage,
+      health: deps.health,
       clock: deps.clock,
       blockSignal: deps.blockSignal,
       playbackSignal: deps.playbackSignal,

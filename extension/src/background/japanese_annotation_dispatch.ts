@@ -10,6 +10,8 @@ import { providerSnapshot, ProviderTransportError } from "./provider_headers_tra
 import { buildProviderRequestBody, extractCompletionText } from "./provider_protocol_adapter";
 import { errorTrace, rawTrace, responseShape } from "./failure_trace";
 import { defaultEndpoint } from "../providerProtocol";
+import { providerConfigFingerprint } from "../providerHealth";
+import { classifyHealthFailure } from "./provider_health_store";
 
 export interface AnnotationDispatchContext {
   verifyJapaneseAnnotationContext(sender: Sender, contextKey: unknown): Promise<{ mediaId: string; contextKey: string } | null>;
@@ -105,11 +107,17 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
     const configurationError = providerService.configurationFailure(provider, stored, true);
     if (configurationError || !provider) return reject("configuration", "rejected", { reason: configurationError ?? "provider_missing" });
     const snapshot = providerSnapshot(provider);
+    const healthFingerprint = providerConfigFingerprint(provider);
     const apiKind = provider.apiKind ?? "chat_completions";
     // 未显式配置时按 apiKind 推导官方端点：responses 不能落到 chat/completions 路径。
     const endpoint = provider.endpoint ? String(provider.endpoint) : defaultEndpoint(apiKind);
     if (provider.endpoint && !(await providerService.hasPermission(endpoint))) {
+      providerService.health?.recordFailure(provider.id, healthFingerprint, { classification: "user_action", reason: "permission_denied", batchId: association.batchId });
       return reject("permission_denied", "rejected", { reason: "host_permission_missing" });
+    }
+    const gate = providerService.health?.gate(provider.id, healthFingerprint);
+    if (gate && !gate.allowed) {
+      return reject(gate.reason, "rejected", { reason: gate.reason });
     }
 
     const controller = new AbortController();
@@ -182,8 +190,11 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
       };
       if (!response.ok) {
         const errorCode = classifyProviderError(response.status, content);
+        const retryAfterMs = errorCode === "rate_limit" ? parseRetryAfterMs(response.headers.get("retry-after")) : undefined;
+        const healthFailure = classifyHealthFailure(errorCode, retryAfterMs !== undefined ? Date.now() + retryAfterMs : null);
+        if (healthFailure) providerService.health?.recordFailure(provider.id, healthFingerprint, { ...healthFailure, batchId: association.batchId });
         return reject(errorCode, "rejected", { reason: "http_error", status: response.status, ...responseTrace(),
-          ...(errorCode === "rate_limit" ? { retryAfterMs: parseRetryAfterMs(response.headers.get("retry-after")) } : {}) });
+          ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) });
       }
       if (responseBytes > MAX_RESPONSE_BYTES) {
         return reject("invalid_response", "rejected", { reason: "response_too_large", responseBytes, status: response.status,
@@ -202,6 +213,7 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
       }
       const verdict = japaneseAnnotationContract.validateCompletionResponse(completion.text, task.rows);
       if (!verdict.ok) return reject("invalid_response", "rejected", { reason: verdict.reason, status: response.status, ...responseTrace() });
+      providerService.health?.recordSuccess(provider.id, healthFingerprint);
       if (captured.record) {
         captured.record.validated = true;
         captured.record.acceptedCount = verdict.items?.length ?? 0;

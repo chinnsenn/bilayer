@@ -15,6 +15,9 @@ import { buildProviderRequestBody, extractCompletionText } from "./provider_prot
 import type { TranslationUpstreamAttempt } from "./translation_block_record";
 import { MAX_BLOCK_REQUEST_BYTES } from "../translationBlockLimits";
 import { BLOCK_GLOSSARY_LIMITS, readBlockGlossary, matchBlockGlossary, parseGlossaryTargets, type GlossaryHit } from "./translation_block_glossary";
+import { classifyProviderError, parseRetryAfterMs } from "./provider_service";
+import { providerConfigFingerprint } from "../providerHealth";
+import { classifyHealthFailure, type ProviderHealthStore } from "./provider_health_store";
 
 export interface GlossaryCompletionRequest {
   glossary: GlossaryService;
@@ -34,6 +37,7 @@ export interface GlossaryCompletionRequest {
   signal: AbortSignal;
   clock: { now(): number; setTimeout(callback: () => void, milliseconds: number): number; clearTimeout(handle: number | undefined): void };
   usage?: DailyUsageRecorder;
+  health?: ProviderHealthStore;
   beforeDispatch(): Promise<void>;
   verifyContext(): Promise<void>;
   onDispatch(attempt: TranslationUpstreamAttempt, body: string): void;
@@ -62,6 +66,7 @@ export async function readGlossaryProviderBody(response: Response, signal: Abort
 /** 只完成一次请求；取消也结清共享 Promise，避免后续块永久挂在失效的 in-flight 名称上。 */
 export async function requestGlossaryCompletion(input: GlossaryCompletionRequest): Promise<ReadonlyMap<string, string>> {
   const { signal, clock, provider, snapshot, missing } = input;
+  const healthFingerprint = providerConfigFingerprint(provider);
   const apiKind = provider.apiKind ?? "chat_completions";
   const usageIdentity = { providerId: provider.id, providerName: typeof provider.name === "string" ? provider.name.trim() || null : null,
     model: String(provider.model) };
@@ -107,14 +112,24 @@ export async function requestGlossaryCompletion(input: GlossaryCompletionRequest
         input.onDispatch(attempt, body);
         void input.usage?.recordDispatch({ ...usageIdentity, at: attempt.dispatchedAt }).catch(() => { /* 统计失败不影响字幕。 */ });
       } };
+    const gate = input.health?.gate(provider.id, healthFingerprint, clock.now());
+    if (gate && !gate.allowed) return new Map();
     const response = await wait(input.transport.request(input.endpoint, "POST", snapshot, options));
     attempt.status = response.status; attempt.outcome = response.ok ? "http_success" : "http_error";
     const raw = await readGlossaryProviderBody(response, signal, wait, BLOCK_GLOSSARY_LIMITS.modelResponseBytes);
     if (raw === undefined) return new Map();
     input.onResponse(response, raw);
+    if (!response.ok) {
+      const code = classifyProviderError(response.status, raw);
+      const retryAt = code === "rate_limit" ? clock.now() + parseRetryAfterMs(response.headers.get("Retry-After"), clock.now()) : null;
+      const healthFailure = classifyHealthFailure(code, retryAt);
+      if (healthFailure) input.health?.recordFailure(provider.id, healthFingerprint, healthFailure);
+      return new Map();
+    }
     const completion = extractCompletionText(apiKind, raw);
     attempt.usage = completion.usage ? { status: "reported", ...completion.usage } : { status: "missing" };
-    if (!response.ok || !completion.ok) return new Map();
+    if (!completion.ok) return new Map();
+    input.health?.recordSuccess(provider.id, healthFingerprint);
     await wait(input.verifyContext());
     signal.throwIfAborted();
     return parseGlossaryTargets(completion.text, selected);

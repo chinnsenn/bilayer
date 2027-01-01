@@ -13,6 +13,12 @@ import { isRecord, type JsonObject } from "./types";
 type Mutation = ProviderMutation | { kind: "importSettings"; settings: Partial<ContentSettings> };
 type MutationResult = ProviderMutationResult | SettingsImportCommitResult;
 
+export interface ProviderMutationEvent {
+  kind: Mutation["kind"];
+  id?: string;
+  providers?: readonly Provider[];
+}
+
 export interface ProviderMutations {
   handle(message: JsonObject, sender: Sender): Promise<MutationResult>;
 }
@@ -59,9 +65,10 @@ function parseOperation(raw: unknown): Mutation | null {
   return { kind: "patch", id: raw.id, patch: raw.patch };
 }
 
-export function createProviderMutations({ runtime, isAllowedSender }: {
+export function createProviderMutations({ runtime, isAllowedSender, onMutated }: {
   runtime: typeof chrome;
   isAllowedSender: (sender: Sender) => boolean;
+  onMutated?: (event: ProviderMutationEvent) => void;
 }): ProviderMutations {
   let queue: Promise<unknown> = Promise.resolve();
   // Chrome 111 尚无 Promise.withResolvers，回调式存储沿用执行器。
@@ -89,7 +96,10 @@ export function createProviderMutations({ runtime, isAllowedSender }: {
         ...(settings.sites ? { sites: {} } : {}),
       }) : {};
       const prepared = prepareImportedSettingsUpdate(settings, existing.providers, existing.sites);
-      if (Object.keys(prepared.update).length) await write(prepared.update);
+      if (Object.keys(prepared.update).length) {
+        await write(prepared.update);
+        onMutated?.({ kind: "importSettings" });
+      }
       return { ok: true, ...prepared };
     }
 
@@ -120,6 +130,11 @@ export function createProviderMutations({ runtime, isAllowedSender }: {
         break;
     }
     await write({ providers, aiProviderId });
+    onMutated?.({
+      kind: operation.kind,
+      id: operation.kind === "add" ? operation.provider.id : operation.id,
+      providers,
+    });
     return { ok: true, providers, aiProviderId };
   }
   async function handle(message: JsonObject, sender: Sender): Promise<MutationResult> {
