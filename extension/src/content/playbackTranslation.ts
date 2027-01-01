@@ -7,6 +7,7 @@ import { isTranslationCacheIdentity } from "../runtimeTypes";
 import { translationSourceVersion } from "../translationCacheKey";
 import { systemClock } from "../systemClock";
 import { MODEL_PRICING_COMPARE_URL } from "../providerPresets";
+import { isNewerProviderHealthSnapshot, isProviderHealthEntry, providerHealthToFailure, type ProviderHealthEntry, type ProviderHealthSnapshot } from "../providerHealth";
 import { createTranslationDispatchCapacity } from "./translation_dispatch_capacity";
 import { createTranslationPrefetchScheduler } from "./translation_prefetch_scheduler";
 import type { PrefetchContext, PrefetchPrompt } from "./translation_prefetch_scheduler";
@@ -61,6 +62,7 @@ export interface PlaybackTranslation {
   /** 服务或来源变更、重载时成对撤销翻译与注音。 */
   clearSchedulers(): void;
   refreshReadiness(): Promise<void>;
+  applyProviderHealth(snapshot: ProviderHealthSnapshot): void;
   observeCurrent(seek?: boolean): void;
   onVideoPlay(): void;
   onVideoPause(): void;
@@ -111,6 +113,32 @@ export function createPlaybackTranslation({
   const glossaryHits = new Map<string, GlossaryCueHitEvidence>();
   const displayedGlossaryCues = new Map<string, GlossaryCueHitEvidence | undefined>();
   let displayedGlossaryWorkId = "";
+  let healthState: { bootId: string; revision: number } | null = null;
+  let lastHealthEntry: ProviderHealthEntry | null = null;
+
+  function applyHealthEntry(entry: ProviderHealthEntry | null): void {
+    lastHealthEntry = entry;
+    const gate = providerHealthToFailure(entry, systemClock.now());
+    scheduler.setProviderGate(gate);
+    if (gate === null && (prompt?.classification === "user_action" || prompt?.classification === "rate_limit")) {
+      prompt = null;
+      arbiter.clearFailureDedup();
+      arbiter.dismiss("failure");
+    }
+  }
+  function applyProviderHealth(snapshot: ProviderHealthSnapshot): void {
+    if (state.disposal.disposed) return;
+    if (!isNewerProviderHealthSnapshot(healthState, snapshot)) return;
+    healthState = { bootId: snapshot.bootId, revision: snapshot.revision };
+    const providerId = state.readiness.cacheIdentity?.providerId;
+    if (!providerId) return;
+    const entry = snapshot.entries[providerId] ?? null;
+    state.readiness = { ...state.readiness, health: entry, healthBootId: snapshot.bootId };
+    applyHealthEntry(entry);
+    getView().controls();
+    getView().render();
+    invalidateLiveSnapshot();
+  }
 
   function invalidateLiveSnapshot(): void {
     if (liveChangeQueued) return;
@@ -380,6 +408,7 @@ export function createPlaybackTranslation({
         // 先对齐真实播放头再启用时间线：暂停在非零位置时不能先计划片头块。
         scheduler.updatePlaybackHead(timeSeconds());
         scheduler.updateContext(current, { source: nextTimeline }, hydrated.size ? hydrated : undefined);
+        applyHealthEntry(lastHealthEntry ?? state.readiness.health ?? null);
         firstCueWait.setContext(current.contextKey, epoch, waitEnabled());
         observeCurrent();
         view.render();
@@ -420,8 +449,17 @@ export function createPlaybackTranslation({
         tracksNotice: typeof response.tracksNotice === "string" ? response.tracksNotice : "",
         noSubtitlesNotice: typeof response.noSubtitlesNotice === "string" ? response.noSubtitlesNotice : "",
         unreadNotice: typeof response.unreadNotice === "string" ? response.unreadNotice : "",
+        health: isProviderHealthEntry(response.health) ? response.health : null,
+        healthBootId: typeof response.healthBootId === "string" ? response.healthBootId : "",
       };
       state.readiness = readiness;
+      if (readiness.healthBootId) {
+        const incomingRev = readiness.health?.revision ?? 0;
+        if (!healthState || healthState.bootId !== readiness.healthBootId || incomingRev >= healthState.revision) {
+          healthState = { bootId: readiness.healthBootId, revision: incomingRev };
+          applyHealthEntry(readiness.health ?? null);
+        }
+      }
       void refreshSubtitles();
       getView().controls();
       getView().render();
@@ -479,6 +517,7 @@ export function createPlaybackTranslation({
     sync,
     clearSchedulers,
     refreshReadiness,
+    applyProviderHealth,
     observeCurrent,
     onVideoPlay() {
       if (state.video) firstCueWait.onVideoPlay(state.video);

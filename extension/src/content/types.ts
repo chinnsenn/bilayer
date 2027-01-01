@@ -4,6 +4,7 @@ import type { PlayerMenuAction, PlayerMenuState } from "../../../ui/src/contract
 import type { DiagnosticContext } from "../diagnosticsTypes";
 import type { ContentSettings } from "../settingsTypes";
 import type { ProviderCostInfo } from "../providerPresets";
+import type { ProviderHealthEntry } from "../providerHealth";
 import type { GeometryFrame, SubtitleResponse, ReadDiagnostic, ColumnModel, SiteTrackReport } from "./siteAdapter";
 import type { DispatchCapacity } from "./translation_dispatch_capacity";
 export type {
@@ -334,6 +335,8 @@ export interface AiReadiness {
   tracksNotice: string;
   noSubtitlesNotice: string;
   unreadNotice: string;
+  health?: ProviderHealthEntry | null;
+  healthBootId?: string;
 }
 
 // 播放设置合同不含 providers；时间偏移和播放覆盖只存在 PlaybackSession。

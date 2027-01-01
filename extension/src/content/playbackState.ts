@@ -59,6 +59,8 @@ export function createPlaybackState(settings: ContentSettings): PlaybackState {
       tracksNotice: "",
       noSubtitlesNotice: "",
       unreadNotice: "",
+      health: null,
+      healthBootId: "",
     },
     timelines: { first: [], second: [], source: [], placeholder: [] },
     loadErrors: {},
