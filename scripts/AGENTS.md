@@ -2,6 +2,7 @@
 
 L2 · [父级](../AGENTS.md)
 
+- `align-dev.mjs`　发布后把 dev 接到 main 后面，保留合并之后的提交。
 - `assert-release-version.sh`　核对发行版本。
 - `audit-safari-app.mjs`　审计 Safari 应用暂存目录。
 - `background-startup.mjs`　在隔离 VM 装载构建后的后台入口。

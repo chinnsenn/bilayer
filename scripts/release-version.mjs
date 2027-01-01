@@ -1,6 +1,6 @@
 // [INPUT]: package.json、package-lock.json 与 CHANGELOG.md 的首个版本标题。
 // [OUTPUT]: 填写发布日期，或在发布后换到下一个补丁版本。
-// [POS]: 发布前后的版本登记，由 release-prepare.yml 和 release.yml 运行，也可以在本地运行。
+// [POS]: 发布前后的版本登记，由 release-prepare.yml 和 release.yml 运行，也可以在本地运行。分支对齐由 align-dev.mjs 负责。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

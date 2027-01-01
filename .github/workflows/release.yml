@@ -323,7 +323,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
-  # 发布后 package.json 要立刻换成下一个版本。只改 dev，main 仍然只接受 PR
+  # 发布后 package.json 要立刻换成下一个版本。只改 dev，main 仍然只接受 PR。
+  # main 只收 squash 或 rebase，合并后两边的提交不同。先把 dev 接到 main 后面，下一次 dev 合进 main 才不会冲突。
+  # 合并之后才进 dev 的提交会保留。对不齐或推送被拒时任务失败，dev 保持原样，可以重跑。
   next-version:
     needs: release
     if: needs.release.outputs.publish == 'true'
@@ -335,18 +337,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
+          fetch-depth: 0
 
-      - name: Start the next patch version on dev
+      - name: Restart dev from main and begin the next patch version
         env:
           VERSION: ${{ needs.release.outputs.version }}
           RELEASE_DATE: ${{ needs.release.outputs.date }}
         run: |
-          next="$(node scripts/release-version.mjs next "$VERSION" "$RELEASE_DATE")"
-          if [[ -z "$next" ]]; then
-            echo "dev 已经不是 $VERSION，不用改版本号"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "chore(release): start $next after v$VERSION"
-          git push origin HEAD:dev
+          before="$(git rev-parse HEAD)"
+          aligned="$(node scripts/align-dev.mjs origin/main)"
+          echo "$aligned"
+          next="$(node scripts/release-version.mjs next "$VERSION" "$RELEASE_DATE")"
+          if [[ -n "$next" ]]; then
+            git commit -am "chore(release): start $next after v$VERSION"
+          else
+            echo "dev 已经不是 $VERSION，不用改版本号"
+          fi
+          if [[ "$(git rev-parse HEAD)" == "$before" ]]; then exit 0; fi
+          # 只在 dev 还停在刚才读到的提交时才推送，期间有人推送就会被拒绝
+          if ! git push --force-with-lease="dev:$before" origin HEAD:dev; then
+            echo "::error title=dev 没有更新::推送被拒绝，dev 保持原样。先重跑这个任务，仍然失败时按 docs/distribution.md 在本地处理" >&2
+            exit 1
+          fi
+          printf '%s\n\n' "$aligned" '本地的 dev 用 `git pull --rebase` 跟上。' >> "$GITHUB_STEP_SUMMARY"
