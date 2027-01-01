@@ -268,7 +268,12 @@ test("the settings page is authorized by URL whether or not the sender carries a
   assert.equal(typeof sentNoTab.latencyMs, "number");
 
   // 就绪度查询对同一 sender 也放行，返回就绪信息而不是“未配置”的假象
-  assert.deepEqual(plain(await worker(readinessRequest, settingsSender)), {
+  const readiness = plain(await worker(readinessRequest, settingsSender));
+  assert.equal(typeof readiness.healthBootId, "string");
+  assert.ok(readiness.healthBootId.length > 0);
+  assert.equal(readiness.health?.status, "healthy");
+  const { health: _health, healthBootId: _bootId, ...readinessCore } = readiness;
+  assert.deepEqual(readinessCore, {
     ok: true,
     configured: true,
     providerName: "OpenAI 官方",

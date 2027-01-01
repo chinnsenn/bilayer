@@ -56,8 +56,9 @@ test("worker broadcasts only committed metadata and notification failure preserv
   }
   assert.equal(port.accepted().length, 1);
   // 广播失败不影响提交：块记录仍然落盘并只广播版本与编号。
-  assert.deepEqual(worker.broadcasts.map((entry) => entry.change.kind), ["start", "finish"]);
-  assert.deepEqual(Object.keys(worker.broadcasts[0].change).sort(), ["changedIds", "generation", "kind", "type", "version"]);
+  const diagnosticBroadcasts = worker.broadcasts.filter((entry) => entry.change.type === "BILAYER_DIAGNOSTICS_CHANGED");
+  assert.deepEqual(diagnosticBroadcasts.map((entry) => entry.change.kind), ["start", "finish"]);
+  assert.deepEqual(Object.keys(diagnosticBroadcasts[0].change).sort(), ["changedIds", "generation", "kind", "type", "version"]);
   const status = await worker.asSettings({ type: "BILAYER_QUERY_RAW_DIAGNOSTICS", view: "status" });
   assert.equal(status.counts.normal, 1);
   const loaded = await worker.asSettings({
