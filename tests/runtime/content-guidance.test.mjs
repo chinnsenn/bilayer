@@ -149,16 +149,35 @@ test("AI cost notice does not consume the later disconnected-service demand card
   await settle(p);
   assert.equal(p.prompt()?.title, "promptAiDemand", "费用卡关闭后仍可提示连接服务");
   const demand = p.prompt();
-  assert.equal(demand.secondary.label, "playbackViewReason");
-  await demand.secondary.run();
-  assert.ok(p.sends.some((message) => message?.type === "BILAYER_OPEN_SETTINGS_DRAWER" && message.tab === "data"));
-  assert.equal(p.prompt().key, demand.key, "打开翻译状态后提示继续保留");
+  assert.equal(demand.secondary, undefined, "未连接 AI 时不展示无意义的查看原因");
+  assert.equal(p.prompt().key, demand.key);
   const claims = p.guidance().filter((message) => message.type === "BILAYER_CLAIM_AI_PROMPT");
   assert.equal(claims.length, 1, "只有真实需求卡领取曝光");
   assert.equal(claims[0].context.providerConnected, false);
   p.prompt().close();
   await settle(p);
   assert.equal(p.prompt(), null, "真实需求卡本片只展示一次");
+});
+
+test("auto mode without configured AI stays silent after guidance dismissal instead of escalating to error pill", async () => {
+  const p = await page({
+    secondSubtitle: { kind: "auto" },
+    configured: false,
+    guidance: { entrySeen: true, aiCostAcknowledged: true },
+  });
+  p.report([english]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await settle(p);
+  await settle(p);
+  assert.equal(p.prompt()?.title, "promptAiDemand");
+  assert.equal(p.prompt()?.secondary, undefined, "未连接 AI 时不展示查看原因");
+  p.prompt().close();
+  await settle(p);
+  assert.equal(p.prompt(), null);
+  p.video.emit("timeupdate");
+  p.video.emit("seeked");
+  await flush();
+  assert.equal(p.prompt(), null, "自动模式未配 AI 关闭引导后不得弹出红色状态胶囊");
 });
 
 test("AI demand is claimed once for this playback with the real media identity", async () => {
@@ -703,4 +722,46 @@ test("missing-card AI action dismisses only the old card and preserves the new c
   assert.equal(p.pageState().resolved.secondChoice.kind, "ai");
   assert.equal(p.pageState().settings.secondSubtitle.kind, "native");
   assert.equal(p.writes.length, 0);
+});
+
+test("panel coach flips left inside non-fullscreen player bounds instead of overflowing into the window", async () => {
+  const p = await page({ secondSubtitle: { kind: "off" }, guidance: { entrySeen: true, panelSeen: false } });
+  p.result.context.adapter.geometry.getFrame = () => ({
+    playerBounds: { left: 24, top: 56, width: 960, height: 540 },
+    controlsBounds: { left: 24, top: 540, width: 960, height: 56 },
+    controlsVisible: true,
+  });
+  p.report([english]);
+  await settle(p);
+  p.result.context.menu.onPanelCoach([
+    { id: "second", rect: { x: 640, y: 260, width: 296, height: 84 } },
+  ]);
+  await flush();
+  const [step] = p.coach();
+  assert.ok(step, "expected panel coach step");
+  assert.ok(step.tip.x >= 24 + 16, `expected tip.x >= 40, got ${step.tip.x}`);
+  assert.ok(step.tip.x + 310 <= 24 + 960 - 16, `expected tip right edge inside player, got ${step.tip.x + 310}`);
+  assert.ok(step.tip.x < 640, `expected tip flipped to the left of menu, got ${step.tip.x}`);
+  assert.ok(step.tip.y >= 56 + 16 && step.tip.y + 156 <= 56 + 540 - 16, `expected tip.y inside player, got ${step.tip.y}`);
+});
+
+test("panel coach clamps horizontally and stacks above the target inside a narrow player", async () => {
+  const p = await page({ secondSubtitle: { kind: "off" }, guidance: { entrySeen: true, panelSeen: false } });
+  p.result.context.adapter.geometry.getFrame = () => ({
+    playerBounds: { left: 20, top: 40, width: 420, height: 360 },
+    controlsBounds: { left: 20, top: 352, width: 420, height: 48 },
+    controlsVisible: true,
+  });
+  p.report([english]);
+  await settle(p);
+  p.result.context.menu.onPanelCoach([
+    { id: "second", rect: { x: 110, y: 230, width: 290, height: 80 } },
+  ]);
+  await flush();
+  const [step] = p.coach();
+  assert.ok(step, "expected panel coach step");
+  const tipWidth = Math.min(310, 420 - 32);
+  assert.ok(step.tip.x >= 36 && step.tip.x + tipWidth <= 424, `expected tip.x clamped within [36, ${424 - tipWidth}], got ${step.tip.x}`);
+  assert.ok(step.tip.y >= 56 && step.tip.y + 156 <= 400 - 16, `expected tip.y within [56, 228], got ${step.tip.y}`);
+  assert.ok(step.tip.y + 156 <= 230, `expected tip stacked above target, got ${step.tip.y}`);
 });

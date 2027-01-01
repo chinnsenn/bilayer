@@ -23,3 +23,10 @@ test("inactive controls or native Off release the native renderer for either dis
     assert.equal(shouldHide({ ...base, subtitlesVisible, nativeOff: true }), false);
   }
 });
+
+test("ownsRendering keeps native subtitles hidden during cue gaps while active and native is on", () => {
+  assert.equal(shouldHide({ ...base, hasActiveCue: false, ownsRendering: true }), true);
+  assert.equal(shouldHide({ ...base, hasActiveCue: false, ownsRendering: false }), false);
+  assert.equal(shouldHide({ ...base, hasActiveCue: false, ownsRendering: true, active: false }), false);
+  assert.equal(shouldHide({ ...base, hasActiveCue: false, ownsRendering: true, nativeOff: true }), false);
+});

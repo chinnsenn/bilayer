@@ -13,7 +13,7 @@ const completionFixture = JSON.parse(gitRead("cases/model-benchmark/fixtures.jso
 const content = (file) => new URL(`../../extension/src/content/${file}.ts`, import.meta.url);
 const modules = Object.fromEntries([
   "subtitleStore", "subtitleParser", "youtubeTracks", "subtitleLoading", "playbackRendering", "playbackState",
-  "playbackSession", "playbackTranslation", "playbackView", "translation_prefetch_scheduler", "translation_dispatch_capacity", "bilibiliTracks",
+  "playbackSession", "playbackTranslation", "playbackView", "promptArbiter", "translation_prefetch_scheduler", "translation_dispatch_capacity", "bilibiliTracks",
 ].map((file) => [file, content(file)]));
 modules.defaults = new URL("../../extension/src/settingsDefaults.ts", import.meta.url);
 modules.source = new URL("../../extension/src/subtitleSourcePolicy.ts", import.meta.url);
@@ -33,7 +33,7 @@ const offline = {
 // Read Git objects through the bundler. The default candidate isolates this thread in the shared worktree.
 const changed = new Set([
   "bilibiliTracks", "japaneseAnnotationScheduler", "nativeSubtitleVisibility", "playbackRendering", "playbackTranslation",
-  "playbackView", "subtitleParser", "subtitleTimelineIndex",
+  "playbackView", "promptArbiter", "subtitleParser", "subtitleTimelineIndex",
   "subtitleLoading", "subtitleStore", "translation_dispatch_capacity", "translation_prefetch_scheduler", "youtubeTracks",
 ].map((name) => `extension/src/content/${name}.ts`));
 changed.add("extension/src/background/translation_block_executor.ts");
@@ -140,11 +140,15 @@ function playback(m, body, { ai = false, cached = [], record, liveView = false, 
       m.bilibiliTracks.normalizeCuesForTrack(m.bilibiliTracks.parseBilibiliCues(response.text), track) }) };
   const store = m.subtitleStore.createSubtitleStore(adapter);
   const controls = { status: "mounted", update() {} };
-  const view = liveView ? m.playbackView.createPlaybackView({ state, adapter, prompts: controls,
+  const arbiter = m.promptArbiter.createPromptArbiter({
+    prompts: controls, isActive: () => true, isDisposed: () => state.disposal.disposed,
+    hasSession: () => Boolean(state.session), text: (key) => key, onTracksNoticeExpired() {},
+  });
+  const view = liveView ? m.playbackView.createPlaybackView({ state, adapter, prompts: controls, arbiter,
     overlay: { render(value) { latest = value; } }, getTranslation: () => translation.render,
     getAnnotation: () => translation.annotation, getToggle: () => null, getColumn: () => controls, getButton: () => controls,
   }) : viewPort;
-  const translation = m.playbackTranslation.createPlaybackTranslation({ state, getView: () => view, openPort: ports.open,
+  const translation = m.playbackTranslation.createPlaybackTranslation({ state, getView: () => view, arbiter, openPort: ports.open,
     async send(message) {
       if (message.type === "BILAYER_READ_TRANSLATION_CUES") {
         cacheRead();
@@ -153,7 +157,7 @@ function playback(m, body, { ai = false, cached = [], record, liveView = false, 
       return { ok: true };
     },
   });
-  const loading = m.subtitleLoading.createSubtitleLoading({ state, store, adapter, view, translation });
+  const loading = m.subtitleLoading.createSubtitleLoading({ state, store, adapter, view, arbiter, translation });
   return {
     state, store, translation, ports: ports.ports,
     async select(timeMs, track = firstTrack) {

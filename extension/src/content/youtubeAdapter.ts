@@ -4,8 +4,8 @@
 // [POS]: YouTube 内容适配器。轨道和正文分别按请求身份与路由世代结算。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import * as sharedSiteRegistry from "../siteRegistry";
-import { createBilibiliGeometry } from "./bilibiliGeometry";
-import { bindFullscreenChange, installFullscreenHostManagement, pickMountTarget } from "./fullscreenMount";
+import { bindFullscreenChange } from "./fullscreenMount";
+import { createYouTubePlayerGeometry } from "./youtubeGeometry";
 import { createDeferred } from "./deferred";
 import {
   normalizeYouTubeCueResponse,
@@ -25,9 +25,8 @@ import {
 import { createYouTubeSubtitleToggle } from "./youtubeSubtitleToggle";
 import { createYouTubeCueReader, youtubeCueReadError } from "./youtubeCues";
 import { createYouTubeNativeMenu } from "./youtubeNativeMenu";
-import type { BilibiliGeometry } from "./bilibiliGeometry";
 import type {
-  SubtitleResponse, AdapterGeometrySnapshot, AdapterControls, Disposer,
+  SubtitleResponse, Disposer,
   NativeMenuController, PlaybackHandlers, SiteAdapter, SiteTrackReport
 } from "./siteAdapter";
 import type { Cue, MediaContext, NativeSelectionEvent, Track } from "../runtimeTypes";
@@ -126,9 +125,14 @@ function createYouTubeAdapter({
     return typeof Candidate === "function" ? Candidate : null;
   }
 
-  const playerGeometry: BilibiliGeometry = createBilibiliGeometry({
-    pageWindow, pageDocument, findVideo, getPlayerRoot, getOverlayMountTarget, getControlsRoot: findControlsBar
+  const playerGeometry = createYouTubePlayerGeometry({
+    pageWindow,
+    pageDocument,
+    isPlaybackPage: () => mediaContext()?.isPlaybackPage === true,
+    hasContext: () => mediaContext() !== null,
+    mutationObserverClass,
   });
+  const { findVideo, getPlayerRoot, installFullscreenManagement } = playerGeometry;
 
   const selection: YouTubeNativeSelection = createYouTubeNativeSelection({
     post: (message, origin) => pageWindow.postMessage(message, origin),
@@ -432,144 +436,6 @@ function createYouTubeAdapter({
     return { key: "", label: "", language: "", type: "manual", format: "text", origin: "human" };
   }
 
-  function findVideo(): HTMLVideoElement | null {
-    if (!mediaContext()?.isPlaybackPage) return null;
-    const player = pageDocument.querySelector("#movie_player") ?? pageDocument.querySelector("ytd-player");
-    return player?.querySelector?.("video") ?? pageDocument.querySelector("video");
-  }
-
-  function getPlayerRoot(): Element | null {
-    if (!mediaContext()?.isPlaybackPage) return null;
-    const video = findVideo();
-    const root = video?.closest?.(".html5-video-player") ?? video?.closest?.("#movie_player") ??
-      pageDocument.querySelector("#movie_player");
-    if (!video || !root || root.isConnected === false || !establishesContainingBlock(root)) return null;
-    if (typeof root.contains === "function" && !root.contains(video)) return null;
-    const bounds = root.getBoundingClientRect?.();
-    if (bounds && (!(bounds.width > 0) || !(bounds.height > 0))) return null;
-    return root;
-  }
-
-  function getOverlayMountTarget(): Element | null {
-    return pickMountTarget(getPlayerRoot, isSupportedFullscreenTarget) ?? getPlayerRoot();
-  }
-
-  function isSupportedFullscreenTarget(target: Element): boolean {
-    if (String(target?.tagName ?? "").toLowerCase() === "video" || !establishesContainingBlock(target)) return false;
-    const video = findVideo();
-    return Boolean(video && (target === getPlayerRoot() || target.contains?.(video)));
-  }
-
-  function findControlsBar(): Element | null {
-    return getPlayerRoot()?.querySelector(".ytp-chrome-bottom") ?? null;
-  }
-
-  function geometrySnapshot(): AdapterGeometrySnapshot {
-    const mount = getOverlayMountTarget();
-    const root = getPlayerRoot();
-    const controls = findControlsBar() ?? findSettingsMount()?.host ?? null;
-    const controlsBounds = boundsOf(controls);
-    const style = controls ? pageWindow.getComputedStyle?.(controls) : null;
-    return {
-      frame: mount ? playerGeometry.getPlayerFrame(mount) : null,
-      playerBounds: boundsOf(root),
-      controlsBounds,
-      controlsVisible: !!controlsBounds && !root?.classList?.contains("ytp-autohide")
-        && style?.display !== "none" && style?.visibility !== "hidden" && style?.opacity !== "0"
-    };
-  }
-
-  const adapterGeometry = {
-    coordinateSpace: "player" as const,
-    getMountTarget: getOverlayMountTarget,
-    getFrame: geometrySnapshot,
-    observe(listener: (snapshot: AdapterGeometrySnapshot) => void): Disposer {
-      return playerGeometry.observePlayerGeometry(() => listener(geometrySnapshot()));
-    }
-  };
-
-  function findSettingsMount(): { host: Element; before: Element | null } | null {
-    if (!mediaContext()) return null;
-    const player = pageDocument.querySelector("ytd-player") ?? getPlayerRoot();
-    const controls = player?.querySelector(".ytp-right-controls");
-    if (!controls) return null;
-    const before = controls.querySelector(".ytp-subtitles-button") ?? controls.querySelector(".ytp-settings-button");
-    return { host: before?.parentElement ?? controls, before };
-  }
-
-  const adapterControls: AdapterControls = {
-    getMount: findSettingsMount,
-    getAnchor(): Element | null {
-      const mount = findSettingsMount();
-      return mount?.before ?? mount?.host?.lastElementChild ?? null;
-    },
-    observe(listener: () => void): Disposer {
-      const Observer = mutationObserverClass();
-      const stableRoot = pageDocument.documentElement;
-      if (!Observer || !stableRoot) return () => {};
-      const controlsRoot = (): Element | null =>
-        pageDocument.querySelector("ytd-player") ?? pageDocument.querySelector("#movie_player");
-      let observedControls: Element | null = controlsRoot();
-      let scheduled = false;
-      let active = true;
-      const hasControlsRoot = (node: Node): boolean => {
-        if (observedControls && (node === observedControls || node.contains(observedControls))) return true;
-        if (node.nodeType !== 1) return false;
-        const element = node as Element;
-        return element.matches("ytd-player, #movie_player") || element.querySelector("ytd-player, #movie_player") !== null;
-      };
-      const observer = new Observer((records) => {
-        if (!active) return;
-        let rootMayHaveChanged = false;
-        for (const record of records) {
-          if (!record || (record.target == null && !record.addedNodes && !record.removedNodes)) {
-            schedule();
-            return;
-          }
-          if (observedControls && (record.target === observedControls || observedControls.contains(record.target))) {
-            schedule();
-            return;
-          }
-          for (const node of record.addedNodes ?? []) if (hasControlsRoot(node)) rootMayHaveChanged = true;
-          for (const node of record.removedNodes ?? []) if (hasControlsRoot(node)) rootMayHaveChanged = true;
-          if (rootMayHaveChanged) break;
-        }
-
-        if (rootMayHaveChanged) {
-          const next = controlsRoot();
-          if (next !== observedControls) {
-            observedControls = next;
-            schedule();
-            return;
-          }
-        }
-      });
-      function schedule(): void {
-        if (scheduled) return;
-        scheduled = true;
-        const requestFrame = pageWindow.requestAnimationFrame ?? globalThis.requestAnimationFrame;
-        const run = (): void => {
-          scheduled = false;
-          if (active) listener();
-        };
-        if (typeof requestFrame !== "function") {
-          run();
-          return;
-        }
-        requestFrame.call(pageWindow, run);
-      }
-      try { observer.observe(stableRoot, { childList: true, subtree: true }); }
-      catch {
-        observer.disconnect();
-        return () => {};
-      }
-      return () => {
-        active = false;
-        observer.disconnect();
-      };
-    }
-  };
-
   function observeVideos(onVideo: (video: HTMLVideoElement | null) => void): Disposer {
     const Observer = mutationObserverClass();
     if (!Observer) return () => {};
@@ -597,33 +463,6 @@ function createYouTubeAdapter({
       for (const [type, handler] of bindings) video.removeEventListener(type, handler);
       unbindFullscreen();
     };
-  }
-
-  function installFullscreenManagement(host: HTMLElement): void {
-    installFullscreenHostManagement(host, getPlayerRoot, isSupportedFullscreenTarget);
-  }
-
-  function establishesContainingBlock(element: Element): boolean {
-    if (!element) return false;
-    const getStyle = pageWindow.getComputedStyle ?? globalThis.getComputedStyle;
-    if (typeof getStyle !== "function") return false;
-    let style: CSSStyleDeclaration | null;
-    try { style = getStyle.call(pageWindow, element); } catch { return false; }
-    if (!style) return false;
-    const nonStaticPosition = typeof style.position === "string" && style.position !== "static";
-    const createsContainingBlock = [style.transform, style.filter, style.perspective, style.backdropFilter]
-      .some((value) => typeof value === "string" && value !== "none");
-    const containment = String(style.contain ?? "");
-    const willChange = String(style.willChange ?? "");
-    const contained = /(?:layout|paint|strict|content)/.test(containment) ||
-      /(?:transform|filter|perspective)/.test(willChange) || style.contentVisibility === "auto";
-    return nonStaticPosition || createsContainingBlock || contained;
-  }
-
-  function boundsOf(target: Element | null): { left: number; top: number; width: number; height: number } | null {
-    const bounds = target?.getBoundingClientRect?.();
-    if (!bounds || !(bounds.width > 0) || !(bounds.height > 0)) return null;
-    return { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
   }
 
   function setNativeSubtitlesHidden(hidden: boolean): void {
@@ -706,10 +545,9 @@ function createYouTubeAdapter({
     subtitleToggle: {
       bind: (options: { onToggleVisibility(): void }) => subtitleToggle.bind(options)
     },
-    geometry: adapterGeometry,
-    controls: adapterControls,
+    geometry: playerGeometry.geometry,
+    controls: playerGeometry.controls,
     controlsBehavior: Object.freeze({
-      displayToggleWithNativeMenu: true,
       keepButtonWithNativeMenu: true,
       pinBeforeAnchor: true,
       omitSlotMargin: true,

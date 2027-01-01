@@ -141,7 +141,7 @@ function finishCoach(): void {
       />
       <BlPill
         v-else-if="prompt.variant === 'pill'"
-        :text="displayTitle ?? ''"
+        :text="error ? failureLabel : (displayTitle ?? '')"
         :state="error ? 'error' : prompt.tone === 'warning' ? 'warning' : prompt.tone === 'error' ? 'error' : 'default'"
         :action-label="copy.primary"
         :action-label-short="prompt.primary?.shortLabel"

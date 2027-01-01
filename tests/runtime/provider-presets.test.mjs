@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与服务预设。
+// [OUTPUT]: 验证预设只读性与模型选择。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -8,21 +12,13 @@ const presets = (await loadModuleGraph({
   modules: { presets: new URL("../../extension/src/providerPresets.ts", import.meta.url) }
 })).modules.presets;
 
-// 固定期望：抄自已退役的 settings.js LLM_PRESETS。nameKey 非空表示名称走 i18n，否则 name 为字面名称；
-// 服务品牌名不翻译（原型格子同样显示品牌），只有产品词“自定义”走 i18n
 const EXPECTED = {
-  openai: { name: "OpenAI", nameKey: null, endpoint: "", model: "gpt-4o-mini",
-    models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "chatgpt-4o-latest"] },
-  deepseek: { name: "DeepSeek", nameKey: null, endpoint: "https://api.deepseek.com/v1/chat/completions", model: "deepseek-chat",
-    models: ["deepseek-chat", "deepseek-reasoner"] },
-  openrouter: { name: "OpenRouter", nameKey: null, endpoint: "https://openrouter.ai/api/v1/chat/completions", model: "google/gemini-2.5-flash",
-    models: ["google/gemini-2.5-flash", "anthropic/claude-3.5-haiku", "openai/gpt-4o-mini", "deepseek/deepseek-chat"] },
-  groq: { name: "Groq", nameKey: null, endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile",
-    models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"] },
-  siliconflow: { name: "SiliconFlow", nameKey: null, endpoint: "https://api.siliconflow.cn/v1/chat/completions", model: "deepseek-ai/DeepSeek-V3",
-    models: ["deepseek-ai/DeepSeek-V3", "deepseek-ai/DeepSeek-R1", "Qwen/Qwen2.5-7B-Instruct"] },
-  ollama: { name: "Ollama", nameKey: null, endpoint: "http://localhost:11434/v1/chat/completions", model: "qwen2.5:7b",
-    models: ["qwen2.5:7b", "llama3.2", "deepseek-r1:8b"] }
+  openai: { name: "OpenAI", nameKey: null, endpoint: "" },
+  deepseek: { name: "DeepSeek", nameKey: null, endpoint: "https://api.deepseek.com/v1/chat/completions" },
+  openrouter: { name: "OpenRouter", nameKey: null, endpoint: "https://openrouter.ai/api/v1/chat/completions" },
+  groq: { name: "Groq", nameKey: null, endpoint: "https://api.groq.com/openai/v1/chat/completions" },
+  siliconflow: { name: "SiliconFlow", nameKey: null, endpoint: "https://api.siliconflow.cn/v1/chat/completions" },
+  ollama: { name: "Ollama", nameKey: null, endpoint: "http://localhost:11434/v1/chat/completions" },
 };
 
 test("module and every preset are frozen", () => {
@@ -32,7 +28,6 @@ test("module and every preset are frozen", () => {
   assert.ok(Object.isFrozen(presets.CUSTOM_PRESET));
   for (const preset of Object.values(presets.PRESETS)) {
     assert.ok(Object.isFrozen(preset));
-    assert.ok(Object.isFrozen(preset.models));
   }
   assert.equal(Object.hasOwn(presets.CUSTOM_PRESET, "pricingUrl"), false);
 });
@@ -42,13 +37,8 @@ test("six presets keep their fixed field values", () => {
   assert.deepEqual([...presets.PRESET_ORDER], Object.keys(EXPECTED));
   for (const [key, expected] of Object.entries(EXPECTED)) {
     const next = presets.PRESETS[key];
-    assert.equal(next.id, key);
-    assert.equal(next.endpoint, expected.endpoint, `${key}.endpoint`);
-    assert.equal(next.model, expected.model, `${key}.model`);
-    assert.deepEqual(plain(next.models), expected.models, `${key}.models`);
-    assert.equal(next.nameKey, expected.nameKey, `${key}.nameKey`);
-    assert.equal(Object.hasOwn(next, "pricingUrl"), false);
-    if (expected.name) assert.equal(next.name, expected.name, `${key}.name`);
+    assert.deepEqual(plain(next), { id: key, ...expected });
+    assert.equal(presets.createProviderFromPreset(next).model, "");
   }
 });
 

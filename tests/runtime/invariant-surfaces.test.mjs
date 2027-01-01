@@ -41,7 +41,7 @@ test("E11 real WXT entry definitions invoke only their designated work when star
   });
   assert.deepEqual(calls, []);
   const content = modules["bilayer.content"].default;
-  assert.deepEqual(Array.from(content.matches).sort(), [...activeMatchPatterns()].sort());
+  assert.deepEqual(Array.from(content.matches).sort(), [...activeMatchPatterns("static")].sort());
   assert.equal(content.runAt, "document_start");
   for (const [name] of descriptors) await modules[name].default.main();
   assert.deepEqual(calls, descriptors.map(([name]) => name));

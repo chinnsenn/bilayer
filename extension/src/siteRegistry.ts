@@ -3,6 +3,7 @@
 // [POS]: 全仓库唯一的站点元数据与路由事实源，供后台、内容脚本与 UI 共用。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import siteManifest from "./siteManifest.json";
+import { isCredentialFreeHttpsUrl } from "./urlSafety";
 
 export type SiteRegistration = "static" | "optional";
 
@@ -13,6 +14,15 @@ export interface SiteDescriptor {
   readonly registration: SiteRegistration;
   readonly homeUrl: string;
   readonly matches: readonly string[];
+}
+
+/** 需单独授权的动态注册项。scriptPath 收窄注入路径，enabledBy 指向共用开关的站点。 */
+export interface OptionalSiteSpec {
+  id: string;
+  matches: readonly string[];
+  allFrames?: boolean;
+  scriptPath?: string;
+  enabledBy?: string;
 }
 
 interface ManifestSiteEntry {
@@ -36,6 +46,7 @@ interface SiteDefinition {
   name: string;
   active: boolean;
   registration: SiteRegistration;
+  allFrames?: boolean;
   hosts: Set<string>;
   homeUrl: string;
   mediaPattern: RegExp;
@@ -64,6 +75,7 @@ const bilibiliPlaybackPath = /^\/(?:[a-z]{2,3}(?:-[A-Za-z]{2,4})?\/)?video\/(BV[
 const bilibiliEpisodePath = /^\/bangumi\/play\//;
 const netflixPlaybackPath = /^\/watch\/([A-Za-z0-9_-]{1,128})(?:\/|$)/;
 const youtubePlaybackPath = /^\/watch\/?$/;
+const youtubeLivePath = /^\/live\/([A-Za-z0-9_-]{6,64})\/?$/;
 
 const manifestSitesById = new Map<string, ManifestSiteEntry>(
   (siteManifest.staticSites as readonly ManifestSiteEntry[]).map((entry) => [entry.id, entry]),
@@ -82,9 +94,24 @@ function bilibiliPage(url: URL): number {
   return Number.isSafeInteger(page) && page > 0 ? page : 0;
 }
 
+export function youtubeEmbedId(value: unknown): string {
+  const url = parseUrl(value);
+  if (!url || !isCredentialFreeHttpsUrl(url) ||
+      !siteManifest.youtubeEmbedHosts.includes(url.hostname) || url.searchParams.has("v")) return "";
+  const id = /^\/embed\/([A-Za-z0-9_-]{6,64})\/?$/.exec(url.pathname)?.[1] ?? "";
+  return id === "videoseries" || id === "live_stream" ? "" : id;
+}
+
 function youtubeVideoId(url: URL): string {
-  const values = url.searchParams.getAll("v");
-  return values.length === 1 ? values[0] : "";
+  if (youtubePlaybackPath.test(url.pathname)) {
+    const values = url.searchParams.getAll("v");
+    return values.length === 1 ? values[0] : "";
+  }
+  if (url.hostname === "www.youtube.com") {
+    const liveId = youtubeLivePath.exec(url.pathname)?.[1] ?? "";
+    if (liveId) return liveId;
+  }
+  return youtubeEmbedId(url);
 }
 
 function makeStaticDefinition(
@@ -103,6 +130,44 @@ function makeStaticDefinition(
 }
 
 const definitions: SiteDefinition[] = [
+  {
+    id: "ted",
+    name: "TED",
+    active: true,
+    registration: "optional",
+    hosts: new Set(siteManifest.tedHosts),
+    homeUrl: "https://www.ted.com/talks",
+    mediaPattern: /^ted:[a-z0-9][a-z0-9_-]{0,191}$/,
+    mediaId(slug) { return `ted:${slug}`; },
+    watchUrl(slug) { return `https://www.ted.com/talks/${encodeURIComponent(slug)}`; },
+    resolveRoute(url) {
+      const watchId = /^\/talks\/([a-z0-9][a-z0-9_-]{0,191})\/?$/.exec(url.pathname)?.[1];
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
+    },
+  },
+  {
+    id: "vimeo",
+    name: "Vimeo",
+    active: true,
+    registration: "optional",
+    allFrames: true,
+    hosts: new Set(siteManifest.vimeoHosts),
+    homeUrl: "https://vimeo.com",
+    mediaPattern: /^vimeo:[1-9][0-9]{0,15}$/,
+    mediaId(id) { return "vimeo:" + id; },
+    watchUrl(id) { return "https://vimeo.com/" + encodeURIComponent(id); },
+    resolveRoute(url) {
+      const match = url.hostname === "player.vimeo.com"
+        ? /^\/video\/([1-9][0-9]{0,15})\/?$/.exec(url.pathname)
+        : /^\/(?:(?:channels\/[A-Za-z0-9_-]+|groups\/[A-Za-z0-9_-]+\/videos|album\/[1-9][0-9]{0,15}\/video|showcase\/[1-9][0-9]{0,15}\/video)\/)?([1-9][0-9]{0,15})(?:\/[0-9a-f]{6,32})?\/?$/i.exec(url.pathname);
+      const watchId = match?.[1];
+      if (!watchId) return null;
+      const mediaId = this.mediaId(watchId);
+      return { watchId, mediaId, contextKey: mediaId, playbackUrl: this.watchUrl(watchId) };
+    },
+  },
   makeStaticDefinition("netflix", {
     active: true,
     mediaPattern: /^netflix:[A-Za-z0-9_-]{1,128}$/,
@@ -130,7 +195,6 @@ const definitions: SiteDefinition[] = [
     mediaId(videoId) { return `youtube:${videoId}`; },
     watchUrl(videoId) { return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`; },
     resolveRoute(url) {
-      if (!youtubePlaybackPath.test(url.pathname)) return null;
       const watchId = youtubeVideoId(url);
       if (!watchId) return null;
       const mediaId = this.mediaId(watchId);
@@ -141,11 +205,11 @@ const definitions: SiteDefinition[] = [
       const page = parseUrl(pageUrl);
       const subtitle = parseUrl(subtitleUrl, page?.origin);
       const pageVideoId = page ? youtubeVideoId(page) : "";
-      if (!page || !subtitle || !youtubePlaybackPath.test(page.pathname) || page.username || page.password || page.port ||
+      if (!page || !subtitle || page.username || page.password || page.port ||
           !this.mediaPattern.test(this.mediaId(pageVideoId))) return false;
       const subtitleVideoIds = subtitle.searchParams.getAll("v");
       return subtitle.protocol === "https:" && !subtitle.username && !subtitle.password && !subtitle.port &&
-        subtitle.hostname === "www.youtube.com" && subtitle.pathname === "/api/timedtext" &&
+        (subtitle.hostname === "www.youtube.com" || subtitle.origin === page.origin) && subtitle.pathname === "/api/timedtext" &&
         subtitleVideoIds.length === 1 && subtitleVideoIds[0] === pageVideoId;
     },
   }),
@@ -188,12 +252,27 @@ const definitions: SiteDefinition[] = [
 
 const byId = new Map(definitions.map((site) => [site.id, site]));
 
+/**
+ * 增强隐私模式的嵌入域名不属于必需权限：新增必需域名会让 Chrome / Edge 在升级时停用扩展，直到用户重新同意。
+ * 域名从嵌入清单里减去 YouTube 静态域名得出，与 YouTube 共用开关，不是独立站点。
+ */
+export const YOUTUBE_PRIVACY_EMBED_ID = "youtube-nocookie";
+const youtubePrivacyEmbed: Readonly<OptionalSiteSpec> = Object.freeze({
+  id: YOUTUBE_PRIVACY_EMBED_ID,
+  matches: Object.freeze(siteManifest.youtubeEmbedHosts
+    .filter((host) => !requireManifestSite("youtube").hosts.includes(host)).map((host) => `https://${host}/*`)),
+  allFrames: true,
+  scriptPath: "/embed/*",
+  enabledBy: "youtube",
+});
+
 function parseUrl(value: unknown, base?: string): URL | null {
   try { return new URL(String(value), base); } catch { return null; }
 }
 
 function hostMatches(site: SiteDefinition, url: URL): boolean {
-  return url.protocol === "https:" && !url.username && !url.password && !url.port && site.hosts.has(url.hostname);
+  return isCredentialFreeHttpsUrl(url) &&
+    (site.hosts.has(url.hostname) || (site.id === "youtube" && Boolean(youtubeEmbedId(url))));
 }
 
 function matchesForDefinition(site: SiteDefinition): string[] {
@@ -255,11 +334,13 @@ function mediaIdFromUrl(value: unknown, options?: { includePlanned?: boolean }):
   return siteForUrl(value, options)?.mediaId ?? "";
 }
 
-function activeMatchPatterns(): string[] {
-  return definitions.filter((site) => site.active).flatMap(matchesForDefinition);
+function activeMatchPatterns(registration?: SiteRegistration): string[] {
+  return definitions.filter((site) => site.active && (!registration || site.registration === registration))
+    .flatMap(matchesForDefinition);
 }
 
 function siteMatchPatterns(siteId: string): string[] {
+  if (siteId === youtubePrivacyEmbed.id) return [...youtubePrivacyEmbed.matches];
   const site = byId.get(siteId);
   return site ? matchesForDefinition(site) : [];
 }
@@ -286,10 +367,13 @@ function staticSiteIds(): string[] {
   return definitions.filter((site) => site.active && site.registration === "static").map((site) => site.id);
 }
 
-function optionalSiteSpecs(): Array<{ id: string; matches: readonly string[] }> {
-  return definitions
-    .filter((site) => site.active && site.registration === "optional")
-    .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)) }));
+function optionalSiteSpecs(): OptionalSiteSpec[] {
+  return [
+    ...definitions
+      .filter((site) => site.active && site.registration === "optional")
+      .map((site) => ({ id: site.id, matches: Object.freeze(matchesForDefinition(site)), ...(site.allFrames ? { allFrames: true } : {}) })),
+    youtubePrivacyEmbed,
+  ];
 }
 
 function allowsSubtitleUrl(pageUrl: string, subtitleUrl: string): boolean {

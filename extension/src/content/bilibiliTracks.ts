@@ -1,5 +1,6 @@
 
 import { normalizeAsrCues } from "./subtitleParser";
+import { isCredentialFreeHttpsUrl } from "../urlSafety";
 import type { Cue, Track } from "../runtimeTypes";
 import type { ReadDiagnostic } from "./siteAdapter";
 
@@ -118,8 +119,7 @@ export function safeSubtitleUrl(value: unknown): string {
   if (typeof value !== "string" || value.length > 8192) return "";
   try {
     const url = new URL(value, "https://aisubtitle.hdslb.com/");
-    return url.protocol === "https:" && url.hostname === "aisubtitle.hdslb.com" &&
-      !url.username && !url.password && !url.port ? url.href : "";
+    return isCredentialFreeHttpsUrl(url) && url.hostname === "aisubtitle.hdslb.com" ? url.href : "";
   } catch { return ""; }
 }
 

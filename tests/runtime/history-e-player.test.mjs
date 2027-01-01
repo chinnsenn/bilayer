@@ -186,7 +186,8 @@ test("D148 4669feb3 degenerate frame gestures do not capture or commit; large hi
     h.primary.children[0].rect = { left: 0, top: 300, width, height: 50 };
     h.overlay.setEditMode({ role: "primary", labels });
     assert.equal(Number.parseFloat(h.edit.band.style.width), width);
-    assert.ok(Number.parseFloat(h.edit.grips["size-top"].style.left) + 25 <= Number.parseFloat(h.edit.grips["width-right"].style.left) - 8);
+    assert.equal(h.edit.grips["size-top"].hidden, true);
+    assert.equal(h.edit.grips["width-right"].hidden, false);
     for (const [index, [edge, sign]] of [["right", 1], ["left", -1]].entries()) {
       const handle = h.edit.grips[`width-${edge}`];
       const down = { clientX: width / 2, clientY: 325, pointerId: 11, pointerType: "touch", button: 0 };
@@ -249,7 +250,7 @@ test("D174 7b5fd43d c3d0822a e8a7ab62 frame growth restores configured font with
       h.primary.rect = { left: 0, top: 20, width: size[0], height: 60 };
       cue.rect = { left: 0, top: 20, width: size[0], height: 50 };
       h.overlay.setEditMode({ role: "primary", labels });
-      h.edit.grips["size-top"].dispatch("keydown", { key: "ArrowDown", preventDefault() {}, stopPropagation() {} });
+      h.edit.sizeDec.dispatch("click");
       const desired = Math.max(18, configured - 1);
       const reported = scale >= 1 ? desired : Math.min(desired, Math.max(12, Math.round(size[1] * 1.05) / 10));
       assert.equal(h.edit.readout.textContent, `size ${reported}px`, `${configured}:${size}`);
@@ -266,6 +267,7 @@ class DrawerElement {
   get isConnected() { return !!this.parentElement || this === this.ownerDocument.documentElement; }
   append(...nodes) { for (const n of nodes) { n.remove(); n.parentElement = this; this.children.push(n); } }
   remove() { if (this.parentElement) { const a = this.parentElement.children; a.splice(a.indexOf(this), 1); this.parentElement = null; } }
+  getAttribute(k) { return this.attrs[k] ?? null; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
   attachShadow() { return this.shadow = new DrawerElement("shadow", this.ownerDocument); }
   addEventListener(k, fn) { const a = this.listeners.get(k) ?? []; a.push(fn); this.listeners.set(k, a); }
@@ -284,14 +286,13 @@ function drawerHarness(reduced = false) {
   document.documentElement = document.createElement("html");
   document.body = document.createElement("body");
   document.documentElement.append(document.body);
-  const target = document.createElement("div");
-  document.body.append(target);
+  const target = document.documentElement;
   let id = 0;
-  const window = { addEventListener() {}, removeEventListener() {}, innerWidth: 1280,
+  const window = { addEventListener() {}, removeEventListener() {}, innerWidth: 1280, innerHeight: 800,
     matchMedia: () => ({ matches: reduced }), setTimeout: fn => { timers.set(++id, fn); return id; }, clearTimeout: id => timers.delete(id) };
   const { drawer } = graph.run({ document, window }).modules;
   const controller = drawer.createSettingsDrawer({ pageWindow: window, pageDocument: document,
-    getMountTarget: () => target, getUrl: () => "moz-extension://fixture/settings.html?drawer=1#token" });
+    getUrl: () => "moz-extension://fixture/settings.html?drawer=1#token" });
   return { controller, target, document, docListeners, timers };
 }
 
@@ -305,7 +306,7 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 stale animation/fallback cleanup cannot re
       assert.equal(old.shadow.children[1].children[0], oldFrame, "changing sections reuses the iframe");
       h.controller.close();
       assert.equal(h.controller.isOpen, false);
-      assert.equal(h.controller.getWidth(), 0);
+      assert.equal(old.attrs["data-state"], "closing");
       assert.equal(old.attrs.inert, "");
       const fallback = [...h.timers.values()].at(-1);
       h.controller.open("ai");
@@ -319,9 +320,9 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 stale animation/fallback cleanup cannot re
       assert.equal(current.parentElement, h.target, "duplicated stale completion is idempotent");
     }
     h.controller.dispose();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
     h.controller.open();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
   }
 });
 
@@ -330,7 +331,7 @@ test("D164 47aa1cf3 3c3d1e3b 4669feb3 fullscreen reparenting preserves the open 
     const h = drawerHarness();
     const full = h.document.createElement("main"), invoker = h.document.createElement("button");
     h.document.body.append(full);
-    h.target.append(invoker);
+    h.document.body.append(invoker);
     invoker.focus();
     h.controller.open("ai");
     const entry = h.target.children.at(-1);
@@ -357,14 +358,14 @@ test("D164 4669feb3 reduced motion and keyboard release drawer synchronously", (
   for (const reduced of [false, true]) for (const keyboard of [false, true]) {
     const h = drawerHarness(reduced);
     h.controller.open();
-    const host = h.target.children[0];
+    const host = h.target.children.at(-1);
     if (keyboard) h.docListeners.get("keydown")({ key: "Escape", target: h.document.body, defaultPrevented: false, preventDefault() {}, stopPropagation() {} });
     else h.controller.close();
     assert.equal(h.controller.isOpen, false);
     assert.equal(host.parentElement === null, reduced || keyboard);
     assert.equal(h.timers.size, reduced || keyboard ? 0 : 1);
     h.controller.dispose();
-    assert.equal(h.target.children.length, 0);
+    assert.deepEqual(h.target.children, [h.document.body]);
   }
 });
 

@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖站点控制栏策略、播放器快捷菜单与多语言文案。
+// [OUTPUT]: 导出 createPlayerSettingsButton 和按钮控制器契约。
+// [POS]: content/ 控制栏入口。协调原生控件的替换、尺寸、焦点与菜单开合。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { t } from "../i18n";
 import { createPlayerQuickMenu } from "../../../ui/src/player-menu/controller";
 import type { PanelGuideStep } from "../../../ui/src/player-menu/promptView";
@@ -7,7 +10,6 @@ import type { SiteAdapter, AdapterControlsBehavior } from "./siteAdapter";
 
 const STANDARD_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({});
 const LEGACY_YOUTUBE_CONTROLS_BEHAVIOR: AdapterControlsBehavior = Object.freeze({
-  displayToggleWithNativeMenu: true,
   keepButtonWithNativeMenu: true,
   pinBeforeAnchor: true,
   omitSlotMargin: true,
@@ -67,7 +69,7 @@ export interface PlayerSettingsButtonOptions {
   onMenuOpenChange?: (opened: boolean) => void;
   /** 未读状态下的细分诊断文案键（如 Bilibili 登录要求）。 */
   getUnreadNoticeKey?: () => string | null;
-  /** YouTube 接管五门控；其他站点继续使用既有入口策略。 */
+  /** 由播放会话判断当前是否接管原生控件。 */
   isTakeoverActive?: () => boolean;
 }
 
@@ -114,44 +116,23 @@ function createPlayerSettingsButton({
   const controlsBehavior = adapter.controlsBehavior
     ?? (adapter.siteId === "youtube" ? LEGACY_YOUTUBE_CONTROLS_BEHAVIOR : STANDARD_CONTROLS_BEHAVIOR);
 
-  function isDisplayToggleWithNativeMenu(): boolean {
-    return Boolean(controlsBehavior.displayToggleWithNativeMenu)
-      && Boolean(adapter.nativeMenu)
-      && !glyphFallback
-      && getNativeMenuStatus?.() === "mounted";
-  }
-
   function refreshLabels(): void {
     if (!button) return;
-    const displayToggle = isDisplayToggleWithNativeMenu();
-    const visible = getState().session.subtitlesVisible !== false;
     let labelKey: keyof typeof BUTTON_LABELS = "playerQuickMenuButton";
-    if (controlsBehavior.displayToggleWithNativeMenu) {
-      labelKey = displayToggle
-        ? (visible ? "youtubeSubtitleToggleHide" : "youtubeSubtitleToggleShow")
-        : "youtubeSubtitleSettingsOpen";
-    }
     if (button.dataset.state === "error") labelKey = "playerSettingsOpenFailed";
     const label = t(labelKey, { defaultValue: BUTTON_LABELS[labelKey] });
     button.title = label;
     button.setAttribute("aria-label", label);
-    if (displayToggle) {
-      button.setAttribute("aria-pressed", visible ? "true" : "false");
-      button.removeAttribute("aria-haspopup");
-      if (!quickMenu?.opened) button.removeAttribute("aria-expanded");
-    } else {
-      button.removeAttribute("aria-pressed");
-      button.setAttribute("aria-haspopup", "dialog");
-      button.setAttribute("aria-expanded", quickMenu?.opened ? "true" : "false");
-    }
-    if (glyph) glyph.style.opacity = displayToggle && !visible ? ".55" : "1";
-    if (displayToggle || button.dataset.state !== "error")
-      button.style.boxShadow = displayToggle && visible ? "inset 0 -3px 0 #f4935c" : "none";
+    button.removeAttribute("aria-pressed");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-expanded", quickMenu?.opened ? "true" : "false");
+    if (glyph) glyph.style.opacity = "1";
+    if (button.dataset.state !== "error") button.style.boxShadow = "none";
     syncEmphasis();
   }
 
   // L2 站点的配置入口在原生菜单列：Netflix 在列挂载成功时隐藏 glyph，未注入或显式兜底时恢复；
-  // YouTube 在有效接管期间始终保留 CC 位按钮（原生菜单已挂载时为显示开关，回退时为快捷面板入口）。
+  // YouTube 与 TED 仅在有效接管期间替换 CC。配置入口由各站原生菜单能力决定。
   function glyphWanted(): boolean {
     if (controlsBehavior.keepButtonWithNativeMenu) return isTakeoverActive();
     if (!adapter.nativeMenu) return true;
@@ -192,14 +173,17 @@ function createPlayerSettingsButton({
     }
     if (!slot) createButton();
     const before = target.before?.parentElement === target.host ? target.before : null;
+    const hostChanged = slot?.parentElement !== target.host || mountedHost !== target.host;
     const anchorMoved = Boolean(controlsBehavior.pinBeforeAnchor) && slot?.nextElementSibling !== before;
-    if (slot?.parentElement !== target.host || mountedHost !== target.host || mountedBefore !== before || anchorMoved) {
-      quickMenu?.close();
+    if (hostChanged || mountedBefore !== before || anchorMoved) {
+      if (hostChanged) quickMenu?.close();
+      // 样式随插槽生效。在原生按钮隐藏前记住键盘焦点，包括由容器包裹的按钮。
+      const takeFocus = controlsBehavior.pinBeforeAnchor && before?.contains(pageDocument.activeElement);
       removeFromParent(slot);
       target.host.insertBefore(requireSlot(), before);
       mountedHost = target.host;
       mountedBefore = before;
-      if (controlsBehavior.pinBeforeAnchor && pageDocument.activeElement === before) requireButton().focus();
+      if (takeFocus) requireButton().focus({ preventScroll: true });
     }
     refreshLabels();
     applyMetrics(target.host, before);
@@ -225,7 +209,7 @@ function createPlayerSettingsButton({
   function neighborOf(before: Element | null): Element | null {
     let node: Element | null = before;
     for (let hops = 0; node && hops < 3; hops += 1, node = node.nextElementSibling) {
-      if (node !== slot && node.querySelector?.("svg, img")) return node;
+      if (node !== slot && node.querySelector?.("svg, img") && sizeOf(node).width > 0) return node;
     }
     return before;
   }
@@ -235,9 +219,17 @@ function createPlayerSettingsButton({
       node !== slot && node.tagName?.toLowerCase() !== "script" && sizeOf(node).width > 0);
     if (!neighbor) return FALLBACK;
     const box = sizeOf(neighbor);
-    const icon = neighbor.querySelector?.("svg, img");
-    const iconBox = icon ? sizeOf(icon) : { width: 0, height: 0 };
-    const iconSide = Math.min(iconBox.width, iconBox.height);
+    const candidates = typeof neighbor.querySelectorAll === "function"
+      ? Array.from(neighbor.querySelectorAll("svg, img"))
+      : (() => {
+        const first = neighbor.querySelector?.("svg, img");
+        return first ? [first] : [];
+      })();
+    const icon = candidates.find((el) => {
+      const rect = sizeOf(el);
+      return rect.width > 0 && rect.height > 0;
+    }) ?? null;
+    const iconSide = icon ? measureIconSide(icon, box) : 0;
     let color = "";
     try { color = pageWindow.getComputedStyle?.(neighbor)?.color ?? ""; } catch { /* cross-document neighbor: keep fallback */ }
     if (!color || /^rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)$|^transparent$/.test(color)) color = FALLBACK.color;
@@ -246,6 +238,87 @@ function createPlayerSettingsButton({
       glyph: iconSide > 0 ? clamp(Math.round(iconSide), 16, 48) : FALLBACK.glyph,
       color
     };
+  }
+
+  function measureSvgBBox(icon: Element, vbW: number, vbH: number): { width: number; height: number } | null {
+    if (typeof icon.querySelectorAll === "function") {
+      const primitives = Array.from(icon.querySelectorAll("path, circle, rect, polygon, polyline, ellipse, use"));
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const primitive of primitives) {
+        if (typeof primitive.closest === "function" && primitive.closest("defs, clipPath, mask")) continue;
+        const fill = primitive.getAttribute?.("fill")?.trim().toLowerCase();
+        const stroke = primitive.getAttribute?.("stroke")?.trim().toLowerCase();
+        const opacity = primitive.getAttribute?.("opacity")?.trim();
+        if (opacity === "0") continue;
+        if (fill === "none" && (!stroke || stroke === "none")) continue;
+        const graphics = primitive as SVGGraphicsElement;
+        if (typeof graphics.getBBox !== "function") continue;
+        try {
+          const bbox = graphics.getBBox();
+          if (bbox.width <= 0 || bbox.height <= 0) continue;
+          if (vbW > 0 && vbH > 0 && bbox.width >= vbW * 0.95 && bbox.height >= vbH * 0.95) continue;
+          left = Math.min(left, bbox.x);
+          top = Math.min(top, bbox.y);
+          right = Math.max(right, bbox.x + bbox.width);
+          bottom = Math.max(bottom, bbox.y + bbox.height);
+        } catch { /* skip unrendered primitive */ }
+      }
+      if (Number.isFinite(left) && right > left && bottom > top) {
+        return { width: right - left, height: bottom - top };
+      }
+    }
+    const graphics = icon as SVGGraphicsElement;
+    if (typeof graphics.getBBox === "function") {
+      try {
+        const bbox = graphics.getBBox();
+        if (bbox.width > 0 && bbox.height > 0) return { width: bbox.width, height: bbox.height };
+      } catch { /* getBBox fails on unrendered or mocked SVG: fall through */ }
+    }
+    return null;
+  }
+
+  function measureIconSide(icon: Element, buttonBox: { width: number; height: number }): number {
+    const iconBox = sizeOf(icon);
+    if (iconBox.width <= 0 || iconBox.height <= 0) return 0;
+    if (icon.tagName?.toLowerCase() === "svg") {
+      const { width: vbW, height: vbH } = svgViewBoxSize(icon);
+      const bbox = measureSvgBBox(icon, vbW, vbH);
+      let measured: number;
+      if (bbox) {
+        if (vbW > 0 && vbH > 0) {
+          const scale = Math.min(iconBox.width / vbW, iconBox.height / vbH);
+          measured = Math.max(bbox.width, bbox.height) * scale;
+        } else {
+          measured = Math.max(bbox.width, bbox.height);
+        }
+      } else {
+        measured = Math.min(iconBox.width, iconBox.height);
+      }
+      const minButton = Math.min(buttonBox.width, buttonBox.height);
+      // Full-button padded SVGs (e.g. YouTube 100%×100% viewBox="0 0 36 36") need ink-ratio scaling.
+      if (minButton > 0 && measured >= minButton * 0.85 && measured > 28) {
+        return measured * 0.58;
+      }
+      return measured;
+    }
+    return Math.min(iconBox.width, iconBox.height);
+  }
+
+  function svgViewBoxSize(icon: Element): { width: number; height: number } {
+    const baseVal = (icon as SVGSVGElement).viewBox?.baseVal;
+    if (baseVal && baseVal.width > 0 && baseVal.height > 0) {
+      return { width: baseVal.width, height: baseVal.height };
+    }
+    const raw = icon.getAttribute?.("viewBox");
+    if (!raw) return { width: 0, height: 0 };
+    const parts = raw.trim().split(/[\s,]+/).map(Number);
+    if (parts.length === 4 && parts.every(Number.isFinite) && parts[2]! > 0 && parts[3]! > 0) {
+      return { width: parts[2]!, height: parts[3]! };
+    }
+    return { width: 0, height: 0 };
   }
 
   function sizeOf(node: Element): { width: number; height: number } {
@@ -317,11 +390,6 @@ function createPlayerSettingsButton({
     const target = requireButton();
     if (target.dataset.state === "opening") return;
     target.dataset.state = "ready";
-    if (isDisplayToggleWithNativeMenu()) {
-      const currentlyVisible = getState().session.subtitlesVisible !== false;
-      void onAction({ type: "visibility", value: !currentlyVisible });
-      return;
-    }
     target.style.background = "transparent";
     target.style.boxShadow = "none";
     quickMenu?.toggle();
@@ -369,8 +437,7 @@ function createPlayerSettingsButton({
 
   function syncEmphasis(): void {
     if (button) {
-      const toggleOn = isDisplayToggleWithNativeMenu() && getState().session.subtitlesVisible !== false;
-      button.style.opacity = hovered || focused || toggleOn ? "1" : REST_OPACITY;
+      button.style.opacity = hovered || focused ? "1" : REST_OPACITY;
     }
   }
 
@@ -406,9 +473,11 @@ function createPlayerSettingsButton({
   function removeSlot(): void {
     if (!slot) return;
     const restoreFocus = Boolean(controlsBehavior.pinBeforeAnchor) && pageDocument.activeElement === button;
-    const nativeButton = mountedBefore as HTMLElement | null;
     removeFromParent(slot);
-    if (restoreFocus && nativeButton?.isConnected) nativeButton.focus();
+    if (restoreFocus && mountedBefore?.isConnected) {
+      const target = mountedBefore.querySelector("button") ?? (mountedBefore as HTMLElement);
+      target.focus({ preventScroll: true });
+    }
     mountedHost = null;
     mountedBefore = null;
   }
@@ -438,7 +507,7 @@ function createPlayerSettingsButton({
   // getAnchor 是弹出几何锚点——有 glyph 用 glyph，否则用 adapter 的原生控件锚点
   quickMenu = createPlayerQuickMenu({
     adapter, pageWindow, pageDocument, getState, onAction,
-    getButton: () => (button?.isConnected && !isDisplayToggleWithNativeMenu() ? button : null),
+    getButton: () => (button?.isConnected ? button : null),
     getAnchor: () => (button?.isConnected ? button : adapter.controls.getAnchor()),
     onOpenSettings: openDetailedSettings,
     onCoachTargets: onPanelCoach,

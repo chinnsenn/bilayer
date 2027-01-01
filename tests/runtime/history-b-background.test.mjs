@@ -1,3 +1,7 @@
+// [INPUT]: 依赖发送方上下文、设置导航与扩展通信。
+// [OUTPUT]: 验证B 组后台与宿主接口。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,15 +10,14 @@ import { fileURLToPath } from "node:url";
 import { afterEach, test, vi } from "vitest";
 import { createSenderContext } from "../../extension/src/background/sender_context";
 import { createSettingsNavigation } from "../../extension/src/background/settings_navigation";
-import { customStyleGuide } from "../../extension/src/background/background_settings";
 import { createContextTransport } from "../../extension/src/content/extensionTransport";
 import { availableLanguages, createTranslator } from "../../extension/src/i18n";
-import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
+import { createDefaultSettings, DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide } from "../../extension/src/settingsDefaults";
 import { systemClock } from "../../extension/src/systemClock";
 import { translationCacheSourceId } from "../../extension/src/translationCacheKey";
 import { describeConnectionTest } from "../../ui/src/settings/services/diagnostics";
 import { browserCompatParams } from "../../ui/src/settings/about/aboutModel";
-import { hasSiteAccess, needsAuthorization, requestSiteAccess } from "../../ui/src/onboarding/environment";
+import { hasSiteAccess, requestSiteAccess } from "../../ui/src/onboarding/environment";
 import { loadSettings, readStoredSettings, writeSettings } from "../../ui/src/lib/storage";
 import wxt from "../../wxt.config";
 import { auditSafariApp } from "../../scripts/audit-safari-app.mjs";
@@ -298,8 +301,8 @@ test("D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 About interpolation agrees with l
   for (const code of Object.keys(locales)) {
     const i18n = await localized(code);
     const result = i18n.t("aboutCompatSupported", browserCompatParams(code));
-    const badges = Object.fromEntries([...result.matchAll(/(Safari|Chrome|Firefox) (\d+)/g)].map(([, browser, number]) => [browser, Number(number)]));
-    assert.deepEqual(badges, { Safari: major(safari), Chrome: major(chrome), Firefox: major(firefox) });
+    const badges = Object.fromEntries([...result.matchAll(/(Safari|Chrome \/ Edge|Firefox) (\d+)/g)].map(([, browser, number]) => [browser, Number(number)]));
+    assert.deepEqual(badges, { Safari: major(safari), "Chrome / Edge": major(chrome), Firefox: major(firefox) });
     assert.match(result, /macOS 13\.3\+/);
     assert.doesNotMatch(result, /{{|\$[123]/);
   }
@@ -337,7 +340,7 @@ test("D063 4dd43f65 31fb7ce9 d618fdc7 6b38b9a6 Safari app audit enforces the adv
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("D064 0aa8fe21 2d428189 onboarding keeps per-site grant state and browser authorization mode independent", async () => {
+test("D064 0aa8fe21 2d428189 onboarding reads per-site grants consistently across browsers", async () => {
   const supported = ["netflix", "youtube", "bilibili"];
   for (const engine of ["chrome", "firefox", "safari"]) for (let mask = 0; mask < 8; mask++) {
     const granted = new Set(supported.filter((_site, index) => mask & (1 << index)));
@@ -358,7 +361,6 @@ test("D064 0aa8fe21 2d428189 onboarding keeps per-site grant state and browser a
     vi.stubGlobal("navigator", { userAgent: engine === "safari" ? "Mac Safari" : engine === "chrome" ? "Chrome Safari" : "Firefox" });
     vi.stubGlobal("browser", engine === "firefox" ? api : undefined);
     vi.stubGlobal("chrome", api);
-    assert.equal(needsAuthorization(), engine !== "chrome");
     assert.deepEqual(await Promise.all(supported.map(hasSiteAccess)), supported.map((site) => granted.has(site)));
     const missing = supported.filter((site) => !granted.has(site));
     for (const site of missing) {
@@ -538,11 +540,7 @@ test("D071 8444be63 d5f52b5c 8ed61459 9c4a24a5 c3d0822a 48db22e6 locale switchin
       assert.ok(text(code, copy.key, copy.args[0]).includes(seconds));
     }
     assert.equal(i18n.t("historicalMissingCopyKey"), "historicalMissingCopyKey");
-    for (const tag of code.startsWith("zh") ? ["zh_CN", "zh-CN", "zh-Hant"] : ["en", "en-GB", "en_US", "ja"]) {
-      const prompt = defaultTranslationPrompt(tag);
-      assert.equal(/\p{Script=Han}/u.test(prompt), code.startsWith("zh"));
-      assert.equal(customStyleGuide(` ${prompt} `), "");
-      assert.equal(customStyleGuide(`${prompt} + personal`), `${prompt} + personal`);
-    }
+    const guide = createDefaultSettings(code.replace('_', '-')).aiStyleGuide;
+    assert.equal(resolveTranslationStyleGuide(guide), DEFAULT_TRANSLATION_PROMPT);
   }
 });

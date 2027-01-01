@@ -1,7 +1,9 @@
-
-export interface YouTubeCaptionIdentity {
-  languageCode: string; vssId: string; kind: string; translationLanguageCode: string; name: string;
-}
+// [INPUT]: 依赖 YouTube 播放器、字幕身份比较与正文事务状态。
+// [OUTPUT]: 提供原生选轨读写、选择快照和切轨通知。
+// [POS]: 主世界字幕桥的选轨与恢复边界。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { sameTrackIdentity, type YouTubeTrackIdentity as YouTubeCaptionIdentity } from "../youtubeCaptionIdentity";
+export type { YouTubeCaptionIdentity };
 export interface YouTubeNativeTrack {
   languageCode?: unknown; vss_id?: unknown; kind?: unknown; name?: unknown; displayName?: unknown;
   is_translateable?: unknown; translationLanguage?: { languageCode?: unknown; languageName?: unknown };
@@ -363,9 +365,7 @@ export function installYouTubeCaptionSelection(deps: YouTubeSelectionDeps): YouT
 
   function sameSelectionIdentity(left: YouTubeCaptionIdentity, right: YouTubeExpectedSelection | null | undefined): boolean {
     if (!right || isOffExpected(right)) return false;
-    return left.languageCode === right.languageCode && left.vssId === right.vssId &&
-      left.kind === right.kind && left.translationLanguageCode === right.translationLanguageCode &&
-      (!right.name || !left.name || left.name === right.name);
+    return sameTrackIdentity(left, right);
   }
 
   function sameBaseIdentity(entry: YouTubeNativeTrack | null | undefined, identity: { languageCode: string; vssId?: string; kind?: string; name?: string }): boolean {

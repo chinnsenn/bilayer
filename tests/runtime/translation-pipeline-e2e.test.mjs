@@ -1,3 +1,7 @@
+// [INPUT]: 预取调度器、真实消息管线与模拟服务端。
+// [OUTPUT]: 验证块前文与字幕派发行为。
+// [POS]: 翻译运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -100,7 +104,7 @@ function stalled(lines) {
   return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
 }
 
-function harness({ responses = [], contextCount } = {}) {
+function harness({ responses = [], contextCount, maxInFlight = 1 } = {}) {
   let now = 5000;
   const timers = new Map();
   let timerSeq = 0;
@@ -125,7 +129,7 @@ function harness({ responses = [], contextCount } = {}) {
   const ports = [], requests = [], records = [], prompts = [], stale = [], accepted = [];
   const deferred = [];
   const model = modules.model.createTranslationRenderModel();
-  const capacity = modules.capacity.createTranslationDispatchCapacity();
+  const capacity = modules.capacity.createTranslationDispatchCapacity(maxInFlight);
   const pair = () => {
     const created = portPair(clock);
     ports.push(created);
@@ -137,9 +141,10 @@ function harness({ responses = [], contextCount } = {}) {
     resolveContext: async (block) => ({ mediaId: block.mediaId, sourceTrackKey: block.sourceTrackKey, sourceVersion: block.sourceVersion, subtitleRange: null }),
     transport: {
       async request(endpoint, method, snapshot, options) {
-        requests.push({ endpoint, body: options.body, method });
         await options.beforeDispatch?.();
         options.onDispatch?.();
+        // 按实际派发顺序登记请求，让等待者拿到同一轮创建的响应句柄。
+        requests.push({ endpoint, body: options.body, method });
         const next = responses.shift() ?? [];
         if (Array.isArray(next)) return sse(next);
         if (!next.deferred) return stalled(next.lines);
@@ -157,7 +162,7 @@ function harness({ responses = [], contextCount } = {}) {
     clock: { now: () => now, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout },
   };
   const scheduler = modules.scheduler.createTranslationPrefetchScheduler({
-    capacity,
+    capacity, maxInFlight,
     clock,
     openPort: () => {
       const created = pair();
@@ -348,4 +353,30 @@ test("an unsupported sender's block message is rejected before any work", async 
   assert.equal(forged.open().ok, false);
   assert.equal(forged.disconnected, true);
   assert.deepEqual(forged.messages, []);
+});
+
+test("resume and parallel prefetch send source context on the wire without waiting for a preceding response", async () => {
+  const cues = Array.from({ length: 30 }, (_, index) => ({
+    id: 'resume-' + index, text: '台詞 ' + index + '。', start: index * 2, end: index * 2 + 1,
+  }));
+  const h = harness({ contextCount: 4, maxInFlight: 2, responses: [{ deferred: true }, { deferred: true }] });
+  try {
+    h.scheduler.updatePlaybackHead(cues[5].start);
+    h.start({ ...contextA, mediaId: "netflix:75", contextKey: "netflix:75" }, cues);
+    await waitUntil(() => h.requests.length === 2, "首块未返回时第二块仍应派发");
+    assert.equal(h.accepted.length, 0);
+    const payloads = h.requests.map(({ body }) => JSON.parse(JSON.parse(body).messages[1].content));
+    for (const index of [5, 25]) {
+      const payload = payloads.find(({ items }) => items[0].id === cues[index].id);
+      assert.deepEqual(payload.contextBefore, cues.slice(index - 4, index).map(({ text }) => ({ source: text })));
+    }
+    const first = payloads.findIndex(({ items }) => items[0].id === cues[5].id);
+    const lines = (payload) => payload.items.map(({ id }) => id + "\t译文 " + id);
+    h.release(first, lines(payloads[first]));
+    await waitUntil(() => h.model.secondLine(cues[5].id) !== "", "并发请求未返回时首句应可见");
+    assert.equal(h.model.secondLine(cues[25].id), "");
+    h.release(1 - first, lines(payloads[1 - first]));
+    await waitUntil(() => h.accepted.length === 25, "并行续播未收齐");
+    assert.equal(h.requests.length, 2);
+  } finally { h.scheduler.dispose(); }
 });

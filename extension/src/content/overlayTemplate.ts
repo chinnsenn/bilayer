@@ -5,7 +5,8 @@ import {
 import type { PlayerAppearance } from "../subtitleGeometry";
 import { pickMountTarget } from "./fullscreenMount";
 import type { CueRequestRef, GeometryFrame, RuntimeSettings } from "./types";
-import type { SubtitleOverlayOptions, SubtitleRole } from "./overlay";
+import type { SubtitleOverlayOptions, SubtitleRole } from "./overlayTypes";
+import { OVERLAY_CSS } from "./overlayStyles";
 
 export interface ClientRect { left: number; top: number; width: number; height: number }
 
@@ -26,384 +27,7 @@ export interface OverlayHost extends HTMLDivElement {
 export function buildOverlayTemplate(): string {
   return `
     <style>
-      :host {
-        all: initial;
-      }
-
-      /* 每行独立按 CenterY（定位区域顶部到盒中心的百分比）定位；stack 只作为定位参照层，不参与流布局。 */
-      .subtitle-stack {
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-        pointer-events: none;
-      }
-
-      :host([data-coordinate-space="player"]) .subtitle-stack {
-        position: absolute;
-        inset: 0;
-      }
-
-      /* 设置抽屉展开时把字幕渲染舞台右侧内缩，确保双行字幕不被抽屉半裁。 */
-      :host([data-drawer-inset="true"]) .subtitle-stack {
-        right: var(--bilayer-drawer-inset, 0px);
-      }
-
-      /* player host 的盒子已缩至实际图像；行继续使用该画面的局部坐标。 */
-
-      .subtitle {
-        position: fixed;
-        left: 50%;
-        width: 100%;
-        display: grid;
-        gap: ${SUBTITLE_LINE_GAP}px;
-        pointer-events: none;
-        text-align: center;
-      }
-
-      :host([data-coordinate-space="player"]) .subtitle {
-        position: absolute;
-        gap: var(--player-subtitle-line-gap, ${SUBTITLE_LINE_GAP}px);
-      }
-
-      :host([data-drawer-inset="true"]) .subtitle {
-        position: absolute;
-      }
-
-      .subtitle[hidden] {
-        display: none;
-      }
-
-      .subtitle[data-role="primary"] {
-        max-width: var(--primary-subtitle-max-width, 86vw);
-        max-height: var(--primary-subtitle-max-height, none);
-        overflow: var(--primary-subtitle-overflow, visible);
-      }
-
-      .subtitle[data-role="secondary"] {
-        max-width: var(--secondary-subtitle-max-width, 86vw);
-        max-height: var(--secondary-subtitle-max-height, none);
-        overflow: var(--secondary-subtitle-overflow, visible);
-      }
-
-      :host([data-drawer-inset="true"]) .subtitle[data-role="primary"] {
-        max-width: min(var(--primary-subtitle-max-width, 86vw), calc(100% - 24px));
-      }
-
-      :host([data-drawer-inset="true"]) .subtitle[data-role="secondary"] {
-        max-width: min(var(--secondary-subtitle-max-width, 86vw), calc(100% - 24px));
-      }
-
-      /* 中心定位：行以 top 对齐盒中心；JS 量到盒高后写入 --*-subtitle-top（px，已截断）与 ty=0，未量到时退回百分比 + 自身高度一半 */
-      .subtitle[data-role="primary"] {
-        top: var(--primary-subtitle-top, var(--primary-subtitle-center, 67%));
-        transform: translate(-50%, var(--primary-subtitle-ty, -50%));
-      }
-
-      .subtitle[data-role="secondary"] {
-        top: var(--secondary-subtitle-top, var(--secondary-subtitle-center, 79%));
-        transform: translate(-50%, var(--secondary-subtitle-ty, -50%));
-      }
-
-      .line {
-        width: fit-content;
-        max-width: 100%;
-        margin-inline: auto;
-        padding: 3px 10px 5px;
-        overflow-wrap: anywhere;
-        border-radius: 4px;
-        white-space: pre-wrap;
-      }
-
-      :host([data-coordinate-space="player"]) .line {
-        padding: var(--player-line-padding-top, 3px) var(--player-line-padding-inline, 10px)
-          var(--player-line-padding-bottom, 5px);
-        border-radius: var(--player-line-radius, 4px);
-      }
-
-      .subtitle[data-role="primary"] .line {
-        background: var(--primary-subtitle-background, rgba(0, 0, 0, 0.64));
-        color: var(--primary-subtitle-color, #fff);
-        font-family: var(--primary-subtitle-font-family, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif);
-        font-size: var(--primary-subtitle-size, 26px);
-        font-weight: var(--primary-subtitle-weight, 700);
-        line-height: var(--primary-subtitle-line-height, 1.28);
-        -webkit-text-stroke: var(--primary-subtitle-stroke-width, 1px) var(--primary-subtitle-stroke-color, #000);
-        paint-order: stroke fill;
-        text-shadow: 0 2px 2px rgba(0, 0, 0, 0.72);
-      }
-
-      :host([data-coordinate-space="player"]) .subtitle[data-role="primary"] .line {
-        font-size: var(--player-primary-subtitle-size, var(--primary-subtitle-size, 26px));
-        -webkit-text-stroke-width: var(--player-primary-stroke-width, var(--primary-subtitle-stroke-width, 1px));
-      }
-
-      .subtitle[data-role="secondary"] .line {
-        background: var(--secondary-subtitle-background, rgba(0, 0, 0, 0.64));
-        color: var(--secondary-subtitle-color, #fff);
-        font-family: var(--secondary-subtitle-font-family, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif);
-        font-size: var(--secondary-subtitle-size, 28px);
-        font-weight: var(--secondary-subtitle-weight, 700);
-        line-height: var(--secondary-subtitle-line-height, 1.28);
-        -webkit-text-stroke: var(--secondary-subtitle-stroke-width, 1px) var(--secondary-subtitle-stroke-color, #000);
-        paint-order: stroke fill;
-        text-shadow: 0 2px 2px rgba(0, 0, 0, 0.72);
-      }
-
-      :host([data-coordinate-space="player"]) .subtitle[data-role="secondary"] .line {
-        font-size: var(--player-secondary-subtitle-size, var(--secondary-subtitle-size, 28px));
-        -webkit-text-stroke-width: var(--player-secondary-stroke-width, var(--secondary-subtitle-stroke-width, 1px));
-      }
-
-      .line ruby {
-        ruby-align: center;
-        ruby-position: over;
-      }
-
-      .line rt {
-        font-size: 0.52em;
-        font-weight: 600;
-        line-height: 1;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-        -webkit-text-stroke: 0;
-        user-select: none;
-      }
-
-      /* 等待译文只有一条细珊瑚微光：与字幕同宽居中、2px 高，不使用三点或转圈。 */
-      .subtitle .line.subtitle-placeholder {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: auto;
-        min-height: 1em;
-        padding: 0;
-        border-radius: 0;
-        background: none;
-        -webkit-text-stroke: 0;
-      }
-
-      .line.subtitle-placeholder .subtitle-loading {
-        position: relative;
-        width: 120px;
-        max-width: 60%;
-        height: 2px;
-        border-radius: 2px;
-        overflow: clip;
-      }
-
-      .line.subtitle-placeholder .subtitle-loading::before {
-        content: "";
-        display: block;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, var(--subtitle-loading-color, #f38160), transparent);
-        animation: bilayer-subtitle-shimmer 1.4s linear infinite;
-      }
-
-      @keyframes bilayer-subtitle-shimmer {
-        from { transform: translateX(-100%); }
-        to { transform: translateX(100%); }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .line.subtitle-placeholder .subtitle-loading::before {
-          animation: none;
-          opacity: 0.85;
-          transform: none;
-        }
-      }
-
-      /* 键盘焦点：真实字幕行是 roving 停靠点；焦点环不改变盒子与排版。 */
-      .line:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
-      }
-
-      /* 原地调整：只在调整模式给行文字与手柄指针事件，其余覆盖层继续穿透。 */
-      :host([data-editing="true"]) .subtitle .line {
-        pointer-events: auto;
-        touch-action: none;
-        cursor: grab;
-      }
-
-      :host([data-editing="true"]) .subtitle .line:active {
-        cursor: grabbing;
-      }
-
-      .edit-layer {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-      }
-
-      :host([data-coordinate-space="player"]) .edit-layer {
-        position: absolute;
-      }
-
-      /* 最大宽度带：左右两屏幕像素竖线 + 淡虚线连接；盒子短于上限时也看得见边界。 */
-      .edit-band {
-        position: absolute;
-        box-sizing: border-box;
-        border-left: 2px solid #f4935c;
-        border-right: 2px solid #f4935c;
-        border-top: 1px dashed rgb(244 147 92 / 50%);
-        border-bottom: 1px dashed rgb(244 147 92 / 50%);
-        pointer-events: none;
-      }
-
-      .edit-grip {
-        position: absolute;
-        box-sizing: border-box;
-        width: 22px;
-        height: 22px;
-        border: 2px solid #f4935c;
-        border-radius: 7px;
-        background: rgb(15 21 31 / 88%);
-        pointer-events: auto;
-        touch-action: none;
-      }
-
-      .edit-grip[data-grip="size-top"] {
-        cursor: nesw-resize;
-        z-index: 2;
-      }
-
-      .edit-grip[data-grip="size-bottom"] {
-        cursor: nwse-resize;
-        z-index: 2;
-      }
-
-      .edit-grip[data-grip^="width"] {
-        width: 12px;
-        height: 34px;
-        border-radius: 999px;
-        cursor: ew-resize;
-        z-index: 1;
-      }
-
-      /* 命中区至少 24×24：视觉盒不变，伪元素只把可点击 / 可拖动面积向外补足。 */
-      .edit-grip::before {
-        content: "";
-        position: absolute;
-        inset: -3px;
-        background: transparent;
-      }
-
-      .edit-grip[data-grip^="width"]::before {
-        inset: 0 -8px;
-      }
-
-      .edit-grip:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
-      }
-
-      .edit-readout {
-        position: absolute;
-        transform: translate(-50%, -100%);
-        padding: 2px 8px;
-        max-width: calc(100% - 16px);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        border: 1px solid rgb(244 147 92 / 55%);
-        border-radius: 999px;
-        background: rgb(15 21 31 / 94%);
-        color: #eef3f8;
-        font: 600 12px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-        white-space: nowrap;
-        pointer-events: none;
-      }
-
-      .edit-readout[data-placement="below"] {
-        transform: translate(-50%, 0);
-      }
-
-      .edit-readout[data-placement="bar"],
-      .edit-readout[data-placement="below-bar"] {
-        transform: none;
-      }
-
-      .edit-meta {
-        position: absolute;
-        padding: 3px 10px;
-        border: 1px solid rgb(186 212 240 / 24%);
-        border-radius: 999px;
-        background: rgb(15 21 31 / 92%);
-        color: #d6e2ef;
-        font: 600 12px/18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-        white-space: nowrap;
-        pointer-events: none;
-      }
-
-      .edit-meta[hidden] {
-        display: none;
-      }
-
-      .edit-done {
-        position: absolute;
-        border: 0;
-        border-radius: 999px;
-        padding: 4px 12px;
-        background: #f4935c;
-        color: #0e1724;
-        font: 700 12px/16px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-        pointer-events: auto;
-        touch-action: none;
-        cursor: pointer;
-      }
-
-      .edit-done:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
-      }
-
-      /* 悬停入口：整层继续穿透，只有按钮接收事件；位置由 JS 写入行盒右上角外侧的屏幕像素。 */
-      .affordance-layer {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-      }
-
-      :host([data-coordinate-space="player"]) .affordance-layer {
-        position: absolute;
-      }
-
-      .edit-affordance {
-        position: absolute;
-        box-sizing: border-box;
-        width: 30px;
-        height: 30px;
-        padding: 0;
-        display: grid;
-        place-items: center;
-        border: 1px solid rgb(186 212 240 / 22%);
-        border-radius: 8px;
-        background: rgb(15 21 31 / 92%);
-        color: #eef3f8;
-        pointer-events: auto;
-        touch-action: none;
-        cursor: pointer;
-        transition: background-color 150ms ease, border-color 150ms ease;
-      }
-
-      .edit-affordance[hidden] {
-        display: none;
-      }
-
-      .edit-affordance:hover {
-        background: rgb(24 34 47 / 96%);
-        border-color: rgb(186 212 240 / 36%);
-      }
-
-      .edit-affordance:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 2px;
-      }
-
-      .edit-affordance svg {
-        width: 14px;
-        height: 14px;
-        display: block;
-        pointer-events: none;
-      }
+${OVERLAY_CSS}
     </style>
     <div class="subtitle-stack">
       <div class="subtitle" data-role="primary" aria-live="off" hidden></div>
@@ -412,7 +36,30 @@ export function buildOverlayTemplate(): string {
         <div class="edit-band" aria-hidden="true" hidden></div>
         <div class="edit-readout" role="status" aria-live="polite" hidden></div>
         <div class="edit-meta" aria-hidden="true" hidden></div>
-        <button type="button" class="edit-done" hidden></button>
+        <div class="edit-hud" role="toolbar" hidden>
+          <div class="edit-hud-seg">
+            <button type="button" class="edit-hud-role" data-hud="role-primary" aria-pressed="false"></button>
+            <button type="button" class="edit-hud-role" data-hud="role-secondary" aria-pressed="false"></button>
+          </div>
+          <span class="edit-hud-sep" aria-hidden="true"></span>
+          <div class="edit-hud-stepper" data-hud="size-stepper">
+            <button type="button" class="edit-hud-btn" data-hud="size-dec" aria-label="−">A−</button>
+            <span class="edit-hud-value" data-hud="size-value"></span>
+            <button type="button" class="edit-hud-btn" data-hud="size-inc" aria-label="+">A+</button>
+          </div>
+          <span class="edit-hud-chip" data-hud="width-value"></span>
+          <button type="button" class="edit-hud-icon" data-hud="more" hidden aria-label="">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <line x1="2.5" y1="4.5" x2="13.5" y2="4.5" />
+              <circle cx="5.5" cy="4.5" r="1.5" fill="currentColor" stroke="none" />
+              <line x1="2.5" y1="8" x2="13.5" y2="8" />
+              <circle cx="10.5" cy="8" r="1.5" fill="currentColor" stroke="none" />
+              <line x1="2.5" y1="11.5" x2="13.5" y2="11.5" />
+              <circle cx="7" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+          <button type="button" class="edit-done" hidden></button>
+        </div>
         <div class="edit-grip" data-grip="size-top" hidden></div>
         <div class="edit-grip" data-grip="size-bottom" hidden></div>
         <div class="edit-grip" data-grip="width-left" hidden></div>

@@ -1,3 +1,7 @@
+// [INPUT]: 依赖语言校验、Safari 注册与预览检查脚本。
+// [OUTPUT]: 验证数据不变量与跨模块边界。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
@@ -262,7 +266,7 @@ test("E34 real manifest platform branches and preview module graph guard agree",
   vi.stubEnv("BILAYER_BUILD_TIME", "2000-02-29T23:55Z");
   try {
     const { default: config } = await import("../../wxt.config.ts");
-    const matches = activeMatchPatterns().sort();
+    const matches = [...activeMatchPatterns("static"), ...activeMatchPatterns("optional")].sort();
     for (const browser of ["chrome", "firefox", "safari"]) {
       const manifest = config.manifest({ browser });
       assert.equal(manifest.permissions.includes("nativeMessaging"), browser === "safari");

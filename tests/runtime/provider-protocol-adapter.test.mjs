@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与协议适配器。
+// [OUTPUT]: 验证请求格式与协议回退。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -128,7 +132,7 @@ for (const apiKind of ["chat_completions", "responses"]) {
     const provider = { name: "合成服务", endpoint: `https://provider.example/root/v1/${suffix}`, apiKind,
       streamMode: "auto", credential: "synthetic-key", model: "synthetic-model", headers: [], modelParameters: {} };
     const result = await providerService.listProviderModels({ target: { kind: "draft", provider } }, {});
-    assert.deepEqual(plain(result), { ok: true, models: ["108", "17", "42", "org/model:latest"], requestCount: 1 });
+    assert.deepEqual(plain(result), { ok: true, models: ["108", "17", "42", "org/model:latest"], partial: true, requestCount: 1 });
     assert.deepEqual(requests, ["https://provider.example/root/v1/models"]);
     const rejected = await providerService.listProviderModels({ target: { kind: "draft", provider: {
       ...provider, apiKind: apiKind === "responses" ? "chat_completions" : "responses",
@@ -181,6 +185,53 @@ async function providerServiceFor(fetch) {
   const settings = settingsModule.createBackgroundSettings({ runtime });
   return service.createProviderService({ runtime, settings, context: { isAllowedTestSender: () => true } });
 }
+
+const catalogProvider = {
+  name: "Catalog service", endpoint: "https://openrouter.ai/api/v1/chat/completions", apiKind: "chat_completions",
+  streamMode: "never", credential: "synthetic-key", model: "", headers: [], modelParameters: {},
+};
+const catalogTarget = (provider = catalogProvider) => ({ target: { kind: "draft", provider } });
+
+test("model discovery retains the tail of large catalogs and reports explicit pagination", async () => {
+  const ids = Array.from({ length: 400 }, (_, index) => `provider/model-${String(index).padStart(3, "0")}`);
+  const data = ids.map((id) => ({ id, description: "Synthetic catalog metadata. ".repeat(100) }));
+  const requests = [];
+  let paginated = false;
+  const service = await providerServiceFor(async (url) => {
+    requests.push(url);
+    return paginated
+      ? Response.json({ data: data.slice(0, 3) }, { headers: { link: '<https://openrouter.ai/api/v1/models?after=3>; rel="next"' } })
+      : Response.json({ data });
+  });
+  assert.deepEqual(plain(await service.listProviderModels(catalogTarget(), {})),
+    { ok: true, models: ids, partial: false, requestCount: 1 });
+  paginated = true;
+  assert.deepEqual(plain(await service.listProviderModels(catalogTarget(), {})),
+    { ok: true, models: ids.slice(0, 3), partial: true, requestCount: 1 });
+  assert.deepEqual(requests, ["https://openrouter.ai/api/v1/models", "https://openrouter.ai/api/v1/models"]);
+});
+
+test("the catalog accepts Ollama's empty local response without accepting malformed remote catalogs", async () => {
+  const service = await providerServiceFor(async () => Response.json({ data: null }));
+  const ollama = { ...catalogProvider, endpoint: "http://localhost:11434/v1/chat/completions", credential: "" };
+  assert.deepEqual(plain(await service.listProviderModels(catalogTarget(ollama), {})),
+    { ok: true, models: [], partial: false, requestCount: 1 });
+  const remote = await service.listProviderModels(catalogTarget(), {});
+  assert.equal(remote.ok, false);
+  assert.equal(remote.errorCode, "invalid_response");
+});
+
+test("connection testing separates provider-confirmed missing models from generic 404s", async () => {
+  let body = { error: { code: "model_not_found", message: "Synthetic model unavailable" } };
+  const service = await providerServiceFor(async () => Response.json(body, { status: 404 }));
+  const target = catalogTarget({ ...catalogProvider, model: "saved-model" }).target;
+  const explicit = await service.testProviderConnection(target, {});
+  assert.equal(explicit.errorCode, "model_not_found");
+
+  body = { error: { code: "unknown_route", message: "Endpoint not found" } };
+  const generic = await service.testProviderConnection(target, {});
+  assert.equal(generic.errorCode, "configuration");
+});
 
 test("failed connection probe reports HTTP status and a bounded response excerpt", async () => {
   const providerService = await providerServiceFor(async () => new Response("  unauthorized\n missing key  ", { status: 401, statusText: "Unauthorized" }));

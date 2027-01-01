@@ -1,5 +1,7 @@
 name: Deploy Landing Page
 
+# 每次部署都先查一遍三家商店的可安装版本和审核状态。定时任务只在状态有变化时才重新部署。
+# 上一次的状态从线上官网读回来，不占用分支。
 on:
   push:
     branches: [main]
@@ -8,6 +10,8 @@ on:
       - "ui/src/assets/fonts/**"
       - "ui/src/components/soft/BlBrandMark.vue"
       - "ui/src/styles/soft-theme.css"
+      - "extension/locales/index.json"
+      - "extension/src/localeRegistry.ts"
       - "README.md"
       - "README_cn.md"
       - "PRIVACY.md"
@@ -16,9 +20,14 @@ on:
       - "BETA.md"
       - "BETA_cn.md"
       - "LICENSE"
+      - "docs/safari-install.md"
       - "docs/third-party-licenses.md"
       - "docs/third-party-licenses_cn.md"
       - ".github/workflows/pages.yml"
+      - "scripts/stores.mjs"
+      - "scripts/store-status.mjs"
+  schedule:
+    - cron: "23 */3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +43,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      deploy: ${{ github.event_name != 'schedule' || steps.stores.outputs.changed == 'true' }}
+      attention: ${{ steps.stores.outputs.attention }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,18 +55,35 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      # 查不到的项沿用线上的旧值或只显示商店链接，不会让部署失败
+      - name: Refresh store versions and review status
+        id: stores
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+        run: node scripts/store-status.mjs
+
       - name: Install dependencies
+        if: github.event_name != 'schedule' || steps.stores.outputs.changed == 'true'
         run: npm ci
 
       - name: Type check landing page
+        if: github.event_name != 'schedule' || steps.stores.outputs.changed == 'true'
         run: npm run site:typecheck
 
       - name: Build landing page
+        if: github.event_name != 'schedule' || steps.stores.outputs.changed == 'true'
         run: npm run site:build
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: github.event_name != 'schedule' || steps.stores.outputs.changed == 'true'
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event_name != 'schedule' || steps.stores.outputs.changed == 'true'
         with:
           path: site/dist
 
@@ -65,6 +94,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # 某个版本不再处于审核中、也没有上架时，让这次运行失败一次作为提醒。商店自己会发邮件说明原因，官网不显示被退回
+  store-attention:
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.build.outputs.attention != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Ask the maintainer to check the developer dashboard
+        env:
+          STORES: ${{ needs.build.outputs.attention }}
+        run: |
+          echo "::error title=请查看商店后台::$STORES 的最近一次提交已不在审核中，也没有上架。请到开发者后台查看"
+          exit 1

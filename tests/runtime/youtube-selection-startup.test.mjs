@@ -91,7 +91,8 @@ function startup({ readyAfterMs = 0, initialTrack = {} } = {}) {
   const coordinator = modules.coordinator.createPlaybackCoordinator({
     state, adapter,
     view: {
-      active: () => true, mountOverlay: noop, controls: noop, render: noop, dismissPrompt: noop, text: (key) => key
+      active: () => true, mountOverlay: noop, controls: noop, render: noop,
+      dismissPrompt: noop, resetPromptMedia: noop, text: (key) => key
     },
     loading: {
       clearReportTimer: noop, clearTrackQueries: noop, resetState: noop, clearCache: noop,
@@ -147,7 +148,6 @@ test("late selection API delivers Off and coordinator selects the platform defau
     assert.equal(writes.length, 1);
     assert.equal(writes[0].identity.vssId, ".ja");
     assert.equal(harness.state.session.nativeSelection.trackKey, "youtube:.ja:manual");
-    assert.equal(harness.state.prompt, null);
   } finally {
     harness.dispose();
   }
@@ -174,9 +174,7 @@ test("a stable external YouTube Off restores the previous track and hides withou
     harness.setTrack({});
     await vi.advanceTimersByTimeAsync(299);
     assert.equal(harness.state.session.nativeSelection.state, "off");
-    assert.equal(harness.state.prompt, null);
     await vi.advanceTimersByTimeAsync(2);
-    assert.equal(harness.state.prompt, null);
     assert.equal(harness.state.session.nativeSelection.trackKey, "youtube:.en:manual");
     assert.equal(harness.state.session.subtitlesVisible, false);
     const writes = () => harness.posted.filter((message) => message.type === "set-youtube-caption-track");

@@ -1,7 +1,11 @@
 <script setup lang="ts">
+// [INPUT]: 依赖内置服务预设、端点标签和 BlButton。
+// [OUTPUT]: 展示可选服务并发出 select 事件。
+// [POS]: 添加服务时的模板选择视图。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
-import { templateList, type TemplateEntry } from "./presets";
+import { providerEndpointLabel, templateList, type TemplateEntry } from "./presets";
 defineProps<{ selected?: string }>();
 const emit = defineEmits<{ select: [entry: TemplateEntry] }>();
 const { t } = useTranslation();
@@ -21,8 +25,8 @@ const templates = templateList(t);
         <span class="bl2-choice-dot service-template-dot" aria-hidden="true" />
         <span class="service-template-copy">
           <strong class="service-template-label">{{ entry.label }}</strong>
-          <span class="service-template-model" aria-hidden="true">
-            {{ entry.isCustom ? t("serviceTemplateCustomHint") : (entry.model || "—") }}
+          <span class="service-template-endpoint" aria-hidden="true">
+            {{ entry.isCustom ? t("serviceTemplateCustomHint") : providerEndpointLabel(entry.endpoint, entry.id) }}
           </span>
         </span>
       </BlButton>
@@ -79,14 +83,14 @@ const templates = templateList(t);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.service-template-model {
+.service-template-endpoint {
   color: var(--bl2-subtle);
   font: 400 11px / 1.35 var(--bl2-font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.service-template.is-custom .service-template-model {
+.service-template.is-custom .service-template-endpoint {
   color: var(--bl2-muted);
   font-family: inherit;
   font-size: 12px;

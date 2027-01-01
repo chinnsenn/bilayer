@@ -1,11 +1,19 @@
 
 name: Release
 
-# tag 推送（v*）发布正式包；workflow_dispatch 只做干跑（守卫同样执行，但用 package.json 版本、不要求发布日期），把 DMG 作为 workflow artifact 上传；action 固定完整 SHA，升级走 .github/dependabot.yml；同名 DMG 内容变化 fail-closed 拒绝覆盖
+# 正式发布：在 main 上手动运行并勾选 publish。测试和打包都通过后才创建 tag 与 Release，再提交三家商店、更新官网、把 dev 换到下一个版本。
+# 直接推送 v* tag 走同一套步骤。
+# 不勾选 publish 是试运行：守卫同样执行，但用 package.json 版本、不要求发布日期，产物只作为 workflow artifact 上传，商店密钥只做检查。
+# action 固定完整 SHA，升级走 .github/dependabot.yml；同名 DMG 内容变化 fail-closed 拒绝覆盖
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "正式发布：创建 Release 并提交三家商店（不勾选只试运行）"
+        type: boolean
+        default: false
 
 # 同一时间只允许一个发布构建：两个 tag 同时推送时后者排队，避免并发写同一个 Release
 concurrency:
@@ -20,7 +28,14 @@ jobs:
   release:
     if: github.event_name != 'push' || !github.event.deleted
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.preconditions.outputs.version }}
+      date: ${{ steps.preconditions.outputs.date }}
+      publish: ${{ steps.preconditions.outputs.publish }}
+      build-time: ${{ steps.build-time.outputs.value }}
+    env:
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,8 +44,10 @@ jobs:
 
       # 守卫前移到依赖安装与昂贵构建之前：错版本/缺 CHANGELOG 节在此即失败，不先跑测试与 DMG。
       # 干跑同样执行守卫（用 package.json 版本、不要求发布日期已填）；tag 路径保持 --require-release-date 与 tag 比对。
+      # 手动正式发布只认 main，且这个版本还没有别的提交打过 tag。
       # 守卫只用 runner 预装 node，不依赖项目依赖。
       - name: Assert release preconditions and extract changelog section
+        id: preconditions
         run: |
           version="$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).version')"
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
@@ -39,10 +56,31 @@ jobs:
               echo "::error::tag $GITHUB_REF_NAME 必须指向 main 分支上的提交" >&2
               exit 1
             fi
+          elif [[ "${PUBLISH:-false}" == "true" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::正式发布只能从 main 运行，当前是 $GITHUB_REF" >&2
+              exit 1
+            fi
+            if ! node scripts/versioning.mjs CHANGELOG.md "$version" --require-release-date; then
+              echo "::error::CHANGELOG.md 的 $version 还没有发布日期。先运行 Prepare Release 工作流，把它开的 PR 合进 main" >&2
+              exit 1
+            fi
+            tagged="$(git ls-remote --tags origin "refs/tags/v$version" "refs/tags/v$version^{}" | tail -1 | cut -f1)"
+            if [[ -n "$tagged" && "$tagged" != "$(git rev-parse HEAD)" ]]; then
+              echo "::error::v$version 已经在别的提交上发布过，先把 package.json 换成下一个版本" >&2
+              exit 1
+            fi
           else
             node scripts/versioning.mjs CHANGELOG.md "$version"
           fi
           node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/release-notes.md"
+          if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+            {
+              echo "version=$version"
+              echo "publish=${PUBLISH:-false}"
+              echo "date=$(sed -nE 's/^## [^ ]+ \(([0-9]{4}-[0-9]{2}-[0-9]{2})\)$/\1/p' CHANGELOG.md | head -1)"
+            } >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -70,10 +108,32 @@ jobs:
 
       # 构建时间戳取提交时间（UTC 秒数）：同一 tag 重跑得到同名产物，--clobber 才能覆盖而非累积
       - name: Pin the build time to the commit time
-        run: echo "BILAYER_BUILD_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+        id: build-time
+        run: |
+          build_time="$(git log -1 --format=%ct)"
+          echo "BILAYER_BUILD_TIME=$build_time" >> "$GITHUB_ENV"
+          echo "value=$build_time" >> "$GITHUB_OUTPUT"
 
       - name: Package Chrome / Edge (MAS) extension ZIP
         run: npm run package:chrome
+
+      - name: Package the Edge and Firefox store uploads
+        run: |
+          npm run package:edge
+          npm run package:firefox
+
+      # 商店提交任务从这里取包；保留 30 天，和 GitHub 允许重跑单个任务的期限一致
+      - name: Upload the store packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-packages
+          path: |
+            dist/Bilayer-*-chrome.zip
+            dist/Bilayer-*-edge.zip
+            dist/Bilayer-*-firefox.xpi
+          retention-days: 30
+          if-no-files-found: error
+          overwrite: true
 
       - name: Generate the Safari project
         run: npm run safari:project
@@ -82,7 +142,7 @@ jobs:
       - name: Build and package the ad-hoc release DMG
         env:
           CODE_SIGN_IDENTITY: "-"
-        run: npm run package:dmg
+        run: npm run package:safari
 
       - name: Verify the DMG matches package.json version and build time
         run: |
@@ -106,10 +166,11 @@ jobs:
           if-no-files-found: error
 
       - name: Create or update the GitHub Release
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') || inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASES_REPO: ${{ github.repository }}
+          RELEASE_TAG: v${{ steps.preconditions.outputs.version }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::缺少 GITHUB_TOKEN：无法向 $RELEASES_REPO 创建或更新 Release"
@@ -126,11 +187,11 @@ jobs:
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$body"
           # 校验和随 Release 发布：每个下载文件可由用户独立核对
           (cd dist && shasum -a 256 Bilayer-*.dmg Bilayer-*-chrome.zip) > "$RUNNER_TEMP/SHA256SUMS"
-          if gh release view "$GITHUB_REF_NAME" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
             # 同名 Release 已存在：--clobber 前先比对资产内容，已发布下载不得静默换字节（fail-closed）
             for suffix in ".dmg" "-chrome.zip"; do
               local_sha="$(grep -E "Bilayer-.*\\${suffix}\$" "$RUNNER_TEMP/SHA256SUMS" | head -1 | awk '{print $1}')"
-              remote_digest="$(gh api "repos/$RELEASES_REPO/releases/tags/$GITHUB_REF_NAME" \
+              remote_digest="$(gh api "repos/$RELEASES_REPO/releases/tags/$RELEASE_TAG" \
                 --jq "[.assets[] | select(.name | endswith(\"${suffix}\"))][0].digest // empty" || true)"
               if [[ -z "$remote_digest" ]]; then
                 echo "::error::无法取得已发布 ${suffix} 资产的 sha256 digest（API 未返回该字段或请求失败）；fail-closed，人工清理旧资产后再发"
@@ -141,15 +202,15 @@ jobs:
                 exit 1
               fi
             done
-            gh release upload "$GITHUB_REF_NAME" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$RELEASES_REPO"
+            gh release upload "$RELEASE_TAG" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$RELEASES_REPO"
           else
-            gh release create "$GITHUB_REF_NAME" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" \
+            gh release create "$RELEASE_TAG" dist/Bilayer-*.dmg dist/Bilayer-*-chrome.zip "$RUNNER_TEMP/SHA256SUMS" \
               --repo "$RELEASES_REPO" \
-              --target main \
-              --title "$GITHUB_REF_NAME" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TAG" \
               --notes-file "$body"
             # 断言防止 --notes-file 传递或正文拼接漂移后安装提示静默消失
-            case "$(gh release view "$GITHUB_REF_NAME" --repo "$RELEASES_REPO" --json body -q .body)" in
+            case "$(gh release view "$RELEASE_TAG" --repo "$RELEASES_REPO" --json body -q .body)" in
               *"Install note:"*) ;;
               *)
                 echo "::error::Release 正文缺少 Gatekeeper 安装提示，安装警告不再随包发布"
@@ -157,3 +218,147 @@ jobs:
                 ;;
             esac
           fi
+
+  # 每家商店单独一个任务：一家失败不影响另外两家，也可以只重跑一家。没有配置密钥时跳过并给出警告。
+  submit:
+    name: submit (${{ matrix.store }})
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      matrix:
+        store: [chrome, edge, firefox]
+    env:
+      BILAYER_BUILD_TIME: ${{ needs.release.outputs.build-time }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Download the store packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name store-packages --dir dist
+          echo "BILAYER_GIT_SHA=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+
+      # Mozilla 审核员会从源码包重建并比对。提交前先在 Linux 上做一遍同样的事
+      - name: Build the Firefox source archive and verify it reproduces the XPI
+        if: matrix.store == 'firefox'
+        run: |
+          xpi="$(ls dist/Bilayer-*-firefox.xpi)"
+          node scripts/package-amo-source.mjs --ref HEAD --out "${xpi%-firefox.xpi}-source.zip" --verify "$xpi"
+
+      - name: Submit to the store
+        id: submit
+        env:
+          STORE: ${{ matrix.store }}
+          DRY_RUN_FLAG: ${{ needs.release.outputs.publish != 'true' && '--dry-run' || '' }}
+          CHROME_PUBLISHER_ID: ${{ matrix.store == 'chrome' && secrets.CHROME_PUBLISHER_ID || '' }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ matrix.store == 'chrome' && secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL || '' }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ matrix.store == 'chrome' && secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY || '' }}
+          EDGE_PRODUCT_ID: ${{ matrix.store == 'edge' && secrets.EDGE_PRODUCT_ID || '' }}
+          EDGE_CLIENT_ID: ${{ matrix.store == 'edge' && secrets.EDGE_CLIENT_ID || '' }}
+          EDGE_API_KEY: ${{ matrix.store == 'edge' && secrets.EDGE_API_KEY || '' }}
+          FIREFOX_JWT_ISSUER: ${{ matrix.store == 'firefox' && secrets.FIREFOX_JWT_ISSUER || '' }}
+          FIREFOX_JWT_SECRET: ${{ matrix.store == 'firefox' && secrets.FIREFOX_JWT_SECRET || '' }}
+        run: node scripts/submit-store.mjs "$STORE" $DRY_RUN_FLAG
+
+      # 官网靠这条记录判断哪个版本在审核，Edge 的接口不提供这个信息
+      - name: Record the submission on the release commit
+        if: steps.submit.outputs.result == 'submitted'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STORE: ${{ matrix.store }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" \
+            -f state=success -f context="store/$STORE" -f description="$VERSION submitted for review" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+
+  # 试运行时把官网将显示的商店状态打印出来，不写文件也不部署
+  preview-store-status:
+    needs: release
+    if: needs.release.outputs.publish != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Print the store status the website would show
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+        run: node scripts/store-status.mjs --print
+
+  # GITHUB_TOKEN 推送的内容不会触发其他工作流，所以这里明确启动官网部署
+  website:
+    needs: [release, submit]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Deploy the website with the new store status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # 发布后 package.json 要立刻换成下一个版本。只改 dev，main 仍然只接受 PR。
+  # main 只收 squash 或 rebase，合并后两边的提交不同。先把 dev 接到 main 后面，下一次 dev 合进 main 才不会冲突。
+  # 合并之后才进 dev 的提交会保留。对不齐或推送被拒时任务失败，dev 保持原样，可以重跑。
+  next-version:
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Restart dev from main and begin the next patch version
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_DATE: ${{ needs.release.outputs.date }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          before="$(git rev-parse HEAD)"
+          aligned="$(node scripts/align-dev.mjs origin/main)"
+          echo "$aligned"
+          next="$(node scripts/release-version.mjs next "$VERSION" "$RELEASE_DATE")"
+          if [[ -n "$next" ]]; then
+            git commit -am "chore(release): start $next after v$VERSION"
+          else
+            echo "dev 已经不是 $VERSION，不用改版本号"
+          fi
+          if [[ "$(git rev-parse HEAD)" == "$before" ]]; then exit 0; fi
+          # 只在 dev 还停在刚才读到的提交时才推送，期间有人推送就会被拒绝
+          if ! git push --force-with-lease="dev:$before" origin HEAD:dev; then
+            echo "::error title=dev 没有更新::推送被拒绝，dev 保持原样。先重跑这个任务，仍然失败时按 docs/distribution.md 在本地处理" >&2
+            exit 1
+          fi
+          printf '%s\n\n' "$aligned" '本地的 dev 用 `git pull --rebase` 跟上。' >> "$GITHUB_STEP_SUMMARY"

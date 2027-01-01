@@ -1,3 +1,7 @@
+// [INPUT]: 依赖后台工作线程测试宿主。
+// [OUTPUT]: 验证站点授权与消息来源。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createWorker, plain, settingsSender } from "./helpers/translationWorkerHarness.mjs";
@@ -80,10 +84,10 @@ test("a tab changing origin while contains is pending cannot receive a stale gra
   let hold = false;
   const worker = createWorker(noNetwork, {}, true, {}, {}, {
     getTab: (id) => ({ id, url: liveUrl }),
-    permissionContains: ({ origins }, callback) => {
-      if (hold && origins.length === 1 && origins[0] === "https://www.youtube.com/*") pending = callback;
-      else callback(true);
-    },
+    permissionContains: ({ origins }) => new Promise((resolve) => {
+      if (hold && origins.length === 1 && origins[0] === "https://www.youtube.com/*") pending = resolve;
+      else resolve(true);
+    }),
   });
   await flush();
   hold = true;
@@ -121,6 +125,16 @@ test("grant and revoke notify supported top-level tabs without exposing permissi
     })));
     assert.equal((await worker(request, senderFor("https://www.netflix.com/browse"))).granted, granted);
   }
+});
+
+test("privacy-enhanced YouTube embeds follow the default YouTube switch when no site preference is stored", async () => {
+  const worker = createWorker(noNetwork, {}, true, {}, {}, { manifest: { optional_host_permissions: ["https://*/*"] } });
+  await flush();
+  const response = await worker({ type: "BILAYER_SYNC_SITE_ACCESS" }, settingsSender);
+  const entry = response.sites.find((site) => site.siteId === "youtube-nocookie");
+  assert.equal(entry.granted, true);
+  assert.notEqual(entry.registration, "disabled");
+  assert.equal(response.sites.find((site) => site.siteId === "vimeo").registration, "disabled");
 });
 
 test("revocation still notifies existing content when host permission loss hides its tab URL", async () => {

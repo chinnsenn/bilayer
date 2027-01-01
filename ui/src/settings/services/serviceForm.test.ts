@@ -1,3 +1,7 @@
+// [INPUT]: 依赖Vue 挂载环境和服务请求头合同。
+// [OUTPUT]: 验证服务表单、模型发现与错误恢复。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -49,12 +53,21 @@ const button = Vue.defineComponent({
   setup(_props, { attrs, slots }) { return () => Vue.h("button", attrs, slots.default?.()); },
 });
 const disclosure = Vue.defineComponent({
-  props: ["open", "label"],
+  props: { open: { type: Boolean, default: undefined }, label: String },
   emits: ["update:open"],
   setup(props, { emit, slots }) {
+    const local = Vue.ref(false);
+    const expanded = Vue.computed(() => props.open ?? local.value);
     return () => Vue.h("section", [
-      Vue.h("button", { "aria-expanded": props.open, onClick: () => emit("update:open", !props.open) }, props.label),
-      props.open ? slots.default?.() : null,
+      Vue.h("button", {
+        "aria-expanded": expanded.value,
+        onClick: () => {
+          const next = !expanded.value;
+          local.value = next;
+          emit("update:open", next);
+        },
+      }, props.label),
+      expanded.value ? slots.default?.() : null,
     ]);
   },
 });
@@ -150,6 +163,8 @@ const headers = component("./ServiceHeaders.vue", {
 const testResult = component("./ServiceTestResult.vue", {
   vue: Vue, "i18next-vue": i18n,
   "@/components/soft/BlButton.vue": { default: button },
+  "@/components/soft/BlDisclosure.vue": { default: disclosure },
+  "./services/diagnostics": diagnostics,
 });
 
 const tag = Vue.defineComponent({
@@ -172,7 +187,7 @@ const serviceModules = {
   "@/components/soft/BlCard.vue": { default: card },
   "./ServiceHeaders.vue": { default: headers },
   "./ServiceTestResult.vue": { default: testResult },
-  "./serviceDialog": controller, "./providerOps": providerOps, "./presets": presets, "./diagnostics": diagnostics,
+  "./serviceDialog": controller, "./providerOps": providerOps, "./presets": presets, "./diagnostics": diagnostics, "./services/diagnostics": diagnostics,
 };
 const serviceEditView = component("./ServiceEditView.vue", serviceModules);
 const serviceDialog = component("./ServiceDialog.vue", serviceModules);
@@ -253,7 +268,7 @@ afterEach(() => {
 
 function savedProvider(): Provider {
   return {
-    ...presets.draftFromTemplate(presets.templateList()[0]), id: "saved-service", credential: "private-key", headers: [],
+    ...presets.draftFromTemplate(presets.templateList()[0]), id: "saved-service", credential: "private-key", headers: [], model: "gpt-4o-mini",
     apiKind: "chat_completions", streamMode: "auto",
     modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
   };
@@ -318,6 +333,7 @@ describe("required details disclosure", () => {
     expect(named(root, "serviceDialogDetails").props["aria-expanded"]).toBe(false);
     const endpoint = descendants(root).find((node) => node.props.type === "url")!;
     expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBeUndefined();
     const model = descendants(root).find((node) => node.props.id === "service-model")!;
     expect(model.props.value).toBe("");
     expect(descendants(root).some((node) => node.props.id === "service-model-error")).toBe(false);
@@ -326,7 +342,7 @@ describe("required details disclosure", () => {
     expect(descendants(root).some((node) => node.props["aria-labelledby"] === "service-api-kind-label")).toBe(true);
     expect(descendants(root).some((node) => node.props["aria-labelledby"] === "service-stream-mode-label")).toBe(true);
   });
-  it("keeps the details section collapsed for a preset whose endpoint and model are valid", async () => {
+  it("keeps the details section collapsed while a preset model is still blank", async () => {
     vi.stubGlobal("HTMLInputElement", Host);
     const root = mount(() => Vue.h(serviceDialog, { open: true, browser: "other" }));
     await click(named(root, presetLabel));
@@ -384,11 +400,13 @@ describe("required details disclosure", () => {
     expect(text(endpointLabel)).not.toContain("OpenAI");
     expect(descendants(root).some((node) => node.props.id === "service-endpoint-hint")).toBe(false);
 
-    // 触碰（失焦）后出现模型错误
     const modelInput = descendants(root).find((node) => node.props.id === "service-model")!;
     await blur(modelInput);
+    expect(modelInput.props["aria-invalid"]).not.toBe(true);
+    expect(descendants(root).some((node) => node.props.id === "service-model-error")).toBe(false);
+    await enter(modelInput, "invalid model");
     expect(modelInput.props["aria-invalid"]).toBe(true);
-    expect(descendants(root).some((node) => node.props.id === "service-model-error")).toBe(true);
+    expect(text(root)).toContain("providerModelInvalid");
   });
   it("advances with focus to the first invalid element when clicking next in custom template", async () => {
     vi.stubGlobal("HTMLInputElement", Host);
@@ -404,7 +422,7 @@ describe("required details disclosure", () => {
     expect(modelInput.props["aria-invalid"]).toBe(true);
     expect(focused?.props.id).toBe("service-model");
   });
-  it("renders the OpenAI default hint only for the OpenAI template", async () => {
+  it("shows the OpenAI base URL as a placeholder and keeps the default endpoint empty", async () => {
     vi.stubGlobal("HTMLInputElement", Host);
     const root = mount(() => Vue.h(serviceDialog, { open: true, browser: "other" }));
     await click(named(root, presets.templateList()[0].label));
@@ -413,6 +431,16 @@ describe("required details disclosure", () => {
     expect(text(endpointLabel)).not.toContain("OpenAI");
     const endpointHint = descendants(root).find((node) => node.props.id === "service-endpoint-hint")!;
     expect(text(endpointHint)).toBe("providerEndpointHint_openai");
+    const endpoint = descendants(root).find((node) => node.props.id === "service-endpoint")!;
+    expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBe("https://api.openai.com/v1");
+    await enter(endpoint, "https://proxy.example/v1");
+    expect(endpoint.props.value).toBe("https://proxy.example/v1");
+    expect(descendants(root).some((node) => node.props.id === "service-endpoint-hint")).toBe(false);
+    await enter(endpoint, "");
+    expect(endpoint.props.value).toBe("");
+    expect(endpoint.props.placeholder).toBe("https://api.openai.com/v1");
+    expect(text(root)).toContain("providerEndpointHint_openai");
   });
 });
 
@@ -588,6 +616,98 @@ describe("saved service inline editing", () => {
     await Vue.nextTick();
   }
 
+  it.each(presets.templateList().filter((template) => !template.isCustom))(
+    "adds $id with an explicit catalog selection and closed connection details", async (template) => {
+      const root = mount(() => Vue.h(serviceSettings));
+      await click(named(root, "providerAdd"));
+      await click(named(root, template.label));
+      const model = root.querySelector("[id='service-model']")!;
+      expect(model.props.value).toBe("");
+      expect(named(root, "serviceDialogDetails").props["aria-expanded"]).toBe(false);
+      const credential = root.querySelector("[type='password']");
+      if (template.id === "ollama") expect(credential?.props.value).toBe("");
+      else await enter(credential!, "provider-key");
+      expect(root.querySelector("[id='service-model-error']")).toBeUndefined();
+
+      await click(named(root, "providerModelFetch"));
+      await settle();
+      expect(pending[0].message).toMatchObject({
+        type: "BILAYER_LIST_MODELS", target: { provider: { endpoint: template.endpoint, model: "" } },
+      });
+      pending[0].reply({ ok: true, models: ["candidate-model", "second-model"], partial: false });
+      await settle();
+      expect(model.props.value).toBe("");
+      expect(root.querySelector("[id='service-model-search']")?.props["aria-activedescendant"]).toBeUndefined();
+      expect(root.querySelectorAll("[role='option']").every((option) => option.props["aria-selected"] === false)).toBe(true);
+      await click(named(root, "candidate-model"));
+      expect(model.props.value).toBe("candidate-model");
+      await click(named(root, "serviceNext"));
+      await click(named(root, "providerTest"));
+      await settle();
+      expect(pending[1].message).toMatchObject({
+        type: "BILAYER_TEST_PROVIDER", target: { provider: { endpoint: template.endpoint, model: "candidate-model" } },
+      });
+      pending[1].reply({ ok: true, latencyMs: 900 });
+      await settle();
+      await click(named(root, "serviceFinish"));
+      await settle();
+      expect(data.providers).toContainEqual(expect.objectContaining({
+        endpoint: template.endpoint, model: "candidate-model",
+      }));
+    },
+  );
+
+  it("preserves a saved model through failed and partial catalogs, and tests explicit replacements", async () => {
+    const root = await openEditor();
+    const original = data.providers[0].model;
+    const model = root.querySelector("[id='service-model']")!;
+    await click(named(root, "providerModelFetch"));
+    await settle();
+    pending[0].reply({ ok: false, errorCode: "auth" });
+    await settle();
+    expect(text(root)).toContain("providerModelManualHint");
+    expect(text(root)).not.toContain("providerModelMissingFromCatalog");
+
+    const models = Array.from({ length: 350 }, (_, index) => `provider/model-${String(index).padStart(3, "0")}`);
+    await click(named(root, "providerModelFetch"));
+    await settle();
+    pending[1].reply({ ok: true, models, partial: true });
+    await settle();
+    expect(text(root)).toContain("providerModelsPartial");
+    expect(text(root)).not.toContain("providerModelMissingFromCatalog");
+    expect(root.querySelectorAll("[role='option']")).toHaveLength(100);
+    await click(named(root, "providerModelsShowMore"));
+    expect(root.querySelectorAll("[role='option']")).toHaveLength(200);
+    await enter(root.querySelector("[id='service-model-search']")!, models.at(-1)!);
+    expect(root.querySelectorAll("[role='option']").map(text)).toEqual([models.at(-1)]);
+
+    await click(named(root, "providerModelFetch"));
+    await settle();
+    pending[2].reply({ ok: true, models, partial: false });
+    await settle();
+    expect(text(root)).toContain("providerModelMissingFromCatalog");
+    expect(model.props.value).toBe(original);
+    expect(writes).not.toHaveBeenCalled();
+    await click(named(root, "providerTest"));
+    await settle();
+    pending[3].reply({ ok: false, errorCode: "model_not_found" });
+    await settle();
+    expect(text(root)).toContain("providerErrorModelNotFound");
+    expect(model.props.value).toBe(original);
+    expect(writes).not.toHaveBeenCalled();
+
+    await enter(model, "private/custom-model");
+    expect(named(root, "commonSave").props.disabled).toBe(true);
+    await click(named(root, "providerTest"));
+    await settle();
+    expect(pending[4].message.target.provider.model).toBe("private/custom-model");
+    pending[4].reply({ ok: true, latencyMs: 900 });
+    await settle();
+    await click(named(root, "commonSave"));
+    await settle();
+    expect(data.providers[0].model).toBe("private/custom-model");
+  });
+
   it("renders only the add entry when empty, selects the first saved service and deletes back to empty", async () => {
     data.providers = [];
     data.aiProviderId = "";
@@ -602,6 +722,7 @@ describe("saved service inline editing", () => {
     await click(named(root, presets.templateList()[0].label));
     const key = descendants(root).find((node) => node.tag === "input" && node.props.type === "password")!;
     await enter(key, "user-key");
+    await enter(descendants(root).find((node) => node.props.id === "service-model")!, "manual-model");
     await click(named(root, "serviceNext"));
     await click(named(root, "providerTest"));
     await settle();
@@ -713,6 +834,7 @@ describe("saved service inline editing", () => {
     const search = descendants(quick).find((node) => node.props.id === "service-model-search")!;
     await enter(search, "replacement");
     expect(modelInput.props.value).toBe(original.model);
+    await keydown(search, "ArrowDown");
     await keydown(search, "Enter");
     expect(modelInput.props.value).toBe("replacement-model");
     await click(named(quick, "providerTest"));
@@ -767,7 +889,9 @@ describe("saved service inline editing", () => {
     const endpoint = descendants(root).find((node) => node.tag === "input" && node.props.type === "url")!;
     expect(endpoint.props.value).toBe("ftp://example.com");
     expect(endpoint.props["aria-invalid"]).toBe(true);
-    expect(descendants(root).some((node) => node.props.id === "service-model-error")).toBe(true);
+    expect(root.querySelector("[id='service-model-error']")).toBeUndefined();
+    await click(named(root, "providerTest"));
+    expect(text(root)).toContain("providerModelRequired");
   });
 
   it("renders the API type and streaming selects and persists both after a passing test", async () => {
@@ -914,14 +1038,16 @@ describe("saved service inline editing", () => {
     expect(text(root)).toContain("providerErrorInvalidResponse");
     expect(text(root)).toContain("serviceTestHint");
     expect(named(root, "commonSave").props.disabled).toBe(true);
-    const details = descendants(root).find((node) => node.tag === "details");
-    expect(details).toBeDefined();
-    const log = text(details!);
+    const panel = descendants(root).find((node) => node.props.class === "service-failure-log");
+    expect(panel).toBeDefined();
+    let log = text(panel!);
     expect(log).toContain("serviceTestLog");
     expect(log).toContain("response.created → response.in_progress");
     expect(log).toContain("serviceTestLogTextNotAccepted");
     expect(log).toContain("connection 你好。");
     expect(log).toContain("serviceTestLogRaw");
+    await click(named(root, "serviceTestLogRaw"));
+    log = text(panel!);
     expect(log).toContain("raw event dump");
     expect(log).toContain("serviceTestLogTruncated");
     const writeText = vi.fn(async () => {});
@@ -939,11 +1065,13 @@ describe("saved service inline editing", () => {
     pending[0].reply({ ok: false, errorCode: "auth", requestCount: 1, status: 401, detail: "bad model key" });
     await settle();
     expect(text(root)).toContain("providerErrorAuth");
-    const details = descendants(root).find((node) => node.tag === "details");
-    expect(details).toBeDefined();
-    const log = text(details!);
+    const panel = descendants(root).find((node) => node.props.class === "service-failure-log");
+    expect(panel).toBeDefined();
+    let log = text(panel!);
     expect(log).toContain("serviceTestLog");
     expect(log).toContain("401");
+    await click(named(root, "serviceTestLogRaw"));
+    log = text(panel!);
     expect(log).toContain("bad model key");
   });
 
@@ -971,6 +1099,7 @@ describe("saved service inline editing", () => {
     await click(named(root, presets.templateList()[0].label));
     const key = descendants(root).find((node) => node.tag === "input" && node.props.type === "password")!;
     await enter(key, "private-key");
+    await enter(descendants(root).find((node) => node.props.id === "service-model")!, "manual-model");
     await click(named(root, "serviceNext"));
     expect(focused?.props["data-test-connection"]).toBeDefined();
     await click(named(root, "providerTest"));
@@ -990,6 +1119,7 @@ describe("saved service inline editing", () => {
     await click(named(root, presets.templateList()[0].label));
     const key = descendants(root).find((node) => node.tag === "input" && node.props.type === "password")!;
     await enter(key, "user-key");
+    await enter(descendants(root).find((node) => node.props.id === "service-model")!, "manual-model");
     await click(named(root, "serviceNext"));
     await click(named(root, "providerTest"));
     await settle();
@@ -1024,6 +1154,7 @@ describe("saved service inline editing", () => {
     const key = descendants(root).find((node) => node.tag === "input" && node.props.type === "password")!;
     expect(key).toBeDefined();
     await enter(key, "user-key");
+    await enter(descendants(root).find((node) => node.props.id === "service-model")!, "manual-model");
     await click(named(root, "serviceNext"));
     expect(text(root)).toContain("Step 3 / 3");
     await click(named(root, "providerTest"));
@@ -1125,15 +1256,16 @@ describe("saved service inline editing", () => {
 
     const options = () => descendants(root).filter((node) => node.props.role === "option");
     const countNode = () => descendants(root).find((node) => "data-model-count" in node.props)!;
-    expect(options()).toHaveLength(13);
-    expect(options().slice(0, presets.templateList()[0].models.length).map(text)).toEqual([...presets.templateList()[0].models]);
-    expect(text(countNode())).toBe("13");
+    expect(options().map(text)).toEqual(twelveModels);
+    expect(text(countNode())).toBe("12");
 
     await enter(searchInput(), "deepseek");
     expect(options().map(text)).toEqual(["deepseek-chat", "deepseek-reasoner"]);
-    expect(text(countNode())).toBe("2 / 13");
+    expect(text(countNode())).toBe("2 / 12");
     expect(modelInput.props.value).toBe(data.providers[0].model);
 
+    expect(searchInput().props["aria-activedescendant"]).toBeUndefined();
+    await keydown(searchInput(), "ArrowDown");
     await keydown(searchInput(), "ArrowDown");
     expect(options()[1].props["data-highlighted"]).toBe(true);
     await keydown(searchInput(), "Enter");
@@ -1147,8 +1279,8 @@ describe("saved service inline editing", () => {
     const toggle = descendants(root).find((node) => "data-model-toggle" in node.props)!;
     await click(toggle);
     expect(searchInput().props["aria-expanded"]).toBe(true);
-    expect(options()).toHaveLength(13);
-    expect(text(countNode())).toBe("13");
+    expect(options()).toHaveLength(12);
+    expect(text(countNode())).toBe("12");
     const selectedOption = options().find((node) => text(node) === "deepseek-reasoner")!;
     expect(selectedOption.props["aria-selected"]).toBe(true);
 
@@ -1159,7 +1291,7 @@ describe("saved service inline editing", () => {
     await click(toggle);
     await enter(searchInput(), "unlikely-model-search");
     expect(options()).toHaveLength(0);
-    expect(text(countNode())).toBe("0 / 13");
+    expect(text(countNode())).toBe("0 / 12");
     expect(text(root)).toContain("providerModelNoMatch");
     expect(modelInput.props.value).toBe("o3-mini");
     await keydown(searchInput(), "Escape");

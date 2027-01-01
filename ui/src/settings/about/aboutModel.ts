@@ -1,3 +1,7 @@
+// [INPUT]: 语言注册表与扩展运行时。
+// [OUTPUT]: 浏览器版本、语言选项与页面导航。
+// [POS]: 关于页的展示模型。引导和字幕设置共用界面语言选项。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { openOnboardingPage } from "../../lib/runtime";
 import { LOCALE_ENTRIES, normalizePreference, type UiLanguage } from "../../../../extension/src/localeRegistry";
 
@@ -24,6 +28,17 @@ export const LANGUAGE_OPTIONS: readonly LanguageOption[] = Object.freeze([
   })),
 ]);
 
+export function interfaceLanguageOptions(t: (key: string) => string) {
+  return LANGUAGE_OPTIONS.map((option) => ({
+    value: option.code,
+    label: option.key
+      ? t(option.key)
+      : option.machineTranslated
+        ? `${option.autonym ?? option.code} (${t("uiLanguageMachineTranslated")})`
+        : option.autonym ?? option.code,
+  }));
+}
+
 export const BROWSER_MIN_VERSIONS = {
   safari: { version: "18", os: "macOS 13.3+" },
   chrome: { version: "111" },
@@ -45,9 +60,9 @@ export function browserCompatParams(lang = "zh_CN"): { p1: string; p2: string; p
 export function formatCompatSupported(locale = "zh_CN"): string {
   const params = browserCompatParams(locale);
   if (locale.startsWith("zh")) {
-    return `桌面浏览器：Safari ${params.p1}、Chrome ${params.p2}+、Firefox ${params.p3}+。`;
+    return `桌面浏览器：Safari ${params.p1}、Chrome / Edge ${params.p2}+、Firefox ${params.p3}+。`;
   }
-  return `Desktop browsers: Safari ${params.p1}, Chrome ${params.p2}+, Firefox ${params.p3}+.`;
+  return `Desktop browsers: Safari ${params.p1}, Chrome / Edge ${params.p2}+, Firefox ${params.p3}+.`;
 }
 
 type Api = any;

@@ -1,3 +1,7 @@
+// [INPUT]: 内容脚本消息与设置变更类型。
+// [OUTPUT]: 提供内容脚本运行时及可撤销的存储事件接口。
+// [POS]: 播放模块的浏览器端口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { RuntimeMessageListener, StorageChange } from "./types";
 
 /** 后台消息回包：promise 化后的 send，用于翻译、消息接线与权限查询。 */
@@ -26,6 +30,7 @@ export interface ContentRuntime {
       set(items: Record<string, unknown>, callback?: () => void): unknown;
     };
     onChanged: {
+      removeListener?(listener: (changes: Record<string, StorageChange>, areaName: string) => void): void;
       addListener(
         listener: (changes: Record<string, StorageChange>, areaName: string) => void,
       ): void;

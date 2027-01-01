@@ -1,3 +1,9 @@
+/*
+ * [INPUT]: 依赖 soft-theme、soft-controls 和播放器测得的菜单可用空间。
+ * [OUTPUT]: 提供字幕菜单、提示与引导在视频浮层中的布局和交互样式。
+ * [POS]: 播放页 Shadow DOM 的共享样式入口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
@@ -40,18 +46,29 @@
 .bl2-video-panel.is-compact .bl2-video-panel-header .bl2-video-header-btn .bl2-button-face,
 .bl2-video-panel.is-compact .bl2-video-panel-header [data-bl2-part="button"] .bl2-button-face { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
 .bl2-video-panel-body { display: block; }
+/* 嵌入帧没有设置抽屉，短播放器在控制栏上方滚动保留所有原生轨操作。 */
+.bl2-video-panel.is-native-only.is-compact {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--bl2-native-menu-width, 100vw);
+  max-height: var(--bl2-native-menu-height, 100vh);
+  overflow: hidden;
+}
+.bl2-video-panel.is-native-only .bl2-video-panel-header { flex-shrink: 0; }
+.bl2-video-panel.is-native-only .bl2-video-panel-body { overflow-y: auto; overscroll-behavior: contain; }
 .bl2-video-panel fieldset.menu-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 .bl2-quick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-inline: 0; padding: 4px 12px; border: 0; border-top: 1px solid rgb(186 212 240 / 10%); color: var(--bl2-fg); background: transparent; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: start; }
 .bl2-quick-row:first-child { border-top: 0; }
 .bl2-video-panel.is-compact .bl2-quick-row { min-height: 32px; padding-block: 2px; white-space: nowrap; }
-.bl2-quick-label { min-width: 0; }
+.bl2-quick-select { grid-template-columns: minmax(0, 1fr) fit-content(60%); }
+.bl2-quick-label { min-width: 0; overflow-wrap: anywhere; }
 .bl2-video-panel.is-compact .bl2-quick-label { overflow: hidden; text-overflow: ellipsis; }
-.bl2-quick-value { display: inline-flex; align-items: center; justify-content: flex-end; justify-self: end; gap: 4px; min-width: 0; min-height: 28px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgb(186 212 240 / 18%); background: rgb(186 212 240 / 10%); color: #eef3f8; font-size: 12px; font-weight: 700; transition: background-color var(--bl2-duration) var(--bl2-ease), border-color var(--bl2-duration) var(--bl2-ease); }
+.bl2-quick-value { display: inline-flex; max-width: 100%; align-items: center; justify-content: flex-end; justify-self: end; gap: 4px; min-width: 0; min-height: 28px; padding: 3px 10px; border-radius: 6px; border: 1px solid rgb(186 212 240 / 18%); background: rgb(186 212 240 / 10%); color: #eef3f8; font-size: 12px; font-weight: 700; transition: background-color var(--bl2-duration) var(--bl2-ease), border-color var(--bl2-duration) var(--bl2-ease); }
 @media (hover: hover) and (pointer: fine) {
   .bl2-quick-select:hover .bl2-quick-value { background: rgb(186 212 240 / 16%); }
 }
-.bl2-quick-value select { min-width: 0; max-width: 200px; appearance: none; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: end; text-align-last: end; text-overflow: ellipsis; cursor: pointer; }
+.bl2-quick-value select { min-width: 0; max-width: 200px; appearance: none; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: end; text-align-last: end; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .bl2-video-panel.is-compact .bl2-quick-value { min-height: 24px; padding: 2px 8px; }
 .bl2-video-panel.is-compact .bl2-quick-value select { max-width: 150px; }
 .bl2-quick-value select option { color: var(--bl2-ref-cream); background: var(--bl2-ref-night-surface); }

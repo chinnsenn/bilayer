@@ -1,0 +1,14 @@
+{
+  "chrome": {
+    "available": null,
+    "inReview": null
+  },
+  "edge": {
+    "available": null,
+    "inReview": null
+  },
+  "firefox": {
+    "available": null,
+    "inReview": null
+  }
+}

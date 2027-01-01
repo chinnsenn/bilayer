@@ -1,4 +1,10 @@
-import { DEFAULT_SETTINGS, DEFAULT_TRANSLATION_PROMPT, DEFAULT_TRANSLATION_PROMPT_EN, createDefaultSettings } from "../settingsDefaults";
+/**
+ * [INPUT]: 依赖默认设置、存储迁移与服务协议。
+ * [OUTPUT]: 提供后台设置读取、安装初始化与翻译设置快照。
+ * [POS]: 后台连接持久设置与翻译请求的入口。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
+import { DEFAULT_SETTINGS, createDefaultSettings, resolveTranslationStyleGuide } from "../settingsDefaults";
 import type { ApiKind, StreamMode } from "../settingsTypes";
 import { normalizeProviderProtocol } from "../providerHeaders";
 import { isRecord, type JsonObject } from "./types";
@@ -21,16 +27,11 @@ function isProvider(value: unknown): value is JsonObject & { id: string; apiKind
   return isRecord(value) && typeof value.id === "string";
 }
 
-/** 归一自定义风格指南：等于任一内置默认值时视为未自定义，返回空串。 */
-export function customStyleGuide(value: unknown): string {
-  const style = typeof value === "string" ? value.trim() : "";
-  return style === DEFAULT_TRANSLATION_PROMPT || style === DEFAULT_TRANSLATION_PROMPT_EN ? "" : style;
-}
 export interface BackgroundSettings extends TmdbCredentialSettings {
   onInstalled(details: chrome.runtime.InstalledDetails): Promise<void>;
   pickProvider(providers: unknown, providerId: unknown): Provider | null;
   read(defaults: JsonObject | string[]): Promise<JsonObject>;
-  /** 翻译块派发的设置快照：当前 provider、自定义风格指南与术语表开关。 */
+  /** 翻译块派发的设置快照：当前服务、实际发送的风格指令与术语表开关。 */
   readTranslation(): Promise<{ provider: Provider | null; aiStyleGuide: string; aiGlossaryEnabled: boolean; stored: JsonObject }>;
   defaultProviderId: string;
 }
@@ -70,14 +71,13 @@ export function createBackgroundSettings({ runtime }: { runtime: typeof chrome }
       if (runtime.runtime.lastError) reject(new Error("storage unavailable")); else resolve(value);
     }));
   }
-  // 翻译块的设置快照：风格指南等于任一内置默认值时归一为空串，避免把默认提示词再叠加一次。
   async function readTranslation(): Promise<{ provider: Provider | null; aiStyleGuide: string; aiGlossaryEnabled: boolean; stored: JsonObject }> {
-    const stored = await read({ aiProviderId: DEFAULT_PROVIDER_ID, aiStyleGuide: DEFAULT_TRANSLATION_PROMPT,
+    const stored = await read({ aiProviderId: DEFAULT_PROVIDER_ID, aiStyleGuide: DEFAULT_SETTINGS.aiStyleGuide,
       aiGlossaryEnabled: DEFAULT_SETTINGS.aiGlossaryEnabled, aiGlossaryPlotEnabled: DEFAULT_SETTINGS.aiGlossaryPlotEnabled,
       aiContextCount: DEFAULT_SETTINGS.aiContextCount, providers: [] });
     return {
       provider: pickProvider(stored.providers, stored.aiProviderId),
-      aiStyleGuide: customStyleGuide(stored.aiStyleGuide),
+      aiStyleGuide: resolveTranslationStyleGuide(stored.aiStyleGuide),
       aiGlossaryEnabled: stored.aiGlossaryEnabled === true,
       stored,
     };

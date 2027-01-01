@@ -1,17 +1,20 @@
 // [INPUT]: 浏览器运行时、站点适配器、共享设置与播放器事件。
-// [OUTPUT]: 提供内容脚本启动与幂等卸载。
-// [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、按绑定粒度定位的抽屉与编辑暂停租约。
+// [OUTPUT]: 提供内容脚本启动、嵌入帧分流、站点撤权清理与幂等卸载。
+// [POS]: content/ 的组合根，连接字幕、AI 门控术语表、菜单、窗口级抽屉与编辑暂停租约。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { isRegisteredLocale, resolveNativeCopyLocale, translator as uiTranslator, type Locale } from "../i18n";
+import { translator as uiTranslator } from "../i18n";
 import { systemClock } from "../systemClock";
 // content 仅随包打入精简英文子集，非英文按需经后台读取包内子集，避免宿主策略阻断且不膨胀 content bundle。
 import { contentEnglishFallback } from "../contentEnglishFallback";
 import * as registry from "../siteRegistry";
 import { createContentSettings } from "../settingsDefaults";
+import { startVimeoEmbed } from "./vimeoEmbed";
+import { startYouTubeEmbed } from "./youtubeEmbed";
 import { createSiteAdapter } from "./siteAdapterRegistry";
 import { createPlayerSettingsButton } from "./playerSettingsButton";
 import { createSecondarySubtitleColumn } from "./secondarySubtitleColumn";
 import { createPlayerPrompts } from "./playerPrompts";
+import { createPromptArbiter } from "./promptArbiter";
 import { createSubtitleOverlay } from "./overlay";
 import { createSettingsDrawer } from "./settingsDrawer";
 import { createSubtitleStore } from "./subtitleStore";
@@ -29,7 +32,13 @@ import { createContentPlaybackLoop } from "./contentPlaybackLoop";
 import {
   createPlayerAppearanceEdit, type PlayerAppearanceEdit,
 } from "./playerAppearanceEdit";
-import { createPlayerEditPause, type EditMedia, type EditVideo } from "./playerEditPause";
+import { createPlayerEditPause } from "./playerEditPause";
+import {
+  createAppearanceMediaPort,
+  createContentLocaleLoader,
+  createNativeCopySync,
+  isEntryPromptReady,
+} from "./contentRuntimeHelpers";
 import type { GlossaryDrawerSelection } from "../glossary";
 import { createContentGuidance, createPlaybackGuides } from "./guidancePort";
 import { createContextTransport, createGuardedRuntime } from "./extensionTransport";
@@ -43,6 +52,15 @@ export function startContent() {
   const runtime = globalThis.browser ?? globalThis.chrome;
   // 隐身 / 隐私窗口只认扩展自身上下文：storage.local 在隐身窗口是另一套快照，不能拿它判断。
   const privateWindow = (runtime as unknown as ContentRuntime).extension?.inIncognitoContext === true;
+  if (registry.youtubeEmbedId(location.href)) {
+    return privateWindow ? { dispose() {} } : startYouTubeEmbed(runtime as typeof chrome);
+  }
+  if (window.top && window.top !== window) {
+    const frame = registry.siteForUrl(location.href);
+    return !privateWindow && frame?.siteId === "vimeo" && frame.isPlaybackPage
+      ? startVimeoEmbed(runtime as typeof chrome)
+      : { dispose() {} };
+  }
   const browserLanguage = navigator.language;
   const state = createPlaybackState(createContentSettings({}, browserLanguage));
   // 失效与卸载只认这两个事实：所有消息边界都经同一传输自检，卸载仍走下面的幂等 dispose。
@@ -56,12 +74,17 @@ export function startContent() {
     lost: () => dispose(),
   });
   const site = registry.siteForUrl(location.href);
+  const optional = !!site && registry.getSite(site.siteId)?.registration === "optional";
+  // 动态注册与已打开页面补装可并发到达。隔离世界中仅保留一份活动实例。
+  const scope = globalThis as typeof globalThis & { bilayerOptionalDispose?: () => void };
+  if (optional && scope.bilayerOptionalDispose) return { dispose: scope.bilayerOptionalDispose };
   const options = { runtime: contentRuntime, registry };
   const resolvedAdapter = createSiteAdapter(site?.siteId ?? "", options);
   if (!resolvedAdapter) return { dispose() {} };
   const adapter: SiteAdapter = resolvedAdapter;
   // 桥与 CC 早期门卫先安装，存储 / 本地化初始化不阻塞页面数据观察。
-  void adapter.injectBridge();
+  if (optional) scope.bilayerOptionalDispose = dispose;
+  else void adapter.injectBridge();
   const disposers: (() => void)[] = [];
   const store = createSubtitleStore(adapter, contentRuntime);
   const overlay = createSubtitleOverlay({
@@ -77,6 +100,17 @@ export function startContent() {
     secondary: contentEnglishFallback["playbackLineMenuSecondary"] ?? "",
   });
   const prompts = createPlayerPrompts({ adapter, getSubtitleRects: overlay.getSubtitleRects });
+  const arbiter = createPromptArbiter({
+    prompts,
+    isActive: () => view.active(),
+    isDisposed: () => state.disposal.disposed,
+    hasSession: () => state.session !== null,
+    text: (key, values) => view.text(key, values),
+    onTracksNoticeExpired: (mediaId) => {
+      if (state.session?.mediaId === mediaId) view.render();
+    },
+    privateWindow,
+  });
 
   let settingsDrawerUrl = runtime.runtime.getURL("settings.html");
   let settingsDrawerContextKey = "";
@@ -85,29 +119,10 @@ export function startContent() {
   let appearanceEdit: PlayerAppearanceEdit | null = null;
   let contextMenuController: ContentContextMenuController | null = null;
   // 媒体事件端口：只暴露播放 / 暂停事实与当前视频；程序化事件的消费仍由 playerAppearanceEdit 自己负责。
-  type MediaEventTarget = {
-    addEventListener(type: "play" | "pause", listener: () => void): void;
-    removeEventListener(type: "play" | "pause", listener: () => void): void;
-  };
-  const appearanceMedia: EditMedia = {
-    getVideo: () => state.video,
-    observe: (video: EditVideo, listener) => {
-      const target = video as EditVideo & MediaEventTarget;
-      if (typeof target.addEventListener !== "function" || typeof target.removeEventListener !== "function") {
-        return () => {};
-      }
-      const onPlay = () => listener("play");
-      const onPause = () => listener("pause");
-      target.addEventListener("play", onPlay);
-      target.addEventListener("pause", onPause);
-      return () => {
-        target.removeEventListener("play", onPlay);
-        target.removeEventListener("pause", onPause);
-      };
-    },
-  };
-  function syncDrawerInset(): void {
-    overlay.setRightInset?.(settingsDrawer.isOpen ? settingsDrawer.getWidth() : 0);
+  const appearanceMedia = createAppearanceMediaPort(() => state.video);
+  let compactMenuOpen = false;
+  function syncPromptVisibility(): void {
+    prompts.setSuppressed?.(compactMenuOpen || settingsDrawer.isOpen);
   }
   const settingsDrawer = createSettingsDrawer({
     getUrl: () => settingsDrawerUrl,
@@ -116,19 +131,18 @@ export function startContent() {
       drawerFocusRestore = null;
       return restore?.(opener) ?? false;
     },
-    getMountTarget: () => {
-      const player = adapter.geometry.getMountTarget();
-      const fullscreen = document.fullscreenElement;
-      return fullscreen && (!player || !fullscreen.contains(player)) ? fullscreen : player ?? document.documentElement;
-    },
+    getPlayerBounds: () => adapter.geometry.coordinateSpace === "viewport"
+      ? { left: 0, top: 0, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+      : adapter.geometry.getFrame().playerBounds,
+    onInsetChange: (right) => overlay.setRightInset?.(right),
     onAppearanceEdit: (action) => appearanceEdit?.handle(action),
     onGlossaryEdit: (action) => {
       if (action === "enter") editPause.enter("glossary");
       else { editPause.exit("glossary"); glossary.refresh(); }
     },
-    onOpen: () => syncDrawerInset(),
+    onOpen: syncPromptVisibility,
     onClose: () => {
-      syncDrawerInset();
+      syncPromptVisibility();
       editPause.exit("glossary");
       if (!state.disposal.disposed) glossary.refresh();
       void send({ type: "BILAYER_REVOKE_SETTINGS_DRAWER", token: new URL(settingsDrawerUrl).hash.slice(1) }).catch(() => null);
@@ -150,7 +164,7 @@ export function startContent() {
       const result = await send<{ ok?: boolean; errorCode?: string }>({ type: "BILAYER_OPEN_CUE_DIAGNOSTICS",
         mediaId, contextKey, task: "translation", batchId }).catch(() => null);
       if (result?.ok === true) return;
-      if (result?.errorCode !== "not_found" && result?.errorCode !== "ambiguous") throw new Error("reason_unavailable");
+      if (result?.errorCode === "context_changed") throw new Error("context_changed");
     }
     const result = await send<{ ok?: boolean }>({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "data" }).catch(() => null);
     if (result?.ok !== true) throw new Error("status_unavailable");
@@ -160,6 +174,7 @@ export function startContent() {
   // 引导只读写已本地化的本片事实：入口提示、AI 需求卡与面板 coach 共用一份去重。
   const guides = createPlaybackGuides({
     state,
+    arbiter,
     guidance,
     port: guidancePort,
     view: {
@@ -176,25 +191,14 @@ export function startContent() {
       void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab }).catch(() => null);
     },
     openReason: openPlaybackReason,
-    viewport: () => ({ width: window.innerWidth, height: window.innerHeight }),
-    isEntryReady: () => {
-      const frame = adapter.geometry.getFrame();
-      if ("playerBounds" in frame) {
-        const bounds = frame.playerBounds;
-        if (!bounds || !(bounds.width > 0) || !(bounds.height > 0)) return false;
-        const controls = frame.controlsBounds;
-        const controlsReady = Boolean(controls && controls.width > 0 && controls.height > 0)
-          || Boolean(adapter.controls.getAnchor()?.isConnected);
-        if (!controlsReady) return false;
+    viewport: () => {
+      const bounds = adapter.geometry.getFrame().playerBounds;
+      if (bounds && bounds.width > 0 && bounds.height > 0) {
+        return { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height };
       }
-      const video = state.video;
-      if (video) {
-        const loadingStream = Boolean(video.currentSrc || video.src)
-          || (typeof video.networkState === "number" && video.networkState > 0);
-        if (loadingStream && typeof video.readyState === "number" && video.readyState < 1) return false;
-      }
-      return true;
+      return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     },
+    isEntryReady: () => isEntryPromptReady(adapter, () => state.video),
     getSubtitleRects: () => overlay.getSubtitleRects(),
   });
   const glossary = createPlaybackGlossary({
@@ -227,6 +231,7 @@ export function startContent() {
     guidance: guidancePort,
     isEditing: () => editPause.active(),
     getView: () => view,
+    arbiter,
     refreshSubtitles: () => loading.refresh(),
     onGlossaryCueDisplayed: glossary.observeDisplayed,
   });
@@ -235,6 +240,7 @@ export function startContent() {
     adapter,
     overlay,
     prompts,
+    arbiter,
     getTranslation: () => translation.render,
     getAnnotation: () => translation.annotation,
     getToggle: () => toggle ?? null,
@@ -242,14 +248,15 @@ export function startContent() {
     getButton: () => button,
     refreshTranslator: () => translation.sync(),
     openSettings: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai" }); },
+    openChangeModel: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }); },
     openReason: openPlaybackReason,
-    privateWindow,
   });
   const loading = createSubtitleLoading({
     state,
     adapter,
     store,
     view,
+    arbiter,
     translation: {
       sync: () => { glossary.sync(); translation.sync(); },
       clearSchedulers: () => translation.clearSchedulers(),
@@ -312,7 +319,10 @@ export function startContent() {
     onAction: (value) => messages.action(value),
     getNativeMenuStatus: () => column.status,
     onPanelCoach: (targets) => guides.panelCoach(targets),
-    onMenuOpenChange: (opened) => prompts.setSuppressed?.(opened),
+    onMenuOpenChange: (opened) => {
+      compactMenuOpen = opened;
+      syncPromptVisibility();
+    },
     getUnreadNoticeKey: () => state.readDiagnostic?.noticeKey ?? null,
     isTakeoverActive: () => view.active(),
   });
@@ -379,17 +389,19 @@ export function startContent() {
     send,
     text: (key) => view.text(key),
     notify: (message) => {
-      state.prompt = {
+      arbiter.present("appearance", {
         key: "appearance:save-failed",
         title: message,
         variant: "pill",
         tone: "error",
-        close: () => view.dismissPrompt(),
-      };
-      view.prompts.update(state.prompt);
+        close: () => arbiter.dismiss("appearance"),
+      });
     },
     clearNotice: () => {
-      if (state.prompt?.key.startsWith("appearance:")) view.dismissPrompt();
+      arbiter.dismiss("appearance");
+    },
+    openSettings: () => {
+      void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "appearance" }).catch(() => null);
     },
     publish: (value) => {
       settingsDrawer.setAppearanceState(value);
@@ -460,6 +472,10 @@ export function startContent() {
     const granted = response?.ok === true && response.granted === true;
     if (state.disposal.disposed) return;
     state.disposal.permissionGranted = granted;
+    if (optional && !granted) {
+      dispose();
+      return;
+    }
     if (!granted) {
       state.selectionController?.abort();
       translation.cancelWait();
@@ -494,28 +510,8 @@ export function startContent() {
     }
     return messages.onMessage(message, sender, respond);
   };
-  // 注入宿主原生 UI 的文案随宿主语言（BIL-011）：与界面语言不同才额外加载一套 bundle 并切换注入文案。
-  let nativeCopyInjected: Locale | null = null;
-  async function syncNativeCopy(): Promise<boolean> {
-    if (state.disposal.disposed || !adapter.nativeMenu) return false;
-    const ui = isRegisteredLocale(uiTranslator.instance.language) ? uiTranslator.instance.language : "en";
-    const target = resolveNativeCopyLocale(document.documentElement.lang, ui);
-    const inject = target === ui ? null : target;
-    if (inject === nativeCopyInjected) return false;
-    if (inject && !(await uiTranslator.ensureBundle(inject))) return false;
-    if (state.disposal.disposed) return false;
-    nativeCopyInjected = inject;
-    uiTranslator.setNativeCopyLocale(inject);
-    return true;
-  }
-  async function loadContentLocale(locale: Locale): Promise<Record<string, string> | null> {
-    if (locale === "en") return { ...contentEnglishFallback };
-    const response = await send<{ ok?: boolean; bundle?: Record<string, string> }>({
-      type: "BILAYER_GET_CONTENT_LOCALE",
-      locale,
-    }).catch(() => null);
-    return response?.ok === true && response.bundle ? response.bundle : null;
-  }
+  const nativeCopy = createNativeCopySync(adapter, () => state.disposal.disposed);
+  const loadContentLocale = createContentLocaleLoader(send);
   async function boot() {
     // 文案初始化与设置读取并行启动，首帧前最多等 150ms，减少中文用户闪现英文。
     uiTranslator.setFallback(contentEnglishFallback);
@@ -524,7 +520,7 @@ export function startContent() {
       if (state.disposal.disposed) return;
       i18nReady = true;
       enablePrivateWindowNoticeWhenReady();
-      await syncNativeCopy();
+      await nativeCopy.sync();
       if (state.disposal.disposed) return;
       syncLineLabels();
       button.refresh();
@@ -535,6 +531,11 @@ export function startContent() {
     if (state.disposal.disposed) return;
     await refreshPermission();
     if (state.disposal.disposed) return;
+    if (optional) {
+      if (!state.disposal.permissionGranted) await refreshPermission();
+      if (state.disposal.disposed || !state.disposal.permissionGranted) return dispose();
+      void adapter.injectBridge();
+    }
     await Promise.race([i18nCompletion, new Promise<void>((resolve) => { setTimeout(resolve, 150); })]);
     if (state.disposal.disposed) return;
     coordinator.syncContext();
@@ -542,7 +543,7 @@ export function startContent() {
       adapter.observePageData((report) => loading.onReport(report)),
       adapter.observeVideos(playbackLoop.bindVideo),
       adapter.geometry.observe(() => {
-        syncDrawerInset();
+        settingsDrawer.refreshLayout();
         overlay.refreshLayout();
         view.controls();
         guides.evaluate();
@@ -564,13 +565,14 @@ export function startContent() {
         settingsDrawerContextKey = "";
       }
       guides.evaluate();
-      // 首次评估（入口 / AI 需求）先落地，再允许隐身告知卡作为兜底出场；它从不占用 state.prompt。
+      // 首次评估（入口 / AI 需求）先落地，再允许隐身告知卡作为兜底出场；它从不占用 PromptArbiter 活动槽。
       if (privateWindow && !privateWindowNoticeArmed) {
         privateWindowNoticeArmed = true;
         enablePrivateWindowNoticeWhenReady();
       }
     }, 500);
-    settings.subscribe((providersChanged) => {
+    disposers.push(settings.subscribe((providersChanged) => {
+      if (optional && state.settings.sites[adapter.siteId] !== true) return dispose();
       adapter.setTranslationLanguage?.(state.session?.targetLanguageOverride ?? state.settings.myLanguage);
       glossary.sync();
       if (providersChanged) {
@@ -582,14 +584,14 @@ export function startContent() {
       void loading.refresh();
       view.controls();
       view.render();
-    });
+    }));
   }
   const onLanguage = () => {
     if (!state.disposal.initialized) return;
     syncLineLabels();
     view.controls();
     view.render();
-    void syncNativeCopy().then((changed) => {
+    void nativeCopy.sync().then((changed) => {
       if (!changed || state.disposal.disposed) return;
       view.controls();
       view.render();
@@ -599,9 +601,9 @@ export function startContent() {
   function dispose() {
     if (state.disposal.disposed) return;
     state.disposal.disposed = true;
+    if (optional && scope.bilayerOptionalDispose === dispose) delete scope.bilayerOptionalDispose;
     state.disposal.initialized = false;
-    nativeCopyInjected = null;
-    uiTranslator.setNativeCopyLocale(null);
+    nativeCopy.reset();
     state.generations.readinessToken++;
     coordinator.clearMedia();
     translation.dispose();
@@ -617,6 +619,7 @@ export function startContent() {
     button.dispose();
     column.dispose();
     guides.dispose();
+    arbiter.dispose();
     prompts.dispose();
     contextMenuController?.dispose();
     contentRuntime.runtime.onMessage.removeListener(onRuntimeMessage);
@@ -625,22 +628,25 @@ export function startContent() {
     // 覆盖层在这里整层移除；render 只会清空字幕却把 host 留在页面里。
     overlay.unmount();
   }
+  const lifecycle = new AbortController();
+  disposers.push(() => lifecycle.abort());
   window.addEventListener("pagehide", (event) => {
     if (!event.persisted) dispose();
-  });
-  window.addEventListener("pageshow", (event) => {
+  }, { signal: lifecycle.signal });
+  window.addEventListener("pageshow", async (event) => {
     if (event.persisted && !state.disposal.disposed) {
-      void refreshPermission();
+      await refreshPermission();
+      if (state.disposal.disposed) return;
       coordinator.syncContext();
       button.refresh();
       coordinator.readSelection();
       guides.evaluate();
       playbackLoop.renderOnce();
     }
-  });
+  }, { signal: lifecycle.signal });
   document.addEventListener("visibilitychange", () => {
     playbackLoop.renderOnce();
-  });
+  }, { signal: lifecycle.signal });
   contentRuntime.runtime.onMessage.addListener(onRuntimeMessage);
   void boot();
   return { dispose };

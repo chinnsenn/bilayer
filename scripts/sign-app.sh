@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# [INPUT]: 暂存应用、诊断共享组和钥匙串开发身份。
+# [OUTPUT]: 具备同团队及共享组权限的宿主与内置扩展。
+# [POS]: 本机开发签署入口，按显式选项登记。
+# [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
 set -euo pipefail
 
@@ -23,23 +27,56 @@ if [[ "$APP_GROUP_ID" != "$EXPECTED_TEAM_ID".?* ]]; then
   exit 1
 fi
 
-if [[ -z "$APP_PATH" || ! -d "$APP_PATH" ]]; then
+if [[ -z "$APP_PATH" || ! -d "$APP_PATH" || $# -gt 2 ]]; then
   echo "用法: $(basename "$0") <path/to/App.app> [--no-register|--register]" >&2
   exit 1
 fi
+
+shopt -s nullglob
+APPEX_PATHS=("$APP_PATH/Contents/PlugIns/"*.appex)
+if (( ${#APPEX_PATHS[@]} != 1 )); then
+  echo "错误: $APP_PATH/Contents/PlugIns/ 应有且仅有一个 .appex" >&2
+  exit 1
+fi
+for component in "$APP_PATH" "$APP_PATH/Contents" "$APP_PATH/Contents/PlugIns" "${APPEX_PATHS[@]}"; do
+  if [[ -L "$component" || ! -d "$component" ]]; then
+    echo "错误: 签名目标必须为实际目录 $component" >&2
+    exit 1
+  fi
+done
 
 if ! command -v codesign >/dev/null 2>&1; then
   echo "错误: 未找到 codesign，请安装 Xcode 命令行工具。" >&2
   exit 1
 fi
 
-# 开发验收禁止无签名或 ad-hoc 回退；证书必须是已有的 Apple Development 身份。
-if [[ -z "${CERT_NAME:-}" ]]; then
-  CERT_NAME="$(security find-identity -v -p codesigning 2>/dev/null \
-    | grep -o 'Apple Development: [^\"]*' | head -n 1 || true)"
-fi
-if [[ "$CERT_NAME" != Apple\ Development:* ]]; then
-  echo "错误: 需要钥匙串中的 Apple Development 证书，未找到可用身份；不会回退到 ad-hoc。" >&2
+# 同名证书可跨团队或已续签。只把当前有效且匹配团队的身份指纹交给 codesign。
+SIGNING_HASH="$(node --input-type=module - "$EXPECTED_TEAM_ID" "${CERT_NAME:-}" <<'NODE'
+import { spawnSync } from "node:child_process";
+import { X509Certificate } from "node:crypto";
+const [team, requested] = process.argv.slice(2);
+const security = (...args) => {
+  const result = spawnSync("/usr/bin/security", args, { encoding: "utf8" });
+  return result.status === 0 ? result.stdout : "";
+};
+const identities = security("find-identity", "-v", "-p", "codesigning");
+const valid = new Set(Array.from(identities.matchAll(/^\s*\d+\)\s+([\dA-F]{40})\s+/gmi), match => match[1].toUpperCase()));
+if (!valid.size) process.exit(0);
+const chain = security("find-certificate", "-a", "-c", "Apple Development:", "-p");
+for (const pem of chain.match(/-----BEGIN CERTIFICATE-----[^]*?-----END CERTIFICATE-----/g) ?? []) {
+  const cert = new X509Certificate(pem);
+  const fields = cert.subject.split("\n");
+  const name = fields.find(field => field.startsWith("CN="))?.slice(3);
+  const fingerprint = cert.fingerprint.replaceAll(":", "");
+  if (!valid.has(fingerprint) || !fields.includes("OU=" + team)) continue;
+  if (!name?.startsWith("Apple Development:") || (requested && name !== requested)) continue;
+  console.log(fingerprint);
+  break;
+}
+NODE
+)"
+if [[ -z "$SIGNING_HASH" ]]; then
+  echo "未找到团队匹配的有效 Apple Development 身份，已停止签名。" >&2
   exit 1
 fi
 
@@ -82,22 +119,15 @@ cat << EOF > "$TMP_DIR/app.entitlements"
 </plist>
 EOF
 
-echo "==> 签名身份: $CERT_NAME (TeamIdentifier=$EXPECTED_TEAM_ID, AppGroup=$APP_GROUP_ID)"
+echo "==> 使用匹配团队的 Apple Development 身份签名"
 
-find "$APP_PATH" -name "*.dylib" -exec codesign -f -s "$CERT_NAME" {} + 2>/dev/null || true
-
-shopt -s nullglob
-APPEX_PATHS=("$APP_PATH/Contents/PlugIns/"*.appex)
-if (( ${#APPEX_PATHS[@]} == 0 )); then
-  echo "错误: 未在 $APP_PATH/Contents/PlugIns/ 下找到 .appex" >&2
-  exit 1
-fi
+find "$APP_PATH" -type f -name "*.dylib" -exec codesign -f -s "$SIGNING_HASH" {} +
 
 for appex in "${APPEX_PATHS[@]}"; do
-  codesign -f -s "$CERT_NAME" --entitlements "$TMP_DIR/appex.entitlements" "$appex"
+  codesign -f -s "$SIGNING_HASH" --entitlements "$TMP_DIR/appex.entitlements" "$appex"
 done
 
-codesign -f -s "$CERT_NAME" --entitlements "$TMP_DIR/app.entitlements" "$APP_PATH"
+codesign -f -s "$SIGNING_HASH" --entitlements "$TMP_DIR/app.entitlements" "$APP_PATH"
 
 for signed_target in "$APP_PATH" "${APPEX_PATHS[@]}"; do
   details="$(codesign -d --verbose=4 "$signed_target" 2>&1)"

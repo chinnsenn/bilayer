@@ -1,9 +1,14 @@
+// [INPUT]: YouTube 播放器 API、当前帧路由与同窗口请求。
+// [OUTPUT]: 提供脱敏轨道和正文响应。
+// [POS]: 在 watch 和 embed 文档内执行原生字幕事务。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import {
   installYouTubeCaptionSelection,
   type YouTubeActiveCueTransaction, type YouTubeCaptionIdentity, type YouTubeExpectedSelection,
   type YouTubeNativeTrack, type YouTubePlayer, type YouTubePlayerResponse,
   type YouTubeReadSelectionResult, type YouTubeRestorableSelection
 } from "./youtube-selection-bridge";
+import { isCredentialFreeHttpsUrl } from "../urlSafety";
 
 interface YouTubeWindow extends Window {
   __BilayerYouTubeBridgeInstalled?: boolean;
@@ -53,6 +58,7 @@ export function installYouTubePageBridge(): void {
   let routeEpoch = 0;
   let subscribedPlayer: YouTubePlayer | null = null;
 
+  if (win.parent && win.parent !== win && !embedVideoId()) return;
   if (win.__BilayerYouTubeBridgeInstalled) return;
   win.__BilayerYouTubeBridgeInstalled = true;
 
@@ -172,6 +178,7 @@ export function installYouTubePageBridge(): void {
     try {
       const current = currentPlayer()?.getPlayerResponse?.();
       if (isUsableResponse(current, videoId)) return current;
+      if (current && embedVideoId()) return null;
     } catch { /* 页面播放器尚未就绪时继续检查初始页面响应。 */ }
     const initial = win.ytInitialPlayerResponse;
     return isUsableResponse(initial, videoId) ? initial : null;
@@ -238,7 +245,17 @@ export function installYouTubePageBridge(): void {
       transaction.tap = installNativeXhrTap(transaction);
       if (!transaction.tap || !isCurrentTransaction(transaction)) { resultCode = "transport_unavailable"; return; }
 
-      if (isRestorableExpected(transaction, transaction.target)) {
+      const currentSelection = selection.readSelection(player);
+      const sameBaseActive = Boolean(
+        currentSelection?.identity
+        && currentSelection.identity.languageCode === transaction.identity.languageCode
+        && currentSelection.identity.kind === transaction.identity.kind
+        && (transaction.identity.vssId
+          ? currentSelection.identity.vssId === transaction.identity.vssId
+          : !currentSelection.identity.vssId && Boolean(transaction.identity.name)
+            && currentSelection.identity.name === transaction.identity.name),
+      );
+      if (isRestorableExpected(transaction, transaction.target) || sameBaseActive) {
         transaction.mutationAttempted = true;
         transaction.intermediateOff = true;
         player?.setOption?.("captions", "track", {});
@@ -329,8 +346,7 @@ export function installYouTubePageBridge(): void {
 
     function wrappedSend(this: XMLHttpRequest): void {
       const request = active ? (urls.get(this) ?? null) : null;
-      if (request && listenerCount < MAX_NATIVE_XHR_LISTENERS && requestMatches(request, transaction) &&
-          selection.selectionMatches(transaction.player, transaction.target)) {
+      if (request && listenerCount < MAX_NATIVE_XHR_LISTENERS && requestMatches(request, transaction)) {
         const xhr = this;
         const onLoadEnd: EventListener = () => {
           xhr.removeEventListener?.("loadend", onLoadEnd);
@@ -380,8 +396,7 @@ export function installYouTubePageBridge(): void {
     if (typeof value !== "string" || !value.includes("timedtext") || String(method).toUpperCase() !== "GET") return null;
     try {
       const url = new URL(value, win.location.origin);
-      if (url.protocol !== "https:" || url.origin !== win.location.origin || url.username || url.password || url.port ||
-          url.pathname !== "/api/timedtext") return null;
+      if (!isSafeTimedtextUrl(url)) return null;
       const videoIds = url.searchParams.getAll("v");
       if (videoIds.length !== 1 || videoIds[0] !== videoId) return null;
       const language = uniqueQueryValue(url.searchParams, "lang");
@@ -554,10 +569,33 @@ export function installYouTubePageBridge(): void {
     return Boolean(videoId && asRecord(record?.videoDetails)?.videoId === videoId && asRecord(record?.playabilityStatus)?.status === "OK");
   }
 
+  function embedVideoId(): string {
+    if (!["https://www.youtube.com", "https://www.youtube-nocookie.com"].includes(win.location.origin) ||
+        new URLSearchParams(win.location.search).has("v")) return "";
+    const id = /^\/embed\/([A-Za-z0-9_-]{6,64})\/?$/.exec(win.location.pathname)?.[1] ?? "";
+    return id === "videoseries" || id === "live_stream" ? "" : id;
+  }
+
+  function allowedCaptionOrigin(url: URL): boolean {
+    return url.origin === win.location.origin || (Boolean(embedVideoId()) && url.origin === "https://www.youtube.com");
+  }
+
+  function isSafeTimedtextUrl(url: URL): boolean {
+    return isCredentialFreeHttpsUrl(url) &&
+      allowedCaptionOrigin(url) &&
+      url.pathname === "/api/timedtext";
+  }
+
   function currentPageVideoId(): string {
-    if (win.location.hostname !== "www.youtube.com" || !/^\/watch\/?$/.test(win.location.pathname)) return "";
-    const values = new URLSearchParams(win.location.search).getAll("v");
-    return values.length === 1 && VIDEO_ID_PATTERN.test(values[0]) ? values[0] : "";
+    const embed = embedVideoId();
+    if (embed) return embed;
+    if (win.location.hostname !== "www.youtube.com") return "";
+    if (/^\/watch\/?$/.test(win.location.pathname)) {
+      const values = new URLSearchParams(win.location.search).getAll("v");
+      return values.length === 1 && VIDEO_ID_PATTERN.test(values[0]) ? values[0] : "";
+    }
+    const liveId = /^\/live\/([A-Za-z0-9_-]{6,64})\/?$/.exec(win.location.pathname)?.[1] ?? "";
+    return liveId && VIDEO_ID_PATTERN.test(liveId) ? liveId : "";
   }
 
   function sanitizeTrack(rawTrack: unknown, videoId: string): SanitizedCaptionTrack | null {
@@ -595,8 +633,7 @@ export function installYouTubePageBridge(): void {
     try {
       const url = new URL(value, win.location.origin);
       const videos = url.searchParams.getAll("v");
-      if (url.protocol !== "https:" || url.origin !== win.location.origin || url.username || url.password || url.port ||
-          url.pathname !== "/api/timedtext" || videos.length !== 1 || videos[0] !== videoId) return "";
+      if (!isSafeTimedtextUrl(url) || videos.length !== 1 || videos[0] !== videoId) return "";
       return url.href;
     } catch { return ""; }
   }

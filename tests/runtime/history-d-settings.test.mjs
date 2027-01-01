@@ -201,7 +201,7 @@ test("D125 4669feb 7b0ebb1 editing owns Escape and fullscreen transitions preser
 
 test("D125 4669feb 7b0ebb1 withdrawing and restoring drawer occlusion updates the same edit controls", () => {
   const { overlay, edit, primary, window } = createOverlay();
-  const size = { done: [95, 32], meta: [110, 24], readout: [120, 24] };
+  const size = { hud: [320, 34], readout: [120, 24] };
   for (const [name, [width, height]] of Object.entries(size)) edit[name].rect = { left: 0, top: 0, width, height };
   overlay.applySettings(DEFAULT_SETTINGS);
   overlay.render({ primaryCues: ["Cue"] });
@@ -217,13 +217,18 @@ test("D125 4669feb 7b0ebb1 withdrawing and restoring drawer occlusion updates th
     primary.dispatch("keydown", { key: "ArrowUp" });
     const rightBoundary = width - Math.min(inset, width - 240);
     const visible = Object.entries(size).filter(([name]) => !edit[name].hidden).map(([name, [w, h]]) => {
-      const left = parseFloat(edit[name].style.left);
-      const top = parseFloat(edit[name].style.top);
-      assert.ok(left >= 0 && left + w <= rightBoundary, `${name}/${width}/${inset}`);
+      const rawLeft = parseFloat(edit[name].style.left);
+      const rawTop = parseFloat(edit[name].style.top);
+      const maxWidth = parseFloat(edit[name].style.maxWidth);
+      const effectiveW = Number.isFinite(maxWidth) ? Math.min(w, maxWidth) : w;
+      const placement = name === "readout" ? edit[name].getAttribute?.("data-placement") ?? edit[name]["data-placement"] : null;
+      const left = name === "readout" && (placement === "above" || placement === "below") ? rawLeft - effectiveW / 2 : rawLeft;
+      const top = name === "readout" && placement === "above" ? rawTop - h : rawTop;
+      assert.ok(left >= 0 && left + effectiveW <= rightBoundary, `${name}/${width}/${inset}`);
       assert.ok(top >= 0 && top + h <= window.innerHeight, `${name}/${width}/${inset}`);
-      return { name, left, right: left + w, top, bottom: top + h };
+      return { name, left, right: left + effectiveW, top, bottom: top + h };
     });
-    assert.ok(visible.some(({ name }) => name === "done") && visible.some(({ name }) => name === "readout"));
+    assert.ok(visible.some(({ name }) => name === "hud") && visible.some(({ name }) => name === "readout"));
     for (const [index, a] of visible.entries()) for (const b of visible.slice(index + 1)) {
       assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
     }

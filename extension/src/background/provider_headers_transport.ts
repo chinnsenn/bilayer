@@ -1,9 +1,15 @@
+/**
+ * [INPUT]: Provider headers, browser transport APIs and translation lane limits.
+ * [OUTPUT]: Authorized provider requests with bounded catalog reads and optional streaming callbacks.
+ * [POS]: Shares the provider dispatch queues and applies browser-specific header rules.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { TRANSLATION_MAX_IN_FLIGHT } from "../translationBlockLimits";
 import { normalizeProviderHeaders, normalizeModelParameters, modelParametersKey, buildProviderHeaders, type UserAgentTransport } from "../providerHeaders";
 import type { ProviderHeader, NormalizedModelParameters } from "../settingsTypes";
 
 export class ProviderTransportError extends Error {
-  constructor(public readonly code: "configuration" | "headers_unsupported" | "permission_denied" | "context_changed") { super(code); }
+  constructor(public readonly code: "configuration" | "headers_unsupported" | "permission_denied" | "context_changed" | "invalid_response") { super(code); }
 }
 export interface ProviderSnapshot {
   readonly headers: readonly ProviderHeader[];
@@ -23,6 +29,7 @@ export interface ProviderRequestOptions {
   onDispatch?: () => void;
   /** 正文分片回调：只用于探测首行到达时间，不改变累积结果或重试语义。 */
   onTextChunk?: (text: string) => void;
+  maxResponseBytes?: number;
   onRetry?: () => Promise<void>;
   retry?: boolean;
 }
@@ -81,20 +88,31 @@ function createLaneGate() {
     });
   };
 }
-/** 逐片累积正文；没有分片回调或没有 body 时退回 response.text()，保持既有替身可用。 */
-async function readBody(response: Response, onChunk?: (text: string) => void): Promise<string> {
-  if (!onChunk || !response.body) return response.text();
+async function readBody(response: Response, { onTextChunk, maxResponseBytes }: ProviderRequestOptions): Promise<string> {
+  if ((!onTextChunk && maxResponseBytes === undefined) || !response.body) {
+    const content = await response.text();
+    if (maxResponseBytes !== undefined && new TextEncoder().encode(content).length > maxResponseBytes) {
+      throw new ProviderTransportError("invalid_response");
+    }
+    return content;
+  }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let content = "";
+  let receivedBytes = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      receivedBytes += value.byteLength;
+      if (maxResponseBytes !== undefined && receivedBytes > maxResponseBytes) {
+        void reader.cancel().catch(() => undefined);
+        throw new ProviderTransportError("invalid_response");
+      }
       const chunk = decoder.decode(value, { stream: true });
       if (!chunk) continue;
       content += chunk;
-      onChunk(chunk);
+      onTextChunk?.(chunk);
     }
     content += decoder.decode();
     return content;
@@ -195,7 +213,7 @@ export function createProviderHeadersTransport({ runtime, fetcher = fetch, userA
           },
         }), aborted]);
         clearTimeout(firstByte);
-        const content = await Promise.race([readBody(response, options.onTextChunk), aborted]);
+        const content = await Promise.race([readBody(response, options), aborted]);
         if (response.status < 500 || response.status > 599 || attempt > 0 || options.retry === false) return { response, content };
       } catch (error) {
         if (options.signal.aborted || error instanceof ProviderTransportError || attempt > 0 || options.retry === false) throw error;

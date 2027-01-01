@@ -15,7 +15,7 @@ import type { PlayerCoachRequest } from "./playerPrompts";
 import type { PanelGuideStep, PromptView } from "../../../ui/src/player-menu/promptView";
 import type { SubtitleRect } from "../../../ui/src/contracts/playerMenu";
 import type { PlaybackState } from "./playbackState";
-import { isLowerPriorityPrompt } from "./playbackView";
+import type { PromptArbiter } from "./promptArbiter";
 import type { RuntimeSend } from "./ports";
 import { createDeferred } from "./deferred";
 
@@ -126,6 +126,7 @@ export interface GuideViewPort {
 
 export interface PlaybackGuidesDeps {
   state: PlaybackState;
+  arbiter: PromptArbiter;
   guidance: PlaybackGuidance;
   port: ContentGuidancePort;
   view: GuideViewPort;
@@ -133,7 +134,7 @@ export interface PlaybackGuidesDeps {
   dispatch(event: PlaybackSessionEvent): void;
   openSettings(tab: SettingsTab): void;
   openReason(request: { mediaId: string; contextKey: string; batchId: string | null }): Promise<void>;
-  viewport(): { width: number; height: number };
+  viewport(): { left?: number; top?: number; width: number; height: number };
   /** 入口卡就绪门控：播放器尺寸与控制栏挂载完成前延迟消费 entrySeen。 */
   isEntryReady?(): boolean;
   /** 当前渲染中的字幕行视口矩形，供面板引导避让字幕。 */
@@ -157,13 +158,14 @@ const COACH_MESSAGE_KEYS: Record<PanelGuideStep["id"], string> = {
 };
 
 const TIP_WIDTH = 310;
-const TIP_HEIGHT = 132;
+const TIP_HEIGHT = 156;
 const GAP = 12;
 const MARGIN = 16;
 const EXPOSURE_RETRY_MS = 500;
 
 export function createPlaybackGuides({
   state,
+  arbiter,
   guidance,
   port,
   view,
@@ -195,10 +197,10 @@ export function createPlaybackGuides({
     return state.session?.targetLanguageOverride ?? state.settings.myLanguage;
   }
   function hasBlockingPrompt(): boolean {
-    return Boolean(state.prompt) && !isLowerPriorityPrompt(state.prompt?.key);
+    return arbiter.hasBlocking();
   }
   function dismiss(): void {
-    if (unshown && state.prompt === unshown.prompt) unshown.release();
+    if (unshown && arbiter.isShowingPrompt(unshown.prompt)) unshown.release();
     view.dismissPrompt();
     view.controls();
   }
@@ -236,8 +238,10 @@ export function createPlaybackGuides({
           // 入口提示按站点说明真实入口；语言只出现在黄铜标签里，中文用全角冒号。
           const chip = `${view.text("commonMyLanguage")}${view.text("commonValueSeparator")}${languageLabel(targetLanguage())}`;
           const hint = view.text(siteId === "youtube" ? "promptHintYouTube"
-            : siteId === "netflix" ? "promptHintNetflix" : "promptHintBilibili");
-          state.prompt = {
+            : siteId === "netflix" ? "promptHintNetflix"
+            : siteId === "ted" ? "promptHintTED"
+            : siteId === "vimeo" ? "promptHintVimeo" : "promptHintBilibili");
+          arbiter.present("entry", {
             key: `entry:${mediaId}`,
             title: view.text("promptEntry"),
             message: hint,
@@ -251,7 +255,7 @@ export function createPlaybackGuides({
               },
             },
             close: dismiss,
-          };
+          }, { flush: false });
           view.controls();
         });
       })
@@ -328,7 +332,7 @@ export function createPlaybackGuides({
           exposure: {
             expiresAt: displayUntil,
             observe() {
-              if (unshown?.prompt !== prompt || state.prompt !== prompt
+              if (unshown?.prompt !== prompt || !arbiter.isShowingPrompt(prompt)
                 || token !== generation || state.disposal.disposed || Date.now() >= displayUntil
                 || !aiDemandContext(view.resolution())) return;
               unshown = null;
@@ -345,11 +349,13 @@ export function createPlaybackGuides({
               openSettings("ai");
             },
           },
-          secondary: {
-            label: copy.secondaryAction!.label,
-            shortLabel: copy.secondaryAction!.shortLabel,
-            run: () => openReason({ mediaId, contextKey: session.contextKey, batchId: null }),
-          },
+          ...(copy.secondaryAction ? {
+            secondary: {
+              label: copy.secondaryAction.label,
+              shortLabel: copy.secondaryAction.shortLabel,
+              run: () => openReason({ mediaId, contextKey: session.contextKey, batchId: null }),
+            },
+          } : {}),
           errorLabel: view.text("playbackViewReasonFailed"),
           dismiss: {
             label: view.text("promptNoThanks"),
@@ -362,15 +368,22 @@ export function createPlaybackGuides({
         };
         const expiry = setTimeout(() => {
           release();
-          if (state.prompt === prompt) dismiss();
+          if (arbiter.isShowingPrompt(prompt)) dismiss();
         }, Math.max(0, displayUntil - Date.now()));
         unshown = { prompt, release };
-        state.prompt = prompt;
+        arbiter.present("aiDemand", prompt, { flush: false });
         view.controls();
       });
   }
   function coachSteps(targets: PanelGuideStep[]): PlayerCoachRequest[] {
-    const { width, height } = viewport();
+    const bounds = viewport();
+    const minX = (bounds.left ?? 0) + MARGIN;
+    const maxX = (bounds.left ?? 0) + bounds.width - MARGIN;
+    const minY = (bounds.top ?? 0) + MARGIN;
+    const maxY = (bounds.top ?? 0) + bounds.height - MARGIN;
+    const tipWidth = Math.min(TIP_WIDTH, Math.max(0, bounds.width - MARGIN * 2));
+    const maxTipX = Math.max(minX, maxX - tipWidth);
+    const maxTipY = Math.max(minY, maxY - TIP_HEIGHT);
     const subtitleTop = (getSubtitleRects?.() ?? []).reduce(
       (minTop, box) => (box.height > 0 ? Math.min(minTop, box.top) : minTop),
       Infinity,
@@ -378,12 +391,27 @@ export function createPlaybackGuides({
     return targets.slice(0, 3).map((target) => {
       const rect = target.rect;
       const right = rect.x + rect.width + GAP;
-      const fits = right + TIP_WIDTH <= width - MARGIN;
-      const tipX = fits ? right : Math.max(MARGIN, rect.x - TIP_WIDTH - GAP);
-      const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
-      let tipY = Math.max(MARGIN, Math.min(centered, height - TIP_HEIGHT - MARGIN));
+      const left = rect.x - tipWidth - GAP;
+      const fitsRight = right + tipWidth <= maxX;
+      const fitsLeft = left >= minX;
+      let tipX: number;
+      let tipY: number;
+      if (fitsRight) {
+        tipX = right;
+        const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
+        tipY = Math.max(minY, Math.min(centered, maxTipY));
+      } else if (fitsLeft) {
+        tipX = left;
+        const centered = rect.y + rect.height / 2 - TIP_HEIGHT / 2;
+        tipY = Math.max(minY, Math.min(centered, maxTipY));
+      } else {
+        tipX = Math.max(minX, Math.min(rect.x, maxTipX));
+        const above = rect.y - TIP_HEIGHT - GAP;
+        tipY = above >= minY ? above : Math.max(minY, Math.min(rect.y + rect.height + GAP, maxTipY));
+      }
+      tipX = Math.max(minX, Math.min(tipX, maxTipX));
       if (Number.isFinite(subtitleTop) && tipY + TIP_HEIGHT > subtitleTop - GAP) {
-        tipY = Math.max(MARGIN, subtitleTop - TIP_HEIGHT - GAP);
+        tipY = Math.max(minY, subtitleTop - TIP_HEIGHT - GAP);
       }
       return {
         message: view.text(COACH_MESSAGE_KEYS[target.id]),
@@ -413,23 +441,22 @@ export function createPlaybackGuides({
       if (evaluating || state.disposal.disposed) return;
       const session = state.session;
       if (!session) return;
-      if (unshown && state.prompt !== unshown.prompt) unshown.release();
-      if (hasBlockingPrompt() && state.prompt?.key !== `aiDemand:${session.mediaId}`
-        && state.prompt?.key !== `secondMissing:${session.mediaId}`) return;
+      if (unshown && !arbiter.isShowingPrompt(unshown.prompt)) unshown.release();
+      if (hasBlockingPrompt() && !arbiter.isShowing("aiDemand", `aiDemand:${session.mediaId}`)
+        && !arbiter.isShowing("secondMissing", `secondMissing:${session.mediaId}`)) return;
       const resolved = view.resolution();
       const demand = aiDemandContext(resolved);
       if (!aiClaimPending && !demand) aiRequested = false;
       // 只按当前业务事实撤下本模块负责的缺失卡，入口 / 费用 / 来源消失等其他卡不动。
-      if (state.prompt?.key === `aiDemand:${session.mediaId}` && !demand) {
+      if (arbiter.isShowing("aiDemand", `aiDemand:${session.mediaId}`) && !demand) {
         dismiss();
-      } else if (state.prompt?.key === `secondMissing:${session.mediaId}` && !resolved.secondMissing) dismiss();
+      } else if (arbiter.isShowing("secondMissing", `secondMissing:${session.mediaId}`) && !resolved.secondMissing) dismiss();
       if (hasBlockingPrompt() || !view.active()) return;
-      if (state.pendingSecondMissingPrompt) {
-        const prompt = state.pendingSecondMissingPrompt;
-        state.pendingSecondMissingPrompt = null;
+      const pendingSecondMissing = arbiter.takePendingSecondMissing();
+      if (pendingSecondMissing) {
         if (view.resolution().secondMissing && !session.promptsShown.secondMissing) {
           dispatch({ type: "promptShown", prompt: "secondMissing" });
-          state.prompt = prompt;
+          arbiter.present("secondMissing", pendingSecondMissing, { flush: false });
           view.controls();
           return;
         }
@@ -439,7 +466,7 @@ export function createPlaybackGuides({
         // 入口与 AI 需求是两条独立的一次性曝光：入口已看过 / 已处理时仍要继续评估 AI。
         if (!session.promptsShown.entry && !entryRequested && (!isEntryReady || isEntryReady())) offerEntry(session);
         const live = state.session;
-        if (!live || state.prompt || live.promptsShown.aiDemand || aiRequested) return;
+        if (!live || arbiter.current() || live.promptsShown.aiDemand || aiRequested) return;
         // 入口请求在途时先等它落地，避免同一时刻抢同一张卡片。
         if (!live.promptsShown.entry && entryRequested) return;
         offerAiDemand(live);
@@ -469,7 +496,7 @@ export function createPlaybackGuides({
       panelEpoch++;
       view.coach([]);
       unshown?.release();
-      state.prompt = null;
+      arbiter.dispose();
     },
   };
 }

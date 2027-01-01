@@ -8,7 +8,7 @@
 
 <p>
   Site subtitles first, your own AI service only when a translation is missing.<br />
-  Free, MIT-licensed, and built without telemetry for Netflix, YouTube, and Bilibili.
+  Free, MIT-licensed, and telemetry-free. Works on Netflix, YouTube, Bilibili, TED, and Vimeo.
 </p>
 
 <p>
@@ -73,8 +73,8 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
       <p><strong>Player menu</strong> — Swap upper and lower lines, nudge timing in <code>0.1s</code> steps, and pick tracks per video without leaving playback. Adapts density automatically on narrow viewports.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer Frosted Slate in-video appearance drawer adjusting line styles over a paused frame" />
-      <p><strong>Style drawer</strong> — Slide open the Frosted Slate drawer over the paused video to tune upper and lower position, size, width, color, and outline independently while previewing live.</p>
+      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer appearance settings showing changes to both subtitle lines on a paused frame" />
+      <p><strong>Appearance panel</strong> — Outside full screen, settings open at the edge of the browser window. Preview changes to each line’s position, size, width, color, and outline on the video.</p>
     </td>
   </tr>
   <tr>
@@ -94,8 +94,11 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 | Site | Player integration | Scope |
 | :--- | :--- | :--- |
 | **Netflix** | Second subtitle choices sit inside the native **Audio & Subtitles** panel; hides cleanly when the native panel is open. | Movies & series (episodes share one glossary binding). |
-| **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` pages (per-video binding). |
+| **YouTube** | Side-by-side in wide players, compact **Bilayer second subtitle** submenu when narrow; `CC` or `c` toggles visibility. | Desktop `/watch` and `/live/{id}` pages (per-video binding). |
+| **YouTube embeds** | Share the YouTube switch. Only platform captions are used. No AI requests or access to the surrounding page are needed. | Standard `www.youtube.com/embed/…` players, plus privacy-enhanced `www.youtube-nocookie.com/embed/…` players once you authorize them in **Settings › Subtitles**. |
 | **Bilibili** | Quiet Bilayer button in the player bar with verified video and multipart identity; right-click any cue to copy or add terms. | Regular BV/av videos (per-video binding). |
+| **TED** | Click Bilayer in place of TED’s captions button to choose tracks or turn captions off. TED captions stay visible until Bilayer is ready. Disabling Bilayer restores TED’s button and captions. | Talk pages at `www.ted.com/talks/{slug}`, with separate permission. |
+| **Vimeo** | Open `vimeo.com/{numeric-id}` or `player.vimeo.com/video/{numeric-id}` directly for optional AI translation. In an embed, choose the player’s own text tracks or turn captions off. | Grant access to Vimeo (`vimeo.com`, `www.vimeo.com`, `player.vimeo.com`). Embeds do not need access to the surrounding page. |
 
 **Supported browsers:** Safari 18 or later on macOS Ventura 13.3 or later, Chrome 111 or later, Microsoft Edge 111 or later, and Firefox 140 or later.
 
@@ -105,18 +108,18 @@ Every clip below is captured directly from Bilayer v0.4.0 production components 
 
 ### Safari (Mac)
 
-The Safari app requires Safari 18 or later on macOS Ventura 13.3 or later. No Node.js is needed to install the DMG.
+The DMG requires macOS Ventura 13.3 or later and Safari 18 or later. This test build is ad-hoc signed and **not notarized**. See `Start Here.txt` inside the DMG or the [Safari installation guide](docs/safari-install.md).
 
-1. Download the latest DMG from the [Bilayer releases page](https://github.com/chinnsenn/bilayer/releases), open it, and drag `Bilayer.app` to Applications.
-2. Open `Bilayer.app`. The app has an ad-hoc signature and is **not notarized**. If macOS blocks it, confirm you downloaded it from the release page, then go to **System Settings › Privacy & Security › Open Anyway** and confirm. [Apple's instructions](https://support.apple.com/en-us/102445#openanyway)
-3. In Safari, open **Settings › Extensions** and turn on Bilayer.
-4. Allow Bilayer on the video site, then reload the video page.
+1. Open the DMG from [Bilayer releases](https://github.com/chinnsenn/bilayer/releases), drag `Bilayer.app` into **Applications**, then **eject the disk image**.
+2. Launch **Applications › Bilayer** once. If macOS blocks a copy you have verified and trust, follow [Apple’s Open Anyway instructions](https://support.apple.com/en-us/102445#openanyway).
+3. In **Safari › Settings › Advanced**, turn on **Show features for web developers**. In **Developer**, select **Allow unsigned extensions**. [Safari resets this setting every time you quit.](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)
+4. In **Settings › Extensions**, turn on Bilayer, allow access to the sites you use, and reload the video page.
 
 If you are moving from a build with a different Safari app identity, enable the extension again and re-enter your AI service credentials.
 
 ### Chrome & Edge
 
-Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) on Chrome/Edge 111 or later (and other Chromium-based browsers). To build locally and load `.output/chrome-mv3/` as an unpacked extension instead, see [Build from source](#build-from-source).
+Install Bilayer directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) on Chrome/Edge 111 or later (and other Chromium-based browsers). For local builds of either browser, see [Build from source](#build-from-source).
 
 ### Firefox
 
@@ -124,10 +127,10 @@ Install Bilayer directly from [Firefox Add-ons (AMO)](https://addons.mozilla.org
 
 ## Get started
 
-1. **Welcome.** After installing, a short welcome page asks for site access on Safari and Firefox, then for **My language** and, optionally, an AI service. You can skip either step and change it later in Settings.
+1. **Welcome.** Choose the **Interface language**, then set **My language** for second subtitles and the default AI translation target. On the next screen, choose which sites to use. For TED or Vimeo, click **Authorize and enable** in the corresponding row, then reload the video. You can connect an AI service now or later.
 2. **Watch.** Open a video on a supported site and turn on subtitles as usual. Choose the second subtitle in the player's Bilayer options.
 3. **Toolbar.** Click the Bilayer icon to turn Bilayer on or off, turn it off for this site, see the current page's status, or open Settings.
-4. **Settings.** Settings holds your shared defaults across all three sites: **Subtitles**, **Appearance**, **AI translation**, **Translation status**, and **About**. On a supported playback page, it opens as a drawer beside the video.
+4. **Settings.** Open **Settings › Subtitles** to manage individual sites. TED and Vimeo are off by default. Turning either off keeps its permission until you revoke access. To use privacy-enhanced YouTube embeds, click **Authorize** in the row below YouTube, then reload the page. Importing settings never grants browser permissions.
 
 On YouTube, the **CC** button or the **c** key shows or hides Bilayer's subtitles for the current video. **Subtitles › Japanese ruby** pairs a local IPADIC candidate lexicon with your AI service to place context-aware furigana over kanji stems only. Right-click any subtitle line to copy the first line, the second line, or both.
 
@@ -147,7 +150,7 @@ The toggle lives in AI translation defaults. **Manage glossaries** opens the wor
 
 1. Enable **Settings › AI translation › Per-work proper-noun glossary** and grant access to the sources you choose. Saved terms are retained when the feature is off. If permission is removed while enabled, automatic lookup pauses while saved terms continue to apply.
 2. The player's glossary row shows the bound work, term count, or candidates awaiting confirmation. Its quick view displays up to five recently matched terms; **Edit**, **Add term**, and **Open complete glossary** open the drawer. Narrowest panels open the drawer directly.
-3. Search for a work and press **Select** on the matching title, year, and description. You can also bind a QID or create a local glossary. YouTube and Bilibili bindings belong to one video; Netflix episodes share a series binding, and standalone movies have their own.
+3. Search for a work and press **Select** on the matching title, year, and description. You can also bind a QID or create a local glossary. YouTube, Bilibili, and TED bindings belong to one video. Netflix episodes share a series binding, and standalone movies have their own.
 4. The full editor supports language pairs, search, type/source filters, readings, comma-separated aliases, and automatic-value restoration. Unseen automatic names stay folded to avoid spoilers; your own terms stay visible. Deleted terms can be restored via an eight-second **Undo** notice that pauses while hovered or focused.
 5. Right-click a subtitle and choose **Add to glossary…** to prefill the source term. Editing pauses a playing video; finishing restores playback only if you have not taken control yourself. Changing video or unloading never resumes the old video.
 
@@ -175,6 +178,8 @@ The Bilayer browser extension has no backend server, no account system, and no t
 
 Full privacy disclosures:
 
+- When you grant access to TED and enable it, Bilayer retrieves playlists and subtitle segments from `hls.ted.com`, plus the talk’s public page from `www.ted.com` when you open it from another page on the site. These requests carry no credentials and reject redirects.
+- YouTube and Vimeo embeds work without permission to read the surrounding page. Bilayer never sends captions from Vimeo or YouTube embeds, including privacy-enhanced YouTube embeds, to AI services.
 - Bilayer sends selected subtitle text and the neighboring cues you configure to your AI service. With the glossary enabled, translation requests also include terms matched in the current subtitle block and its context. The background sends the saved API key and any configured custom headers to that service. API keys are stored locally **without encryption**. Bilayer has no telemetry or account backend of its own.
 - The per-work glossary is **off by default**. After you enable it and grant optional host permission, Bilayer sends work or entity identifiers, titles or search terms, and source and target language codes to the enabled sources at `www.wikidata.org`, `query.wikidata.org`, `api.tvmaze.com`, and `graphql.anilist.co`. It does not send those sites subtitle text, API keys, or account information.
 - **TMDB is optional:** you supply your own credential and separately grant access to `api.themoviedb.org`; without both it is skipped. Only TMDB requests use that credential. It stays in the extension background's local storage without encryption, out of content scripts, video pages, settings backups, and diagnostic exports. TMDB receives work metadata, not subtitles or AI-service credentials.
@@ -199,7 +204,7 @@ Bilayer is a beta. Real-site testing so far covers Safari most closely. Chrome h
 You'll need:
 
 - Node.js 22.x (22.12 or later), 24.x, or 26 or later
-- `zip`, for the Chrome and Firefox packages
+- `zip`, for the Chrome, Edge, and Firefox packages
 - A Mac with full Xcode, for the Safari app
 
 ```sh
@@ -214,7 +219,15 @@ npm ci
 npm run package:chrome
 ```
 
-Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select `.output/chrome-mv3/`.
+Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select `build/chrome-extension/`.
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+Open `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/edge-extension/`.
 
 ### Firefox
 
@@ -227,7 +240,7 @@ Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, 
 ### Safari
 
 ```sh
-npm run package:dmg
+npm run package:safari
 ```
 
 This builds an ad-hoc-signed DMG in `dist/` without mounting or installing it. Open the DMG, drag Bilayer to Applications, then follow the [Safari install steps](#safari-mac).

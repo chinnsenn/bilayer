@@ -15,6 +15,10 @@ export interface SettingsContext {
   /** 仅抽屉：后台按本句请求写的一次性定位；DataGroup 消费后清空。 */
   drawerDiagnostic: Readonly<Ref<DiagnosticDrawerSelection | null>>;
   consumeDrawerDiagnostic(): DiagnosticDrawerSelection | null;
+  /** 一次性直达操作（如从错误提示或面板点击“更换模型”）。 */
+  drawerAction?: Readonly<Ref<"change-model" | null>>;
+  consumeDrawerAction?(): "change-model" | null;
+  requestChangeModel?(): void;
   /** AI glossary subpage and work selection; optional for isolated group consumers. */
   glossaryPage?: Readonly<Ref<boolean>>;
   glossaryWorkId?: Ref<string | null>;

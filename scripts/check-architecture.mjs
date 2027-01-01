@@ -681,6 +681,92 @@ export function checkArchitecture(root = defaultRoot) {
     }
   }
 
+  // 12. PromptArbiter is the single writer for playback prompts in extension/src/content/.
+  const contentDir = join(root, "extension/src/content");
+  if (existsSync(contentDir)) {
+    for (const file of listFiles(contentDir, (f) => f.endsWith(".ts"))) {
+      const relativePath = rel(root, file);
+      if (relativePath === "extension/src/content/promptArbiter.ts") continue;
+      const stripped = stripCommentsAndStringsForLint(readFileSync(file, "utf8"));
+      if (/\bstate\.prompt\b|\bpendingSecondMissingPrompt\b|\bpresentedError\b|\bisLowerPriorityPrompt\b/.test(stripped)) {
+        push("prompt-arbiter-single-writer", `${relativePath} must route playback prompts through promptArbiter.ts`);
+      }
+      if (/\.prompts\.update\s*\(/.test(stripped)) {
+        push("prompt-arbiter-single-writer", `${relativePath} must not call .prompts.update() outside promptArbiter.ts`);
+      }
+    }
+  }
+
+  // 13. Zero circular dependencies across extension/src, ui/src, and entrypoints (non-test .ts/.vue).
+  const cycleRoots = ["extension/src", "ui/src", "entrypoints"].map((d) => join(root, d)).filter((d) => existsSync(d));
+  const cycleFiles = [];
+  for (const dir of cycleRoots) {
+    cycleFiles.push(...listFiles(dir, (f) => (f.endsWith(".ts") || f.endsWith(".vue")) && !f.includes(".test.")));
+  }
+  const cycleFileSet = new Set(cycleFiles.map((f) => resolve(f)));
+  const relImpRe = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?from\s+)?["'](\.[^"']+)["']/g;
+  const relDynRe = /import\(\s*["'](\.[^"']+)["']\s*\)/g;
+  const resolveRel = (fromFile, spec) => {
+    const base = resolve(dirname(fromFile), spec);
+    const candidates = [base, `${base}.ts`, `${base}.vue`, join(base, "index.ts")];
+    if (base.endsWith(".js")) candidates.push(`${base.slice(0, -3)}.ts`);
+    return candidates.find((c) => cycleFileSet.has(c)) ?? null;
+  };
+  const adj = new Map();
+  for (const file of cycleFiles) {
+    const full = resolve(file);
+    const raw = readFileSync(full, "utf8");
+    const src = (full.endsWith(".vue")
+      ? [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n")
+      : raw
+    ).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+    const deps = new Set();
+    for (const re of [relImpRe, relDynRe]) {
+      re.lastIndex = 0;
+      let match;
+      while ((match = re.exec(src)) !== null) {
+        const target = resolveRel(full, match[1]);
+        if (target && target !== full) deps.add(target);
+      }
+    }
+    adj.set(full, deps);
+  }
+  let sccIndex = 0;
+  const indices = new Map();
+  const lowlink = new Map();
+  const stack = [];
+  const onStack = new Set();
+  const strongConnect = (v) => {
+    indices.set(v, sccIndex);
+    lowlink.set(v, sccIndex);
+    sccIndex += 1;
+    stack.push(v);
+    onStack.add(v);
+    for (const w of adj.get(v) ?? []) {
+      if (!indices.has(w)) {
+        strongConnect(w);
+        lowlink.set(v, Math.min(lowlink.get(v), lowlink.get(w)));
+      } else if (onStack.has(w)) {
+        lowlink.set(v, Math.min(lowlink.get(v), indices.get(w)));
+      }
+    }
+    if (lowlink.get(v) === indices.get(v)) {
+      const scc = [];
+      while (true) {
+        const w = stack.pop();
+        onStack.delete(w);
+        scc.push(w);
+        if (w === v) break;
+      }
+      if (scc.length > 1) {
+        push("no-circular-dependencies", `Circular dependency: ${scc.map((f) => rel(root, f)).sort().join(" <-> ")}`);
+      }
+    }
+  };
+  for (const file of adj.keys()) {
+    if (!indices.has(file)) strongConnect(file);
+  }
+
   return [...errors];
 }
 

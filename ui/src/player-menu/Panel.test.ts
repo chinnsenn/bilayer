@@ -1,3 +1,7 @@
+// [INPUT]: 依赖精简面板、播放模型、Vue 自定义渲染器与共享样式。
+// [OUTPUT]: 验证各档密度下的字幕操作、原生轨能力和状态提示。
+// [POS]: 播放菜单的组件交互与样式测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { build } from "vite";
 import vue from "@vitejs/plugin-vue";
@@ -148,6 +152,7 @@ function hasClass(node: HostNode, name: string): boolean {
 
 function panelModel(overrides: Partial<PanelModel> = {}): PanelModel {
   return {
+    nativeOnly: false,
     first: [
       { value: "en", label: "English", action: { type: "firstSubtitle", trackKey: "en" } },
       { value: "ko-asr", label: "Korean · ASR", action: { type: "firstSubtitle", trackKey: "ko-asr" } },
@@ -548,6 +553,26 @@ it.each(["std", "compact", "min", "bar", "tiny"] as const)("%s 没有更多、�
   expect(panel.settings).toEqual(["subtitles"]);
 });
 
+it.each(["std", "compact", "min", "bar", "tiny"] as const)("%s 嵌入面板保留双轨与显示操作，隐藏设置和引导", async (density) => {
+  const panel = await mountPanel(density, {
+    nativeOnly: true, ai: false, targetVisible: false, secondValue: "native",
+    second: panelModel().second.filter(item => ["off", "native", "track:en"].includes(item.value)),
+  });
+  const nodes = descendants(panel.root);
+  expect(nodes.some(node => node.props["data-guide"])).toBe(false);
+  expect(nodes.map(node => node.props["data-fid"]).filter(Boolean)).toEqual([
+    "first", "second", "translation", "visibility", "swap", "timing-decrease", "timing-reset", "timing-increase",
+  ]);
+  await panel.change("second", "track:en");
+  await panel.click(panel.field("translation"));
+  await panel.click(panel.field("timing-increase"));
+  expect(panel.actions).toEqual([
+    { type: "secondSubtitle", value: { kind: "track", trackKey: "en" } },
+    { type: "translationOnly", value: true },
+    { type: "timingOffset", value: 350 },
+  ]);
+});
+
 describe("引导目标行", () => {
   it("显示开关在时间轴之前，第三步优先落在显示行", async () => {
     const panel = await mountPanel("std");
@@ -579,8 +604,8 @@ describe("三档尺寸", () => {
     const standard = await mountPanel("std");
     const compact = await mountPanel("compact");
     const min = await mountPanel("min");
-    expect(standard.rows().map((row) => row.props["data-fid"] ?? textOf(row).slice(0, 12))).toHaveLength(8);
-    expect(compact.rows()).toHaveLength(8);
+    expect(standard.rows().map((row) => row.props["data-fid"] ?? textOf(row).slice(0, 12))).toHaveLength(9);
+    expect(compact.rows()).toHaveLength(9);
     expect(min.rows()).toHaveLength(2);
     const [firstRow, secondRow] = min.rows().map(textOf);
     expect(firstRow).toContain("playerMenuFirst");
@@ -588,7 +613,7 @@ describe("三档尺寸", () => {
     expect(secondRow).toContain("playerMenuSecond");
     expect(textOf(min.root)).not.toContain("playerMenuTiming");
     expect(min.height()).toBe(106);
-    expect(compact.height() - min.height()).toBe(8 * 32 - 2 * 32);
+    expect(compact.height() - min.height()).toBe(9 * 32 - 2 * 32);
   });
 
   it.each(["bar", "tiny"] as const)("%s 只保留标题栏的单个设置入口", async (density) => {
@@ -789,7 +814,7 @@ describe("状态", () => {
     });
     await panel.change("second", "auto");
     expect(panel.failed.value).toBe(true);
-    expect(panel.rows()).toHaveLength(8);
+    expect(panel.rows()).toHaveLength(9);
     const message = panel.messageNode()!;
     expect(textOf(message)).toContain("playerMenuActionFailed");
     expect(hasClass(message, "is-error")).toBe(true);

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖运行时翻译项、缓存身份与术语软检查类型。
- * [OUTPUT]: 提供翻译块消息、非阻断句详情、围栏与状态归约器。
+ * [OUTPUT]: 提供翻译块消息、上下文条目合同、非阻断句详情、围栏与状态归约器。
  * [POS]: 播放调度器与后台执行器共享的块合同。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
@@ -34,6 +34,12 @@ export function sameFence(left: BlockFence, right: BlockFence): boolean {
 
 export type BlockIdentity = TranslationCacheIdentity;
 
+/** 块前上文条目：已译好时带原文与译文，在途或未译时仅带原文。 */
+export interface BlockContextBeforeItem {
+  source: string;
+  translation?: string;
+}
+
 interface BlockMessageBase extends BlockFence {
   type: string;
 }
@@ -49,8 +55,8 @@ export interface BlockOpenMessage extends BlockMessageBase {
   replaceCachedCues?: true;
   items: readonly TranslationItem[];
   expectedIds: readonly string[];
-  /** 上下文仅传有效原文和译文。后台在使用前投影这两个字段。 */
-  contextBefore: readonly { source: string; translation: string }[];
+  /** 上下文传有效原文及已译好时的译文；后台在使用前投影这两个字段。 */
+  contextBefore: readonly BlockContextBeforeItem[];
   /** Planned source cue bounds; omitted when cue ids do not represent contiguous timeline indices. */
   subtitleRange?: { firstIndex: number; lastIndex: number; startMs: number; endMs: number };
   sourceLanguage: string;

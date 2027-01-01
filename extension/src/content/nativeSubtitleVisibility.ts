@@ -7,8 +7,9 @@ function nativeSubtitleShouldHide({
   nativeOff,
   subtitlesVisible,
   hasActiveCue,
+  ownsRendering = false,
 }: NativeSubtitleVisibilityInput): boolean {
-  return active && !nativeOff && (!subtitlesVisible || hasActiveCue);
+  return active && !nativeOff && (!subtitlesVisible || hasActiveCue || ownsRendering);
 }
 
 export { nativeSubtitleShouldHide };

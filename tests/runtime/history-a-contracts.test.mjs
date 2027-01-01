@@ -1,8 +1,12 @@
+// [INPUT]: 依赖翻译实例、设置默认值与播放会话。
+// [OUTPUT]: 验证A 组跨模块合同。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test, vi } from 'vitest';
 import { createTranslator } from '../../extension/src/i18n';
-import { createDefaultSettings, createContentSettings, DEFAULT_SETTINGS, INSTALL_SEED, defaultTranslationPrompt, withDefaults } from '../../extension/src/settingsDefaults';
+import { createDefaultSettings, createContentSettings, DEFAULT_SETTINGS, INSTALL_SEED, DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide, withDefaults } from '../../extension/src/settingsDefaults';
 import { createPlaybackSession, reducePlaybackSession } from '../../extension/src/content/playbackSession';
 import { resolveSubtitles } from '../../extension/src/subtitleSourcePolicy';
 import { centerFromRect, rectFromCenter } from '../../extension/src/subtitlePosition';
@@ -268,7 +272,7 @@ test('D029 05f37add 00920166 c27e5207 default trees stay independent and empty s
     assert.equal(merged.aiStyleGuide, existing.aiStyleGuide);
     assert.equal(merged.sites.netflix, false);
     assert.equal(withDefaults({ aiStyleGuide: '' }, locale).aiStyleGuide, '');
-    assert.ok(defaultTranslationPrompt(locale).length > 30);
+    assert.equal(resolveTranslationStyleGuide(a.aiStyleGuide), DEFAULT_TRANSLATION_PROMPT);
   }
   const assertFrozen = (value) => {
     if (value === null || typeof value !== 'object') return;
@@ -277,7 +281,6 @@ test('D029 05f37add 00920166 c27e5207 default trees stay independent and empty s
   };
   assertFrozen(DEFAULT_SETTINGS);
   assertFrozen(INSTALL_SEED);
-  assert.notEqual(defaultTranslationPrompt('en'), defaultTranslationPrompt('zh-CN'));
   const choices = targetLanguages();
   assert.equal(new Set(choices).size, choices.length);
   for (const code of choices) {

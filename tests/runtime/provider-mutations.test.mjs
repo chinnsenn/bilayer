@@ -1,3 +1,7 @@
+// [INPUT]: 服务写队列与后台消息测试宿主。
+// [OUTPUT]: 验证并发服务写入、导入站点合并与授权边界。
+// [POS]: 持久设置提交回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, expect } from "vitest";
 import { createWorker, settingsSender, sender, plain } from "./helpers/translationWorkerHarness.mjs";
 import { createProviderMutations } from "../../extension/src/background/provider_mutations";
@@ -128,6 +132,27 @@ test("an authorized import rejects the entire patch when any field is outside th
     expect(plain(result)).toEqual({ ok: false, errorCode: "configuration" });
     expect(store).toEqual(initial);
   }
+});
+
+test.each([
+  [{ ted: true }, { netflix: false, youtube: true, bilibili: false }, { netflix: false, youtube: true, bilibili: false, ted: true }],
+  [{ youtube: false }, { ted: true }, { netflix: true, youtube: false, bilibili: true, ted: true }],
+  [{ ted: true, netflix: false }, { ted: false }, { netflix: false, youtube: true, bilibili: true, ted: false }],
+])("import merges local sites %j with supplied keys %j", async (sites, patch, expected) => {
+  const store = { sites };
+  const result = await workerFor(store)(message({ kind: "importSettings", settings: { sites: patch } }), settingsSender);
+  expect(plain(result)).toEqual({ ok: true, update: { sites: expected }, skippedProviderId: false });
+  expect(store.sites).toEqual(expected);
+});
+
+test("queued site imports read the preceding commit and omit sites when the backup has none", async () => {
+  const store = { sites: { youtube: false } };
+  const worker = workerFor(store);
+  const results = await Promise.all([{ sites: { ted: true } }, { sites: { netflix: false } }, { enabled: true }]
+    .map((settings) => worker(message({ kind: "importSettings", settings }), settingsSender)));
+  expect(results.every((result) => result.ok)).toBe(true);
+  expect(plain(results[2].update)).toEqual({ enabled: true });
+  expect(store.sites).toEqual({ netflix: false, youtube: false, bilibili: true, ted: true });
 });
 
 test("an import queued behind provider deletion preserves the surviving provider and applies ordinary settings", async () => {

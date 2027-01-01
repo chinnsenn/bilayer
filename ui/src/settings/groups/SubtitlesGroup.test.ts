@@ -1,12 +1,20 @@
+// [INPUT]: 字幕设置组件与模拟站点授权。
+// [OUTPUT]: 覆盖字幕设置、平级站点列表和逐站授权、启停。
+// [POS]: 字幕分组组件回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { Host, createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import * as Vue from "vue";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useSiteAccess } from "../useSiteAccess";
+import * as siteRegistry from "../../../../extension/src/siteRegistry";
 import { createDefaultSettings } from "../../../../extension/src/settingsDefaults";
 import type { StoredSettings } from "../../../../extension/src/settingsTypes";
+import * as aboutModel from "../about/aboutModel";
 import * as groups from "../groups";
 import * as languages from "../ai/languages";
 import * as preview from "./subtitlePreview";
 
+afterEach(() => vi.unstubAllGlobals());
 const renderer = createHostRenderer(Host);
 /* 透传插槽参数：BlSettingRow 会以 { describedBy } 调用 control 插槽 */
 const pass = Vue.defineComponent({ setup(_props, { slots }) {
@@ -33,7 +41,12 @@ type FirstSubtitleSnapshot = {
     | { state: "failed" };
 };
 
+const { listSites, optionalSiteSpecs } = siteRegistry;
+
 interface Bridge {
+  refresh?: () => void;
+  revokeResult?: boolean;
+  revoked?: string;
   access: SiteAccessResult;
   sync: SiteAccessResult;
   outcome: "granted" | "denied" | "unsupported";
@@ -49,16 +62,45 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
   const settings = Vue.ref<StoredSettings>({ ...createDefaultSettings("zh-CN"), ...initial });
   const writes: Partial<StoredSettings>[] = [];
   type Update = Partial<StoredSettings> | ((latest: StoredSettings) => Partial<StoredSettings>);
-  const store = { settings, apply: (patch: Update) => {
+  const store = { settings, apply: async (patch: Update) => {
     const update = typeof patch === "function" ? patch(settings.value) : patch;
     writes.push(structuredClone(update));
     settings.value = { ...settings.value, ...update };
+    return true;
   } };
   const link: Bridge = {
     access: { ok: true, sites: {} }, sync: { ok: true, sites: {} }, outcome: "granted",
     reads: 0, syncs: 0, requests: [], selected: [],
     firstSubtitle: null, reloadedFirstSubtitle: null, firstSubtitleReloads: 0, ...bridge,
   };
+  const idFor = (origins: string[]) => [...listSites(), ...optionalSiteSpecs()]
+    .find((site) => site.matches[0] === origins[0])?.id ?? "unknown";
+  vi.stubGlobal("browser", {
+    runtime: {
+      async sendMessage({ type }: { type: string }) {
+        const sync = type === "BILAYER_SYNC_SITE_ACCESS";
+        if (sync) link.syncs += 1;
+        else link.reads += 1;
+        const result = sync ? link.sync : link.access;
+        if (!result.ok) return result;
+        return { ok: true, sites: Object.entries(result.sites).map(([siteId, entry]) => ({ siteId, ...entry })) };
+      },
+    },
+    permissions: {
+      onAdded: {
+        addListener(refresh: () => void) { link.refresh = refresh; },
+        removeListener() { delete link.refresh; },
+      },
+      async request({ origins }: { origins: string[] }) {
+        link.requests.push(idFor(origins));
+        return link.outcome === "granted";
+      },
+      async remove({ origins }: { origins: string[] }) {
+        link.revoked = idFor(origins);
+        return link.revokeResult ?? true;
+      },
+    },
+  });
   const control = Vue.defineComponent({
     props: ["modelValue", "options", "ariaLabel", "disabled"],
     emits: ["update:modelValue"],
@@ -81,21 +123,14 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
   const load = (id: string): unknown => {
     if (id === "vue") return Vue;
     if (id === "i18next-vue") return { useTranslation: () => ({ t: (key: string) => key, i18next: { language: "en" } }) };
+    if (id === "../about/aboutModel") return aboutModel;
     if (id === "../context") return { useSettingsContext: () => ({ store, selectGroup: (value: string) => link.selected.push(value) }) };
     if (id === "../ai/languages") return languages;
     if (id === "../groups") return groups;
     if (id === "./subtitlePreview") return preview;
-    if (id === "../../../../extension/src/siteRegistry") return {
-      listSites: () => [
-        { id: "netflix", name: "Netflix", active: true, registration: "static", homeUrl: "https://www.netflix.com", matches: [] },
-        { id: "youtube", name: "YouTube", active: true, registration: "static", homeUrl: "https://www.youtube.com", matches: [] },
-        { id: "bilibili", name: "Bilibili", active: true, registration: "static", homeUrl: "https://www.bilibili.com", matches: [] },
-      ],
-    };
+    if (id === "../useSiteAccess") return { useSiteAccess };
+    if (id === "../../../../extension/src/siteRegistry") return siteRegistry;
     if (id === "../settingsBridge") return {
-      readSiteAccess: async () => { link.reads += 1; return link.access; },
-      requestSiteAccess: async (siteId: string) => { link.requests.push(siteId); return link.outcome; },
-      syncSiteAccess: async () => { link.syncs += 1; return link.sync; },
       readFirstSubtitleStatus: async () => link.firstSubtitle,
       reloadFirstSubtitle: async () => {
         link.firstSubtitleReloads += 1;
@@ -131,11 +166,23 @@ function mount(initial: Partial<StoredSettings> = {}, bridge: Partial<Bridge> = 
   const paragraphs = () => descendants(root).filter((node) => node.tag === "p").map((node) => ({
     class: String(node.props.class ?? ""), lang: node.props.lang, content: node.children.map((child) => child.text).join(""),
   }));
-  const flush = async () => { for (let i = 0; i < 3; i += 1) { await Vue.nextTick(); await Promise.resolve(); } };
+  const flush = async () => { for (let i = 0; i < 8; i += 1) { await Vue.nextTick(); await Promise.resolve(); } };
   return { settings, writes, find, choose, text, paragraphs, flush, link, root, dispose: () => app.unmount() };
 }
 
 describe("第二字幕共享默认", () => {
+  it("界面语言与字幕目标分别保存", async () => {
+    const view = mount({ uiLanguage: "auto", myLanguage: "ja" });
+    try {
+      await view.choose("uiLanguageAria", "zh_CN");
+      expect(view.writes).toEqual([{ uiLanguage: "zh_CN" }]);
+      expect(view.find("subtitlesMyLanguage")?.props.value).toBe("ja");
+      await view.choose("subtitlesMyLanguage", "en");
+      expect(view.writes.at(-1)).toEqual({ myLanguage: "en" });
+      expect(view.find("uiLanguageAria")?.props.value).toBe("zh_CN");
+    } finally { view.dispose(); }
+  });
+
   it("offers and persists four mode-only defaults", async () => {
     const view = mount();
     const modes = ["auto", "native", "ai", "off"] as const;
@@ -181,7 +228,135 @@ describe("站点授权的逐站状态", () => {
     sites: Object.fromEntries(Object.entries(entries).map(([id, granted]) => [id, { granted, registration: "static" }])),
   });
 
-  it("读取回包区分已授权、缺条目的未知与未授权，站点偏好开关不依赖授权", async () => {
+  it.each([
+    { id: "ted", name: "TED" }, { id: "vimeo", name: "Vimeo" },
+  ])("$name 与其他站点同列，拒绝不写入，授权后启用，撤权不影响其他站点", async ({ id, name }) => {
+    const access = sites({ netflix: true, youtube: true, bilibili: true, ted: false, vimeo: false });
+    const view = mount({}, { access, outcome: "denied" });
+    const action = (key: string) => {
+      const row = descendants(view.root).find((node) => node.tag === "div" && node.props.label === name);
+      return descendants(row!).find(
+        (node) => node.tag === "action" && descendants(node).some((child) => child.text === key),
+      );
+    };
+    try {
+      await view.flush();
+      const names = ["Netflix", "YouTube", "Bilibili", "TED", "Vimeo"];
+      const rows = descendants(view.root).filter((node) => node.tag === "div" && names.includes(String(node.props.label)));
+      expect(rows.map((node) => node.props.label)).toEqual(names);
+      expect(new Set(rows.map((node) => node.parent)).size).toBe(1);
+      await activate(action("subtitlesSiteAllow"));
+      await view.flush();
+      expect(view.link.requests).toEqual([id]);
+      expect(view.writes).toHaveLength(0);
+      view.link.outcome = "granted";
+      view.link.sync = { ok: true, sites: { [id]: { granted: true, registration: "dynamic" } } };
+      await activate(action("subtitlesSiteAllow"));
+      await view.flush();
+      expect(view.settings.value.sites[id]).toBe(true);
+      expect(action("subtitlesSiteRevoke")).toBeUndefined();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(1);
+    } finally { view.dispose(); }
+  });
+
+  it("增强隐私嵌入排在 YouTube 之后，只申请自己的域名，开关沿用 YouTube", async () => {
+    const access = sites({ netflix: true, youtube: true, bilibili: true, "youtube-nocookie": false });
+    const view = mount({}, { access, outcome: "denied" });
+    const row = () => descendants(view.root).find((node) => node.tag === "div" && node.props.label === "subtitlesPrivacyEmbeds")!;
+    const action = () => descendants(row()).find((node) => node.tag === "action");
+    try {
+      await view.flush();
+      const labels = descendants(view.root).filter((node) => node.tag === "div" && node.parent === row().parent).map((node) => node.props.label);
+      expect(labels.indexOf("subtitlesPrivacyEmbeds")).toBe(labels.indexOf("YouTube") + 1);
+      expect(row().props.hint).toBe("subtitlesPrivacyEmbedsHint");
+      await activate(action());
+      await view.flush();
+      expect(view.link.requests).toEqual(["youtube-nocookie"]);
+      expect(view.link.syncs).toBe(0);
+      view.link.outcome = "granted";
+      view.link.sync = { ok: true, sites: { ...(access.ok ? access.sites : {}), "youtube-nocookie": { granted: true, registration: "dynamic" } } };
+      await activate(action());
+      await view.flush();
+      expect(view.link.syncs).toBe(1);
+      expect(descendants(row()).some((node) => node.text === "subtitlesSiteAllowed")).toBe(true);
+      expect(descendants(row()).some((node) => node.tag === "control" || node.tag === "action")).toBe(false);
+      expect(view.writes).toHaveLength(0);
+    } finally { view.dispose(); }
+  });
+
+  it("停用保留许可，重新启用和注册失败重试都不重复申请权限", async () => {
+    const state = (registration: string): SiteAccessResult => ({
+      ok: true, sites: { ted: { granted: true, registration } },
+    });
+    const view = mount({ sites: { ted: true } }, { access: state("dynamic"), sync: state("disabled") });
+    try {
+      await view.flush();
+      expect(view.text()).toContain("subtitlesSiteAllowed");
+      await view.choose("TED", false);
+      await view.flush();
+      expect(view.settings.value.sites.ted).toBe(false);
+      expect(view.text()).toContain("subtitlesSiteAllowed");
+      expect(view.link.revoked).toBeUndefined();
+      view.link.sync = state("unavailable");
+      await view.choose("TED", true);
+      await view.flush();
+      expect(view.text()).toContain("subtitlesSiteUnavailable");
+      expect(view.find("TED")?.props.value).toBe(true);
+      view.link.sync = state("dynamic");
+      await activate(descendants(view.root).find(
+        (node) => node.tag === "action" && descendants(node).some((child) => child.text === "popupRetry"),
+      ));
+      await view.flush();
+      expect(view.text()).toContain("subtitlesSiteAllowed");
+      expect(view.link.requests).toEqual([]);
+    } finally { view.dispose(); }
+  });
+
+  it("设置页不单独渲染撤销按钮，外部撤销权限后自动刷新为待授权并隐藏开关", async () => {
+    const access: SiteAccessResult = { ok: true, sites: { ted: { granted: true, registration: "dynamic" } } };
+    const view = mount({ sites: { ted: true } }, { access, sync: access });
+    try {
+      await view.flush();
+      expect(descendants(view.root).find(
+        (node) => node.tag === "action" && descendants(node).some((child) => child.text === "subtitlesSiteRevoke"),
+      )).toBeUndefined();
+      expect(view.text()).toContain("subtitlesSiteAllowed");
+      expect(view.find("TED")).toBeDefined();
+      view.link.access = sites({ ted: false });
+      view.link.refresh!();
+      await view.flush();
+      expect(view.text()).toContain("subtitlesSiteAllow");
+      expect(view.find("TED")).toBeUndefined();
+    } finally { view.dispose(); }
+    expect(view.link.refresh).toBeUndefined();
+  });
+
+  it("已授权站点切换开关时，授权徽章保持中性已授权不变", async () => {
+    const access: SiteAccessResult = {
+      ok: true,
+      sites: {
+        netflix: { granted: true, registration: "static" },
+        ted: { granted: true, registration: "dynamic" },
+      },
+    };
+    const view = mount({ sites: { netflix: true, ted: true } }, { access, sync: access });
+    try {
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+      await view.choose("Netflix", false);
+      await view.choose("TED", false);
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+      expect(view.text()).not.toContain("subtitlesSiteEnabled");
+      expect(view.text()).not.toContain("subtitlesSiteDisabled");
+      await view.choose("Netflix", true);
+      await view.choose("TED", true);
+      await view.flush();
+      expect(view.text().match(/subtitlesSiteAllowed/g)?.length).toBe(2);
+    } finally { view.dispose(); }
+  });
+
+  it("读取回包区分已授权、缺条目的未知与未授权，未授权站点隐藏启用开关", async () => {
     const view = mount({ sites: { netflix: true, youtube: false, bilibili: true } }, { access: sites({ netflix: true, bilibili: false }) });
     try {
       await view.flush();
@@ -191,40 +366,36 @@ describe("站点授权的逐站状态", () => {
       expect(text).toContain("subtitlesSiteUnknown");
       expect(text).toContain("subtitlesSiteDenied");
       expect(view.find("Netflix")?.props.disabled).toBeUndefined();
-      expect(view.find("YouTube")?.props.disabled).toBeUndefined();
-      expect(view.find("Bilibili")?.props.disabled).toBeUndefined();
+      expect(view.find("YouTube")).toBeUndefined();
+      expect(view.find("Bilibili")).toBeUndefined();
       // 可访问名称与原型一致：站点 + 开关状态（状态另有 aria-checked）
       expect(view.find("Netflix")?.props["aria-label"]).toBe("Netflix: subtitlesSiteSwitchOn");
-      expect(view.find("YouTube")?.props["aria-label"]).toBe("YouTube: subtitlesSiteSwitchOff");
-      expect(view.find("Bilibili")?.props["aria-label"]).toBe("Bilibili: subtitlesSiteSwitchOn");
     } finally { view.dispose(); }
   });
 
-  it("未授权站点的偏好开关仍可操作，许可由独立授权动作处理", async () => {
+  it("未授权站点不展示开关，仅提供统一授权入口", async () => {
     const view = mount({}, { access: sites({ netflix: true, youtube: false, bilibili: false }) });
     try {
       await view.flush();
-      expect(view.find("Netflix")?.props.disabled).toBeUndefined();
-      expect(view.find("YouTube")?.props.disabled).toBeUndefined();
-      expect(view.find("Bilibili")?.props.disabled).toBeUndefined();
-      (view.find("YouTube")!.props.choose as (value: boolean) => void)(true);
-      await view.flush();
-      expect(view.writes.at(-1)).toMatchObject({ sites: { netflix: true, youtube: true, bilibili: true } });
+      expect(view.find("Netflix")).toBeDefined();
+      expect(view.find("YouTube")).toBeUndefined();
+      expect(view.find("Bilibili")).toBeUndefined();
+      expect(view.text().match(/subtitlesSiteAllow/g)?.length).toBeGreaterThanOrEqual(2);
     } finally { view.dispose(); }
   });
 
-  it("读取失败时三站都显示读取失败，并保留授权与重新读取入口", async () => {
+  it("读取失败时所有站点都显示读取失败，并保留授权与重新读取入口", async () => {
     const view = mount({}, { access: { ok: false, errorCode: "permission_unavailable" } });
     try {
       await view.flush();
       expect(view.text()).not.toContain("subtitlesSiteAllowed");
-      expect(view.text().match(/subtitlesSiteReadFailure/g)?.length).toBe(3);
+      expect(view.text().match(/subtitlesSiteReadFailure/g)?.length).toBe(listSites().length + 1);
       expect(view.text()).toContain("subtitlesSiteReread");
     } finally { view.dispose(); }
   });
 
-  it("授权被拒绝时只把该站标记为拒绝，不触发重读", async () => {
-    const view = mount({}, { access: sites({ youtube: true, bilibili: true }), outcome: "denied" });
+  it("未获许可时复核当前权限，不触发主动同步", async () => {
+    const view = mount({}, { access: sites({ netflix: false, youtube: true, bilibili: true }), outcome: "denied" });
     try {
       await view.flush();
       const netflix = descendants(view.root).find(
@@ -235,7 +406,7 @@ describe("站点授权的逐站状态", () => {
       expect(view.link.requests).toEqual(["netflix"]);
       expect(view.link.syncs).toBe(0);
       expect(view.text()).toContain("subtitlesSiteDenied");
-      expect(view.find("Netflix")?.props.disabled).toBeUndefined();
+      expect(view.find("Netflix")).toBeUndefined();
     } finally { view.dispose(); }
   });
 

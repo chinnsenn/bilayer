@@ -1,3 +1,7 @@
+// [INPUT]: 设置抽屉宿主、视口几何和模拟 iframe 消息。
+// [OUTPUT]: 验证窗口挂载、字幕避让、全屏迁移、授权与关闭。
+// [POS]: 播放页设置入口的宿主回归。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -46,6 +50,7 @@ class FakeElement {
   remove() {
     this.parentElement?.removeChild(this);
   }
+  getAttribute(name) { return this.attributes[name] ?? null; }
   setAttribute(name, value) {
     this.attributes[name] = String(value);
   }
@@ -99,6 +104,7 @@ function createHarness() {
     documentListeners.set(type, (documentListeners.get(type) ?? []).filter((item) => item !== listener));
   };
   const window = {
+    innerWidth: 1440, innerHeight: 900,
     addEventListener(type, listener) {
       if (!windowListeners.has(type)) windowListeners.set(type, []);
       windowListeners.get(type).push(listener);
@@ -116,6 +122,8 @@ function createHarness() {
     return id;
   };
   window.clearTimeout = (id) => timers.delete(id);
+  window.requestAnimationFrame = (callback) => window.setTimeout(callback, 16);
+  window.cancelAnimationFrame = window.clearTimeout;
   window.matchMedia = () => ({ matches: reducedMotion });
   const mountTarget = document.createElement("div");
   documentElement.append(mountTarget);
@@ -125,7 +133,7 @@ function createHarness() {
 }
 
 function drawerHost(harness) {
-  return harness.mountTarget.children.filter((node) => node.id === "bilayer-settings-drawer").at(-1) ?? null;
+  return harness.documentElement.children.filter((node) => node.id === "bilayer-settings-drawer").at(-1) ?? null;
 }
 
 function drawerFrame(host) {
@@ -149,12 +157,11 @@ function frameMessage(harness, frame, type, overrides = {}) {
   });
 }
 
-test("首次打开在挂载根内建 closed shadow 与右侧全高 iframe，授权 URL 原样保留", () => {
+test("首次打开在窗口根内建 closed shadow 与右侧浮动 iframe，授权 URL 原样保留", () => {
   const harness = createHarness();
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const closeEvents = [];
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: (tab) => `${AUTHORIZED.replace("tab=ai", `tab=${tab ?? "ai"}`)}`,
     pageWindow: harness.window,
     pageDocument: harness.document,
@@ -164,13 +171,15 @@ test("首次打开在挂载根内建 closed shadow 与右侧全高 iframe，授�
   drawer.open("ai");
 
   const host = drawerHost(harness);
-  assert.ok(host, "host is mounted under the adapter mount target");
+  assert.equal(host.parentElement, harness.documentElement);
   assert.equal(host.shadowInit.mode, "closed");
-  assert.equal(host.style.position, "absolute", "player coordinate space stays absolute");
+  assert.equal(host.style.position, "fixed");
+  assert.equal(host.style.inset, "16px 16px 16px auto");
+  assert.equal(host.style.width, "490px");
   assert.equal(host.style.pointerEvents, "none", "no backdrop blocks the player");
 
   const style = host.shadow.children[0];
-  assert.match(style.textContent, /width: min\(405px, 100vw\)/);
+  assert.match(style.textContent, /border-radius: 16px/);
   assert.match(style.textContent, /prefers-reduced-motion: reduce/);
   assert.match(style.textContent, /--drawer-slide: 24px/);
   assert.match(style.textContent, /@media \(max-width: 980px\) \{ \.sheet \{ --drawer-slide: 100%;/);
@@ -191,7 +200,6 @@ test("重复打开不重建 iframe，load 前后都只发 SELECT 并带新授权
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   let token = 0;
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: (tab) => `safari-web-extension://bilayer-id/settings.html?drawer=1&tab=${tab ?? "ai"}#token-${++token}`,
     pageWindow: harness.window,
     pageDocument: harness.document
@@ -234,12 +242,56 @@ test("重复打开不重建 iframe，load 前后都只发 SELECT 并带新授权
   assert.equal(frame.posted.length, 3, "duplicate READY does not replay navigation");
 });
 
+test("优先使用播放器旁空白，仅避让交叠区域，关闭释放监听和帧任务", () => {
+  const harness = createHarness();
+  const { window, document, windowListeners, timers } = harness;
+  const { modules } = drawerGraph.run({ document, window });
+  const player = { left: 80, top: 120, width: 900, height: 500 };
+  const insets = [];
+  const drawer = modules.drawer.createSettingsDrawer({
+    getUrl: () => AUTHORIZED, pageWindow: window, pageDocument: document,
+    getPlayerBounds: () => player, onInsetChange: (right) => insets.push(right)
+  });
+  drawer.open("ai");
+  const host = drawerHost(harness);
+  assert.equal(host.style.width, "428px");
+  assert.deepEqual(insets, []);
+  player.width = 1220;
+  drawer.refreshLayout();
+  assert.equal(host.style.width, "360px");
+  assert.deepEqual(insets, [236]);
+  player.top = 950;
+  fire("scroll", windowListeners, {});
+  fire("scroll", windowListeners, {});
+  assert.equal(timers.size, 1);
+  harness.runTimers();
+  assert.deepEqual(insets, [236, 0]);
+  player.top = 120;
+  window.innerWidth = 390;
+  window.innerHeight = 840;
+  fire("resize", windowListeners, {});
+  harness.runTimers();
+  assert.equal(host.style.width, "390px");
+  assert.equal(host.style.inset, "386px 0px 0px auto");
+  assert.equal(host.attributes["data-layout"], "bottom");
+  assert.deepEqual(insets, [236, 0]);
+  window.innerWidth = 1300;
+  drawer.refreshLayout();
+  assert.equal(host.attributes["data-layout"], "floating");
+  assert.equal(host.style.width, "432px");
+  assert.deepEqual(insets, [236, 0, 448]);
+  fire("scroll", windowListeners, {});
+  drawer.dispose();
+  assert.deepEqual(insets, [236, 0, 448, 0]);
+  assert.equal(timers.size, 0);
+  for (const type of ["scroll", "resize"]) assert.equal(windowListeners.get(type).length, 0);
+});
+
 function mountDrawer() {
   const harness = createHarness();
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const closeEvents = [];
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     pageWindow: harness.window,
     pageDocument: harness.document,
@@ -267,7 +319,7 @@ test("关闭消息只接受精确 source 与扩展 origin，归焦后调用 onCl
   assert.equal(drawer.isOpen, false);
   const closingHost = drawerHost(harness);
   assert.equal(closingHost.attributes["data-state"], "closing");
-  assert.equal(closingHost.parentElement, harness.mountTarget, "host stays mounted until exit completes");
+  assert.equal(closingHost.parentElement, harness.documentElement, "host stays mounted until exit completes");
   closingHost.shadow.children[1].dispatch("animationend", { animationName: "bilayer-settings-drawer-out" });
   assert.equal(drawerHost(harness), null);
   assert.equal(harness.timers.size, 0, "animation completion cancels the fallback timer");
@@ -279,7 +331,6 @@ test("keyboard CLOSE with an exact frame source and extension origin closes imme
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const closeEvents = [];
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     pageWindow: harness.window,
     pageDocument: harness.document,
@@ -305,7 +356,6 @@ test("close button uses immediate keyboard timing and bounded inert pointer exit
   const harness = createHarness();
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     closeLabel: () => "Close",
     pageWindow: harness.window,
@@ -360,7 +410,6 @@ test("减少动态效果时同步关闭，dispose 会同步清理正在退场的
   const harness = createHarness();
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     pageWindow: harness.window,
     pageDocument: harness.document
@@ -386,7 +435,6 @@ test("减少动态效果时同步关闭，dispose 会同步清理正在退场的
   const harness = createHarness();
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     pageWindow: harness.window,
     pageDocument: harness.document
@@ -426,7 +474,6 @@ test("restore callback returns focus to the actual opener inside a closed Shadow
   harness.document.activeElement = closedHost;
   let restores = 0;
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => AUTHORIZED,
     pageWindow: harness.window,
     pageDocument: harness.document,
@@ -454,7 +501,8 @@ test("支持原子移动时全屏进出保留 iframe 文档与内部焦点，且
   host.shadow.activeElement = frame;
   const fullscreenRoot = harness.document.createElement("div");
   harness.documentElement.append(fullscreenRoot);
-  for (const root of [fullscreenRoot, harness.mountTarget]) {
+  fullscreenRoot.append(harness.mountTarget);
+  for (const root of [fullscreenRoot, harness.documentElement]) {
     root.append = () => assert.fail("append would discard the live iframe document");
     root.moveBefore = (node, before) => {
       assert.equal(before, null);
@@ -464,7 +512,8 @@ test("支持原子移动时全屏进出保留 iframe 文档与内部焦点，且
   for (const target of [fullscreenRoot, fullscreenRoot, null]) {
     harness.document.fullscreenElement = target;
     fire("fullscreenchange", harness.documentListeners, {});
-    assert.equal(host.parentElement, target ?? harness.mountTarget);
+    assert.equal(host.parentElement, target ?? harness.documentElement);
+    assert.equal(host.style.position, target ? "absolute" : "fixed");
     assert.equal(frame.contentWindow, frameWindow);
     assert.equal(host.shadow.activeElement, frame);
   }
@@ -478,7 +527,6 @@ test("旧浏览器全屏重载最近的授权 URL，丢弃旧来源并补发设�
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   let token = 0;
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: (tab) => `${ORIGIN}/settings.html?drawer=1&tab=${tab}#token-${++token}`,
     pageWindow: harness.window,
     pageDocument: harness.document,
@@ -544,7 +592,6 @@ test("拒绝非扩展协议或空 URL，不创建 host", () => {
 
   for (const url of ["https://example.com/settings.html", "", "not a url"]) {
     const drawer = modules.drawer.createSettingsDrawer({
-      getMountTarget: () => harness.mountTarget,
       getUrl: () => url,
       pageWindow: harness.window,
       pageDocument: harness.document
@@ -555,7 +602,6 @@ test("拒绝非扩展协议或空 URL，不创建 host", () => {
   }
 
   const throwing = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: () => { throw new Error("not authorized"); },
     pageWindow: harness.window,
     pageDocument: harness.document
@@ -569,7 +615,6 @@ test("抽屉外观入口只接受精确 source+origin，状态同步回 iframe",
   const { modules } = drawerGraph.run({ document: harness.document, window: harness.window });
   const actions = [];
   const drawer = modules.drawer.createSettingsDrawer({
-    getMountTarget: () => harness.mountTarget,
     getUrl: (tab) => AUTHORIZED.replace("tab=ai", `tab=${tab ?? "appearance"}`),
     pageWindow: harness.window,
     pageDocument: harness.document,

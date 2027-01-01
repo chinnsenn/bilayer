@@ -9,6 +9,7 @@ import type { Role } from "../../../../extension/src/settingsTypes";
 import type { SettingsState } from "../../lib/storage";
 import * as constants from "../appearance/constants";
 import * as numeric from "../appearance/numeric";
+import * as useAppearanceEditor from "../appearance/useAppearanceEditor";
 import * as position from "../appearance/position";
 import { createDrawerAppearanceBridge } from "../drawerAppearance";
 
@@ -113,6 +114,7 @@ function mount(useDrawer = true) {
       }),
     },
     "../appearance/AppearanceStage.vue": { __esModule: true, default: stageStub },
+    "../appearance/useAppearanceEditor": useAppearanceEditor,
     "../appearance/constants": constants,
     "../appearance/position": position,
     "../appearance/numeric": numeric,

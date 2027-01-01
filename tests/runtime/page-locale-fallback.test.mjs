@@ -1,3 +1,7 @@
+// [INPUT]: 页面测试环境与英文兜底资源。
+// [OUTPUT]: 校验设置、弹窗和引导在语言包读取失败时的文案。
+// [POS]: 扩展页面本地化回归。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,20 +33,22 @@ test("a failed locale fetch still renders English popup text instead of raw keys
   assert.ok(text.includes(english.popupStatusUnavailable), "状态行显示英文文案");
 });
 
-// 欢迎页首屏是授权步骤：Safari 需要逐站授权，标题与站点文案都在这一步渲染。
 test("a failed locale fetch still renders English welcome text instead of raw keys", async () => {
   const page = await openPage("onboarding", { language: "zh-CN", localeFails: true, userAgent: "Safari" });
 
   assert.deepEqual(page.requested, ["chrome-extension://self/locales/zh_CN.json"]);
   const text = page.text();
   assert.ok(!text.includes("welcomeHeadline"), "不得显示键名 welcomeHeadline");
+  assert.ok(text.includes(english.uiLanguageLabel));
+  assert.ok(text.includes(english.commonMyLanguage));
+  assert.ok(!text.includes(english.welcomeAccessTitle));
   assert.ok(text.includes(english.welcomeHeadline), "欢迎页标题显示英文文案");
 });
 
 test("settings subtitle defaults omit the removed startup policy and retain current controls", async () => {
   const page = await openPage("settings", { language: "en", localeFails: true, stored: { guidance: { settingsSeen: true } } });
   const text = page.text();
-  for (const label of [english.subtitlesMyLanguage, english.subtitlesSecondDefault,
+  for (const label of [english.uiLanguageLabel, english.subtitlesMyLanguage, english.subtitlesSecondDefault,
     english.subtitlesOrder, english.subtitlesTranslationOnly, "Netflix", "YouTube", "Bilibili"]) {
     assert.ok(text.includes(label), `字幕设置缺少 ${label}`);
   }

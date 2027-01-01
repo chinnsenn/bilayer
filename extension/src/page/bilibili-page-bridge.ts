@@ -1,4 +1,5 @@
 import { bilibiliPlaybackPath } from "../siteRegistry";
+import { hasUrlCredentials, isCredentialFreeHttpsUrl } from "../urlSafety";
 
 interface BilibiliNativePlayer {
   on?(eventType: string | number, listener: () => void): void;
@@ -180,7 +181,7 @@ export function installBilibiliPageBridge(): void {
     if (!route) return null;
     let url: URL;
     try { url = new URL(rawUrl, win.location.href); } catch { return null; }
-    if (url.origin !== API_ORIGIN || url.pathname !== PLAYER_PATH || url.username || url.password || url.port) return null;
+    if (url.origin !== API_ORIGIN || url.pathname !== PLAYER_PATH || hasUrlCredentials(url) || url.port) return null;
 
     const cid = singlePositiveInteger(url.searchParams.getAll("cid"));
     const aid = singlePositiveInteger(url.searchParams.getAll("aid"));
@@ -384,7 +385,7 @@ export function installBilibiliPageBridge(): void {
     if (typeof value !== "string" || value.length > 8192) return "";
     try {
       const url = new URL(value, `https://${SUBTITLE_HOST}/`);
-      return url.protocol === "https:" && url.hostname === SUBTITLE_HOST && !url.username && !url.password && !url.port ? url.href : "";
+      return isCredentialFreeHttpsUrl(url) && url.hostname === SUBTITLE_HOST ? url.href : "";
     } catch { return ""; }
   }
 
@@ -394,7 +395,7 @@ export function installBilibiliPageBridge(): void {
       if (win.top !== win) return null;
       url = new URL(win.location.href);
     } catch { return null; }
-    if (url.protocol !== "https:" || !["bilibili.com", "www.bilibili.com"].includes(url.hostname) || url.username || url.password || url.port) {
+    if (!isCredentialFreeHttpsUrl(url) || !["bilibili.com", "www.bilibili.com"].includes(url.hostname)) {
       return null;
     }
     const match = url.pathname.match(bilibiliPlaybackPath);

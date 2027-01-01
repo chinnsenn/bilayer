@@ -175,6 +175,9 @@ export interface DiagnosticsService {
   /** content 只经后台校验后拿到非秘密 selection；报文不出后台。 */
   resolveCueRequest(query: { mediaId: string; task: DiagnosticTask; batchId: string; cueId?: string | null }):
     Promise<{ ok: true; record: DiagnosticRecordRef } | { ok: false; errorCode: string }>;
+  /** 按已核验的 mediaId + task + batchId 定位唯一诊断批次（不要求单句 cueId）。 */
+  resolveBatchRequest(query: { mediaId: string; task: DiagnosticTask; batchId: string }):
+    Promise<{ ok: true; record: DiagnosticRecordRef } | { ok: false; errorCode: string }>;
   storageFailed(): void;
 }
 export function createDiagnosticsService({ runtime, store = diagnosticsStore }: { runtime: typeof chrome; store?: typeof diagnosticsStore }): DiagnosticsService {
@@ -391,6 +394,24 @@ export function createDiagnosticsService({ runtime, store = diagnosticsStore }: 
       return { ok: false as const, errorCode: "storage_unavailable" };
     }
   }
-  return { handleDiagnosticsMessage, captureStart, captureFinish, resolveCueRequest, prepareCapture: loadRawDiagnosticsIfNeeded,
+  async function resolveBatchRequest(query: { mediaId: string; task: DiagnosticTask; batchId: string }) {
+    if (!query || typeof query.mediaId !== "string" || !query.mediaId
+        || typeof query.batchId !== "string" || !query.batchId
+        || (query.task !== "translation" && query.task !== "annotation")) {
+      return { ok: false as const, errorCode: "configuration" };
+    }
+    try {
+      const found = await store.findByBatch(query.batchId, query.mediaId, query.task);
+      if (!found.ok) return { ok: false as const, errorCode: typeof found.errorCode === "string" ? found.errorCode : "storage_unavailable" };
+      const records = Array.isArray(found.records) ? found.records as DiagnosticSummary[] : [];
+      if (!records.length) return { ok: false as const, errorCode: "not_found" };
+      if (records.length > 1) return { ok: false as const, errorCode: "ambiguous" };
+      const summary = records[0]!;
+      return { ok: true as const, record: { id: Number(summary.id), generation: Number(found.generation), task: query.task } };
+    } catch {
+      return { ok: false as const, errorCode: "storage_unavailable" };
+    }
+  }
+  return { handleDiagnosticsMessage, captureStart, captureFinish, resolveCueRequest, resolveBatchRequest, prepareCapture: loadRawDiagnosticsIfNeeded,
     storageFailed: () => { diagnosticsStorageError = "storage_unavailable"; } };
 }

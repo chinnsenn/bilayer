@@ -62,9 +62,8 @@ export function createPlaybackCoordinator({
     loading.clearReportTimer();
     loading.clearTrackQueries();
     translation.cancelWait();
-    view.dismissPrompt();
+    view.resetPromptMedia();
     state.tracks = [];
-    state.presentedError = "";
     loading.resetState();
     translation.clearSchedulers();
     loading.clearCache();

@@ -1,3 +1,9 @@
+<!--
+[INPUT]: 当前播放状态、诊断记录和扩展消息。
+[OUTPUT]: 当前视频的字幕状态与快捷操作。
+[POS]: 用量页的播放诊断入口。
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+-->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useTranslation } from "i18next-vue";
@@ -30,6 +36,7 @@ const emit = defineEmits<{
   navigate: [group: "ai"];
   status: [diagnostics: PlaybackDiagnosticsState | null, mediaId: string | null];
   "open-reason": [];
+  "change-model": [];
 }>();
 
 interface PlaybackTarget { tabId: number; mediaId: string }
@@ -374,7 +381,9 @@ async function confirmAction(): Promise<void> {
   void refresh();
 }
 function runPrimaryAction(): void {
-  if (statusCopy.value?.primaryAction?.kind === "open-ai-settings") emit("navigate", "ai");
+  const kind = statusCopy.value?.primaryAction?.kind;
+  if (kind === "open-ai-settings") emit("navigate", "ai");
+  else if (kind === "change-model") emit("change-model");
 }
 function openLiveModal(event: MouseEvent): void {
   liveTrigger.value = event.currentTarget as HTMLElement;
@@ -486,8 +495,10 @@ onBeforeUnmount(() => {
         </template>
         <div v-if="statusCopy.primaryAction || statusCopy.secondaryAction || canRunActions" class="pb-footer">
           <div class="pb-actions">
-            <BlButton v-if="statusCopy.primaryAction?.kind === 'open-ai-settings'" variant="primary" size="sm" @click="runPrimaryAction">
-              {{ statusTone === 'danger' ? t('diagnosticsPlaybackOpenAiSettings', { defaultValue: 'Open AI settings' }) : statusCopy.primaryAction.label }}
+            <BlButton v-if="statusCopy.primaryAction?.kind === 'open-ai-settings' || statusCopy.primaryAction?.kind === 'change-model'" variant="primary" size="sm" @click="runPrimaryAction">
+              {{ statusCopy.primaryAction.kind === 'change-model'
+                ? statusCopy.primaryAction.label
+                : statusTone === 'danger' ? t('diagnosticsPlaybackOpenAiSettings', { defaultValue: 'Open AI settings' }) : statusCopy.primaryAction.label }}
             </BlButton>
             <BlButton v-if="statusCopy.secondaryAction?.kind === 'view-reason'" size="sm" @click="emit('open-reason')">
               {{ statusCopy.secondaryAction.label }}
@@ -509,7 +520,7 @@ onBeforeUnmount(() => {
           <strong>{{ t("diagnosticsPlaybackNoneTitle", { defaultValue: "No supported video detected" }) }}</strong>
         </div>
         <p class="pb-meta">
-          {{ t("diagnosticsPlaybackNone", { defaultValue: "Open a Netflix, YouTube, or Bilibili video to see its second-subtitle status and quick actions." }) }}
+          {{ t("diagnosticsPlaybackNone", { defaultValue: "Open a supported video to see subtitle status and quick actions." }) }}
         </p>
       </div>
       <div v-else-if="view.kind === 'ambiguous'" class="pb-choice-panel">

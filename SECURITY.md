@@ -8,13 +8,17 @@ Include what you did, what happened, and what you expected. A proof of concept h
 
 ## Scope and platform evidence
 
-Bilayer reads subtitle tracks exposed by supported video players. It sends selected subtitle text and configured neighboring cues to the translation provider configured by the user. With the work glossary enabled, requests also include terms matched in the current subtitle block and its context. Missing target-language names can trigger a separate name-translation request to the same provider and may incur charges. The Firefox event-page manifest is generated from the shared source. The source manifest serves Safari and Chrome.
+Bilayer reads subtitle tracks exposed by supported video players. When you use AI translation, it sends selected subtitle text and configured neighboring cues to the translation provider configured by the user. With the work glossary enabled, requests also include terms matched in the current subtitle block and its context. Missing target-language names can trigger a separate name-translation request to the same provider and may incur charges. The Firefox event-page manifest is generated from the shared source. The source manifest serves Safari and Chrome.
 
 - **YouTube desktop `/watch`:** the Safari implementation uses the current player identity and native cue responses. A logged-in Safari sample, TED `arj7oStGLkU`, loaded manual English (315 cues), English ASR (171), ASR-to-Chinese (320), and ASR-to-Japanese (262). The new dynamic bridge and logged-in subtitle delivery have not been verified in Chrome or Firefox.
 - **Ordinary Bilibili BV/av videos:** the background verifies the URL's video and page against the fixed pagelist endpoint. A same-tab observer reads the site's native WBI response; it does not issue player requests or read WBI signatures. The background checks route and player identity, then reads cue bodies only by exact track key from the latest snapshot and an allowlisted HTTPS subtitle host. Observed AI production paths must contain the verified `aid+cid` followed by 32 hexadecimal characters. Logged-in Safari sample `BV1qZHi6REB7` loaded 847 Chinese and 852 AI-Chinese cues. Logged-in delivery has not been verified in Chrome or Firefox.
 - **Firefox runtime:** Firefox 157 testing verified event-page idle unload, message wake-up, and stored-state recovery. The package declares desktop Firefox 140 as its minimum; version 140 has not been tested. The native permission-consent dialog has not been tested.
 
 These are sample-specific observations, not guarantees for every title or browser version. Synthetic tests do not count as site acceptance.
+
+## Vimeo player access
+
+Vimeo requires separate permission for `https://vimeo.com/*`, `https://www.vimeo.com/*`, and `https://player.vimeo.com/*`. Bilayer uses readable text tracks on `https://vimeo.com/{numeric-id}` and `https://player.vimeo.com/video/{numeric-id}`. Standalone watch pages and players can use the configured translation provider. Embedded players keep track selection and caption visibility local to the frame. They use platform captions only, without AI requests or permission to read the surrounding page.
 
 ## Credentials and stored data
 

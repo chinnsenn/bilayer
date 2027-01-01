@@ -50,13 +50,15 @@ test("release guard requires a matching dated tag and limits Actions to tag push
   assert.equal(pushedBranch.status, 1, pushedBranch.stderr || pushedBranch.stdout);
 }));
 
-test("release workflow runs preflight for dispatches on tags and branches and publishes only tag pushes", () => {
+test("release workflow runs preflight for dispatches on tags and branches and publishes only tag pushes or a confirmed run on main", () => {
   const workflow = readFileSync(join(root, ".github/workflows/release.yml"), "utf8");
-  const preflight = workflow.match(/- name: Assert release preconditions and extract changelog section\n +run: \|\n((?: {10}[^\n]*\n)+)/)?.[1];
+  const preflight = workflow.match(/- name: Assert release preconditions and extract changelog section\n +id: preconditions\n +run: \|\n((?: {10}[^\n]*\n)+)/)?.[1];
   assert.ok(preflight, "expected the workflow's preflight shell block");
   assert.match(workflow, /release:\n +if: github\.event_name != 'push' \|\| !github\.event\.deleted\n/);
   assert.match(workflow, /fetch-depth: \$\{\{ github\.event_name == 'push' && '0' \|\| '1' \}\}/);
-  assert.match(workflow, /- name: Create or update the GitHub Release\n +if: github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/tags\/v'\)\n/);
+  assert.match(workflow, /- name: Create or update the GitHub Release\n +if: github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/tags\/v'\) \|\| inputs\.publish\n/);
+  assert.match(workflow, /publish:\n +description: [^\n]+\n +type: boolean\n +default: false\n/);
+  assert.match(workflow, /PUBLISH: \$\{\{ github\.event_name == 'push' \|\| inputs\.publish \}\}/);
   assert.match(workflow, /- name: Upload the ad-hoc DMG as a workflow artifact \(manual dry run\)\n +if: github\.event_name == 'workflow_dispatch'\n/);
 
   withReleaseFixture((project) => {
@@ -119,6 +121,38 @@ test("release workflow runs preflight for dispatches on tags and branches and pu
 
     const tag = "v0.1.0";
     const dated = "0.1.0 (2026-10-21)";
+
+    // 勾选正式发布的手动运行：只认 main、要求日期，同一版本不能换一个提交再发
+    const remote = join(project, "remote.git");
+    git("init", "--bare", "--template=", remote);
+    git("remote", "add", "origin", remote);
+    git("checkout", "--detach", mainTip);
+    const publish = (ref, heading, passes) => {
+      const output = join(project, "output");
+      rmSync(output, { force: true });
+      writeFileSync(join(project, "CHANGELOG.md"), `## ${heading}\n\n- Fixture entry.\n`);
+      const { status, stderr } = spawnSync("bash", ["--noprofile", "--norc", "-e", "-c", preflight], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...gitEnvironment, RUNNER_TEMP: project, GITHUB_OUTPUT: output, GITHUB_ACTIONS: "true", PUBLISH: "true",
+          GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: ref, GITHUB_REF_TYPE: "branch", GITHUB_REF_NAME: ref.split("/").at(-1) },
+      });
+      assert.equal(status, passes ? 0 : 1, `${ref} ${heading}\n${stderr}`);
+      if (passes) assert.equal(readFileSync(output, "utf8"), "version=0.1.0\npublish=true\ndate=2026-10-21\n");
+      return stderr;
+    };
+    publish("refs/heads/main", dated, true);
+    assert.match(publish("refs/heads/dev", dated, false), /::error::.*main/);
+    assert.match(publish("refs/heads/main", "0.1.0 (unreleased)", false), /::error::.*Prepare Release/);
+    git("push", "--quiet", "origin", `${mainTip}:refs/tags/${tag}`);
+    publish("refs/heads/main", dated, true);
+    git("push", "--quiet", "--delete", "origin", tag);
+    git("tag", "-a", "published-elsewhere", base, "-m", "earlier release");
+    git("push", "--quiet", "origin", `published-elsewhere:refs/tags/${tag}`);
+    assert.match(publish("refs/heads/main", dated, false), /::error::.*已经在别的提交上发布过/);
+    git("tag", "-d", "published-elsewhere");
+    git("remote", "remove", "origin");
+
     git("tag", "-a", tag, base, "-m", "historical release");
     const checkout = join(project, "checkout");
     git("clone", "--depth=1", "--branch", tag, pathToFileURL(project).href, checkout);

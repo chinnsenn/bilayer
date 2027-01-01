@@ -14,7 +14,15 @@
 npm run package:chrome
 ```
 
-打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `.output/chrome-mv3/`。按提示授予站点权限。
+打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `build/chrome-extension/`。按提示授予站点权限。
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+打开 `edge://extensions`，启用**开发人员模式**，选择**加载解压缩的扩展**，然后选中 `build/edge-extension/`。
 
 ### Firefox（临时附加组件）
 
@@ -28,11 +36,12 @@ npm run package:firefox
 
 ## 功能详解
 
-1. 安装后打开最多两屏的欢迎页：Safari 与 Firefox 先确认网站授权，再选择**我的语言**和可选 AI 服务；Chrome 跳过授权屏。每屏都可跳过，稍后在设置中修改。
-2. 点击工具栏图标打开四项 popup：Bilayer 总开关、本站开关、当前页状态与可用动作、**设置**。缺少网站权限时提供**授权**。
+1. 所有浏览器共用两步欢迎页。第一步选**界面语言**，立即生效。**我的语言**决定第二字幕和默认 AI 翻译目标。第二步可单独或批量授权 Netflix、YouTube 和 Bilibili。TED 和 Vimeo 需分别点「授权并启用」。站点授权与 AI 配置均可稍后完成。
+2. 点击工具栏图标打开四项 popup：Bilayer 总开关、本站开关、当前页状态与可用动作、**设置**。缺少网站权限时提供**授权**。增强隐私模式的 YouTube 嵌入（`www.youtube-nocookie.com`）在**设置 › 字幕**中 YouTube 下方一行单独授权，沿用 YouTube 开关。
 3. 设置分为**字幕、外观、AI 翻译、翻译状态、关于**五组。外观可按行编辑。AI 翻译包含来源偏好、提示词、上下文和服务。可以在**关于**备份和恢复设置，备份不含 API 密钥、自定义请求头和服务配置。
 4. 播放器菜单只改**本次播放**的字幕轨、目标语言、AI 来源、只显示译文、显示开关、上下顺序与时间偏移。“更多”提供重译、清除本片缓存、设置，以及开启高级诊断后的本片诊断。换片恢复默认。Netflix 在原生“音频与字幕”面板加入第二字幕列，“更多…”打开精简菜单。
 5. YouTube 的 CC / c 显示或隐藏本片 Bilayer 字幕，保留原生轨、共用默认与译文缓存；阶段五原生齿轮菜单注入已在代码与合成测试落地（实站验收由 Issue #7 跟踪），原生菜单不可用时自动回落。Bilibili 显示开关留在 Bilayer 菜单中，原生字幕菜单仍由站点管理。
+6. 授权 Vimeo（`vimeo.com`、`www.vimeo.com`、`player.vimeo.com`）后刷新视频页。`https://vimeo.com/{数字编号}` 详情页及独立/嵌入的 `https://player.vimeo.com/video/{数字编号}` 播放器均需有可读取的文字字幕轨。独立播放支持按需使用 AI 翻译。嵌入播放器只使用平台字幕，无需授权外层网页。
 
 服务对话框的**高级**区包含自定义请求头与 `temperature`、`top_p`、`max_tokens`；留空不发送。规范参数加入缓存身份：改值使用另一份译文缓存，改回时可复用仍保留的旧缓存；请求头不参与身份。Safari 拒绝自定义 `User-Agent`，Chrome 使用精确 DNR 规则，Firefox 使用 fetch。OpenAI 推理/GPT-5 系列模型（`o1`、`o3`、`o4`、`gpt-5`，含 `openai/` 前缀）会自动将 `max_tokens` 映射为 `max_completion_tokens`。
 
@@ -93,9 +102,12 @@ npm run check
 npm test                 # runtime + ui + preview Vitest projects
 npm run benchmark:models -- --offline --output /tmp/bilayer-benchmark
 npm run package:chrome
+npm run package:edge
 npm run package:firefox
 npm run safari:project
-npm run package:dmg      # 本地 ad-hoc DMG；不挂载、不安装
+npm run package:safari      # 仅生成本地 ad-hoc DMG
+npm run package:safari:local      # 本机开发签名 DMG，需证书，未公证
+npm run package:safari:temporary  # Safari 临时扩展 ZIP
 ```
 
 离线模型基准使用合成样例生成 JSON 与 Markdown 报告，不会连接服务。报告包含服务返回的 token 用量；只有联网候选配置有效的每百万 token 单价时才会估算费用。联网限制与盲评流程见[基准说明](../CONTRIBUTING.md#model-benchmark)。
@@ -114,6 +126,6 @@ npm run ui:verify            # 三引擎运行组件、可访问性和视觉行�
 
 原先针对已退役设置页与旧播放器夹具的零像素比较随那些表面一并删除；`ui:verify` 现在是唯一的浏览器检查。CI 已通过 `.github/workflows/ui-verify.yml` 在 `ubuntu-24.04` 自动运行 Chromium 校验；Firefox 与 WebKit 覆盖请在执行 `npm run ui:browsers` 后于本地运行 `npm run ui:verify`。路径与人工验证边界见[检查模块地图](../dev/ui-preview/checks/)，三端商店上架与 Safari 公证清单见[分发与发布指南](distribution.md)。WXT 来源、产物和归档守卫会拒绝开发预览文件。
 
-staging app 可使用 `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register` 签名，再用 `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` 审计。该路径不会安装 app 或启用扩展。`npm run install:app` 是维护者专用路径，会在覆盖安装前查询登记，并尝试撤销构建副本及其他同扩展 ID 副本的 pluginkit 与 LaunchServices 登记。撤销失败保留诊断并记录警告，避免原本未登记的副本阻断安装。随后复制到 `/Applications/Bilayer.app`，签名并注册安装目标的宿主和 appex，再激活宿主。最终检查会打印全部版本和副本的实际登记路径，登记缺失、无法解析或存在安装目标 appex 以外的路径时仍以非零状态退出。具体顺序见[安装说明](../CONTRIBUTING.md#safari-staging-verification)。
+staging app 可使用 `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register` 签名，再用 `node scripts/audit-safari-app.mjs <app> .output/safari-mv3` 审计。该路径不会安装 app 或启用扩展。`npm run install:safari` 是维护者专用路径，会在覆盖安装前查询登记，并尝试撤销构建副本及其他同扩展 ID 副本的 pluginkit 与 LaunchServices 登记。撤销失败保留诊断并记录警告，避免原本未登记的副本阻断安装。随后复制到 `/Applications/Bilayer.app`，签名并注册安装目标的宿主和 appex，再激活宿主。最终检查会打印全部版本和副本的实际登记路径，登记缺失、无法解析或存在安装目标 appex 以外的路径时仍以非零状态退出。具体顺序见[安装说明](../CONTRIBUTING.md#safari-staging-verification)。
 
 官方图标源图为 `extension/icons/icon-source.png`；仓库中已有各尺寸 PNG，直接使用，不提供图标生成命令。`package.json` 是所有生成清单的唯一版本源。Safari bundle identifier `com.chinnsenn.bilayer` 关联应用设置和站点权限，不得更改。提交前请阅读 [CONTRIBUTING.md](../CONTRIBUTING.md)。

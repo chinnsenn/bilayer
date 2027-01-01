@@ -1,3 +1,7 @@
+// [INPUT]: WXT 与 i18next 配置、扩展源码和依赖目录。
+// [OUTPUT]: 提供独立构建根、命令执行器和清理函数。
+// [POS]: E 组扩展测试的隔离构建装置。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +14,7 @@ export function isolatedBuild() {
   const root = mkdtempSync(join(tmpdir(), "bilayer-history-e-build-"));
   const dispose = () => rmSync(root, { recursive: true, force: true });
   try {
-    for (const path of ["package.json", "tsconfig.json", "vue.d.ts", "wxt.config.ts", "entrypoints", "extension", "ui", "scripts"]) {
+    for (const path of ["package.json", "tsconfig.json", "vue.d.ts", "wxt.config.ts", "i18next.config.mjs", "entrypoints", "extension", "ui", "scripts"]) {
       cpSync(join(project, path), join(root, path), { recursive: true });
     }
     symlinkSync(join(project, "node_modules"), join(root, "node_modules"), "junction");

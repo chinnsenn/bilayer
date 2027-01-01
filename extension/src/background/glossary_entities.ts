@@ -3,7 +3,7 @@
 // [POS]: 自动术语落库的实体识别边界；字幕候选不会参与。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { GlossaryEntry, GlossaryLinks, GlossarySource } from "../glossary";
-import type { AutomaticLanguage } from "./glossary_store";
+import type { AutomaticLanguage } from "./glossary_store_shared";
 
 type Entry = AutomaticLanguage["entries"][number];
 type Credit = NonNullable<GlossaryEntry["actors"]>[number];

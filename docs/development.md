@@ -14,7 +14,15 @@ For regular installation, use the [Chrome Web Store listing](https://chromewebst
 npm run package:chrome
 ```
 
-Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `.output/chrome-mv3/`. Grant the requested site permissions.
+Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/chrome-extension/`. Grant the requested site permissions.
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+Open `edge://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `build/edge-extension/`.
 
 ### Firefox (temporary add-on)
 
@@ -28,11 +36,12 @@ Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, 
 
 ## Feature reference
 
-1. Installation opens a welcome page with at most two screens: site access on Safari and Firefox, then **my language** and an optional AI service. Chrome skips the access screen. Either screen can be skipped; preferences can be changed later in Settings.
-2. Click the toolbar icon for four rows: Bilayer on/off, this site on/off, the current page status with an available action, and **Settings**. Missing site access offers **Allow**.
+1. All browsers share a two-step welcome page. **Interface language** changes the UI immediately. **My language** sets the second subtitle language and default AI target. On step two, grant access to Netflix, YouTube and Bilibili separately or together. Authorize and enable TED and Vimeo individually. Site permissions and AI setup can wait until later.
+2. Click the toolbar icon for four rows: Bilayer on/off, this site on/off, the current page status with an available action, and **Settings**. Missing site access offers **Allow**. Privacy-enhanced YouTube embeds (`www.youtube-nocookie.com`) are authorized in **Settings › Subtitles**, in the row below YouTube, and follow the YouTube switch.
 3. The five settings groups are **Subtitles**, **Appearance**, **AI translation**, **Translation status** and **About**. Appearance edits each line independently. AI translation includes source preferences, prompts, context and services. About has settings backup and restore, which exclude API keys, custom headers and service configurations.
 4. The player's Bilayer menu changes **this playback**: subtitle tracks, target language, AI source, translation only, visibility, line order and timing offset. **More** offers retranslation, clearing this video's cache, settings and diagnostics when advanced diagnostics is enabled. The next video returns to stored defaults. Netflix places the second subtitle in its native Audio & Subtitles panel, with **More…** opening the quick menu.
 5. On YouTube, CC / c shows or hides Bilayer subtitles for the current video while preserving the native track, shared defaults and translation cache; Phase 5 native gear-menu injection is implemented in code (live-site verification tracked in Issue #7) and falls back cleanly when native gear DOM is unavailable. Bilibili's visibility switch stays in the Bilayer menu, with its native subtitle menu under Bilibili's control.
+6. For Vimeo, grant access to Vimeo (`vimeo.com`, `www.vimeo.com`, `player.vimeo.com`) and reload the video. Both `https://vimeo.com/{numeric-id}` watch pages and standalone/embedded players at `https://player.vimeo.com/video/{numeric-id}` need readable text tracks. Standalone playback supports optional AI translation. Embeds use only platform tracks and need no permission for the surrounding page.
 
 A service dialog's **Advanced** section holds custom request headers and `temperature`, `top_p`, `max_tokens`; blank values are omitted. Normalized parameters join the cache identity: changing a value uses a separate translation cache, and changing it back can reuse the earlier one while retained. Headers do not affect cache identity. Safari rejects custom `User-Agent`; Chrome uses a precise DNR rule and Firefox uses fetch. OpenAI reasoning/GPT-5 models (`o1`, `o3`, `o4`, `gpt-5`, including `openai/`-prefixed names) automatically map `max_tokens` to `max_completion_tokens`.
 
@@ -93,9 +102,12 @@ npm run check
 npm test                 # runtime + ui + preview Vitest projects
 npm run benchmark:models -- --offline --output /tmp/bilayer-benchmark
 npm run package:chrome
+npm run package:edge
 npm run package:firefox
 npm run safari:project
-npm run package:dmg      # local ad-hoc DMG; does not mount or install it
+npm run package:safari      # build a local ad-hoc DMG without installing it
+npm run package:safari:local      # local development DMG, certificate required, not notarized
+npm run package:safari:temporary  # temporary Safari extension ZIP
 ```
 
 The offline model benchmark writes JSON and Markdown reports from synthetic fixtures without contacting a provider. Reports include provider-reported token usage; estimated cost is shown only when valid per-million prices are supplied for a live candidate. See [the benchmark guide](../CONTRIBUTING.md#model-benchmark) for live-run limits and blind review.
@@ -114,6 +126,6 @@ npm run ui:verify            # components, accessibility and visual behavior, al
 
 The previous zero-pixel comparison against the retired settings pages and player fixture was removed together with those surfaces; `ui:verify` is now the only browser check. CI runs the Chromium `UI Verify` suite automatically on `ubuntu-24.04` (`.github/workflows/ui-verify.yml`); run `npm run ui:verify` locally after `npm run ui:browsers` for Firefox and WebKit coverage. See [the check map](../dev/ui-preview/checks/) for paths and manual verification limits, and [the distribution checklist](distribution.md) for Chrome Web Store, Firefox AMO, and Safari notarization readiness. WXT source, output and archive guards reject development preview files.
 
-For a staging app, sign with `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`, then audit it with `node scripts/audit-safari-app.mjs <app> .output/safari-mv3`. This path does not install the app or enable the extension. `npm run install:app` is the explicit maintainer-only path. Before replacing the installed app, it queries registrations and attempts to remove pluginkit and LaunchServices registrations for the build copy and other copies of the same extension ID. Removal failures retain diagnostics and log warnings so an already unregistered copy does not abort installation. It then copies to `/Applications/Bilayer.app`, signs and registers the installed host and appex, and opens the host. The final check prints paths across all versions and copies, and still exits with an error if registration is missing, cannot be parsed, or includes any path other than the installed appex. See [the installation sequence](../CONTRIBUTING.md#safari-staging-verification) for details.
+For a staging app, sign with `bash scripts/sign-app.sh <path/to/Bilayer.app> --no-register`, then audit it with `node scripts/audit-safari-app.mjs <app> .output/safari-mv3`. This path does not install the app or enable the extension. `npm run install:safari` is the explicit maintainer-only path. Before replacing the installed app, it queries registrations and attempts to remove pluginkit and LaunchServices registrations for the build copy and other copies of the same extension ID. Removal failures retain diagnostics and log warnings so an already unregistered copy does not abort installation. It then copies to `/Applications/Bilayer.app`, signs and registers the installed host and appex, and opens the host. The final check prints paths across all versions and copies, and still exits with an error if registration is missing, cannot be parsed, or includes any path other than the installed appex. See [the installation sequence](../CONTRIBUTING.md#safari-staging-verification) for details.
 
 The official icon artwork is maintained at `extension/icons/icon-source.png`; the checked-in PNG sizes are used directly. There is no icon-generation command. `package.json` is the version source for all generated manifests. Safari bundle identifier `com.chinnsenn.bilayer` anchors app settings and site permissions and must not change. See [CONTRIBUTING.md](../CONTRIBUTING.md) before submitting a change.

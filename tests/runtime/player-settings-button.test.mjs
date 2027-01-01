@@ -1,3 +1,7 @@
+// [INPUT]: 依赖播放器设置按钮、TED 控制栏策略与快捷菜单桩。
+// [OUTPUT]: 覆盖站点接管、焦点往返、键盘开合与图标测量。
+// [POS]: 控制栏插槽生命周期的离线回归用例。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -5,7 +9,7 @@ import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
 const root = new URL("../../extension/src/", import.meta.url);
 // 菜单面板属于 ui 测试域：这里只复现 createPlayerQuickMenu 的合同（开合、aria-expanded、调用记录）。
 const buttonGraph = await prepareModuleGraph({
-  modules: { button: new URL("content/playerSettingsButton.ts", root) },
+  modules: { button: new URL("content/playerSettingsButton.ts", root), ted: new URL("content/tedPlayer.ts", root) },
   stubs: [{
     specifier: "../../../ui/src/player-menu/controller",
     code: "export function createPlayerQuickMenu(options) { return globalThis.__createPlayerQuickMenu(options); }\n"
@@ -204,6 +208,7 @@ function makeButtonHarness({ siteId = "youtube", nativeMenu = null, menuStatus, 
     window: { location: pageWindow.location, addEventListener() {}, removeEventListener() {} },
     document: pageDocument, __createPlayerQuickMenu: createPlayerQuickMenu
   });
+  if (siteId === "ted") adapter.controlsBehavior = modules.ted.TED_CONTROLS_BEHAVIOR;
   const created = modules.button.createPlayerSettingsButton({ adapter, openSettings, pageWindow, pageDocument,
     iconUrl: "chrome-extension://self/icons/icon-128.png",
     getState: () => state, onAction,
@@ -259,8 +264,8 @@ test("the button renders the official image, toggles the menu and forwards the m
   assert.equal(harness.first, harness.second, "one controller per document");
   assert.equal(button.tagName, "button");
   assert.equal(button.type, "button");
-  assert.equal(button.title, "Open Bilayer subtitle settings");
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.title, "Bilayer quick settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
   const glyph = button.children[0];
   assert.equal(glyph.tagName, "img");
@@ -296,11 +301,53 @@ test("YouTube phase-four entry hides the native CC without a pressed state", () 
   const h = makeButtonHarness();
   const button = h.currentButton();
   const slot = button.parentElement;
-  assert.equal(button.attributes["aria-pressed"], undefined, "阶段四入口不是显示开关");
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-pressed"], undefined, "入口不是显示开关");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   const style = slot.children.find((node) => node.tagName === "style");
   assert.match(style.textContent, /\.ytp-subtitles-button\{display:none!important\}/);
   assert.equal(slot.nextElementSibling, h.nativeAnchor, "入口占 CC 原位");
+  h.first.dispose();
+});
+
+test("TED takes keyboard focus from the nested CC, opens the panel and returns focus on release", () => {
+  const h = makeButtonHarness({ siteId: "ted" });
+  h.setTakeover(false);
+  h.nativeAnchor.tagName = "div";
+  const cc = h.pageDocument.createElement("button");
+  cc.selectors = ["button"];
+  h.nativeAnchor.append(cc);
+  h.addMeasuredAnchor({ width: 0, height: 0, icon: 0 });
+  const settings = h.pageDocument.createElement("button");
+  settings.rect = { width: 42, height: 40 };
+  const svg = h.pageDocument.createElement("svg");
+  svg.selectors = ["svg"];
+  svg.rect = { width: 22, height: 22 };
+  settings.append(svg);
+  h.targetHost.append(settings);
+  cc.focus();
+  h.setTakeover(true);
+  const button = h.currentButton();
+  assert.equal(h.pageDocument.activeElement, button);
+  assert.equal(button.parentElement.nextElementSibling, h.nativeAnchor);
+  assert.equal(button.style.width, "42px");
+  assert.equal(button.children[0].style.width, "22px");
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
+  for (const key of ["Enter", " "]) {
+    const event = button.dispatch("keydown", { key });
+    assert.equal(event.propagationStopped, true);
+    assert.equal(event.defaultPrevented, false);
+    button.dispatch("click");
+    assert.equal(button.attributes["aria-expanded"], "true");
+    button.dispatch("click");
+  }
+  assert.deepEqual(h.actions, []);
+  h.state.session.subtitlesVisible = false;
+  h.first.update();
+  assert.equal(h.currentButton(), button, "keep the panel available to turn captions back on");
+  h.setTakeover(false);
+  assert.equal(h.pageDocument.activeElement, cc);
+  assert.equal(h.currentButton(), null);
+  assert.equal(settings.isConnected, true);
   h.first.dispose();
 });
 
@@ -351,74 +398,85 @@ test("YouTube Enter and Space keep native activation and their click only opens 
   h.first.dispose();
 });
 
-test("YouTube phase-five mounted mode uses CC-slot button as display toggle with aria-pressed", () => {
+test("YouTube opens the quick menu even when the native menu column is mounted", () => {
   const nativeMenu = { observe: () => ({ status: "mounted", update() {}, dispose() {} }), close() {} };
   const h = makeButtonHarness({ siteId: "youtube", nativeMenu, menuStatus: "mounted" });
   h.state.session.subtitlesVisible = true;
   h.first.update();
   const button = h.currentButton();
-  assert.ok(button, "CC-slot button stays mounted in YouTube Phase 5");
-  assert.equal(button.title, "Hide subtitles for this video");
-  assert.equal(button.attributes["aria-label"], "Hide subtitles for this video");
-  assert.equal(button.attributes["aria-pressed"], "true");
-  assert.equal(button.style.opacity, "1");
-  assert.equal(button.style.boxShadow, "inset 0 -3px 0 #f4935c");
+  assert.ok(button, "CC-slot button stays mounted with YouTube native menu");
+  assert.equal(button.title, "Bilayer quick settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
+  assert.equal(button.attributes["aria-pressed"], undefined);
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
+  assert.equal(button.attributes["aria-expanded"], "false");
+  assert.equal(button.style.boxShadow, "none");
   assert.equal(button.children[0].style.opacity, "1");
-  assert.equal(button.attributes["aria-haspopup"], undefined);
-  assert.equal(button.attributes["aria-expanded"], undefined);
-  assert.equal(h.menuOptions().getButton(), null, "toggle button does not own dialog aria-expanded");
+  assert.equal(h.menuOptions().getButton(), button, "quick menu button owns dialog aria-expanded");
   assert.equal(h.menuOptions().getAnchor(), button);
 
-  // Mouse click toggles current-video visibility without opening quick menu.
   button.dispatch("click");
-  assert.deepEqual(JSON.parse(JSON.stringify(h.actions)), [{ type: "visibility", value: false }]);
-  assert.equal(button.style.boxShadow, "inset 0 -3px 0 #f4935c", "click keeps the current on-state indicator until state updates");
-  assert.equal(h.menuCalls.includes("open"), false);
-  h.state.session.subtitlesVisible = false;
-  h.first.update();
-  assert.equal(button.attributes["aria-pressed"], "false");
-  assert.equal(button.title, "Show subtitles for this video");
-  assert.equal(button.attributes["aria-label"], "Show subtitles for this video");
-  assert.equal(button.style.boxShadow, "none");
-  assert.equal(button.children[0].style.opacity, ".55");
+  assert.equal(button.attributes["aria-expanded"], "true");
+  assert.deepEqual(h.actions, []);
+  assert.equal(h.menuCalls.includes("open"), true);
+  button.dispatch("click");
+  assert.equal(button.attributes["aria-expanded"], "false");
 
-  // Enter & Space preserve native button activation and toggle visibility without opening quick menu.
   for (const key of ["Enter", " "]) {
     const event = button.dispatch("keydown", { key });
     assert.equal(event.propagationStopped, true);
     assert.equal(event.defaultPrevented, false);
     button.dispatch("click");
-    assert.equal(h.menuCalls.includes("open"), false);
+    assert.equal(button.attributes["aria-expanded"], "true");
+    assert.deepEqual(h.actions, []);
+    button.dispatch("click");
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(h.actions.slice(1))), [
-    { type: "visibility", value: true },
-    { type: "visibility", value: true }
-  ]);
   h.first.dispose();
 });
 
-test("YouTube falls back to stage-four quick-menu entry when native menu is unavailable or fallen back", () => {
+test("YouTube keeps quick-menu behavior after sticky fallback or unavailable native menu", () => {
   const nativeMenu = { observe: () => ({ status: "mounted", update() {}, dispose() {} }), close() {} };
   const h = makeButtonHarness({ siteId: "youtube", nativeMenu, menuStatus: "mounted" });
   const button = h.currentButton();
-  assert.equal(button.attributes["aria-pressed"], "true");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
+  assert.equal(button.attributes["aria-pressed"], undefined);
+  assert.equal(button.attributes["aria-haspopup"], "dialog");
 
   h.setMenuStatus("unavailable");
   h.first.update();
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
-  assert.equal(button.attributes["aria-haspopup"], "dialog");
   button.dispatch("click");
   assert.equal(button.attributes["aria-expanded"], "true");
   assert.deepEqual(h.actions, []);
   button.dispatch("click");
 
-  // Sticky fallback stays in stage-four mode even if nativeMenu later reports mounted.
   h.first.enableGlyphFallback();
   h.setMenuStatus("mounted");
   h.first.update();
-  assert.equal(button.attributes["aria-label"], "Open Bilayer subtitle settings");
+  assert.equal(button.attributes["aria-label"], "Bilayer quick settings");
   assert.equal(button.attributes["aria-pressed"], undefined);
+  h.first.dispose();
+});
+
+test("measureNeighbor uses SVG painted ink size for padded icons and falls back cleanly without getBBox", () => {
+  const h = makeButtonHarness();
+  const button = h.currentButton();
+  const anchor = h.addMeasuredAnchor({ width: 48, height: 40, icon: 40, color: "rgb(240, 240, 240)" });
+  const svg = anchor.children.find((node) => node.tagName === "svg");
+  svg.attributes.viewBox = "0 0 36 36";
+  svg.getAttribute = (name) => svg.attributes[name] ?? null;
+  svg.getBBox = () => ({ x: 8, y: 8, width: 20, height: 20 });
+  h.notifyControls();
+  assert.equal(button.style.width, "48px");
+  assert.equal(button.children[0].style.width, "22px");
+  assert.equal(button.children[0].style.height, "22px");
+
+  delete svg.getBBox;
+  h.notifyControls();
+  assert.equal(button.style.width, "48px");
+  assert.equal(button.children[0].style.width, "23px");
+  assert.equal(button.children[0].style.height, "23px");
   h.first.dispose();
 });
 
@@ -629,6 +687,26 @@ test("YouTube restores adjacency when the host reorders CC within the same toolb
   h.first.dispose();
 });
 
+test("YouTube keeps the quick menu open on same-host sibling reorder and closes on host replacement", () => {
+  const h = makeButtonHarness();
+  const button = h.currentButton();
+  const slot = button.parentElement;
+  button.dispatch("click");
+  assert.equal(button.attributes["aria-expanded"], "true");
+  h.menuCalls.length = 0;
+
+  h.targetHost.append(slot);
+  h.notifyControls();
+  assert.equal(slot.nextElementSibling, h.nativeAnchor);
+  assert.equal(button.attributes["aria-expanded"], "true", "same-host reorder must not close the open quick menu");
+  assert.equal(h.menuCalls.includes("close"), false);
+
+  h.replaceHost();
+  assert.equal(button.attributes["aria-expanded"], "false", "host replacement closes the quick menu");
+  assert.equal(h.menuCalls.includes("close"), true);
+  h.first.dispose();
+});
+
 test("a stale slot and button left by a previous content script are removed before mounting", () => {
   const h = makeButtonHarness({ orphans: true });
   assert.equal(h.orphanSlot.isConnected, false, "the orphan slot is detached from the player root");
@@ -650,5 +728,44 @@ test.each([16, 24, 32, 48])("the official image matches a %spx native icon witho
   assert.equal(image.style.height, `${size}px`);
   assert.equal(image.style.objectFit, "contain");
   assert.equal(image.src, "chrome-extension://self/icons/icon-128.png");
+  harness.first.dispose();
+});
+
+test("YouTube frosted-pill SVG ignores full-canvas transparent background shapes when measuring icon size", () => {
+  const harness = makeButtonHarness();
+  const button = harness.currentButton();
+  harness.addMeasuredAnchor({ width: 44, height: 40, icon: 40, color: "rgb(255, 255, 255)" });
+  const svg = harness.nativeAnchor.children.find((node) => node.tagName === "svg");
+  svg.viewBox = { baseVal: { width: 36, height: 36 } };
+  svg.getBBox = () => ({ x: 0, y: 0, width: 36, height: 36 });
+  const bgRect = {
+    getAttribute: (name) => (name === "fill" ? "none" : null),
+    closest: () => null,
+    getBBox: () => ({ x: 0, y: 0, width: 36, height: 36 }),
+  };
+  const glyphPath = {
+    getAttribute: (name) => (name === "fill" ? "#fff" : null),
+    closest: () => null,
+    getBBox: () => ({ x: 8, y: 8, width: 20, height: 20 }),
+  };
+  svg.querySelectorAll = () => [bgRect, glyphPath];
+  harness.notifyControls();
+  const image = button.children[0];
+  assert.equal(image.style.width, "22px");
+  assert.equal(image.style.height, "22px");
+  harness.first.dispose();
+});
+
+test("full-button SVG whose getBBox still spans the entire button is scaled down to native icon size", () => {
+  const harness = makeButtonHarness();
+  const button = harness.currentButton();
+  harness.addMeasuredAnchor({ width: 44, height: 40, icon: 40, color: "rgb(255, 255, 255)" });
+  const svg = harness.nativeAnchor.children.find((node) => node.tagName === "svg");
+  svg.viewBox = { baseVal: { width: 36, height: 36 } };
+  svg.getBBox = () => ({ x: 0, y: 0, width: 36, height: 36 });
+  harness.notifyControls();
+  const image = button.children[0];
+  assert.equal(image.style.width, "23px");
+  assert.equal(image.style.height, "23px");
   harness.first.dispose();
 });

@@ -1,3 +1,7 @@
+// [INPUT]: 播放器模拟环境与字幕轨道。
+// [OUTPUT]: 验证块前文与字幕派发行为。
+// [POS]: 翻译运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, afterEach } from "vitest";
 import assert from "node:assert/strict";
 import { renderPlayback } from "../../extension/src/content/playbackRendering";
@@ -56,7 +60,8 @@ test("context changes keep accepted text and affect only newly requested subtitl
   assert.equal(first.message.items.length, 20);
   assert.ok(second.message.items.length >= 40);
   assert.deepEqual(JSON.parse(JSON.stringify(first.message.contextBefore)), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(second.message.contextBefore)), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(second.message.contextBefore)),
+    many.slice(18, 20).map(({ text }) => ({ source: text })));
   first.respond({ items: first.message.items.map(({ id }) => ({ id, text: `译${id}` })) });
   second.respond({ items: second.message.items.map(({ id }) => ({ id, text: `译${id}` })) });
   await waitFor(() => p.translations.length === 2 && p.frame()?.secondaryCues?.length, "并行块未接受");
@@ -344,7 +349,7 @@ test("three consecutive transient batch failures show one retry notice and a lat
   const prompt = p.prompt();
   assert.equal(prompt.variant, "pill", "瞬态失败是单行状态胶囊，不是卡片");
   assert.equal(prompt.tone, "warning", "瞬态失败用可自动恢复的警告色");
-  assert.equal(prompt.primary, undefined, "瞬态提示不提供手动重试动作");
+  assert.equal(prompt.primary?.label, "serviceChangeModel", "瞬态提示提供快捷更换模型动作");
   p.video.currentTime = 601;
   p.video.emit("seeked");
   await waitFor(() => p.translations.length === 4, "成功前的第四块未开");
@@ -403,7 +408,7 @@ test("rate limits pause dispatch until Retry-After expires and then resume", asy
   await waitFor(() => p.prompt()?.title === "playbackTranslationRateLimited", "限流提示未显示");
   assert.equal(p.prompt().variant, "pill");
   assert.equal(p.prompt().tone, "warning");
-  assert.equal(p.prompt().primary, undefined, "429 由调度器自动恢复，不给手动重试");
+  assert.equal(p.prompt().primary?.label, "serviceChangeModel", "429 限流提示提供快捷更换模型动作");
   await p.advance(6999);
   assert.equal(p.translations.length, 1, "限流冷却期间不得派发");
   await p.advance(1);
@@ -481,7 +486,7 @@ test("user-action failures without a language match still offer settings and rea
   await waitFor(() => p.translations.length === 1, "AI 批次未派发");
   p.translations[0].respond({ ok: false, errorCode: "quota" });
   await waitFor(() => p.prompt()?.title === "playbackTranslationQuota", "额度提示未显示");
-  assert.equal(p.prompt().primary.label, "playbackOpenSettings");
+  assert.equal(p.prompt().primary.label, "serviceChangeModel");
   assert.equal(p.prompt().secondary.label, "playbackViewReason");
   p.video.emit("seeked");
   await p.advance(30000);
@@ -1198,4 +1203,36 @@ test("firstSubtitle off suppresses AI dispatch and second line; failure notice h
   await flush();
   assert.equal(p.frame()?.secondaryCues?.length ?? 0, 0, "第一字幕关闭时第二行必须为空");
   assert.equal(p.translations.length, beforeOff, "第一字幕关闭时不得派发 AI");
+});
+
+test("dismissing missing-provider status pill suppresses it across playback frames until source resets or video changes", async () => {
+  const p = await page({
+    secondSubtitle: { kind: "ai" },
+    guidance: { entrySeen: true, aiCostAcknowledged: true },
+  }, { deferReadiness: true });
+  p.report([english, french]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "未显示连接 AI 状态胶囊");
+  assert.equal(p.prompt()?.primary?.label, "promptConnect");
+  assert.equal(p.prompt()?.secondary, undefined, "未连接 AI 时不提供查看原因");
+
+  p.prompt().close();
+  assert.equal(p.prompt(), null);
+  p.video.emit("timeupdate");
+  p.video.emit("seeked");
+  await flush();
+  assert.equal(p.prompt(), null, "关闭后同片后续帧不得反复弹出");
+
+  // 切到原生轨再切回 AI：状态恢复提示资格。
+  await p.menuAction({ type: "secondSubtitle", value: { kind: "track", trackKey: "fr" } });
+  await p.menuAction({ type: "secondSubtitle", value: { kind: "ai" } });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "重新切回 AI 后应再次提示");
+
+  // 再次关闭后切换下一视频：新媒体重新提示。
+  p.prompt().close();
+  assert.equal(p.prompt(), null);
+  p.next();
+  p.report([english]);
+  p.answerReadiness({ configured: false, notice: "Connect an AI service." });
+  await waitFor(() => p.prompt()?.title === "promptAiDemand", "换片后应重新提示");
 });

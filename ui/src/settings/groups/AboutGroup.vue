@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 依赖Vue、i18next 与设置页控件。
+// [OUTPUT]: 提供界面语言选择、版本信息与更新检查。
+// [POS]: 设置页的关于分组。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
@@ -9,7 +13,7 @@ import BlSettingRow from "@/components/soft/BlSettingRow.vue";
 import { isRegisteredLocale, translator } from "../../../../extension/src/i18n";
 import GroupHeader from "../GroupHeader.vue";
 import {
-  LANGUAGE_OPTIONS,
+  interfaceLanguageOptions,
   browserCompatParams,
   openOnboarding,
   readLanguagePreference,
@@ -159,14 +163,7 @@ defineExpose({ parseNoticePre });
 const availableLabel = computed(() => update.value?.status === "available"
   ? t("aboutUpdateAvailable", { p1: update.value.version }) : "");
 const compatParams = computed(() => browserCompatParams(i18next.language));
-const languageOptions = computed(() => LANGUAGE_OPTIONS.map((option) => ({
-  value: option.code,
-  label: option.key
-    ? t(option.key)
-    : option.machineTranslated
-      ? `${option.autonym ?? option.code} (${t("uiLanguageMachineTranslated")})`
-      : option.autonym ?? option.code,
-})));
+const languageOptions = computed(() => interfaceLanguageOptions(t));
 
 /* setLanguage 成功会整页重载；失败（非法码）把选择恢复到原值 */
 function changeLanguage(code: string): void {
@@ -222,6 +219,7 @@ onMounted(checkUpdate);
         >
           <template #control="{ describedBy }">
             <BlSelect
+              :key="i18next.language"
               :model-value="language"
               :options="languageOptions"
               :aria-label='t("uiLanguageAria")'

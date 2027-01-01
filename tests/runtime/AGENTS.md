@@ -1,0 +1,243 @@
+# tests/runtime/
+
+L2 · [父级](../AGENTS.md)
+
+- `amo-source-package.test.mjs`　AMO 源码归档。
+- `annotation-corpus-boundary.test.mjs`　注音语料边界。
+- `annotation-worker-rebuild.test.mjs`　注音工作线程重建。
+- `appearance-apply.test.mjs`　外观生效。
+- `appearance-edit.test.mjs`　外观编辑。
+- `appearance-geometry.test.mjs`　外观几何。
+- `architecture-invariants.test.mjs`　架构不变量。
+- `assert-release-version.test.mjs`　发布版本断言。
+- `audit-safari-app.test.mjs`　Safari 暂存签名、构建路径与 Xcode 副本登记清理。
+- `background-guidance-auth.test.mjs`　引导请求授权。
+- `background-site-access.test.mjs`　后台站点访问控制。
+- `background-startup.probe.mjs`　三端构建安装、重启与首消息探针。
+- `bilibili-adapter.test.mjs`　B 站适配。
+- `bilibili-context.test.mjs`　B 站媒体上下文。
+- `bilibili-navigation.test.mjs`　B 站换片。
+- `bilibili-overlay.test.mjs`　B 站字幕层。
+- `bilibili-page-bridge.test.mjs`　B 站主世界桥。
+- `build-metadata.test.mjs`　构建元数据。
+- `check-preview.test.mjs`　预览隔离。
+- `chrome-package.test.mjs`　Chrome、Edge 归档隔离与 Safari 临时扩展 ZIP。
+- `content-context-loss.test.mjs`　扩展失效。
+- `content-context-menu.test.mjs`　右键菜单。
+- `content-guidance.test.mjs`　播放引导。
+- `content-hover-edit.test.mjs`　悬停编辑。
+- `content-lifecycle.test.mjs`　播放页生命周期。
+- `content-loading.test.mjs`　加载状态。
+- `content-messages.test.mjs`　内容脚本消息。
+- `content-permissions.test.mjs`　内容权限。
+- `content-private-window.test.mjs`　隐私窗口。
+- `content-render-loop.test.mjs`　渲染循环。
+- `content-resource-release.test.mjs`　播放资源释放。
+- `content-surface-unload.test.mjs`　界面卸载。
+- `content-translation.test.mjs`　播放页翻译。
+- `content.test.mjs`　内容脚本集成。
+- `cue-diagnostics.test.mjs`　单句诊断。
+- `daily-usage-store.test.mjs`　每日用量。
+- `diagnostics-export-redaction.test.mjs`　诊断导出脱敏。
+- `diagnostics-query.test.mjs`　诊断查询。
+- `diagnostics-store.test.mjs`　诊断持久化。
+- `extension-package-audit.test.mjs`　扩展制品审计。
+- `extension-transport.test.mjs`　扩展传输。
+- `firefox-package.test.mjs`　Firefox 制品。
+- `first-cue-wait.test.mjs`　首句等待。
+- `fullscreen-mount.test.mjs`　全屏挂载。
+- `glossary-clients.test.mjs`　术语数据源客户端。
+- `glossary-data-acceptance.test.mjs`　术语数据验收。
+- `glossary-inference-acceptance.test.mjs`　推断证据验收。
+- `glossary-pair-isolation.test.mjs`　术语语言对隔离。
+- `glossary-rank.test.mjs`　候选排序。
+- `glossary-tmdb.test.mjs`　TMDB 查询。
+- `glossary-translation-acceptance.test.mjs`　译文术语验收。
+- `guidance-service.test.mjs`　引导服务。
+- `helpers/`　模拟 DOM、存储、扩展与播放宿主。
+- `history-a-baseline-replay.mjs`　A 组基线回放。
+- `history-a-chrome-fixture.mjs`　A 组 Chrome 装置。
+- `history-a-chrome-probe.mjs`　A 组 Chrome 探针。
+- `history-a-content.test.mjs`　A 组播放页回归。
+- `history-a-contracts.test.mjs`　A 组合同回归。
+- `history-a-counterexamples.test.mjs`　A 组反例回放。
+- `history-a-diagnostics-ui.test.mjs`　A 组诊断界面。
+- `history-a-map.json`　A 组用例索引。
+- `history-a-release.test.mjs`　A 组发布回归。
+- `history-a-safari-probe.mjs`　A 组 Safari 探针。
+- `history-a-sites.test.mjs`　A 组站点回归。
+- `history-a-worker.test.mjs`　A 组后台回归。
+- `history-b-background.test.mjs`　B 组后台回归。
+- `history-b-browser.spec.mjs`　B 组浏览器回归。
+- `history-b-build-probe.mjs`　B 组构建探针。
+- `history-b-controls.test.mjs`　B 组控件回归。
+- `history-b-core.test.mjs`　B 组核心逻辑。
+- `history-b-map.json`　B 组用例索引。
+- `history-b-playback.test.mjs`　B 组播放回归。
+- `history-b-playwright.config.mjs`　B 组浏览器配置。
+- `history-b-replay.mjs`　B 组回放入口。
+- `history-c-browser-worker.mjs`　C 组浏览器工作线程。
+- `history-c-browser.spec.mjs`　C 组浏览器回归。
+- `history-c-context-replay.mjs`　C 组上下文回放。
+- `history-c-diagnostic-ui.test.mjs`　C 组诊断界面。
+- `history-c-diagnostics.test.mjs`　C 组诊断数据。
+- `history-c-export.test.mjs`　C 组导出。
+- `history-c-harness.mjs`　C 组测试宿主。
+- `history-c-import-replay.mjs`　C 组导入回放。
+- `history-c-import.mjs`　C 组导入装置。
+- `history-c-map.json`　C 组用例索引。
+- `history-c-native-handler.swift.inc`　C 组原生消息入口。
+- `history-c-native.swift.inc`　C 组原生装置。
+- `history-c-navigation-replay.mjs`　C 组导航回放。
+- `history-c-pipeline.test.mjs`　C 组翻译管线。
+- `history-c-playback.test.mjs`　C 组播放回归。
+- `history-c-playwright.config.mjs`　C 组浏览器配置。
+- `history-c-settings.test.mjs`　C 组设置回归。
+- `history-c-stream-cache.test.mjs`　C 组流式缓存。
+- `history-c-ui.test.mjs`　C 组界面回归。
+- `history-c-worker.test.mjs`　C 组后台回归。
+- `history-d-artifacts.mjs`　D 组制品检查。
+- `history-d-bridge.test.mjs`　D 组桥接回归。
+- `history-d-browser.spec.mjs`　D 组浏览器回归。
+- `history-d-controls-fixture.mjs`　D 组控件装置。
+- `history-d-data.test.mjs`　D 组数据回归。
+- `history-d-infrastructure.test.mjs`　D 组基础设施。
+- `history-d-installed-chrome.mjs`　D 组本机 Chrome 装置。
+- `history-d-map.json`　D 组用例索引。
+- `history-d-native.test.mjs`　D 组原生回归。
+- `history-d-playback.test.mjs`　D 组播放回归。
+- `history-d-playwright.config.mjs`　D 组浏览器配置。
+- `history-d-preview-check.mjs`　D 组预览检查。
+- `history-d-release-workflow.mjs`　D 组发布工作流装置。
+- `history-d-release.test.mjs`　D 组发布回归。
+- `history-d-settings.test.mjs`　D 组设置回归。
+- `history-d-workflow-conditions.mjs`　D 组工作流条件。
+- `history-d-workflow.test.mjs`　D 组工作流回归。
+- `history-e-annotation.test.mjs`　E 组注音回归。
+- `history-e-architecture.test.mjs`　E 组架构检查。
+- `history-e-browser.spec.mjs`　E 组浏览器回归。
+- `history-e-build.mjs`　隔离 WXT 和语言配置的扩展构建。
+- `history-e-contract-probe.mjs`　E 组合同探针。
+- `history-e-contracts.test.mjs`　E 组合同回归。
+- `history-e-diagnostics.test.mjs`　E 组诊断回归。
+- `history-e-extension.spec.mjs`　E 组扩展回归。
+- `history-e-firefox-page.mjs`　E 组 Firefox 页面。
+- `history-e-firefox.mjs`　E 组 Firefox 装置。
+- `history-e-icon-reader.swift`　E 组图标读取。
+- `history-e-map.json`　E 组用例索引。
+- `history-e-pipeline.test.mjs`　E 组翻译管线。
+- `history-e-player.test.mjs`　E 组播放器回归。
+- `history-e-playwright.config.mjs`　E 组浏览器配置。
+- `history-e-runner.test.mjs`　E 组执行器回归。
+- `history-e-toolchain-check.mjs`　E 组工具链检查。
+- `history-e-ui-host.mjs`　E 组界面宿主。
+- `history-e-ui.test.mjs`　E 组界面回归。
+- `i18n.test.mjs`　语言包与运行时翻译。
+- `invariant-cache-port.mjs`　缓存不变量接口。
+- `invariant-catalog.md`　不变量目录。
+- `invariant-data.test.mjs`　数据约束。
+- `invariant-import-port.mjs`　导入不变量接口。
+- `invariant-inventory.mjs`　不变量清单读取。
+- `invariant-models.mjs`　不变量参考模型。
+- `invariant-models.test.mjs`　参考模型断言。
+- `invariant-native.swift.inc`　原生不变量装置。
+- `invariant-obligations.md`　不变量验证范围。
+- `invariant-proof.md`　不变量验证依据。
+- `invariant-replay.mjs`　不变量回放工具。
+- `invariant-replay.test.mjs`　不变量回放断言。
+- `invariant-surfaces.test.mjs`　界面约束。
+- `invariant-transactions.test.mjs`　事务约束。
+- `japanese-annotation-contract.test.mjs`　日语注音合同。
+- `japanese-annotation-scheduler.test.mjs`　日语注音调度。
+- `japanese-candidates.test.mjs`　日语候选集。
+- `message-router.test.mjs`　消息路由。
+- `model-benchmark.test.mjs`　模型基准。
+- `native-copy-locale.test.mjs`　原生文案语言。
+- `native-r1-timing.test.mjs`　原生时间对齐。
+- `native-subtitle-visibility.test.mjs`　原生字幕显隐。
+- `netflix-adapter.test.mjs`　Netflix 适配。
+- `netflix-native-panel.test.mjs`　Netflix 原生菜单。
+- `netflix-work-metadata.test.mjs`　Netflix 作品元数据。
+- `notice-html.test.mjs`　许可声明生成。
+- `overlay-edit.test.mjs`　字幕层编辑。
+- `overlay.test.mjs`　字幕层渲染。
+- `page-bridge.test.mjs`　主世界通信。
+- `page-locale-fallback.test.mjs`　扩展页与引导首屏语言资源回退。
+- `performance-subtitles.mjs`　字幕性能测量。
+- `playback-access-audit.test.mjs`　播放访问审计。
+- `playback-glossary.test.mjs`　播放术语。
+- `playback-rendering-request.test.mjs`　渲染请求。
+- `playback-rendering-window.test.mjs`　渲染窗口。
+- `player-appearance-edit.test.mjs`　播放器外观编辑。
+- `player-edit-pause.test.mjs`　编辑暂停归属。
+- `player-prompts.test.mjs`　播放提示。
+- `player-settings-button.test.mjs`　字幕槽尺寸、菜单开关与焦点交接。
+- `provider-headers-transport.test.mjs`　自定义请求头传输。
+- `provider-headers.test.mjs`　服务请求头约束。
+- `provider-mutations.test.mjs`　服务配置变更与局部站点导入。
+- `provider-presets.test.mjs`　预设与模型选择。
+- `provider-protocol-adapter.test.mjs`　协议请求与响应。
+- `provider-sse.test.mjs`　流式事件解析。
+- `release-notes.test.mjs`　发布说明提取。
+- `release-version.test.mjs`　发布日期与下一版本登记。
+- `safari-install.test.mjs`　Safari 主执行器边界、离线主题打包、三语引导与宿主操作。
+- `safari-registration.test.mjs`　Safari 应用注册。
+- `secondary-subtitle-column.test.mjs`　第二字幕列选项和译轨标签。
+- `settings-defaults.test.mjs`　设置默认值。
+- `settings-drawer-navigation.test.mjs`　抽屉导航、可选站点授权与媒体身份。
+- `settings-drawer.test.mjs`　窗口布局、字幕避让、全屏迁移与授权。
+- `settings-transfer.test.mjs`　设置导入导出与站点偏好合并。
+- `site-access.test.mjs`　可选站点授权与本机开关。
+- `site-adapter-registry.test.mjs`　站点适配器注册。
+- `site-registry.test.mjs`　站点路由。
+- `site-browser.test.mjs`　官网按浏览器突出下载入口。
+- `site-locales.test.mjs`　官网语言齐全、首次访问语言与旧选择。
+- `site-store-status.test.mjs`　官网商店版本说明。
+- `site-version.test.mjs`　官网已发布版本与各语言文案。
+- `storage-schema.test.mjs`　存储结构。
+- `store-status.test.mjs`　商店可安装与审核状态查询。
+- `store-submit.test.mjs`　商店提交与密钥隔离。
+- `subtitle-position.test.mjs`　字幕位置。
+- `subtitle-protocol-parsers.test.mjs`　字幕协议解析。
+- `subtitle-source-policy.test.mjs`　字幕来源优先级与译轨配对。
+- `subtitle-store.test.mjs`　字幕存储。
+- `system-clock.test.mjs`　系统时钟。
+- `vimeo-adapter.test.mjs`　验证 Vimeo 字幕来源、选轨、控件交接与失效清理。
+- `vimeo-embed.test.mjs`　验证 Vimeo 帧内双轨、缓存失效与撤权清理。
+- `ted-adapter.test.mjs`　TED 多栏控件替换、广告隔离、主轨失败恢复与选轨联动。
+- `translation-block-content-messages.test.mjs`　播放页翻译块通信。
+- `translation-block-executor.test.mjs`　翻译块执行。
+- `translation-block-messages.test.mjs`　后台翻译块通信。
+- `translation-block-pending-diagnostics.test.mjs`　待处理块诊断。
+- `translation-block-record.test.mjs`　翻译记录写入。
+- `translation-cache-commit.test.mjs`　译文缓存提交。
+- `translation-cache-store.test.mjs`　译文缓存存储。
+- `translation-cross-tab.test.mjs`　跨标签页翻译。
+- `translation-dispatch-capacity.test.mjs`　调度容量。
+- `translation-line-contract.test.mjs`　逐行翻译合同。
+- `translation-pipeline-e2e.test.mjs`　端到端翻译管线。
+- `translation-plot-context.test.mjs`　剧情上下文。
+- `translation-prefetch-concurrency.test.mjs`　并发预取。
+- `translation-prefetch-contract.test.mjs`　预取合同。
+- `translation-prefetch-scheduler.test.mjs`　预取调度。
+- `translation-render-model.test.mjs`　翻译渲染状态。
+- `translation-worker-annotation.test.mjs`　后台注音。
+- `translation-worker-cache.test.mjs`　后台缓存与指令分区。
+- `translation-worker-connectivity.test.mjs`　服务连接。
+- `translation-worker-diagnostics.test.mjs`　后台诊断。
+- `translation-worker-latency.test.mjs`　后台延迟。
+- `translation-worker-navigation.test.mjs`　导航与旧请求隔离。
+- `translation-worker-readiness.test.mjs`　服务就绪。
+- `translation-worker-security.test.mjs`　后台权限与输入边界。
+- `translation-worker.test.mjs`　翻译后台集成。
+- `versioning.test.mjs`　版本规则。
+- `youtube-adapter.test.mjs`　YouTube 适配。
+- `youtube-bridge-installer.test.mjs`　YouTube 注入、焦点、状态读取与外观同步。
+- `youtube-native-bridge.test.mjs`　YouTube 轨道身份、正文捕获和原生选轨恢复。
+- `youtube-native-menu.test.mjs`　YouTube 原生菜单。
+- `youtube-navigation.test.mjs`　YouTube 导航。
+- `youtube-player-geometry.test.mjs`　YouTube 播放器几何。
+- `youtube-selection-startup.test.mjs`　YouTube 初始选轨。
+- `youtube-subtitle-toggle.test.mjs`　YouTube 字幕开关。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

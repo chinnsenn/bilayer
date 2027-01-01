@@ -1,9 +1,12 @@
+// [INPUT]: 引导环境、权限 API、语言存储与完成标记。
+// [OUTPUT]: 验证内置站点授权边界、语言回退与完成流程。
+// [POS]: 欢迎页浏览器适配层与完成逻辑测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   hasSiteAccess,
   requestSiteAccess,
   siteOrigins,
-  needsAuthorization,
   readWelcomeLanguage,
 } from "./environment";
 import { completeWelcome, saveWelcomeLanguage, welcomeLanguage } from "./completion";
@@ -11,6 +14,14 @@ import type { StoredSettings } from "../../../extension/src/settingsTypes";
 import { writeSettings } from "../lib/storage";
 afterEach(() => vi.unstubAllGlobals());
 describe("欢迎页网站授权", () => {
+  it("一键授权覆盖全部活动站点（内置与可选）", async () => {
+    const request = vi.fn(async () => true);
+    vi.stubGlobal("browser", { permissions: { request } });
+    await expect(requestSiteAccess()).resolves.toBe(true);
+    expect(request).toHaveBeenCalledWith({
+      origins: ["ted", "vimeo", "netflix", "youtube", "bilibili"].flatMap(siteOrigins),
+    });
+  });
   it("拒绝授权保持未授权，不写本地布尔值", async () => {
     const storage = vi.fn();
     vi.stubGlobal("chrome", {
@@ -73,20 +84,6 @@ describe("欢迎页网站授权", () => {
 });
 
 describe("两屏欢迎页", () => {
-  it.each([
-    ["Mozilla/5.0 Safari/605.1.15", {}, true],
-    [
-      "Mozilla/5.0 Firefox/157.0",
-      { browser_specific_settings: { gecko: { id: "bilayer" } } },
-      true,
-    ],
-    ["Mozilla/5.0 Chrome/150.0 Safari/537.36", {}, false],
-  ])("按实际浏览器决定是否先授权：%s", (userAgent, manifest, expected) => {
-    vi.stubGlobal("navigator", { userAgent });
-    vi.stubGlobal("chrome", { runtime: { getManifest: () => manifest } });
-    expect(needsAuthorization()).toBe(expected);
-  });
-
   it.each([
     [undefined, "zh-TW", "zh-Hant"],
     [undefined, "zh-CN", "zh-Hans"],

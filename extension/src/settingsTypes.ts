@@ -1,6 +1,10 @@
+// [INPUT]: 依赖术语来源、界面语言与原生选轨快照。
+// [OUTPUT]: 提供持久设置、播放页偏好与字幕会话类型。
+// [POS]: 扩展界面、播放页和后台共享的设置合同。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type { GlossarySource } from "./glossary";
 import type { UiLanguage } from "./localeRegistry";
-import type { NativeSelectionSnapshot } from "./runtimeTypes";
+import type { NativeSelectionSnapshot } from "./selectionTypes";
 
 export type Role = "primary" | "secondary";
 export type TargetLanguage = "zh-Hans" | "zh-Hant" | "ja" | "ko" | "en" | "es" | "fr" | "de" | "it" | "pt-BR" | "ru" | "ar" | "hi";
@@ -73,7 +77,7 @@ type RoleStyle<R extends Role> = {
   [S in StyleSuffix as `${R}${S}`]: S extends "FontFamily" | "TextColor" | "StrokeColor" | "BackgroundColor" ? string : number;
 };
 
-/** 三站共用默认；sites 仅是站点启用意愿，权限事实由宿主查询。 */
+/** 各站共享默认值。sites 表示启用意愿，宿主提供实际权限。 */
 export type StoredSettings = RoleStyle<"primary"> & RoleStyle<"secondary"> & {
   enabled: boolean;
   myLanguage: TargetLanguage;

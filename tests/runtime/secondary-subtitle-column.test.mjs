@@ -1,3 +1,7 @@
+// [INPUT]: 依赖第二字幕列模型、运行时模块加载器和多语言文案。
+// [OUTPUT]: 验证列选项、来源标签和动作转发。
+// [POS]: 原生字幕菜单第二列的回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -67,6 +71,16 @@ test("same-language tracks retain the origin distinction", () => {
   );
   assert.equal(find(model, "track:ja1").label, "Japanese · human");
   assert.equal(find(model, "track:ja2").label, "Japanese · ASR");
+});
+
+test("platform translations distinguish manual and ASR sources in the same target language", () => {
+  const model = columnModule.buildSecondaryColumnModel(makeState({ tracks: [
+    track("en", "en"), track("asr", "en", { origin: "asr" }),
+    track("t1", "ja", { origin: "site-translation", baseTrackKey: "en" }),
+    track("t2", "ja", { origin: "site-translation", baseTrackKey: "asr" }),
+  ] }), t);
+  assert.equal(find(model, "track:t1").label, "English · human → Japanese");
+  assert.equal(find(model, "track:t2").label, "English · ASR → Japanese");
 });
 
 test("image-only tracks are not selectable entries", () => {

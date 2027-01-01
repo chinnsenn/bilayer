@@ -5,6 +5,7 @@ import BlButton from "@/components/soft/BlButton.vue";
 import BlSegmented from "@/components/soft/BlSegmented.vue";
 import BlTag from "@/components/soft/BlTag.vue";
 import FailureLog from "../FailureLog.vue";
+import { describeFailureGuidance, type FailureGuidanceAction } from "../services/diagnostics";
 import JsonTree from "./JsonTree.vue";
 import {
   attemptRows, copyCurrent, formatRecordTime, knownContext, orderedRows, providerCallRows, providerText, recordFailureTrace, relatedAttemptLabel, sourceContext, subtitleRows, taskText,
@@ -41,7 +42,7 @@ const props = withDefaults(defineProps<{
   highlightCueId: null,
   captureKnown: true,
 });
-const emit = defineEmits<{ back: []; navigate: [group: "ai" | "subtitles"]; openRelated: [id: string]; enableCapture: [] }>();
+const emit = defineEmits<{ back: []; navigate: [group: "ai" | "subtitles"]; "change-model": []; openRelated: [id: string]; enableCapture: [] }>();
 const { t, i18next } = useTranslation();
 function glossaryMismatchText(source: string, target: string): string {
   return t("glossaryMismatchDetail", { p1: source, p2: target });
@@ -174,6 +175,11 @@ const failureTrace = computed(() => {
   if (!trace || (props.captureKnown && props.captureEnabled)) return trace;
   return typeof trace.status === "number" ? { errorCode: trace.errorCode, status: trace.status } : undefined;
 });
+const failureHasAction = computed(() => Boolean(failureTrace.value && describeFailureGuidance(failureTrace.value)?.action));
+function onFailureAction(kind: FailureGuidanceAction): void {
+  if (kind === "change-model") emit("change-model");
+  else emit("navigate", "ai");
+}
 const timeline = computed(() => stageTimeline(props.record));
 const timeText = computed(() => formatRecordTime(rec.value.at, i18next.language, true));
 const providerName = computed(() => providerText(rec.value));
@@ -378,8 +384,8 @@ function isHighlighted(id: string): boolean {
         <p v-if="badge !== 'accepted'" class="detail-value">
           <span class="detail-reason-prefix">{{ t("diagnosticsReasonLabel") }} · </span>{{ reasonText }}
         </p>
-        <FailureLog v-if="failureTrace" :trace="failureTrace" />
-        <div v-if="remediation" class="remediation-bar">
+        <FailureLog v-if="failureTrace" :trace="failureTrace" show-action @action="onFailureAction" />
+        <div v-if="remediation && !failureHasAction" class="remediation-bar">
           <p class="remediation-copy">{{ t(remediation.titleKey) }}</p>
           <BlButton variant="primary" size="sm" @click="emit('navigate', remediation.targetGroup)">
             {{ t(remediation.actionKey) }}

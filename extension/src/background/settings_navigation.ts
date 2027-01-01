@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 浏览器标签页 API、sender_context 与站点路由。
+ * [INPUT]: 浏览器标签页 API、sender_context、站点路由与可选站点授权。
  * [OUTPUT]: 设置页与抽屉导航、诊断和术语定位、当前播放握手与授权。
  * [POS]: 设置页的后台代理，复核播放标签路由与抽屉授权。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
@@ -12,80 +12,20 @@ import { isRecord, type JsonObject } from "./types";
 import type { DiagnosticsService } from "./diagnostics_service";
 import type { DiagnosticDrawerSelection, DiagnosticRecordRef, DiagnosticTask } from "../diagnosticsTypes";
 import type { GlossaryDrawerSelection } from "../glossary";
+import {
+  PLAYBACK_TAB_READ_DEADLINE_MS,
+  isThenable,
+  readDrawerSelection,
+  readGlossarySelection,
+  readGlossaryTarget,
+  type SettingsSource,
+} from "./settings_navigation_validators";
 
-type GlossaryDrawerTarget = Omit<GlossaryDrawerSelection, "token">;
-const GLOSSARY_TARGET_KEYS: Readonly<Record<string, true | undefined>> = { mediaId: true, contextKey: true,
-  sourceLanguage: true, targetLanguage: true, workId: true, entityId: true, title: true, netflixId: true, netflixKind: true, intent: true, sourceText: true };
-function readGlossaryTarget(value: unknown): GlossaryDrawerTarget | null {
-  if (!isRecord(value) || Object.keys(value).some((key) => !Object.hasOwn(GLOSSARY_TARGET_KEYS, key))) return null;
-  if (typeof value.mediaId !== "string" || (value.mediaId !== "" && !siteRegistry.isValidMediaId(value.mediaId))
-    || typeof value.contextKey !== "string" || value.contextKey.length > 1024
-    || /[\u0000-\u001f\u007f]/.test(value.contextKey)
-    || Boolean(value.mediaId) !== Boolean(value.contextKey)
-    || typeof value.intent !== "string" || !["view", "edit", "add", "select"].includes(value.intent)) return null;
-  for (const key of ["sourceLanguage", "targetLanguage"]) {
-    const language = value[key];
-    if (typeof language !== "string" || language.length > 64 || !/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(language)) return null;
-    try { new Intl.Locale(language); } catch { return null; }
-  }
-  if (value.workId !== undefined && (typeof value.workId !== "string" || value.workId.length > 4608
-    || !/^(?:wikidata:Q[1-9]\d{0,15}|(?:tvmaze|anilist):[1-9]\d{0,14}|tmdb:(?:tv|movie):[1-9]\d{0,14}|local:(?:[A-Za-z0-9_.!~*'()-]|%[0-9a-fA-F]{2})+)$/.test(value.workId))) return null;
-  if (typeof value.workId === "string" && value.workId.startsWith("local:")) {
-    try {
-      const title = decodeURIComponent(value.workId.slice(6));
-      if (!title.trim() || /[\u0000-\u001f\u007f]/.test(title)) return null;
-    } catch { return null; }
-  }
-  if (value.entityId !== undefined && (typeof value.entityId !== "string"
-    || !/^(?:Q[1-9]\d{0,15}|(?:tvmaze|anilist):[cp]:[1-9]\d{0,14}|tmdb:p:[1-9]\d{0,14}|tmdb:(?:tv|movie):[1-9]\d{0,14}:c:[0-9a-f]{64}|user:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.test(value.entityId))) return null;
-  if (value.title !== undefined && (typeof value.title !== "string" || !value.title.trim()
-    || value.title.length > 500 || /[\u0000-\u001f\u007f]/.test(value.title))) return null;
-  if (value.netflixId !== undefined && (typeof value.netflixId !== "string" || !/^\d{1,20}$/.test(value.netflixId)
-    || !value.mediaId.startsWith("netflix:"))) return null;
-  if (value.netflixKind !== undefined && (!value.netflixId || !['standalone', 'series'].includes(String(value.netflixKind)))) return null;
-  if (value.netflixId && (value.netflixKind === 'standalone') !== (value.mediaId === `netflix:${value.netflixId}`)) return null;
-  if (value.sourceText !== undefined && (value.intent !== "add" || !value.mediaId || typeof value.sourceText !== "string"
-    || !value.sourceText.trim() || value.sourceText.length > 4000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value.sourceText))) return null;
-  if (value.intent === "edit" && (!value.workId || !value.entityId)) return null;
-  return value as GlossaryDrawerTarget;
-}
-function readGlossarySelection(value: unknown): GlossaryDrawerSelection | null {
-  if (!isRecord(value) || typeof value.token !== "string" || !value.token || value.token.length > 200) return null;
-  const { token, ...raw } = value;
-  const target = readGlossaryTarget(raw);
-  return target ? { token, ...target } : null;
-}
-interface SettingsSource {
-  tabId: number;
-  siteId: string;
-  contextKey: string;
-}
-// 沿用历史站点探测的标签页枚举与 BILAYER_GET_STATE 握手期限。
-const PLAYBACK_TAB_READ_DEADLINE_MS = 600;
-
-function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return isRecord(value) && typeof value.then === "function";
-}
-function readRecordRef(value: unknown): DiagnosticRecordRef | null {
-  if (!isRecord(value)) return null;
-  const id = Number(value.id), generation = Number(value.generation), task = value.task;
-  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(generation) || generation < 0
-      || (task !== "translation" && task !== "annotation")) return null;
-  return { id, generation, task };
-}
-function readDrawerSelection(value: unknown): DiagnosticDrawerSelection | null {
-  if (!isRecord(value) || typeof value.token !== "string" || !value.token) return null;
-  const primary = readRecordRef(value.primary);
-  if (!primary) return null;
-  const related = readRecordRef(value.related);
-  const cueId = typeof value.cueId === "string" && value.cueId.length > 0 && value.cueId.length <= 200 ? value.cueId : undefined;
-  return { token: value.token, primary, ...(related ? { related } : {}), ...(cueId ? { cueId } : {}) };
-}
-
-export function createSettingsNavigation({ runtime, senderContext, diagnostics }: {
+export function createSettingsNavigation({ runtime, senderContext, diagnostics, hasOptionalAccess }: {
   runtime: typeof chrome;
   senderContext: ReturnType<typeof createSenderContext>;
-  diagnostics: Pick<DiagnosticsService, "resolveCueRequest">;
+  diagnostics: Pick<DiagnosticsService, "resolveCueRequest"> & Partial<Pick<DiagnosticsService, "resolveBatchRequest">>;
+  hasOptionalAccess: (siteId: string) => Promise<boolean>;
 }) {
   const SETTINGS_PAGE = "settings.html";
   const { currentTabUrl, stripQueryAndHash, isOwnUiSender, isSettingsSender,
@@ -172,6 +112,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
       const url = new URL(runtime.runtime.getURL(SETTINGS_PAGE));
       url.searchParams.set("drawer", "1");
       url.searchParams.set("tab", settingsTabOf(message.tab) || "subtitles");
+      if (message.action === "change-model") url.searchParams.set("action", "change-model");
       url.hash = token;
       return new Promise<JsonObject>((resolve) => {
         runtime.tabs.sendMessage(source.tabId, { type: "BILAYER_SHOW_SETTINGS_DRAWER", url: url.href,
@@ -185,7 +126,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
   }
 
   async function settingsSourceIsCurrent(source: SettingsSource) {
-    const route = supportedSettingsRoute(await currentTabUrl(source.tabId));
+    const route = await accessibleSettingsRoute(source.tabId, await currentTabUrl(source.tabId));
     return route?.siteId === source.siteId && route.contextKey === source.contextKey;
   }
 
@@ -197,7 +138,11 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
     const mediaId = await verifiedPlaybackMediaId(sender, message.mediaId, message.contextKey);
     if (!mediaId) return { ok: false, errorCode: "context_changed" };
     const cueId = typeof message.cueId === "string" && message.cueId ? message.cueId : null;
-    const primary = await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId });
+    const primary = cueId
+      ? await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId })
+      : diagnostics.resolveBatchRequest
+        ? await diagnostics.resolveBatchRequest({ mediaId, task, batchId })
+        : await diagnostics.resolveCueRequest({ mediaId, task, batchId, cueId });
     if (!primary.ok) return primary;
     let related: DiagnosticRecordRef | undefined;
     if (task === "translation" && isRecord(message.related) && message.related.task === "annotation"
@@ -263,7 +208,7 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
       const url = new URL(sender.url!);
       if (!isRecord(grant) || grant.token !== url.hash.slice(1) || typeof grant.expiresAt !== "number"
         || (grant.active !== true && grant.expiresAt < Date.now()) || url.searchParams.get("drawer") !== "1") return { ok: false };
-      const route = supportedSettingsRoute(await currentTabUrl(tabId));
+      const route = await accessibleSettingsRoute(tabId, await currentTabUrl(tabId));
       if (!route || route.contextKey !== grant.contextKey) return { ok: false };
       const latest = await new Promise<unknown>((resolve) => {
         area.get(key, (values: JsonObject) => resolve(runtime.runtime.lastError ? null : values[key]));
@@ -308,8 +253,8 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
     if (!isSettingsSender(sender)) return Promise.resolve({ ok: false, errorCode: "configuration" });
     if (sender.tab?.id !== undefined && sender.frameId !== undefined && sender.frameId > 0) {
       const tabId = sender.tab.id;
-      return currentTabUrl(tabId).then((url) => {
-        const route = supportedSettingsRoute(url);
+      return currentTabUrl(tabId).then(async (url) => {
+        const route = await accessibleSettingsRoute(tabId, url);
         if (!route) return { ok: true, source: null };
         const source = settingsSourceHint(tabId, route);
         const tab = sender.tab;
@@ -521,17 +466,28 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
     if (sender?.id !== runtime.runtime.id || typeof tabId !== "number" || !Number.isSafeInteger(tabId) || typeof senderUrl !== "string" ||
         (sender.frameId !== undefined && sender.frameId !== 0)) return null;
     const route = supportedSettingsRoute(senderUrl);
-    if (!route) return null;
+    if (!route || (siteRegistry.getSite(route.siteId)?.registration === "optional"
+      && (sender.frameId !== 0 || typeof sender.url !== "string"))) return null;
     if (typeof sender.url === "string" && supportedSettingsRoute(sender.url)?.contextKey !== route.contextKey) return null;
     const freshUrl = await currentTabUrl(tabId);
-    if (freshUrl && supportedSettingsRoute(freshUrl)?.contextKey !== route.contextKey) return null;
+    if ((await accessibleSettingsRoute(tabId, freshUrl || senderUrl))?.contextKey !== route.contextKey) return null;
     return settingsSourceHint(tabId, route);
   }
 
   function supportedSettingsRoute(url: string): MediaContext | null {
     const route = siteRegistry.siteForUrl(url);
-    return route?.active && route.isPlaybackPage && ["netflix", "youtube", "bilibili"].includes(route.siteId)
-      ? route : null;
+    return route?.active && route.isPlaybackPage ? route : null;
+  }
+
+  async function accessibleSettingsRoute(tabId: number, url: string): Promise<MediaContext | null> {
+    const route = supportedSettingsRoute(url);
+    if (!route || siteRegistry.getSite(route.siteId)?.registration === "static") return route;
+    try {
+      if (!await hasOptionalAccess(route.siteId)) return null;
+      // 权限查询期间可能切换演讲，按查询完成时的播放身份授予抽屉。
+      const live = supportedSettingsRoute(await currentTabUrl(tabId));
+      return live?.contextKey === route.contextKey ? live : null;
+    } catch { return null; }
   }
 
   function settingsSourceHint(tabId: number, route: MediaContext): SettingsSource {
@@ -556,7 +512,8 @@ export function createSettingsNavigation({ runtime, senderContext, diagnostics }
         if (state?.contextKey && state.contextKey !== contextKey) url = "";
       }
       if (generation !== settingsSourceGeneration) continue;
-      const route = supportedSettingsRoute(url);
+      const route = await accessibleSettingsRoute(tabId, url);
+      if (generation !== settingsSourceGeneration) continue;
       if (route?.siteId === siteId && route.contextKey === contextKey) return settingsSourceHint(tabId, route);
       await rememberSettingsSource(null, generation);
       if (generation !== settingsSourceGeneration) continue;

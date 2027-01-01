@@ -34,6 +34,10 @@ export interface FailureTrace {
   jsonKeys?: string[];
   /** 服务端 JSON 自带的错误信息 */
   message?: string;
+  /** 服务端 JSON 自带的 error.code / code */
+  providerErrorCode?: string;
+  /** 服务端 JSON 自带的 error.type / type */
+  providerErrorType?: string;
 }
 
 export interface ConnectionTestCopy extends ErrorCopy {
@@ -57,8 +61,10 @@ export function failureTraceFrom(result: BackgroundResult | null, fallbackCode: 
   const jsonKeys = strings(result?.jsonKeys, 12);
   const contentType = typeof result?.contentType === "string" ? result.contentType : "";
   const message = typeof result?.message === "string" ? result.message.trim() : "";
+  const providerErrorCode = typeof result?.providerErrorCode === "string" ? result.providerErrorCode.trim() : "";
+  const providerErrorType = typeof result?.providerErrorType === "string" ? result.providerErrorType.trim() : "";
   if (status === undefined && detail === "" && events.length === 0 && jsonKeys.length === 0
-    && contentType === "" && message === "") return undefined;
+    && contentType === "" && message === "" && providerErrorCode === "" && providerErrorType === "") return undefined;
   const requestCount = typeof result?.requestCount === "number" ? result.requestCount : undefined;
   return {
     errorCode: typeof result?.errorCode === "string" ? result.errorCode : fallbackCode,
@@ -74,6 +80,8 @@ export function failureTraceFrom(result: BackgroundResult | null, fallbackCode: 
     ...(events.length > 0 ? { events } : {}),
     ...(jsonKeys.length > 0 ? { jsonKeys } : {}),
     ...(message !== "" ? { message } : {}),
+    ...(providerErrorCode !== "" ? { providerErrorCode } : {}),
+    ...(providerErrorType !== "" ? { providerErrorType } : {}),
   };
 }
 
@@ -84,6 +92,7 @@ const ERROR_KEYS: Readonly<Record<string, string>> = {
   permission_denied: "providerErrorPermissionDenied",
   headers_unsupported: "providerErrorHeadersUnsupported",
   configuration: "providerErrorConfiguration",
+  model_not_found: "providerErrorModelNotFound",
   unavailable: "providerErrorUnavailable",
   invalid_response: "providerErrorInvalidResponse",
 };
@@ -137,6 +146,124 @@ export function describeModelsFailure(errorCode: unknown): string {
   if (errorCode === "permission_denied") return "providerErrorPermissionDenied";
   if (errorCode === "headers_unsupported") return "providerErrorHeadersUnsupported";
   return "providerModelsFailedShort";
+}
+
+export type FailureGuidanceAction = "change-model" | "open-ai-settings";
+
+export interface FailureGuidance {
+  titleKey: string;
+  hintKey: string;
+  action?: FailureGuidanceAction;
+}
+
+const QUOTA_TOKENS = new Set([
+  "insufficient_quota",
+  "billing_hard_limit_reached",
+  "insufficient_balance",
+  "credit_balance_too_low",
+  "payment_required",
+  "quota_exceeded",
+]);
+const MODEL_TOKENS = new Set([
+  "model_decommissioned",
+  "model_deprecated",
+  "model_not_found",
+  "invalid_model",
+  "unsupported_model",
+]);
+const AUTH_TOKENS = new Set([
+  "invalid_api_key",
+  "authentication_error",
+  "invalid_authentication",
+  "unauthorized",
+]);
+const RATE_LIMIT_TOKENS = new Set([
+  "rate_limit_exceeded",
+  "too_many_requests",
+  "throttling",
+]);
+const QUOTA_MESSAGE = /insufficient[_ ]?(?:quota|balance|credit)|billing|quota exceeded|out of credit|余额不足/i;
+const MODEL_MESSAGE = /decommission|deprecated|does not exist|model[_ ]?not[_ ]?found|no longer supported/i;
+const AUTH_MESSAGE = /invalid[_ ]?api[_ ]?key|incorrect api key/i;
+
+/** 将常见 HTTP 状态、错误码及服务商 error.code / error.type / message 映射为直观的根因分类与推荐跳转动作。 */
+export function describeFailureGuidance(trace: FailureTrace): FailureGuidance | null {
+  const tokens = [trace.providerErrorCode, trace.providerErrorType]
+    .filter((value): value is string => typeof value === "string" && value.trim() !== "")
+    .map((value) => value.trim().toLowerCase());
+  const message = typeof trace.message === "string" ? trace.message : "";
+  if (trace.status === 402 || tokens.some((token) => QUOTA_TOKENS.has(token)) || QUOTA_MESSAGE.test(message)) {
+    return {
+      titleKey: "providerErrorQuota",
+      hintKey: "diagnosticsReason_http_error",
+      action: "open-ai-settings",
+    };
+  }
+  if (tokens.some((token) => MODEL_TOKENS.has(token)) || MODEL_MESSAGE.test(message)) {
+    return {
+      titleKey: "providerErrorModelNotFound",
+      hintKey: "diagnosticsReason_model_not_found",
+      action: "change-model",
+    };
+  }
+  if (tokens.some((token) => AUTH_TOKENS.has(token)) || AUTH_MESSAGE.test(message)) {
+    return {
+      titleKey: "providerErrorAuth",
+      hintKey: "diagnosticsReason_credential_missing",
+      action: "open-ai-settings",
+    };
+  }
+  if (tokens.some((token) => RATE_LIMIT_TOKENS.has(token))) {
+    return {
+      titleKey: "providerErrorRateLimit",
+      hintKey: "playbackStatusRateLimitDetail",
+      action: "change-model",
+    };
+  }
+  if (trace.status === 401 || trace.errorCode === "auth" || trace.errorCode === "authentication") {
+    return {
+      titleKey: "providerErrorAuth",
+      hintKey: "diagnosticsReason_credential_missing",
+      action: "open-ai-settings",
+    };
+  }
+  if (trace.status === 403 || trace.errorCode === "quota") {
+    return {
+      titleKey: trace.errorCode === "quota" ? "providerErrorQuota" : "providerErrorAuth",
+      hintKey: "diagnosticsReason_http_error",
+      action: "open-ai-settings",
+    };
+  }
+  if (trace.status === 404 || trace.errorCode === "model_not_found") {
+    return {
+      titleKey: "providerErrorModelNotFound",
+      hintKey: "diagnosticsReason_model_not_found",
+      action: "change-model",
+    };
+  }
+  if (trace.status === 429 || trace.errorCode === "rate_limit") {
+    return {
+      titleKey: "providerErrorRateLimit",
+      hintKey: "playbackStatusRateLimitDetail",
+      action: "change-model",
+    };
+  }
+  if ((typeof trace.status === "number" && trace.status >= 500 && trace.status < 600)
+    || trace.errorCode === "unavailable") {
+    return {
+      titleKey: "providerErrorUnavailable",
+      hintKey: "diagnosticsReason_network_error",
+      action: "change-model",
+    };
+  }
+  if (trace.errorCode === "invalid_response") {
+    return {
+      titleKey: "providerErrorInvalidResponse",
+      hintKey: trace.text ? "serviceTestLogTextNotAccepted" : "serviceTestLogInvalidResponse",
+      action: "change-model",
+    };
+  }
+  return null;
 }
 
 /** 只取字符串模型 id，去重保序 */

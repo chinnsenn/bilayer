@@ -1,3 +1,7 @@
+// [INPUT]: Safari 原生消息和诊断交接合同。
+// [OUTPUT]: 校验分片并向宿主提交待保存文件。
+// [POS]: Safari 扩展的原生消息入口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import AppKit
 import SafariServices
 

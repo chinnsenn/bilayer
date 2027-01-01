@@ -1,3 +1,7 @@
+// [INPUT]: 依赖站点清单、语言生成、构建标识和预览隔离检查。
+// [OUTPUT]: 导出 WXT 配置并生成浏览器清单与公开资源。
+// [POS]: 三端构建、主页面与嵌入帧的注入边界。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +17,9 @@ const buildVersionName = versionName(version, formatBuildStamp(resolveBuildTime(
 
 /** 现有 manifest 的站点范围：全部源自 extension/src/siteManifest.json，避免多处硬编码漂移 */
 const siteManifest = JSON.parse(readFileSync(join(extensionDir, "src/siteManifest.json"), "utf8")) as {
+  youtubeEmbedHosts: string[];
+  tedHosts: string[];
+  vimeoHosts: string[];
   staticSites: Array<{
     id: string;
     name: string;
@@ -113,7 +120,7 @@ export default defineConfig({
     // 工具栏打开四项 popup；不再用 action.onClicked 直接开设置页。
     action: { default_title: "__MSG_extActionTitle__", default_popup: "popup.html" },
     // Firefox MV3 需要固定扩展 ID 与安装同意类别；与 scripts/package-firefox.mjs 的原值一致，打包不再另行补写。
-    // 只写进 Firefox 清单：Chrome / Safari 不认识 gecko 键，而欢迎页用它判断是否需要先授权（W003）。
+    // gecko 键只写入 Firefox 清单。
     ...(browser === "firefox" ? {
       browser_specific_settings: {
         gecko: {
@@ -134,6 +141,10 @@ export default defineConfig({
         ],
         matches: SITE_MATCHES,
       },
+      {
+        resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"],
+        matches: [...siteManifest.tedHosts, ...siteManifest.vimeoHosts].map(host => `https://${host}/*`),
+      },
     ],
   }),
   vite: () => ({
@@ -147,6 +158,15 @@ export default defineConfig({
     },
   }),
   hooks: {
+    "build:manifestGenerated": (_wxt, manifest) => {
+      const playback = manifest.content_scripts?.find(script => script.js?.includes("content-scripts/bilayer.js"));
+      if (!playback || !manifest.content_scripts) return;
+      // 静态脚本只覆盖已在必需权限里的嵌入域名。增强隐私域名在用户授权后由 site_access.ts 动态注册。
+      const matches = siteManifest.youtubeEmbedHosts.filter(host => SITE_MATCHES.includes(`https://${host}/*`))
+        .map(host => `https://${host}/embed/*`);
+      manifest.content_scripts.push({ ...playback, matches, all_frames: true });
+      playback.exclude_matches = [...matches];
+    },
     "build:publicAssets": async (wxt, files) => {
       files.push(...await publicAssets(wxt.config.browser));
     },

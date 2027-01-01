@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// [INPUT]: 界面语言选项、字幕偏好、站点授权与动态注册状态。
+// [OUTPUT]: 提供界面语言、字幕设置和逐站授权、启停与撤权。
+// [POS]: 设置页字幕分组。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { computed, onMounted, ref } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
@@ -11,18 +15,16 @@ import BlTag from "@/components/soft/BlTag.vue";
 import GroupHeader from "../GroupHeader.vue";
 import { AI_GROUP } from "../groups";
 import type { TargetLanguage } from "../../../../extension/src/settingsTypes";
-import { listSites } from "../../../../extension/src/siteRegistry";
+import { YOUTUBE_PRIVACY_EMBED_ID } from "../../../../extension/src/siteRegistry";
+import { interfaceLanguageOptions } from "../about/aboutModel";
+import { useSiteAccess } from "../useSiteAccess";
 import { useSettingsContext } from "../context";
 import { languageLabelKey, targetLanguages } from "../ai/languages";
 import {
   readFirstSubtitleStatus,
-  readSiteAccess,
   reloadFirstSubtitle,
-  requestSiteAccess,
-  syncSiteAccess,
   type FirstSubtitleOrigin,
   type PlaybackFirstSubtitleSnapshot,
-  type SiteAccessResult,
 } from "../settingsBridge";
 import { previewLine } from "./subtitlePreview";
 const { t } = useTranslation();
@@ -33,6 +35,11 @@ const loaded = computed(() => settings.value !== null);
 
 /* 逐项取值：模板槽位里不依赖 v-if 的类型收窄，缺省值即共享默认 */
 const enabled = computed(() => settings.value?.enabled ?? true);
+const interfaceLanguages = computed(() => interfaceLanguageOptions(t));
+function setInterfaceLanguage(code: string): void {
+  const selected = interfaceLanguages.value.find((option) => option.value === code);
+  if (selected) void store.apply({ uiLanguage: selected.value });
+}
 const myLanguage = computed(() => settings.value?.myLanguage ?? "en");
 const myLanguageLabel = computed(() => t(languageLabelKey(myLanguage.value) ?? myLanguage.value, { defaultValue: myLanguage.value }));
 const aiTargetLanguage = computed(() => settings.value?.aiTargetLanguage ?? "inherit");
@@ -45,7 +52,7 @@ const secondDefault = computed(() => settings.value?.secondSubtitle.kind ?? "aut
 const firstOnTop = computed(() => settings.value?.firstSubtitleOnTop ?? true);
 const translationOnly = computed(() => settings.value?.translationOnly ?? false);
 const japaneseRuby = computed(() => settings.value?.aiJapaneseRuby ?? false);
-const siteEnabled = (id: string): boolean => settings.value?.sites[id] !== false;
+const siteEnabled = (id: string): boolean => settings.value?.sites[id] === true;
 const languages = computed(() => targetLanguages().map((value) => ({
   value,
   label: t(languageLabelKey(value) ?? value, { defaultValue: value }),
@@ -70,48 +77,35 @@ const previewLines = computed(() => {
   return firstOnTop.value ? [first, second] : [second, first];
 });
 
-/* ---- 真实站点许可：逐站状态机，读取中 / 未知 / 已授权 / 未授权 / 读取失败 ---- */
-type SiteStatus = "loading" | "unknown" | "allowed" | "denied" | "read-failure";
+const {
+  sites, pending, error: siteError, STATUS: SITE_STATUS, statusOf, granted,
+  readAccess, allow, authorize, toggle,
+} = useSiteAccess(setSite);
 
-const sites = listSites({ registration: "static" }).map((site) => ({ id: site.id, label: site.name }));
-const initialSiteStatus = (): Record<string, SiteStatus> =>
-  Object.fromEntries(sites.map((site) => [site.id, "loading" as SiteStatus]));
+/* 增强隐私嵌入紧跟 YouTube：只单独授权，开关沿用 YouTube，所以这一行没有自己的开关。 */
+const siteEntries = computed(() => sites.flatMap((site) => site.id === "youtube"
+  ? [{ ...site, hint: undefined, sharesSwitch: false }, {
+      id: YOUTUBE_PRIVACY_EMBED_ID, label: t("subtitlesPrivacyEmbeds"), hint: t("subtitlesPrivacyEmbedsHint"),
+      registration: "optional" as const, sharesSwitch: true,
+    }]
+  : [{ ...site, hint: undefined, sharesSwitch: false }]));
 
-const SITE_STATUS: Record<SiteStatus, { key: string; variant: "success" | "warning" | "error" }> = {
-  allowed: { key: "subtitlesSiteAllowed", variant: "success" },
-  denied: { key: "subtitlesSiteDenied", variant: "warning" },
-  unknown: { key: "subtitlesSiteUnknown", variant: "warning" },
-  loading: { key: "subtitlesSiteLoading", variant: "warning" },
-  "read-failure": { key: "subtitlesSiteReadFailure", variant: "error" },
-};
+const siteRows = computed(() => siteEntries.value.map((site) => {
+  const status = statusOf(site.id);
+  const hasAccess = granted(site.id);
+  const isStatic = site.registration === "static";
+  return {
+    ...site, status, hasAccess, isStatic,
+    canRequest: !hasAccess && status !== "loading",
+    canReread: status === "read-failure" || status === "unknown",
+  };
+}));
 
-const status = ref<Record<string, SiteStatus>>(initialSiteStatus());
-const statusOf = (id: string): SiteStatus => status.value[id] ?? "unknown";
-const granted = (id: string): boolean => statusOf(id) === "allowed";
-
-/* 后台回包缺某站条目时是“未知”，读取整体失败时是“读取失败”，都不写成已授权 */
-function statusFrom(result: SiteAccessResult): Record<string, SiteStatus> {
-  const next: Record<string, SiteStatus> = {};
-  for (const site of sites) {
-    const entry = result.ok ? result.sites[site.id] : undefined;
-    next[site.id] = !result.ok ? "read-failure" : !entry ? "unknown" : entry.granted ? "allowed" : "denied";
+function rowBadge(site: (typeof siteRows.value)[number]) {
+  if (site.hasAccess && site.status !== "unavailable") {
+    return { key: "subtitlesSiteAllowed", variant: "neutral" as const };
   }
-  return next;
-}
-
-async function readAccess(): Promise<void> {
-  status.value = initialSiteStatus();
-  status.value = statusFrom(await readSiteAccess());
-}
-
-async function allow(id: string): Promise<void> {
-  status.value = { ...status.value, [id]: "loading" };
-  const outcome = await requestSiteAccess(id);
-  if (outcome !== "granted") {
-    status.value = { ...status.value, [id]: "denied" };
-    return;
-  }
-  status.value = statusFrom(await syncSiteAccess());
+  return SITE_STATUS[site.status];
 }
 
 const firstSubtitle = ref<PlaybackFirstSubtitleSnapshot | null>(null);
@@ -141,10 +135,7 @@ function firstSubtitleOriginLabel(source: FirstSubtitleOrigin): string {
   return t("playerMenuTrackHuman");
 }
 
-onMounted(() => {
-  void readAccess();
-  void readFirstSubtitle();
-});
+onMounted(readFirstSubtitle);
 function setLanguage(value: string): void {
   void store.apply({ myLanguage: value as TargetLanguage });
 }
@@ -167,9 +158,9 @@ function siteSwitchLabel(site: { id: string; label: string }): string {
   return `${site.label}: ${state}`;
 }
 
-function setSite(id: string, value: boolean): void {
+function setSite(id: string, value: boolean) {
   // 站点是整组字段：按执行时最新的 sites 合并，排队期间不提交旧快照。
-  void store.apply((latest) => ({ sites: { ...latest.sites, [id]: value } }));
+  return store.apply((latest) => ({ sites: { ...latest.sites, [id]: value } }));
 }
 </script>
 
@@ -194,6 +185,17 @@ function setSite(id: string, value: boolean): void {
               :aria-label="t('subtitlesEnabled')"
               :aria-describedby="describedBy"
               @update:model-value="(value: boolean) => store.apply({ enabled: value })"
+            />
+          </template>
+        </BlSettingRow>
+        <BlSettingRow :label="t('uiLanguageLabel')" :hint="t('aboutLanguageHint')">
+          <template #control="{ describedBy }">
+            <BlSelect
+              :model-value="settings?.uiLanguage ?? 'auto'"
+              :aria-label="t('uiLanguageAria')"
+              :aria-describedby="describedBy"
+              :options="interfaceLanguages"
+              @update:model-value="setInterfaceLanguage"
             />
           </template>
         </BlSettingRow>
@@ -335,34 +337,38 @@ function setSite(id: string, value: boolean): void {
             </BlButton>
           </template>
         </BlSettingRow>
-        <BlSettingRow v-for="site in sites" :key="site.id" :label="site.label">
+        <BlSettingRow v-for="site in siteRows" :key="site.id" :label="site.label" :hint="site.hint">
           <template #badge>
-            <BlTag :variant="SITE_STATUS[statusOf(site.id)].variant">
-              {{ t(SITE_STATUS[statusOf(site.id)].key) }}
+            <BlTag :variant="rowBadge(site).variant" role="status">
+              {{ t(rowBadge(site).key) }}
             </BlTag>
           </template>
           <template #control>
             <BlButton
-              v-if="!granted(site.id) && statusOf(site.id) !== 'loading'"
-              variant="secondary"
-              size="sm"
-              @click="allow(site.id)"
+              v-if="site.canRequest"
+              variant="secondary" size="sm" :disabled="!!pending"
+              @click="site.isStatic || site.sharesSwitch ? allow(site.id) : authorize(site.id)"
             >
               {{ t("subtitlesSiteAllow") }}
             </BlButton>
+            <BlButton v-if="site.status === 'unavailable'" :disabled="!!pending" variant="secondary"
+              size="sm" @click="readAccess(true)">
+              {{ t("popupRetry") }}
+            </BlButton>
             <BlButton
-              v-if="statusOf(site.id) === 'denied' || statusOf(site.id) === 'read-failure'"
-              variant="text"
-              size="sm"
-              @click="readAccess()"
+              v-if="site.canReread"
+              variant="text" size="sm" :disabled="!!pending" @click="readAccess()"
             >
               {{ t("subtitlesSiteReread") }}
             </BlButton>
             <BlSwitch
+              v-if="site.hasAccess && !site.sharesSwitch"
               :model-value="siteEnabled(site.id)"
+              :disabled="site.isStatic ? undefined : !!pending"
               :aria-label="siteSwitchLabel(site)"
-              @update:model-value="(value: boolean) => setSite(site.id, value)"
+              @update:model-value="(value: boolean) => site.isStatic ? setSite(site.id, value) : toggle(site.id, value)"
             />
+            <span v-if="siteError?.id === site.id" class="site-error" role="alert">{{ t(siteError.key) }}</span>
           </template>
         </BlSettingRow>
       </BlCard>
@@ -373,7 +379,6 @@ function setSite(id: string, value: boolean): void {
         {{ t("subtitlesTrackRule") }}
       </p>
     </section>
-
   </section>
 </template>
 
@@ -393,6 +398,11 @@ function setSite(id: string, value: boolean): void {
   display: grid;
   gap: 8px;
   min-width: 0;
+}
+
+.site-error {
+  color: var(--bl2-status-error-fg);
+  font-size: 12px;
 }
 
 .section-label {

@@ -80,6 +80,7 @@ describe("mapPlaybackStatus", () => {
     const missing = mapPlaybackStatus(status({ failure: { classification: "user_action", reason: "provider_missing" } }), key);
     expect(missing.title).toBe("promptAiDemand");
     expect(missing.primaryAction?.label).toBe("promptConnect");
+    expect(missing.secondaryAction).toBeNull();
     const limited = mapPlaybackStatus(status({ failure: { classification: "rate_limit", reason: "rate_limit" }, retryAt: 6000 }), key, { nowMs: 1000 });
     expect(limited.detail).toBe("playbackStatusRateLimitRetryDetail:5");
     expect(limited.shortDetail).toBe("playbackStatusRateLimitRetryShortDetail:5");

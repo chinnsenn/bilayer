@@ -1,3 +1,9 @@
+<!--
+[INPUT]: 当前标签、后台选定的播放帧、站点授权与持久偏好。
+[OUTPUT]: 提供总开关、本站开关、播放状态和设置入口。
+[POS]: 扩展工具栏入口，按标签和媒体身份校验异步响应。
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+-->
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useTranslation } from "i18next-vue";
@@ -7,10 +13,11 @@ import BlSwitch from "../components/soft/BlSwitch.vue";
 import BlButton from "../components/soft/BlButton.vue";
 import { loadSettings, writeSettings, onSettingsChanged, type SettingsPatch } from "../lib/storage";
 import { callExtension } from "../lib/runtime";
-import { activeMatchPatterns, siteForUrl } from "../../../extension/src/siteRegistry";
+import { getSite, siteForUrl, youtubeEmbedId } from "../../../extension/src/siteRegistry";
+import { authorizeAndEnableSite, siteOrigins } from "../settings/settingsBridge";
 import type { StoredSettings } from "../../../extension/src/settingsTypes";
 import { mapPlaybackStatus } from "../../../extension/src/playbackStatusCopy";
-import { buildPopupModel, siteToggleUpdate, type PopupStatus } from "./model";
+import { activeEmbedUrl, buildPopupModel, siteToggleUpdate, type PopupStatus } from "./model";
 const { t, i18next } = useTranslation();
 const settings = ref<StoredSettings | null>(null);
 const url = ref("");
@@ -29,6 +36,12 @@ const model = computed(() =>
 );
 // 第二行的站点名称只依赖当前 URL：设置读失败时仍要说出这是哪个站点。
 const site = computed(() => siteForUrl(url.value));
+const embedded = computed(() => Boolean(youtubeEmbedId(url.value)));
+const optionalSite = computed(() => Boolean(site.value && getSite(site.value.siteId)?.registration === "optional"));
+const siteLabel = computed(() => {
+  if (embedded.value) return t("popupYouTubeEmbed");
+  return site.value ? t("popupEnableSite", { p1: site.value.siteName }) : t("popupUnsupportedSite");
+});
 const playbackStatus = computed(() => {
   const value = model.value;
   const playback = value?.playbackDiagnostics;
@@ -44,6 +57,7 @@ const isMultilineStatus = computed(() =>
   || Boolean(actionFailure.value)
   || Boolean(model.value?.canAuthorize)
   || model.value?.status === "unsupported"
+  || model.value?.status === "embedOff"
   || model.value?.status === "disabled",
 );
 const canOpenStatus = computed(() =>
@@ -59,6 +73,7 @@ const statusKeys: Record<PopupStatus, string> = {
   notVideo: "popupStatusNotVideo",
   unauthorized: "popupStatusUnauthorized",
   disabled: "popupStatusDisabled",
+  embedOff: "popupEmbedOff",
   disconnected: "popupStatusUnavailable",
   unsupportedEpisode: "popupStatusUnsupportedEpisode",
   reading: "popupStatusReading",
@@ -81,9 +96,8 @@ let unsubscribe: (() => void) | undefined;
 let disposed = false;
 let readEpoch = 0;
 function origins() {
-  return activeMatchPatterns().filter(
-    (pattern) => siteForUrl(pattern.replace("*", ""))?.siteId === site.value?.siteId,
-  );
+  if (embedded.value) return [new URL(url.value).origin + "/*"];
+  return site.value ? siteOrigins(site.value.siteId) : [];
 }
 async function currentTab(): Promise<chrome.tabs.Tab | undefined> {
   const query = { active: true, currentWindow: true };
@@ -101,7 +115,13 @@ function permission(): Promise<boolean> {
     (rt, done) => rt.permissions.contains(permissions, done),
   );
 }
-async function read() {
+function readPlayer(id: number, type: "BILAYER_GET_STATE" | "BILAYER_GET_YOUTUBE_EMBED_STATE") {
+  return callExtension<unknown>(
+    rt => rt.tabs.sendMessage(id, { type }),
+    (rt, done) => rt.tabs.sendMessage(id, { type }, done),
+  ).catch(() => null);
+}
+async function read(): Promise<void> {
   const epoch = ++readEpoch;
   const isCurrent = () => !disposed && epoch === readEpoch;
   reading.value = true;
@@ -113,26 +133,42 @@ async function read() {
     // 设置读失败时第二行仍保留浏览器提供的站点名称。
     url.value = tab?.url ?? "";
     tabId.value = tab?.id ?? null;
-    const route = site.value;
+    const top = site.value;
     const stored = await loadSettings();
     if (!isCurrent()) return;
     settings.value = stored;
-    const access = Boolean(stored.enabled && route?.isPlaybackPage && await permission());
-    if (!isCurrent()) return;
     let state: unknown = null;
     const id = tab?.id;
-    if (id !== undefined && access && route && stored.sites[route.siteId] === true) {
-      const request = { type: "BILAYER_GET_STATE" };
-      state = await callExtension<unknown>(
-        rt => rt.tabs.sendMessage(id, request),
-        (rt, done) => rt.tabs.sendMessage(id, request, done),
-      ).catch(() => null);
+    // 第三方文章可能隐藏顶层 URL。仅当前标签里经后台核验的活动嵌入帧会应答。
+    const probe = !top?.isPlaybackPage || embedded.value;
+    if (id !== undefined && probe) {
+      state = await readPlayer(id, "BILAYER_GET_YOUTUBE_EMBED_STATE");
       if (!isCurrent()) return;
+      const frameUrl = activeEmbedUrl(state);
+      if (frameUrl && (!top?.isPlaybackPage || top.contextKey === siteForUrl(frameUrl)?.contextKey)) url.value = frameUrl;
+      else state = null;
+    }
+    const route = site.value;
+    const access = Boolean(stored.enabled && route?.isPlaybackPage && await permission());
+    if (!isCurrent()) return;
+    if (id !== undefined && !probe && access && route && stored.sites[route.siteId] === true) {
+      state = await readPlayer(id, "BILAYER_GET_STATE");
+      if (!isCurrent()) return;
+    }
+    if (id !== undefined && (probe || access)) {
       const latest = await currentTab();
       if (!isCurrent()) return;
-      if (latest?.id !== id || siteForUrl(latest.url ?? "")?.contextKey !== route.contextKey) {
+      if (latest?.id !== id || (probe ? latest.url !== tab?.url : siteForUrl(latest.url ?? "")?.contextKey !== top?.contextKey)) {
         await read();
         return;
+      }
+      if (probe && state) {
+        state = await readPlayer(id, "BILAYER_GET_YOUTUBE_EMBED_STATE");
+        if (!isCurrent()) return;
+        if (activeEmbedUrl(state) !== url.value) {
+          await read();
+          return;
+        }
       }
     }
     authorized.value = access;
@@ -158,6 +194,19 @@ async function update(patch: SettingsPatch) {
   busy.value = true;
   actionFailure.value = null;
   try {
+    if (patch.sites && embedded.value && response.value) {
+      // 弹窗打开后，文章仍可切换或移除视频。写入共享站点开关前再次确认操作目标。
+      const id = tabId.value;
+      const expected = url.value;
+      const epoch = readEpoch;
+      const tab = await currentTab();
+      const state = tab?.id === id && id !== null ? await readPlayer(id, "BILAYER_GET_YOUTUBE_EMBED_STATE") : null;
+      if (disposed || epoch !== readEpoch) return;
+      if (activeEmbedUrl(state) !== expected) {
+        await read();
+        return;
+      }
+    }
     await writeSettings(patch);
     await read();
   } catch {
@@ -174,6 +223,18 @@ async function allow() {
   authBusy.value = true;
   actionFailure.value = null;
   try {
+    if (optionalSite.value && site.value) {
+      const id = site.value.siteId;
+      const result = await authorizeAndEnableSite(id);
+      await read();
+      if (result !== "granted" && site.value?.siteId === id) {
+        actionFailure.value = {
+          key: result === "failed" ? "subtitlesSiteUnavailable" : "popupAllowFailed",
+          retry: () => void allow(),
+        };
+      }
+      return;
+    }
     const permissions = { origins: origins() };
     const granted = await callExtension<boolean>(
       rt => rt.permissions.request(permissions),
@@ -192,7 +253,8 @@ async function allow() {
 }
 async function openSettings(tab: "subtitles" | "data" = "subtitles") {
   const route = site.value;
-  const playback = route?.active && route.isPlaybackPage;
+  const playback = route?.active && route.isPlaybackPage && !embedded.value
+    && (!optionalSite.value || (authorized.value && model.value?.siteEnabled));
   if (playback && (tabId.value === null || !Number.isSafeInteger(tabId.value))) {
     actionFailure.value = { key: "popupSettingsFailed", retry: () => void openSettings(tab) };
     return;
@@ -227,11 +289,11 @@ async function openSettings(tab: "subtitles" | "data" = "subtitles") {
       </header>
       <div class="popup-row">
         <span :class="['popup-label', { 'is-unsupported': !site, 'is-dimmed': Boolean(site && settings && !settings.enabled) }]">
-          {{ site ? t("popupEnableSite", { p1: site.siteName }) : t("popupUnsupportedSite") }}
+          {{ siteLabel }}
         </span>
         <BlSwitch
           v-if="site"
-          :aria-label="t('popupEnableSite', { p1: site.siteName })"
+          :aria-label="siteLabel"
           :model-value="settings?.sites[site.siteId] === true"
           :disabled="!model?.canToggleSite || busy"
           @update:model-value="updateSite"

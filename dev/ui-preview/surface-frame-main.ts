@@ -1,3 +1,7 @@
+// [INPUT]: 预览路由、宿主替身和 Vue 界面。
+// [OUTPUT]: 挂载选定场景并初始化界面语言。
+// [POS]: 独立预览的子页面入口。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createApp, type Component } from "vue";
 import I18NextVue from "i18next-vue";
 import { installPreviewChromeShim } from "./chromeShim";
@@ -11,11 +15,10 @@ const language = rawLanguage || "zh_CN";
 const isPseudo = language === "pseudo";
 const effectiveLocale = isPseudo ? "en" : language;
 const theme = params.get("theme") === "dark" ? "dark" : "light";
-const onboardingTwoStep = params.get("onboarding") === "two-step";
+const partialSiteAccess = params.get("access") !== "granted";
 
-// 必须在导入业务组件前安装替身（onboarding/App.vue 在 setup 顶层读 getManifest）
 const live = surface === "translation-live" ? createLiveFixture(parseLiveScene(params.get("state"))) : undefined;
-const notify = installPreviewChromeShim({ language, theme, onboardingTwoStep, live, reducedMotion: params.get("motion") === "reduce" });
+const notify = installPreviewChromeShim({ language, theme, partialSiteAccess, live, reducedMotion: params.get("motion") === "reduce" });
 if (live) {
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== "BILAYER_PREVIEW_TRANSLATION") return;

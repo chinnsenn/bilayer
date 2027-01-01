@@ -1,0 +1,90 @@
+# extension/src/content/
+
+L2 · [父级](../AGENTS.md)
+
+- `assParser.ts`　解析 ASS 时间轴与文本。
+- `bilibiliAdapter.ts`　组装 B 站播放能力。
+- `bilibiliControls.ts`　B 站播放器控制栏。
+- `bilibiliGeometry.ts`　B 站画面与控制栏几何。
+- `bilibiliNativeSelection.ts`　观察 B 站原生选轨。
+- `bilibiliPageBridge.ts`　连接 B 站主世界消息。
+- `bilibiliPlayer.ts`　识别 B 站播放器与分集。
+- `bilibiliTracks.ts`　解析 B 站字幕轨。
+- `clipboard.ts`　写入剪贴板。
+- `content.ts`　装配站点、播放与事件。
+- `contentContextMenu.ts`　播放页右键动作。
+- `contentPlaybackLoop.ts`　播放事件与逐帧刷新。
+- `contentRuntimeHelpers.ts`　媒体事件端口、入口就绪判断、宿主文案同步与语言包读取。
+- `deferred.ts`　延迟完成的异步任务。
+- `extensionContext.ts`　识别扩展上下文失效。
+- `extensionTransport.ts`　向后台传递请求与错误。
+- `first_cue_wait.ts`　首句等待及暂停归属。
+- `fullscreenMount.ts`　全屏时迁移挂载点。
+- `guidancePort.ts`　播放页引导通信。
+- `hlsSubtitle.ts`　合并 HLS 分段字幕与时间戳。
+- `japaneseAnnotationScheduler.ts`　调度日语注音与重试。
+- `nativeSubtitleVisibility.ts`　协调原生字幕显隐。
+- `netflixAdapter.ts`　组装 Netflix 播放能力。
+- `netflixDom.ts`　定位 Netflix 播放器节点。
+- `netflixNativeMenu.ts`　读取 Netflix 原生字幕菜单。
+- `netflixTracks.ts`　读取 Netflix 文本轨。
+- `overlay.ts`　协调双语字幕层。
+- `overlayEdit.ts`　字幕编辑交互。
+- `overlayEditAria.ts`　在位编辑步长计算与 slider ARIA 语义同步。
+- `overlayEditHud.ts`　悬停铅笔入口与就地浮动编辑胶囊。
+- `overlayEditReadout.ts`　在位编辑读数胶囊的显隐计时与定位。
+- `overlayFocus.ts`　字幕层的焦点状态。
+- `overlayLayout.ts`　字幕层尺寸与定位。
+- `overlayLines.ts`　字幕行的文本与注音。
+- `overlayStyles.ts`　字幕层 Shadow DOM 样式文本。
+- `overlayTemplate.ts`　生成字幕层 DOM。
+- `overlayTypes.ts`　字幕覆盖层角色、意图与控制器类型合同。
+- `playbackCoordinator.ts`　协调播放阶段与刷新。
+- `playbackGlossary.ts`　同步作品和术语状态。
+- `playbackMessages.ts`　路由播放页消息。
+- `playbackRendering.ts`　计算播放渲染请求与可见窗口。
+- `playbackSession.ts`　当前影片选轨状态转换。
+- `playbackSettings.ts`　应用播放设置变更。
+- `playbackState.ts`　播放状态与身份。
+- `playbackTranslation.ts`　衔接翻译结果与播放会话。
+- `playbackView.ts`　投影播放界面状态。
+- `playerAppearanceEdit.ts`　字幕外观编辑入口。
+- `playerEditPause.ts`　编辑期间的暂停恢复权。
+- `playerPresentation.ts`　播放器展示状态。
+- `playerPrompts.ts`　播放提示与操作。
+- `playerSettingsButton.ts`　按站点策略布置入口，交接焦点和快捷菜单。
+- `ports.ts`　播放依赖接口。
+- `promptArbiter.ts`　仲裁播放页单一提示槽位、优先级与去重周期。
+- `secondarySubtitleColumn.ts`　投影第二字幕列与译轨来源。
+- `settingsDrawer.ts`　窗口级设置面板、全屏迁移与字幕避让。
+- `siteAdapter.ts`　站点适配能力合同。
+- `siteAdapterFactory.ts`　站点适配器工厂选项叶子合同。
+- `siteAdapterRegistry.ts`　选择和创建站点适配器。
+- `subtitleContextMenu.ts`　字幕右键操作。
+- `subtitleHoverEdit.ts`　悬停时编辑字幕。
+- `subtitleLoading.ts`　装载字幕来源与文本。
+- `subtitleParser.ts`　解析字幕数据。
+- `subtitleStore.ts`　存放当前字幕轨和时间轴。
+- `subtitleTimelineIndex.ts`　按播放时间查找字幕。
+- `tedAdapter.ts`　隔离片头广告，按主轨状态交接 TED 控件与字幕。
+- `tedPlayer.ts`　从多行控制栏定位正片字幕槽并识别 TED 原生选轨。
+- `tedSubtitles.ts`　读取 TED HLS 清单并校准 WebVTT。
+- `translationBlockMessages.ts`　传送翻译块消息。
+- `translation_dispatch_capacity.ts`　分配翻译与注音请求容量。
+- `translation_prefetch_scheduler.ts`　调度翻译预取、重试与跳转恢复。
+- `translation_render_model.ts`　投影已接受译文和失败状态。
+- `types.ts`　播放与渲染共享类型。
+- `youtubeAdapter.ts`　组装 YouTube 播放能力。
+- `youtubeCues.ts`　提取 YouTube 字幕行。
+- `vimeoAdapter.ts`　按播放器轨道交接 CC 控件，报错时归还原生字幕。
+- `vimeoEmbed.ts`　核验嵌入帧授权，装配帧内原生双轨与精简菜单。
+- `vimeoSubtitles.ts`　校验 Vimeo 文本轨并离屏解析 WebVTT。
+- `youtubeEmbed.ts`　挂载嵌入双轨，按焦点回报状态并同步外观。
+- `youtubeGeometry.ts`　YouTube 播放器根节点、控制栏与几何观察器。
+- `youtubeNativeMenu.ts`　按面板遮挡范围布局 YouTube 字幕分栏。
+- `youtubeNativeMenuStyles.ts`　YouTube 原生菜单样式、分类与 DOM 辅助。
+- `youtubeSelection.ts`　同步 YouTube 选轨。
+- `youtubeSubtitleToggle.ts`　操作 YouTube 原生字幕开关。
+- `youtubeTracks.ts`　解析 YouTube 可用轨道。
+
+[PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md

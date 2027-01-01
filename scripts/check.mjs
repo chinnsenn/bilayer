@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖源码、三端 WXT 构建目录、语言包与后台冷启动探针。
+// [OUTPUT]: 导出产物审计函数，提供 npm run check 入口。
+// [POS]: scripts/ 的构建后审计入口。按清单执行产物与后台生命周期检查。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -30,6 +33,9 @@ const youtubeMatch = "https://www.youtube.com/*";
 const playbackMatches = new Set(
   siteManifest.staticSites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`)),
 );
+// 增强隐私嵌入域名按需授权，不得进入必需权限或静态脚本，否则 Chrome / Edge 升级时会停用扩展。
+const embedMatches = new Set(siteManifest.youtubeEmbedHosts
+  .filter(host => playbackMatches.has(`https://${host}/*`)).map(host => `https://${host}/embed/*`));
 const requiredHostPermissions = new Set([
   ...siteManifest.staticSites.flatMap((site) => [
     ...site.hosts.map((host) => `https://${host}/*`),
@@ -78,6 +84,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 }
 
 async function main() {
+  const { probeBackgroundStartup } = await import("../tests/runtime/background-startup.probe.mjs");
   const allowNonStrictGaps = process.env.BILAYER_ALLOW_LOCALE_GAPS === "1";
   const localeResult = checkLocales(undefined, { allowNonStrictGaps });
   await checkLocaleUsage({ allowNonStrictGaps });
@@ -90,6 +97,7 @@ async function main() {
       throw new Error(`.output/${target.browser}-mv3 is missing; run "wxt build -b ${target.browser}" before npm run check`);
     }
     auditBuildOutput(target);
+    await probeBackgroundStartup(target);
   }
   const csp = spawnSync(process.execPath, [join(root, "scripts/check-csp.mjs")], { stdio: "inherit" });
   if (csp.status !== 0) process.exit(csp.status ?? 1);
@@ -221,7 +229,7 @@ function auditBuildOutput({ browser, dir }) {
     assertFile(dir, background.service_worker, fail, "service worker");
   }
 
-  auditPlaybackAccess(manifest, { browser, dir });
+  auditPlaybackAccess(manifest, { browser, dir, requireEmbed: true, requireOptionalSites: true });
   auditNoExtensionTelemetry([dir], { label: browser, baseDir: dir });
   auditPackagedFonts(root, dir, listFiles(dir).map((file) => relative(dir, file).split(sep).join("/")));
   auditPackagedThirdPartyAssets(root, dir);
@@ -274,7 +282,7 @@ export function auditHostPermissions(manifest, { browser }) {
   }
 }
 
-export function auditPlaybackAccess(manifest, { browser, dir }) {
+export function auditPlaybackAccess(manifest, { browser, dir, requireEmbed = false, requireOptionalSites = false }) {
   const fail = (message, code) => {
     const error = new Error(`${browser}: ${message}`);
     if (code !== undefined) error.code = code;
@@ -284,17 +292,28 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
   const { content_scripts: contentScripts, web_accessible_resources: warEntries } = manifest;
   assertManifestEntries(contentScripts, "content_scripts", fail);
   const missingSites = new Set(playbackMatches);
+  let embeds = 0;
+  let exclusion = false;
   for (const [index, entry] of contentScripts.entries()) {
     const field = `content_scripts[${index}]`;
     if (entry.world === "MAIN") fail(`${field} must not run in the MAIN world`, "STATIC_MAIN_WORLD");
     if (entry.world !== undefined && entry.world !== "ISOLATED") fail(`${field}.world must be ISOLATED when present`);
-    assertAllowedValues(entry.matches, playbackMatches, `${field}.matches`, fail);
+    const embed = entry.all_frames === true && Array.isArray(entry.matches) &&
+      entry.matches.length === embedMatches.size && [...embedMatches].every(match => entry.matches.includes(match));
+    if (embed) embeds++;
+    assertAllowedValues(entry.matches, embed ? embedMatches : playbackMatches, `${field}.matches`, fail);
     if (entry.run_at !== "document_start") fail(`${field}.run_at must be document_start`);
     for (const flag of ["all_frames", "match_about_blank", "match_origin_as_fallback"]) {
+      if (embed && flag === "all_frames") continue;
       if (entry[flag] !== undefined && entry[flag] !== false) fail(`${field}.${flag} must be omitted or false`);
     }
     for (const filter of ["exclude_matches", "include_globs", "exclude_globs"]) {
       const value = entry[filter];
+      if (!embed && filter === "exclude_matches" && entry.matches.includes(youtubeMatch) &&
+          Array.isArray(value) && value.length === 1 && value[0] === "https://www.youtube.com/embed/*") {
+        exclusion = true;
+        continue;
+      }
       if (value !== undefined && (!Array.isArray(value) || value.length !== 0)) {
         fail(`${field}.${filter} must be omitted or empty`);
       }
@@ -306,9 +325,13 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
     }
     if (entry.js.length !== 1 || entry.js[0] !== playbackScript) fail(`${field}.js must list exactly ${playbackScript}`);
     if (entry.css?.length !== 1 || entry.css[0] !== playbackStylesheet) fail(`${field}.css must list exactly ${playbackStylesheet}`);
+    if (embed) continue;
     for (const match of new Set(entry.matches)) {
       if (!missingSites.delete(match)) fail(`${field}.matches would inject the playback script more than once on ${match}`);
     }
+  }
+  if ((requireEmbed || embeds || exclusion) && (embeds !== 1 || !exclusion)) {
+    fail("YouTube embeds require one restricted all_frames entry and a matching top-frame exclusion");
   }
   if (missingSites.size > 0) {
     const field = contentScripts.length === 1 ? "content_scripts[0].matches" : "content_scripts matches";
@@ -316,7 +339,11 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
   }
 
   assertManifestEntries(warEntries, "web_accessible_resources", fail);
-  const missingGrants = new Map([...warResources].map((resource) => [resource, new Set(playbackMatches)]));
+  const optionalMatches = [...siteManifest.tedHosts, ...siteManifest.vimeoHosts].map(host => `https://${host}/*`);
+  const sharedResources = new Set(["settings.html", "icons/icon-128.png", "assets/*.woff2"]);
+  const uiMatches = new Set([...playbackMatches, ...optionalMatches]);
+  const missingGrants = new Map([...warResources].map((resource) =>
+    [resource, new Set(requireOptionalSites && sharedResources.has(resource) ? uiMatches : playbackMatches)]));
   for (const [index, entry] of warEntries.entries()) {
     const field = `web_accessible_resources[${index}]`;
     const unknownField = Object.keys(entry).find((key) => !warFields.has(key));
@@ -330,7 +357,8 @@ export function auditPlaybackAccess(manifest, { browser, dir }) {
       fail(`${field}.use_dynamic_url must be a boolean`);
     }
     assertAllowedValues(entry.resources, warResources, `${field}.resources`, fail);
-    assertAllowedValues(entry.matches, playbackMatches, `${field}.matches`, fail);
+    const uiOnly = entry.resources.every(resource => sharedResources.has(resource));
+    assertAllowedValues(entry.matches, uiOnly ? uiMatches : playbackMatches, `${field}.matches`, fail);
     for (const resource of entry.resources) {
       for (const match of entry.matches) missingGrants.get(resource).delete(match);
     }

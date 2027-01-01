@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与站点适配注册表。
+// [OUTPUT]: 验证内置与可选站点解析。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { loadModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -7,6 +11,14 @@ const { modules: { adapterRegistry } } = await loadModuleGraph({
     adapterRegistry: new URL("../../extension/src/content/siteAdapterRegistry.ts", import.meta.url),
   },
   stubs: [
+    {
+      specifier: "./vimeoAdapter",
+      code: 'export const createVimeoAdapter = (options) => ({ siteId: "vimeo", options });',
+    },
+    {
+      specifier: "./tedAdapter",
+      code: 'export const createTedAdapter = (options) => ({ siteId: "ted", options });',
+    },
     {
       specifier: "./netflixAdapter",
       code: 'export const createNetflixAdapter = (options) => ({ siteId: "netflix", options });',
@@ -22,9 +34,9 @@ const { modules: { adapterRegistry } } = await loadModuleGraph({
   ],
 });
 
-test("adapter registry lists all built-in sites, resolves factories, and returns null for unknown IDs", () => {
-  assert.deepEqual([...adapterRegistry.registeredAdapterIds()], ["netflix", "youtube", "bilibili"]);
-  for (const id of ["netflix", "youtube", "bilibili"]) {
+test("adapter registry lists built-in and optional sites, resolves factories, and returns null for unknown IDs", () => {
+  assert.deepEqual([...adapterRegistry.registeredAdapterIds()], ["netflix", "youtube", "bilibili", "ted", "vimeo"]);
+  for (const id of ["netflix", "youtube", "bilibili", "ted", "vimeo"]) {
     assert.equal(adapterRegistry.hasSiteAdapter(id), true);
     const created = adapterRegistry.createSiteAdapter(id, { runtime: {}, registry: {} });
     assert.equal(created.siteId, id);

@@ -1,3 +1,7 @@
+// [INPUT]: 依赖字幕行、共享翻译容量与异步调度接口。
+// [OUTPUT]: 导出 createJapaneseAnnotationScheduler 和 classifyAnnotationFailure。
+// [POS]: 播放页日语注音任务、重试和失效判定。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import type {
   AnnotationReadingSpan,
   Cue,
@@ -73,6 +77,7 @@ function classifyAnnotationFailure(errorCode: string | undefined, requestCount?:
     case "context_changed": return { kind: "permanent", reason: "cancelled" };
     // 未发生付费请求的配置拒绝是死 nonce（worker 重建 / 到期清理），不是配置错误：
     // 复用 BIL-002 的短期重试预算重新 prepare，避免一次重建把该正文永久判死。
+    case "model_not_found":
     case "configuration": return requestCount === 0
       ? { kind: "transient", reason: "nonce_rejected" }
       : { kind: "permanent", reason: "provider_or_permission" };

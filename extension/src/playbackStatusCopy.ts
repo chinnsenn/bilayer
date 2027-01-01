@@ -1,7 +1,13 @@
+/**
+ * [INPUT]: Playback diagnostics state and the caller's translator.
+ * [OUTPUT]: Shared playback status copy and settings actions for provider failures.
+ * [POS]: Maps diagnostics into player and settings status without DOM dependencies.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import type { PlaybackDiagnosticsState } from "./diagnosticsTypes";
 
 export type PlaybackStatusTone = "neutral" | "success" | "warning" | "error" | "pending";
-export type PlaybackStatusActionKind = "open-ai-settings" | "view-reason";
+export type PlaybackStatusActionKind = "open-ai-settings" | "change-model" | "view-reason";
 export interface PlaybackStatusActionCopy {
   kind: PlaybackStatusActionKind;
   label: string;
@@ -38,6 +44,7 @@ function failureReasonKey(reason: string): string {
     case "model_invalid":
     case "endpoint_invalid":
     case "ai_disabled": return "playbackStatusReasonConfiguration";
+    case "model_not_found": return "playbackStatusReasonModelNotFound";
     default: return "playbackStatusReasonUnknown";
   }
 }
@@ -54,6 +61,7 @@ function failureTitleKey(reason: string): string {
     case "configuration":
     case "model_invalid":
     case "endpoint_invalid":
+    case "model_not_found":
     case "ai_disabled": return "playbackTranslationConfiguration";
     default: return "playbackStatusNeedsActionTitle";
   }
@@ -66,6 +74,7 @@ export function mapPlaybackStatus(
   options: PlaybackStatusOptions = {},
 ): PlaybackStatusCopy {
   const settings = action("open-ai-settings", t("playbackOpenSettings"), t("playbackOpenSettingsShort"));
+  const changeModel = action("change-model", t("serviceChangeModel"), t("serviceChangeModel"));
   const viewReason = action("view-reason", t("playbackViewReason"), t("playbackViewReasonShort"));
   const empty = { primaryAction: null, secondaryAction: null } as const;
   const failure = state.failure;
@@ -73,9 +82,18 @@ export function mapPlaybackStatus(
   if (failure?.classification === "user_action") {
     const providerMissing = failure.reason === "provider_missing";
     const reason = providerMissing ? "" : t(failureReasonKey(failure.reason));
+    const preferChangeModel = !providerMissing && ![
+      "auth",
+      "authentication",
+      "credential_missing",
+      "permission_denied",
+      "host_permission_missing",
+      "endpoint_invalid",
+      "ai_disabled",
+    ].includes(failure.reason);
     const primary = providerMissing
       ? action("open-ai-settings", t("promptConnect"), t("promptConnectShort"))
-      : settings;
+      : preferChangeModel ? changeModel : settings;
     return {
       tone: "error",
       title: t(failureTitleKey(failure.reason)),
@@ -83,7 +101,7 @@ export function mapPlaybackStatus(
       detail: providerMissing ? t("playbackStatusProviderMissingDetail") : t("playbackStatusNeedsActionDetail", { p1: reason }),
       shortDetail: providerMissing ? t("playbackStatusProviderMissingShortDetail") : t("playbackStatusNeedsActionShortDetail", { p1: reason }),
       primaryAction: primary,
-      secondaryAction: viewReason,
+      secondaryAction: providerMissing ? null : viewReason,
     };
   }
   if (failure?.classification === "rate_limit") {
@@ -100,7 +118,7 @@ export function mapPlaybackStatus(
       shortDetail: remaining === null
         ? t("playbackStatusRateLimitShortDetail")
         : t("playbackStatusRateLimitRetryShortDetail", { count: remaining, p1: remaining }),
-      primaryAction: null,
+      primaryAction: changeModel,
       secondaryAction: viewReason,
     };
   }
@@ -111,7 +129,7 @@ export function mapPlaybackStatus(
       shortTitle: t("playbackStatusTransientShortTitle"),
       detail: state.retryAt === null ? t("playbackStatusTransientDetail") : t("playbackStatusTransientRetryDetail"),
       shortDetail: state.retryAt === null ? t("playbackStatusTransientShortDetail") : t("playbackStatusTransientRetryShortDetail"),
-      ...empty,
+      primaryAction: changeModel,
       secondaryAction: viewReason,
     };
   }

@@ -1,4 +1,9 @@
-/* Bilayer Frosted Slate section layouts: centered theater, telemetry grid, demos, platforms, capabilities, privacy, install */
+/*
+ * [INPUT]: 依赖 Frosted Slate 令牌与官网各分区的组件类名。
+ * [OUTPUT]: 提供演示、平台、隐私、安装与文档阅读器的响应式样式。
+ * [POS]: 官网内容区布局层，复用站点通用控件样式。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 
 /* ===== Centered Interactive Subtitle Theater Card ===== */
 .theater-card { margin: 18px auto 0; max-width: 740px; text-align: left; }
@@ -224,6 +229,20 @@
 .install-card-action .code-box { width: 100%; }
 .install-store-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; width: 100%; }
 .install-store-btn { min-height: 38px; padding: 0 14px; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.store-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.store-version-note {
+  margin: 0;
+  padding-inline: 2px;
+  overflow: hidden;
+  font: 500 11.5px / 1.4 var(--bl2-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--bl2-muted);
+}
+.install-card p.store-version-note { font-size: 11.5px; line-height: 1.4; }
+/* 分隔点画在每项左侧，整体左移一格：换行后行首的点落在裁切区外，不会留下孤零零的点 */
+.store-version-items { display: flex; flex-wrap: wrap; margin-left: -13px; }
+.store-version-item { position: relative; padding-left: 13px; white-space: nowrap; }
+.store-version-item::before { content: "·"; position: absolute; left: 5px; }
 .store-badge {
   width: 100%;
   display: flex;
@@ -301,6 +320,8 @@
   .theater-glossary-card-mobile { display: block; position: static; width: auto; margin: 10px 14px 0; }
 }
 @media (max-width: 520px) {
+  .platform-card-top .segmented { width: 100%; }
+  .platform-card-top .segmented-item { flex: 1 0 30%; min-height: 36px; }
   .tele-grid-4, .demo-rail-well { grid-template-columns: 1fr; }
   .tele-cell { border-right: 0; border-top: 1px solid var(--bl2-rule); }
   .tele-cell:first-child { border-top: 0; }

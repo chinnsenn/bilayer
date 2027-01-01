@@ -1,412 +1,11 @@
-import { test, expect } from "vitest";
+// [INPUT]: 隔离工具栏、网站注册表与翻译文案。
+// [OUTPUT]: 验证当前标签与嵌入播放器状态、权限和设置导航。
+// [POS]: 工具栏与浏览器消息边界的组件回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { mountPopup } from "./popupHarness";
+import { describe, test, expect } from "vitest";
 import zhLocale from "../../../extension/locales/zh_CN.json";
 import { siteForUrl } from "../../../extension/src/siteRegistry";
-import { build } from "vite";
-import vue from "@vitejs/plugin-vue";
-import type { RolldownOutput } from "rolldown";
-import { runInNewContext } from "node:vm";
-import { fileURLToPath } from "node:url";
-import type { Component, createRenderer, nextTick } from "vue";
-import type { i18n } from "i18next";
-import type I18NextVue from "i18next-vue";
-import type { StorageChanges } from "../lib/storage";
-
-const appPath = fileURLToPath(new URL("./App.vue", import.meta.url));
-const navigationPath = fileURLToPath(new URL("../../../extension/src/background/settings_navigation.ts", import.meta.url));
-const senderContextPath = fileURLToPath(new URL("../../../extension/src/background/sender_context.ts", import.meta.url));
-const result = await build({
-  configFile: false,
-  logLevel: "silent",
-  publicDir: false,
-  plugins: [vue(), {
-    name: "popup-test-entry",
-    resolveId(id) { return id === "virtual:popup-test" ? "\0popup-test" : null; },
-    load(id) {
-      if (id !== "\0popup-test") return null;
-      return `
-        import App from ${JSON.stringify(appPath)};
-        import { createRenderer, nextTick } from "vue";
-        import i18next from "i18next";
-        import I18NextVue from "i18next-vue";
-        import { createSettingsNavigation } from ${JSON.stringify(navigationPath)};
-        import { createSenderContext } from ${JSON.stringify(senderContextPath)};
-        globalThis.popupExports = { App, createRenderer, nextTick, i18next, I18NextVue, createSettingsNavigation, createSenderContext };
-      `;
-    }
-  }],
-  build: {
-    write: false,
-    minify: false,
-    modulePreload: false,
-    target: "esnext",
-    rollupOptions: { input: "virtual:popup-test", output: { format: "iife", name: "PopupTest" } }
-  }
-});
-const bundles = (Array.isArray(result) ? result : [result]) as RolldownOutput[];
-const code = bundles.flatMap((bundle) => bundle.output)
-  .filter((chunk) => chunk.type === "chunk").map((chunk) => chunk.code).join("\n");
-
-class HostNode {
-  parentNode: HostNode | null = null;
-  children: HostNode[] = [];
-  props: Record<string, unknown> = {};
-  ownerDocument = { defaultView: undefined };
-  nodeType = 1;
-  text = "";
-  constructor(public tagName: string) {}
-  closest() { return null; }
-  getAttribute(name: string) { return this.props[name] ?? null; }
-  hasAttribute(name: string) { return name in this.props; }
-  get parentElement() { return this.parentNode; }
-}
-
-interface MountOptions {
-  promiseOnly?: boolean;
-  authorize?: boolean;
-  language?: "en" | "zh";
-  readFails?: boolean;
-  writeFails?: boolean;
-  request?: "grant" | "deny" | "hold";
-  settingsOpen?: boolean;
-  tabUrl?: string;
-  backgroundTab?: { id: number; url: string };
-  holdDrawerAck?: boolean;
-  holdFirstState?: boolean;
-  refreshedState?: unknown;
-}
-
-interface DrawerNavigationFixture {
-  openDrawer(message: unknown, sender: unknown): Promise<unknown>;
-  authorizeDrawer(sender: unknown): Promise<unknown>;
-}
-
-async function mountPopup(
-  enabled: boolean,
-  siteEnabled = true,
-  state: unknown = null,
-  options: MountOptions = {},
-) {
-  const stored = { enabled, sites: { youtube: siteEnabled, netflix: true, bilibili: true } };
-  const writes: unknown[] = [];
-  const messages: unknown[] = [];
-  let allowed = options.authorize ?? true;
-  let readFails = options.readFails ?? false;
-  let writeFails = options.writeFails ?? false;
-  let requestMode = options.request ?? "grant";
-  let pendingRequest: ((allowed: boolean) => void) | null = null;
-  let lastError: unknown = null;
-  let closed = false;
-  let tabUrl = options.tabUrl ?? "https://www.youtube.com/watch?v=arj7oStGLkU";
-  let navigate: ((message: unknown) => Promise<unknown>) | undefined;
-  let pendingDrawerAck: ((value: unknown) => void) | undefined;
-  let pendingFirstState: ((value: unknown) => void) | undefined;
-  let stateRequests = 0;
-  const storageChangeListeners: Array<(changes: StorageChanges | undefined, areaName?: string) => void> = [];
-  const delivered: Array<{ tabId: number; message: { type: string; url?: string } }> = [];
-  const navigationResults: unknown[] = [];
-  const standalone: unknown[] = [];
-  const fail = (callback: () => void) => {
-    lastError = { message: "injected failure" };
-    try {
-      callback();
-    } finally {
-      lastError = null;
-    }
-  };
-  const chrome = {
-    runtime: {
-      get lastError() {
-        return lastError;
-      },
-      sendMessage(message: unknown, callback: (value: unknown) => void) {
-        messages.push(structuredClone(message));
-        if (navigate) {
-          void navigate(message).then((result) => {
-            navigationResults.push(result);
-            callback(result);
-          });
-          return;
-        }
-        callback({ ok: options.settingsOpen !== false });
-      },
-    },
-    tabs: {
-      query(_options: unknown, callback: (tabs: unknown[]) => void) {
-        callback([{ id: 1, url: tabUrl }]);
-      },
-      sendMessage(_id: number, _message: unknown, callback: (value: unknown) => void) {
-        stateRequests += 1;
-        if (options.holdFirstState && stateRequests === 1) {
-          pendingFirstState = callback;
-          return;
-        }
-        callback(stateRequests > 1 && options.refreshedState !== undefined ? options.refreshedState : state);
-      },
-    },
-    permissions: {
-      contains(_options: unknown, callback: (value: boolean) => void) {
-        callback(allowed);
-      },
-      request(_options: unknown, callback: (value: boolean) => void) {
-        if (requestMode === "hold") {
-          pendingRequest = callback;
-          return;
-        }
-        const granted = requestMode === "grant";
-        if (granted) allowed = true;
-        callback(granted);
-      },
-    },
-    storage: {
-      local: {
-        get(_keys: unknown, callback: (value: unknown) => void) {
-          if (readFails) fail(() => callback({}));
-          else callback(structuredClone(stored));
-        },
-        set(patch: Partial<typeof stored>, callback: () => void) {
-          if (writeFails) {
-            fail(callback);
-            return;
-          }
-          writes.push(structuredClone(patch));
-          Object.assign(stored, patch);
-          callback();
-        },
-      },
-      onChanged: {
-        addListener(listener: (changes: StorageChanges | undefined, areaName?: string) => void) {
-          storageChangeListeners.push(listener);
-        },
-        removeListener(listener: (changes: StorageChanges | undefined, areaName?: string) => void) {
-          const index = storageChangeListeners.indexOf(listener);
-          if (index >= 0) storageChangeListeners.splice(index, 1);
-        },
-      },
-    },
-  };
-  const document = {
-    createElement: (tag: string) => new HostNode(tag),
-    head: { appendChild() {} },
-    querySelector: () => null,
-  };
-  function promiseApi<Args extends unknown[], Result>(
-    method: (...args: [...Args, (value: Result) => void]) => void,
-    argCount: Args["length"],
-  ) {
-    return (...args: Args) => new Promise<Result>((resolve, reject) => {
-      if (args.length !== argCount) throw new TypeError("Unexpected callback for Firefox browser API");
-      method(...args, value => {
-        if (lastError) reject(lastError);
-        else resolve(value);
-      });
-    });
-  }
-  const scope = {
-    ...(options.promiseOnly ? { browser: {
-      runtime: { sendMessage: promiseApi(chrome.runtime.sendMessage, 1) },
-      tabs: {
-        query: promiseApi(chrome.tabs.query, 1),
-        sendMessage: promiseApi(chrome.tabs.sendMessage, 2),
-      },
-      permissions: {
-        contains: promiseApi(chrome.permissions.contains, 1),
-        request: promiseApi(chrome.permissions.request, 1),
-      },
-      storage: {
-        local: {
-          get: promiseApi(chrome.storage.local.get, 1),
-          set: promiseApi((patch: Partial<typeof stored>, done: (value: undefined) => void) => {
-            chrome.storage.local.set(patch, () => done(undefined));
-          }, 1),
-        },
-        onChanged: chrome.storage.onChanged,
-      },
-    } } : { chrome }),
-    document,
-    window: { close() { closed = true; } },
-    Element: HostNode,
-    HTMLElement: HostNode,
-    SVGElement: HostNode,
-    console,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    URL,
-    URLSearchParams,
-    crypto: globalThis.crypto,
-    popupExports: undefined,
-  };
-  runInNewContext(code, scope);
-  const api = scope.popupExports as unknown as {
-    App: Component;
-    createRenderer: typeof createRenderer;
-    nextTick: typeof nextTick;
-    i18next: i18n;
-    I18NextVue: typeof I18NextVue;
-    createSenderContext(options: unknown): unknown;
-    createSettingsNavigation(options: unknown): DrawerNavigationFixture;
-  };
-  let navigation: DrawerNavigationFixture | undefined;
-  if (options.backgroundTab) {
-    const grants: Record<string, unknown> = {};
-    const backgroundRuntime = {
-      runtime: { id: "popup-test", getURL: (page: string) => `safari-web-extension://popup-test/${page}` },
-      storage: { session: {
-        get(key: string, callback: (value: unknown) => void) { callback({ [key]: grants[key] }); },
-        set(values: Record<string, unknown>, callback?: () => void) { Object.assign(grants, values); callback?.(); },
-        remove(key: string, callback: () => void) { delete grants[key]; callback(); },
-      } },
-      tabs: {
-        query(_options: unknown, callback: (tabs: unknown[]) => void) { callback([options.backgroundTab]); },
-        async get(id: number) {
-          if (id === 1) return { id, url: tabUrl };
-          if (id === options.backgroundTab?.id) return options.backgroundTab;
-          throw new Error("tab unavailable");
-        },
-        sendMessage(tabId: number, message: { type: string; url?: string }, _options: unknown, callback: (value: unknown) => void) {
-          delivered.push({ tabId, message });
-          if (tabId !== 1) { callback({ ok: false }); return; }
-          if (options.holdDrawerAck) pendingDrawerAck = callback;
-          else callback({ ok: options.settingsOpen !== false });
-        },
-        async create(value: unknown) { standalone.push(value); return { id: 3 }; },
-      },
-    };
-    navigation = api.createSettingsNavigation({
-      runtime: backgroundRuntime,
-      senderContext: api.createSenderContext({ runtime: backgroundRuntime, bilibiliService: {} }),
-      diagnostics: {},
-    });
-    const ownPopupSender = { id: "popup-test", url: backgroundRuntime.runtime.getURL("popup.html") };
-    navigate = (message) => navigation!.openDrawer(message, ownPopupSender);
-  }
-  await api.i18next.init({
-    lng: options.language ?? "en",
-    resources:
-      options.language === "zh"
-        ? { zh: { translation: zhLocale } }
-        : { en: { translation: {} } },
-  });
-  const renderer = api.createRenderer<HostNode, HostNode>({
-    createElement: (tag) => new HostNode(tag),
-    createText: (text) => Object.assign(new HostNode("#text"), { text, nodeType: 3 }),
-    createComment: (text) => Object.assign(new HostNode("#comment"), { text, nodeType: 8 }),
-    setText(node, text) { node.text = text; },
-    setElementText(node, text) { node.text = text; },
-    parentNode: (node) => node.parentNode,
-    nextSibling: (node) => node.parentNode?.children[node.parentNode.children.indexOf(node) + 1] ?? null,
-    patchProp(node, key, _old, value) { node.props[key] = value; },
-    setScopeId() {},
-    insert(node, parent, anchor = null) {
-      if (node.parentNode) node.parentNode.children.splice(node.parentNode.children.indexOf(node), 1);
-      const index = anchor ? parent.children.indexOf(anchor) : parent.children.length;
-      parent.children.splice(index, 0, node);
-      node.parentNode = parent;
-    },
-    remove(node) {
-      node.parentNode?.children.splice(node.parentNode.children.indexOf(node), 1);
-      node.parentNode = null;
-    }
-  });
-  const root = new HostNode("root");
-  const app = renderer.createApp(api.App);
-  app.use(api.I18NextVue, { i18next: api.i18next });
-  app.mount(root);
-  async function flush() {
-    for (let index = 0; index < 40; index += 1) await Promise.resolve();
-    await api.nextTick();
-  }
-  function descendants(node: HostNode): HostNode[] {
-    return [node, ...node.children.flatMap(descendants)];
-  }
-  function switches() { return descendants(root).filter((node) => node.props.role === "switch"); }
-  function click(node: HostNode) {
-    const event = { preventDefault() {}, stopPropagation() {} };
-    const handlers = [node.props.onClick].flat() as Array<(event: unknown) => void>;
-    for (const handler of handlers) handler(event);
-  }
-  await flush();
-  function textOf(node: HostNode): string {
-    return descendants(node).filter((item) => item.nodeType !== 8).map((item) => item.text).join("");
-  }
-  function statusRow(): HostNode {
-    const row = descendants(root).find(
-      (node) => node.props.class === "popup-row popup-status",
-    );
-    if (!row) throw new Error("popup 状态行缺失");
-    return row;
-  }
-  function statusText(): string {
-    const text = descendants(statusRow()).find(
-      (node) => String(node.props.class ?? "").split(/\s+/).includes("popup-status-text"),
-    );
-    if (!text) throw new Error("popup 状态文案缺失");
-    return textOf(text);
-  }
-  function indicator(): { tone: unknown; status: unknown; symbol: string } {
-    const node = descendants(statusRow()).find(
-      (item) => item.props.class === "popup-indicator",
-    );
-    if (!node) throw new Error("popup 状态指示器缺失");
-    return {
-      tone: node.props["data-tone"],
-      status: node.props["data-status"],
-      symbol: textOf(node),
-    };
-  }
-  function rows(): HostNode[] {
-    const popup = descendants(root).find((node) => node.props.class === "popup");
-    if (!popup) throw new Error("popup 主体缺失");
-    return popup.children.filter((node) => node.nodeType !== 8);
-  }
-  function buttons(): HostNode[] {
-    return descendants(root).filter((node) => node.tagName === "button");
-  }
-  function focusOrder(): string[] {
-    return descendants(root)
-      .filter((node) => node.props.role === "switch"
-        || String(node.props.class ?? "").includes("settings-link")
-        || String(node.props.class ?? "").includes("popup-status-link"))
-      .map((node) => String(node.props.class ?? "").includes("settings-link")
-        ? "settings"
-        : String(node.props.class ?? "").includes("popup-status-link") ? "translationStatus" : String(node.props["aria-label"]));
-  }
-  return {
-    stored,
-    writes,
-    messages,
-    delivered,
-    navigationResults,
-    standalone,
-    setTabUrl: (value: string) => { tabUrl = value; },
-    refresh: () => storageChangeListeners.forEach((listener) => listener({ enabled: { newValue: stored.enabled } }, "local")),
-    completeFirstState() { pendingFirstState?.(state); pendingFirstState = undefined; },
-    completeDrawerAck(ok: boolean) { pendingDrawerAck?.({ ok }); pendingDrawerAck = undefined; },
-    authorizeDrawer: (url: string) => navigation!.authorizeDrawer({
-      id: "popup-test", frameId: 2, url, tab: { id: 1, url: tabUrl },
-    }),
-    switches,
-    buttons,
-    rows,
-    focusOrder,
-    click,
-    statusText,
-    indicator,
-    flush,
-    isClosed: () => closed,
-    setReadFails: (value: boolean) => { readFails = value; },
-    setWriteFails: (value: boolean) => { writeFails = value; },
-    setRequestMode: (mode: "grant" | "deny" | "hold") => { requestMode = mode; },
-    completeRequest(granted: boolean) {
-      if (granted) allowed = true;
-      pendingRequest?.(granted);
-      pendingRequest = null;
-    },
-    dispose: () => app.unmount(),
-  };
-}
-
 const youtubeState = (second: unknown, playbackDiagnostics?: unknown) => ({
   url: "https://www.youtube.com/watch?v=arj7oStGLkU",
   siteId: "youtube",
@@ -527,6 +126,141 @@ const actionButton = (popup: Awaited<ReturnType<typeof mountPopup>>) =>
   popup.buttons().filter((node) => node.props["data-bl2-part"] === "button");
 const settingsRow = (popup: Awaited<ReturnType<typeof mountPopup>>) =>
   popup.buttons().find((node) => String(node.props.class ?? "").includes("settings-link"))!;
+
+const embed = (host = "www.youtube.com") => ({
+  ...youtubeState({ status: "ready" }), url: `https://${host}/embed/arj7oStGLkU`,
+});
+test.each([
+  ["www.youtube.com", "https://example.com/article"],
+  ["www.youtube-nocookie.com", ""],
+])("活动嵌入 %s 只核验当前帧的站点，切换共用偏好并独立打开设置", async (host, tabUrl) => {
+  const popup = await mountPopup(true, true, embed(host), {
+    tabUrl, backgroundTab: { id: 2, url: "https://www.netflix.com/watch/80000002" },
+  });
+  try {
+    expect(popup.statusText()).toBe("popupStatusReady");
+    expect(popup.focusOrder()).toEqual(["subtitlesEnabled", "popupYouTubeEmbed", "settings"]);
+    expect(popup.checkedPermissions).toEqual([{ origins: [`https://${host}/*`] }]);
+    expect(popup.probes).toContainEqual([1, { type: "BILAYER_GET_YOUTUBE_EMBED_STATE" }]);
+    popup.click(popup.switches()[1]);
+    await popup.flush();
+    expect(popup.writes).toEqual([{ sites: { youtube: false, netflix: true, bilibili: true } }]);
+    expect(popup.statusText()).toBe("popupStatusSiteOff");
+    popup.click(settingsRow(popup));
+    await popup.flush();
+    expect(popup.delivered).toEqual([]);
+    expect(popup.standalone).toEqual([{ url: "safari-web-extension://popup-test/settings.html?tab=subtitles" }]);
+  } finally { popup.dispose(); }
+});
+
+test("嵌入播放器关闭本片字幕与关闭整个站点分开呈现", async () => {
+  const popup = await mountPopup(true, true, { ...embed(), embedOff: true }, { tabUrl: "" });
+  try {
+    expect(popup.statusText()).toBe("popupEmbedOff");
+    expect(popup.switches()[1].props["aria-checked"]).toBe(true);
+  } finally { popup.dispose(); }
+});
+
+test.each([
+  { ...embed(), mediaId: "youtube:anotherId" },
+  { ...embed(), url: "https://example.org/embed/arj7oStGLkU" },
+  { ...embed(), url: embed().url + "?origin=article" },
+  youtubeState({ status: "ready" }),
+])("第三方文章拒绝身份与嵌入路径不符的回包 %#", async (state) => {
+  const popup = await mountPopup(true, true, state, { tabUrl: "https://example.com/article" });
+  try {
+    expect(popup.statusText()).toBe("popupStatusUnsupported");
+    expect(popup.checkedPermissions).toEqual([]);
+    expect(popup.switches()).toHaveLength(1);
+  } finally { popup.dispose(); }
+});
+
+test("嵌入帧在授权检查期间卸载，旧快照失效", async () => {
+  const popup = await mountPopup(true, true, embed(), { tabUrl: "", refreshedState: null });
+  try {
+    expect(popup.statusText()).toBe("popupStatusUnsupported");
+    expect(popup.switches()).toHaveLength(1);
+  } finally { popup.dispose(); }
+});
+
+test("工具栏打开后嵌入帧消失，点击旧开关只刷新当前页面", async () => {
+  const popup = await mountPopup(true, true, embed(), { tabUrl: "" });
+  try {
+    popup.setPageState(null);
+    popup.click(popup.switches()[1]);
+    await popup.flush();
+    expect(popup.writes).toEqual([]);
+    expect(popup.switches()).toHaveLength(1);
+    expect(popup.statusText()).toBe("popupStatusUnsupported");
+  } finally { popup.dispose(); }
+});
+
+test("顶层播放页不查询嵌入播放器", async () => {
+  const popup = await mountPopup(true, true, youtubeState({ status: "ready" }));
+  try { expect(popup.probes).toEqual([[1, { type: "BILAYER_GET_STATE" }]]); }
+  finally { popup.dispose(); }
+});
+
+describe.each([
+  { siteId: "ted", tabUrl: "https://www.ted.com/talks/demo", origins: ["https://www.ted.com/*"] },
+  {
+    siteId: "vimeo",
+    tabUrl: "https://player.vimeo.com/video/76979871",
+    origins: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"],
+  },
+  {
+    siteId: "vimeo",
+    tabUrl: "https://vimeo.com/1252536313",
+    origins: ["https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*"],
+  },
+])("工具栏逐站授权 $siteId", ({ siteId, tabUrl, origins }) => {
+  test.each([false, true])("单次授权并启用后核对注册，失败态 %s", async (registrationFails) => {
+    const popup = await mountPopup(true, false, null, {
+      tabUrl, authorize: false, registrationFails,
+    });
+    try {
+      expect(popup.statusText()).toBe("popupStatusUnauthorized");
+      expect(popup.checkedPermissions).toEqual([{ origins }]);
+      popup.click(actionButton(popup)[0]);
+      await popup.flush();
+      expect(popup.writes).toEqual([{ sites: { youtube: false, netflix: true, bilibili: true, [siteId]: true } }]);
+      expect(popup.messages).toEqual([{ type: "BILAYER_SYNC_SITE_ACCESS" }]);
+      expect(popup.switches()[1].props["aria-checked"]).toBe(true);
+      expect(popup.statusText()).toBe(registrationFails ? "subtitlesSiteUnavailable" : "popupStatusUnavailable");
+    } finally { popup.dispose(); }
+  });
+
+  test("拒绝授权不改站点意愿或发送注册请求", async () => {
+    const popup = await mountPopup(true, true, null, {
+      tabUrl, authorize: false, request: "deny",
+    });
+    try {
+      popup.click(actionButton(popup)[0]);
+      await popup.flush();
+      expect(popup.writes).toEqual([]);
+      expect(popup.messages).toEqual([]);
+      expect(popup.statusText()).toBe("popupAllowFailed");
+    } finally { popup.dispose(); }
+  });
+
+  test.each([false, true])("工具栏按授权和启用结果选择抽屉或独立设置，已授权 %s", async granted => {
+    const popup = await mountPopup(true, true, null, {
+      tabUrl, authorize: false, backgroundTab: { id: 2, url: "https://www.netflix.com/watch/80000002" },
+    });
+    try {
+      if (granted) {
+        popup.click(actionButton(popup)[0]);
+        await popup.flush();
+      }
+      popup.click(settingsRow(popup));
+      await popup.flush();
+      expect(popup.isClosed()).toBe(true);
+      expect(popup.delivered.map(({ tabId }) => tabId)).toEqual(granted ? [1] : []);
+      expect(popup.standalone).toHaveLength(granted ? 0 : 1);
+      if (granted) expect(await popup.authorizeDrawer(popup.delivered[0].message.url!)).toMatchObject({ ok: true });
+    } finally { popup.dispose(); }
+  });
+});
 
 test("任一状态都只有四行：就绪、未授权、读取失败、操作失败", async () => {
   const ready = await mountPopup(true, true, youtubeState({ status: "ready" }));

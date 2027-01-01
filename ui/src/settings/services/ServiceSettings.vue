@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, type ComponentPublicInstance } from "vue";
+import { computed, nextTick, ref, shallowRef, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import type { Provider } from "../../../../extension/src/settingsTypes";
 import BlButton from "@/components/soft/BlButton.vue";
@@ -13,7 +13,8 @@ import { providerEndpointLabel } from "./presets";
 import { commitProviders, removeProvider, visibleProviders } from "./providerOps";
 
 const { t } = useTranslation();
-const { store } = useSettingsContext();
+const settingsContext = useSettingsContext();
+const { store } = settingsContext;
 const emit = defineEmits<{ "update:editing": [value: boolean] }>();
 const providers = computed(() => visibleProviders(store.providers.value));
 const optimisticCurrentId = ref<string | null>(null);
@@ -77,6 +78,18 @@ function openEdit(provider: Provider, quick = false): void {
   editing.value = provider;
   if (!quick) emit("update:editing", true);
 }
+watch(
+  [() => settingsContext.drawerAction?.value, providers, currentId, () => store.readState?.value],
+  ([action, list, selected, readState]) => {
+    if (action !== "change-model" || readState === "loading") return;
+    settingsContext.consumeDrawerAction?.();
+    if (editing.value || dialogOpen.value) return;
+    const target = list.find((item) => item.id === selected) ?? list[0];
+    if (target) openEdit(target, true);
+    else openAdd();
+  },
+  { immediate: true },
+);
 /**
  * 归焦本组内的元素：store.reload() 会把整块分组替换成读取骨架再挂回来，
  * 旧实例的 refs 已失效，因此本地查不到时按文档查同一选择器。

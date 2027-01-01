@@ -1,4 +1,7 @@
 {
+  "youtubeEmbedHosts": ["www.youtube.com", "www.youtube-nocookie.com"],
+  "vimeoHosts": ["vimeo.com", "www.vimeo.com", "player.vimeo.com"],
+  "tedHosts": ["www.ted.com"],
   "staticSites": [
     {
       "id": "netflix",

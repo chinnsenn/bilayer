@@ -1,6 +1,7 @@
 import type { StoredSettings } from "./settingsTypes";
+import type { NativeSelectionEvent, NativeSelectionSnapshot } from "./selectionTypes";
 
-export type { StoredSettings };
+export type { StoredSettings, NativeSelectionEvent, NativeSelectionSnapshot };
 interface TrackMetadata { key: string; language: string; label: string; type: string; format: "text" | "image" }
 /** site-translation 必须指出真实文本源；human 不代表原文语言。 */
 export type Track = TrackMetadata & (
@@ -8,20 +9,6 @@ export type Track = TrackMetadata & (
   | { origin: "site-translation"; baseTrackKey: string }
 );
 
-interface SelectionContext {
-  contextKey: string;
-  /** 同一 context 内单调递增，下载临时切换不得发布成逻辑选择。 */
-  revision: number;
-  audioLanguage: string | null;
-  recommendedTrackKey: string | null;
-  siteLanguage: string;
-}
-export type NativeSelectionSnapshot = SelectionContext & (
-  | { state: "unknown" | "off"; trackKey: null }
-  | { state: "selected"; trackKey: string }
-);
-/** extension 按操作 ID / 事务所有权判定；外部用户更晚选择必须中止取轨事务。 */
-export interface NativeSelectionEvent { snapshot: NativeSelectionSnapshot; cause: "external" | "extension" }
 export interface TrackSelection {
   trackKey: string;
   preference: string;

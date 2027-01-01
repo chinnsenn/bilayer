@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖 WXT 产物、构建元数据、语言校验与预览产物审计。
+// [OUTPUT]: 提供 Chrome 和 Edge 打包入口、版本读取与通用归档器。
+// [POS]: Chromium 按浏览器独立暂存和命名。Firefox 复用归档器。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -22,22 +25,26 @@ export function readProjectVersion(root = projectRoot) {
 }
 
 export function packageChromeExtension({
-  sourceDir = resolve(projectRoot, ".output/chrome-mv3"),
-  stagingDir = resolve(projectRoot, "build/chrome-extension"),
+  root = projectRoot,
+  target = "chrome",
+  sourceDir = resolve(root, ".output/chrome-mv3"),
+  stagingDir = resolve(root, "build", target + "-extension"),
   archivePath,
   env = process.env
 } = {}) {
-  const version = readProjectVersion();
+  if (target !== "chrome" && target !== "edge") throw new Error(`Unsupported Chromium target: ${target}`);
+  const browser = target === "edge" ? "Edge" : "Chrome";
+  const version = readProjectVersion(root);
   // 归档时间只用于文件名；展示名已在 WXT 构建时固定。
   const buildStamp = formatBuildStamp(resolveBuildTime({ env }));
   const result = archiveExtensionOutput({
-    browser: "Chrome",
+    browser,
     sourceDir,
     stagingDir,
-    archivePath: resolve(archivePath ?? join(projectRoot, "dist", artifactName(version, buildStamp, "-chrome.zip"))),
+    archivePath: resolve(archivePath ?? join(root, "dist", artifactName(version, buildStamp, `-${target}.zip`))),
     expectedVersion: version
   });
-  return { ...result, buildStamp };
+  return { ...result, browser, buildStamp };
 }
 
 /** 把 WXT 产物原样归档成一个不越界、不含符号链接的 ZIP。 */
@@ -193,8 +200,8 @@ if (invokedPath === fileURLToPath(import.meta.url)) {
   try {
     // 打包前严格校验全部已注册语言包；仅 CI 可显式传入 BILAYER_ALLOW_LOCALE_GAPS=1 跳过非 strict 缺口。
     checkLocales(undefined, { allowNonStrictGaps: process.env.BILAYER_ALLOW_LOCALE_GAPS === "1" });
-    const result = packageChromeExtension();
-    console.log(`Chrome package built: ${result.archivePath} (${result.fileCount} files, version ${result.version}, build ${result.buildStamp})`);
+    const result = packageChromeExtension({ target: process.argv[2] });
+    console.log(`${result.browser} package built: ${result.archivePath} (${result.fileCount} files, version ${result.version}, build ${result.buildStamp})`);
   } catch (error) {
     console.error(error.message);
     process.exit(1);

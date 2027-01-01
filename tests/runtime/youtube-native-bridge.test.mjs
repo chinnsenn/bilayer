@@ -1,3 +1,7 @@
+// [INPUT]: 依赖隔离模块加载器与原生字幕桥。
+// [OUTPUT]: 验证字幕响应捕获与选轨。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { prepareModuleGraph } from "./helpers/esm-test-loader.mjs";
@@ -25,7 +29,7 @@ const BODY = JSON.stringify({ events: [
 
 function makeMainBridge({
   initialSelection = "off", readyAfterMs = 0, responseDelayMs = 0, requestMutation = null,
-  pairedEvents = false, selectionDelayMs = 0
+  pairedEvents = false, selectionDelayMs = 0, frameUrl = CURRENT_URL
 } = {}) {
   const handlers = new Map();
   const posted = [];
@@ -108,7 +112,7 @@ function makeMainBridge({
     classList: { contains: () => Object.keys(selected).length > 0 }
   };
   const pageWindow = {
-    location: new URL(CURRENT_URL),
+    location: new URL(frameUrl),
     document: {
       getElementById: (id) => id === "movie_player" ? activePlayer : null,
       querySelector: (selector) => selector === ".ytp-subtitles-button" ? ccButton : null
@@ -145,7 +149,7 @@ function makeMainBridge({
   modules.bridge.installYouTubePageBridge();
   let selectionRequestId = 100;
   nativeSelection = modules.selection.createYouTubeNativeSelection({
-    post: dispatchMessage,
+    post: (data) => dispatchMessage(data),
     origin: () => pageWindow.location.origin,
     context: () => ({ contextKey: `youtube:${videoId}`, watchId: videoId }),
     recommendedKeyFor: () => null,
@@ -159,9 +163,9 @@ function makeMainBridge({
     },
     nextRequestId: () => `youtube-sel:${VIDEO_ID}:${++selectionRequestId}`
   });
-  function dispatchMessage(data) {
+  function dispatchMessage(data, source = pageWindow) {
     for (const handler of handlers.get("message") ?? []) {
-      handler({ source: pageWindow, origin: pageWindow.location.origin, data: { source: "bilayer-bridge", ...data } });
+      handler({ source, origin: pageWindow.location.origin, data: { source: "bilayer-bridge", ...data } });
     }
   }
   return {
@@ -223,6 +227,16 @@ test("synchronous manual JSON3 response is captured before loadend and restores 
   assert.equal(JSON.stringify(result).includes("signedUrl"), false);
 });
 
+test("YouTube CC short names and localized display names identify the same VSS track", async () => {
+  const harness = makeMainBridge({ initialSelection: "off" });
+  harness.nativeTracks[0] = { ...MANUAL, name: "CC", displayName: "英语 - CC" };
+  harness.dispatch(cueRequest({ ...manualIdentity(), name: "英语 - CC" }));
+  const result = await waitForResult(harness, "youtube-cue:abcdefgh:1");
+  assert.equal(result.status, "ok");
+  assert.equal(result.identity.vssId, ".en");
+  assert.equal(JSON.stringify(harness.selectedTrack()), "{}");
+});
+
 test("auto-translate JSON3 uses exact ASR+tlang identity and restores the prior manual track", async () => {
   const harness = makeMainBridge({ initialSelection: "manual" });
   harness.dispatch(cueRequest(translatedAsrIdentity()));
@@ -240,6 +254,36 @@ test("auto-translate JSON3 uses exact ASR+tlang identity and restores the prior 
   assert.equal(selected.vss_id, ".en");
   assert.equal(selected.kind, "");
   assert.equal(selected.translationLanguage, undefined);
+});
+
+test("same-base auto-translate toggles off first and captures XHR sent before getOption updates", async () => {
+  const harness = makeMainBridge({ initialSelection: "manual", responseDelayMs: 20 });
+  const setCalls = [];
+  const originalSetOption = harness.player.setOption.bind(harness.player);
+  harness.player.setOption = (category, option, value) => {
+    setCalls.push(value);
+    if (category === "captions" && option === "track" && value?.translationLanguage?.languageCode === "zh-Hans") {
+      // Simulate YouTube firing the timedtext XHR before getOption("captions", "track") reflects tlang.
+      const xhr = new harness.pageWindow.XMLHttpRequest();
+      xhr.open("GET", `https://www.youtube.com/api/timedtext?v=${VIDEO_ID}&lang=en&tlang=zh-Hans&fmt=json3`);
+      xhr.send();
+      originalSetOption(category, option, value);
+      return;
+    }
+    originalSetOption(category, option, value);
+  };
+  harness.dispatch(cueRequest({
+    ...manualIdentity(),
+    translationLanguageCode: "zh-Hans",
+  }));
+  const result = await waitForResult(harness, "youtube-cue:abcdefgh:1");
+  assert.equal(result.status, "ok");
+  assert.equal(result.identity.vssId, ".en");
+  assert.equal(result.identity.translationLanguageCode, "zh-Hans");
+  assert.equal(Object.keys(setCalls[0]).length, 0, "must toggle native track Off before switching same base track to tlang");
+  const restored = harness.player.getOption("captions", "track");
+  assert.equal(restored.vss_id, ".en");
+  assert.equal(restored.translationLanguage, undefined);
 });
 
 test("cold native track API is polled with a bound while the original native CC Off state is preserved", async () => {
@@ -713,4 +757,28 @@ test("repeated cue transactions cannot extend a queued first subtitle write past
   assert.equal(selection.reason, "confirmation_failed");
   await vi.advanceTimersByTimeAsync(2000);
   assert.equal(harness.selectedTrack().vss_id, MANUAL.vss_id);
+});
+
+for (const host of ["www.youtube.com", "www.youtube-nocookie.com"]) {
+  test(`embedded ${host} accepts only requests from its own window, even at the same origin`, async () => {
+    const harness = makeMainBridge({ frameUrl: `https://${host}/embed/${VIDEO_ID}` });
+    const request = cueRequest(manualIdentity());
+    harness.dispatch(request, { parentWindow: true });
+    assert.equal(harness.requestUrls.length, 0);
+    assert.equal(harness.posted.length, 0);
+    harness.dispatch(request);
+    const payload = await waitForResult(harness, request.requestId);
+    assert.equal(payload.status, "ok");
+    assert.ok(harness.posted.every(item => item.origin === `https://${host}`));
+    assert.ok(!JSON.stringify(harness.posted).includes("private-synthetic-value"));
+  });
+}
+
+test("YouTube /live/{id} watch page resolves current video id and returns captions", async () => {
+  const harness = makeMainBridge({ frameUrl: `https://www.youtube.com/live/${VIDEO_ID}` });
+  const request = cueRequest(manualIdentity());
+  harness.dispatch(request);
+  const payload = await waitForResult(harness, request.requestId);
+  assert.equal(payload.status, "ok");
+  assert.equal(harness.posted.length > 0, true);
 });

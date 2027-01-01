@@ -375,12 +375,15 @@ describe("角手柄与边手柄映射", () => {
 const overlaySource = readFileSync(
   new URL("../../../../extension/src/content/overlayTemplate.ts", import.meta.url), "utf8",
 );
+const overlayStylesSource = readFileSync(
+  new URL("../../../../extension/src/content/overlayStyles.ts", import.meta.url), "utf8",
+);
 const overlayControllerSource = readFileSync(
   new URL("../../../../extension/src/content/overlay.ts", import.meta.url), "utf8",
 );
-// 模板里的 ${SUBTITLE_LINE_GAP} 是运行时插值，解析前替换成参考帧下的 4px
+// 样式里的 ${SUBTITLE_LINE_GAP} 是运行时插值，解析前替换成参考帧下的 4px
 const overlayCss = postcss.parse(
-  /<style>([\s\S]*?)<\/style>/.exec(overlaySource)![1]!.replace(/\$\{[^}]*\}/g, "4"),
+  /export const OVERLAY_CSS = `([\s\S]*?)`;/.exec(overlayStylesSource)![1]!.replace(/\$\{[^}]*\}/g, "4"),
 );
 function overlayRule(selector: string): Record<string, string> {
   const declarations: Record<string, string> = {};

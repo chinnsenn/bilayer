@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖翻译块合同、块限额、分发容量与字幕时间索引。
+ * [OUTPUT]: 导出预取状态归约器与翻译块并发调度器（含滞回水位、在途纯原文上文与围栏隔离）。
+ * [POS]: content/ 的翻译预取调度核心，驱动播放端按块打开并维护在途译文流。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import {
   FIRST_BLOCK_MAX_ITEMS, MAX_BLOCK_ITEMS, MAX_BLOCK_REQUEST_BYTES, MAX_BLOCK_SOURCE_CHARS,
   TRANSLATION_MAX_IN_FLIGHT, TRANSLATION_PREFETCH_REFILL_MS, TRANSLATION_PREFETCH_WINDOW_MS,
@@ -7,7 +13,7 @@ import { DEFAULT_SETTINGS } from "../settingsDefaults";
 import type { ActiveTranslationBlock, ActiveTranslationBlockStage, LiveTranslationCuePreview } from "../diagnosticsTypes";
 import type { Cue, TranslationItem } from "../runtimeTypes";
 import { createBlockState, reduceBlockState, sameFence } from "../translationBlockContract";
-import type { BlockIdentity, BlockOpenMessage, BlockPortMessage, BlockReducerEvent, BlockState } from "../translationBlockContract";
+import type { BlockContextBeforeItem, BlockIdentity, BlockOpenMessage, BlockPortMessage, BlockReducerEvent, BlockState } from "../translationBlockContract";
 import type { DispatchCapacity, Lease } from "./translation_dispatch_capacity";
 import type { GlossaryCueHitEvidence } from "../glossary";
 import { CueEndIndex, isStableTimeline } from "./subtitleTimelineIndex";
@@ -141,6 +147,8 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
   let cueEnds: CueEndIndex | undefined;
   let hydrated: Pick<ReadonlySet<string>, "has"> | undefined;
   let head = 0, blockSequence = 0;
+  // 水位包含已占位的请求，与单块流式阶段分开。逐行接受不改变预取范围。
+  let windowFull = false;
   let firstBlock = true, blocked = false, disposed = false, pumping = false, pumpAgain = false;
   let rateUntil = 0;
   let timer: number | undefined;
@@ -173,6 +181,9 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
   };
   const acceptedText = (id: string): string | undefined => texts.get(id) ?? deps.getAccepted(context!.identity, id);
   const isAccepted = (id: string): boolean => confirmed.has(id) || acceptedText(id) !== undefined;
+  const activePhase = (): PrefetchPhase | null => (flights.length > 0 ? "InFlight" : openings.size > 0 ? "Opening" : null);
+  const hasMissingInWindow = (blockCues: readonly PrefetchCue[]): boolean =>
+    blockCues.some((cue) => cue.end > head && cue.start < head + HIGH_WATER && !isAccepted(cue.id));
 
   function notify(next: PrefetchPrompt): void {
     if (prompt?.classification === next?.classification && prompt?.reason === next?.reason
@@ -206,6 +217,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     if (cue) owner.pendingPreviewKey = showCue(cue, null, owner.stage === "repairing" ? "repairing" : "translating");
   }
   function releaseFlight(old: Flight, cancelReason?: string): void {
+    if (windowFull && !cancelReason && old.block.missingIds.length && hasMissingInWindow(old.cues)) windowFull = false;
     flights = flights.filter((flight) => flight !== old);
     if (old.nextPreviewTimer !== undefined) deps.clock.clearTimeout(old.nextPreviewTimer);
     const pending = preview.findIndex((cue) => cue.key === old.pendingPreviewKey && cue.translatedText === null);
@@ -322,7 +334,10 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     releaseFlight(owner);
     if (event.type === "block.failed") {
       // 认证、额度与速率限制属于提供方级状态，其他在途块也不应继续消耗请求。
-      if (event.classification !== "transient") release("provider_blocked");
+      if (event.classification !== "transient") {
+        windowFull = false;
+        release("provider_blocked");
+      }
       fail(owner.block, event.classification, event.reason, event.retryAt);
     } else if (event.type === "block.completed") {
       if (owner.block.missingIds.length === 0) {
@@ -346,14 +361,18 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     const cue = source[index];
     return cue && { id: String(index), text: cue.text, start: cue.startMs / 1000, end: cue.endMs / 1000 };
   }
-  function beforeContext(index: number): { source: string; translation: string }[] {
+  function beforeContext(index: number): BlockContextBeforeItem[] {
     const limit = deps.getContextCount?.() ?? DEFAULT_SETTINGS.aiContextCount;
-    const pairs = [];
+    const pairs: BlockContextBeforeItem[] = [];
     for (let i = index - 1; i >= 0 && pairs.length < limit; i--) {
-      const cue = cueAt(i)!;
+      const cue = cueAt(i);
+      if (!cue || !cue.text.trim()) continue;
       const translation = acceptedText(cue.id);
-      if (translation === undefined) break;
-      pairs.unshift({ source: cue.text, translation });
+      pairs.unshift(
+        translation !== undefined && translation.trim()
+          ? { source: cue.text, translation }
+          : { source: cue.text },
+      );
     }
     return pairs;
   }
@@ -369,6 +388,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     };
     const items = fillBlock(message, candidates, firstBlock ? FIRST_BLOCK_MAX_ITEMS : MAX_BLOCK_ITEMS);
     if (!items.length) {
+      windowFull = false;
       blocked = true;
       phase("Blocked");
       notify({ classification: "user_action", reason: "request_too_large" });
@@ -394,7 +414,8 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       if (isCurrent()) {
         openings.delete(message);
         for (const id of message.expectedIds) busy.delete(id);
-        phase("Idle");
+        windowFull = false;
+        phase(activePhase() ?? "Idle");
       }
       return;
     }
@@ -434,6 +455,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
         lease.release();
         for (const id of message.expectedIds) busy.delete(id);
       }
+      if (hasMissingInWindow(candidates)) windowFull = false;
       fail(block, "transient", "port_open_failed");
       notifyFlightChange();
       pump();
@@ -468,20 +490,33 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     }
     return -1;
   }
+  function syncHighWater(cueCount: number): void {
+    const gap = firstGap(cueCount);
+    const gapCue = gap >= 0 ? cueAt(gap) : undefined;
+    if (!gapCue || gapCue.start >= head + HIGH_WATER) windowFull = true;
+  }
   function plan(): void {
     const cueCount = (source ?? cues).length;
-    if (!context || !cueCount) { phase("Idle"); return; }
+    if (!context || !cueCount) { windowFull = false; phase("Idle"); return; }
     if (blocked) { phase("Blocked"); return; }
     const now = deps.clock.now();
     if (rateUntil > now) { phase("RateLimited", rateUntil); wakeAt(rateUntil); return; }
     rateUntil = 0;
+    if (flights.length + openings.size >= maxInFlight) return;
     // 容量与水位都允许时继续开块；busy 已含刚开出的块，循环不会重叠同一 cue。
     while (flights.length + openings.size < maxInFlight) {
       const gap = firstGap(cueCount);
       const gapCue = gap >= 0 ? cueAt(gap) : undefined;
-      if (!gapCue || gapCue.start >= head + HIGH_WATER || (state.phase === "Full" && gapCue.start > head + LOW_WATER)) {
-        phase("Full"); return;
+      if (!gapCue || gapCue.start >= head + HIGH_WATER) {
+        windowFull = true;
+        phase(activePhase() ?? "Full");
+        return;
       }
+      if (windowFull && gapCue.start > head + LOW_WATER) {
+        phase(activePhase() ?? "Full");
+        return;
+      }
+      windowFull = false;
       phase("Planning");
       let nextWake = Infinity, first = -1;
       const candidates: PrefetchCue[] = [];
@@ -503,14 +538,16 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
         if (candidates.length === lookaheadLimit) break;
       }
       if (!candidates.length) {
-        if (Number.isFinite(nextWake)) { phase("Cooling", nextWake); wakeAt(nextWake); }
-        else phase("Idle");
+        if (Number.isFinite(nextWake)) { phase(activePhase() ?? "Cooling", nextWake); wakeAt(nextWake); }
+        else phase(activePhase() ?? "Idle");
         return;
       }
       void open(first, candidates);
       // open 在首个 await 前已登记 opening 与 busy；没有登记则说明同步失败，退出循环。
       if (blocked || openings.size + flights.length <= 0) return;
     }
+    // 最后一个槽刚被占用时也要记录水位，后续帧在释放槽位前无需重查。
+    syncHighWater(cueCount);
   }
   function staysFull(): boolean {
     return state.phase === "Full" && timer === undefined && flights.length === 0 && openings.size === 0 &&
@@ -540,7 +577,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       // 播放端为每次 hydration 交付独立快照。动态接受与在途状态仍在候选序号上检查。
       hydrated = accepted;
       confirmed.clear(); texts.clear(); retries.clear();
-      firstBlock = true; blocked = false; rateUntil = 0;
+      firstBlock = true; windowFull = false; blocked = false; rateUntil = 0;
       lastFailure = null;
       notify(null);
       pump();
@@ -551,6 +588,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       // 时间线修订也必须作废旧计划；调用方追加前先保留已接受正文投影。
       const hadLiveState = flights.length > 0 || preview.length > 0;
       release("timeline_changed");
+      windowFull = false;
       preview.length = 0;
       lastObservedCueIndex = -1;
       change({ type: "seek" });
@@ -576,6 +614,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       clearTimer();
       const hadFlights = flights.length > 0;
       release("seek");
+      windowFull = false;
       change({ type: "seek" });
       pump();
       if (hadFlights) deps.onLiveChange?.();
@@ -626,6 +665,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      windowFull = false;
       clearTimer();
       release("disposed");
       setTimeline([]);

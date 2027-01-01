@@ -1,10 +1,14 @@
+// [INPUT]: 依赖字幕来源策略、播放会话和设置默认值。
+// [OUTPUT]: 验证翻译指令和 AI 设置。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, expect, it } from "vitest";
 import { resolveSubtitles } from "../../../../extension/src/subtitleSourcePolicy";
 import { createPlaybackSession } from "../../../../extension/src/content/playbackSession";
-import { createDefaultSettings, defaultTranslationPrompt } from "../../../../extension/src/settingsDefaults";
+import { createDefaultSettings, DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide } from "../../../../extension/src/settingsDefaults";
 import type { NativeSelectionSnapshot } from "../../../../extension/src/runtimeTypes";
 import { countMax } from "./counts";
-import { editorText, isFollowingDefault, STYLE_GUIDE_MAX, storedValueFor, styleBytes } from "./styleGuide";
+import { isFollowingDefault, STYLE_GUIDE_MAX, storedValueFor, styleBytes } from "./styleGuide";
 
 const tracks = [
   { key: "ja-1", language: "ja", label: "Japanese", type: "manual", format: "text", origin: "human" },
@@ -16,19 +20,14 @@ const selected: NativeSelectionSnapshot = {
 };
 
 describe("style guide: empty string follows the default prompt", () => {
-  it("shows the current UI language default text while storage stays empty", () => {
+  it("displays the effective guide and keeps the default represented by an empty string", () => {
     expect(isFollowingDefault("")).toBe(true);
     expect(isFollowingDefault("   ")).toBe(true);
-    expect(isFollowingDefault(defaultTranslationPrompt())).toBe(false);
+    expect(isFollowingDefault(DEFAULT_TRANSLATION_PROMPT)).toBe(true);
     expect(isFollowingDefault("请口语化")).toBe(false);
-    expect(editorText("", "en")).toBe(defaultTranslationPrompt("en"));
-    expect(editorText("", "zh_CN")).toBe(defaultTranslationPrompt("zh_CN"));
-    expect(editorText("请口语化", "en")).toBe("请口语化");
-  });
-
-  it("treats a literal copy of either built-in default as following the default", () => {
-    expect(storedValueFor(defaultTranslationPrompt("en"))).toBe("");
-    expect(storedValueFor(defaultTranslationPrompt("zh"))).toBe("");
+    expect(resolveTranslationStyleGuide("")).toBe(DEFAULT_TRANSLATION_PROMPT);
+    expect(resolveTranslationStyleGuide("  请口语化  ")).toBe("请口语化");
+    expect(storedValueFor(DEFAULT_TRANSLATION_PROMPT)).toBe("");
     expect(storedValueFor("  请口语化  ")).toBe("请口语化");
   });
 
@@ -41,14 +40,6 @@ describe("style guide: empty string follows the default prompt", () => {
     expect(storedValueFor("  \n ")).toBe("");
   });
 
-  it("provides localized default translation prompts for Chinese and English", () => {
-    expect(defaultTranslationPrompt("en")).toContain("You are a professional film and TV subtitle translator");
-    expect(defaultTranslationPrompt("en-US")).toContain("You are a professional film and TV subtitle translator");
-    expect(defaultTranslationPrompt("ja")).toContain("You are a professional film and TV subtitle translator");
-    expect(defaultTranslationPrompt("zh-CN")).toContain("你是一位专业的影视字幕翻译员");
-    expect(defaultTranslationPrompt("zh_TW")).toContain("你是一位专业的影视字幕翻译员");
-    expect(defaultTranslationPrompt()).toContain("You are a professional film and TV subtitle translator");
-  });
 });
 
 describe("count range", () => {

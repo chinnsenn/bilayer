@@ -1,4 +1,8 @@
 
+# [INPUT]: 界面、Safari 引导和预览依赖的变更。
+# [OUTPUT]: Chromium 验收结果与失败证据。
+# [POS]: 拉取请求和手动触发的界面验证入口。
+# [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 name: UI Verify
 
 on:
@@ -7,6 +11,7 @@ on:
     paths:
       - ui/**
       - dev/ui-preview/**
+      - scripts/safari-native/**
       - extension/locales/**
       - extension/icons/icon-128.png
       - extension/src/content/overlay*.ts

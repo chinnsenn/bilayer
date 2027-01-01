@@ -1,4 +1,8 @@
-import { siteForUrl } from "../../../extension/src/siteRegistry";
+// [INPUT]: 当前播放路由、站点偏好、权限与帧内状态快照。
+// [OUTPUT]: 导出嵌入地址校验、工具栏状态模型和单站偏好补丁。
+// [POS]: 工具栏复用设置页的媒体身份校验，按本片和本站区分停用状态。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { siteForUrl, youtubeEmbedId } from "../../../extension/src/siteRegistry";
 import { isPlaybackDiagnosticsState, type PlaybackDiagnosticsState } from "../../../extension/src/diagnosticsTypes";
 import { mediaIdOf } from "../lib/pageState";
 import type { StoredSettings } from "../../../extension/src/settingsTypes";
@@ -9,6 +13,7 @@ export type PopupStatus =
   | "notVideo"
   | "unauthorized"
   | "disabled"
+  | "embedOff"
   | "disconnected"
   | "reading"
   | "unavailable"
@@ -36,6 +41,7 @@ const statusStyles: Record<PopupStatus, PopupStatusStyle> = {
   notVideo: { tone: "neutral", symbol: "—" },
   unauthorized: { tone: "warning", symbol: "!" },
   disabled: { tone: "neutral", symbol: "—" },
+  embedOff: { tone: "neutral", symbol: "—" },
   disconnected: { tone: "error", symbol: "×" },
   reading: { tone: "pending", symbol: "…" },
   unavailable: { tone: "error", symbol: "×" },
@@ -74,6 +80,13 @@ export interface PopupModel {
   waitingForAi: boolean;
   siteOff: boolean;
   style: PopupStatusStyle;
+}
+/** 仅接纳当前标签中由后台授予焦点的嵌入播放器返回的规范地址。 */
+export function activeEmbedUrl(response: unknown): string {
+  if (!response || typeof response !== "object" || !("url" in response) || typeof response.url !== "string") return "";
+  const videoId = youtubeEmbedId(response.url);
+  if (!videoId || response.url !== new URL(response.url).origin + "/embed/" + videoId) return "";
+  return mediaIdOf(response as Parameters<typeof mediaIdOf>[0], response.url) ? response.url : "";
 }
 export function buildPopupModel(
   url: string,
@@ -114,6 +127,7 @@ export function buildPopupModel(
   const data = response as Record<string, unknown>;
   // 复用设置页同一媒体身份校验：Bilibili av 路由的规范媒体身份是 BV…:cid，不能按 av 前缀比较。
   if (!mediaIdOf(data as Parameters<typeof mediaIdOf>[0], url)) return done("disconnected");
+  if (data.embedOff === true && youtubeEmbedId(url)) return done("embedOff");
   if (data.subtitleAvailability === "unknown") return done("reading");
   if (data.subtitleAvailability === "unread") return done("unavailable");
   const playbackDiagnostics = isPlaybackDiagnosticsState(data.playbackDiagnostics) ? data.playbackDiagnostics : null;

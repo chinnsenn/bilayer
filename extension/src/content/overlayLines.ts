@@ -1,5 +1,5 @@
 
-import type { SubtitleCueInput } from "./overlay";
+import type { SubtitleCueInput } from "./overlayTypes";
 import type { SubtitleLine } from "./overlayTemplate";
 
 /** 通过校验的注音 span：下标、原文片段与假名读音。 */

@@ -1,0 +1,10 @@
+version: 2
+
+secret:
+  ignore_known_secrets: true
+  ignored_paths:
+    - "tests/**"
+    - "dev/**"
+    - "extension/locales/**"
+    - "site/src/content/locales/**"
+    - "package-lock.json"

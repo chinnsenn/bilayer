@@ -91,7 +91,7 @@ test("D145 f17ea245 model search never becomes current selection and selected op
   for (const model of ["a", "alpha", "beta"]) {
     const draft = Vue.shallowRef({ model, templateId: "custom" });
     const state = { draft, busy: Vue.ref(false), discovery: { models: Vue.ref(["a", "alpha", "beta"]), fetching: Vue.ref(false),
-      completed: Vue.ref(true), failureKey: Vue.ref(""), failureTrace: Vue.ref(null) }, discover: async () => true };
+      completed: Vue.ref(true), partial: Vue.ref(false), failureKey: Vue.ref(""), failureTrace: Vue.ref(null) }, discover: async () => true };
     const updates = [];
     const view = mount(Component, { state, touched: false, discoveryEpoch: 0, validateForDiscover: () => true,
       "onUpdate:model": value => { updates.push(value); draft.value = { ...draft.value, model: value }; } });
@@ -154,7 +154,7 @@ test("D171 9000bc4d replacement template commands choose the clicked template un
         const draft = h.dialog.draft.value;
         assert.equal(draft.templateId, entry.id);
         assert.equal(draft.endpoint, entry.endpoint);
-        assert.equal(draft.model, entry.model);
+        assert.equal(draft.model, "");
         assert.equal(draft.name, entry.isCustom ? "" : entry.label);
         assert.deepEqual(h.operations, []);
       }

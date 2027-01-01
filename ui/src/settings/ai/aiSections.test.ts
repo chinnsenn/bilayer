@@ -1,10 +1,14 @@
+// [INPUT]: 依赖Vue 挂载环境和设置默认值。
+// [OUTPUT]: 验证AI 设置分区交互。
+// [POS]: 设置页回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createHostRenderer, compileSfc } from "../../../../tests/runtime/helpers/vueHost";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { setImmediate } from "node:timers/promises";
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { defaultTranslationPrompt } from "../../../../extension/src/settingsDefaults";
+import { DEFAULT_TRANSLATION_PROMPT, resolveTranslationStyleGuide } from "../../../../extension/src/settingsDefaults";
 import * as counts from "./counts";
 import * as languages from "./languages";
 import * as styleGuide from "./styleGuide";
@@ -232,6 +236,7 @@ const modules: Record<string, unknown> = {
   "../ai/styleGuide": styleGuide,
   "../../../../extension/src/subtitleSourcePolicy": subtitleSourcePolicy,
   "../../../../extension/src/glossary": glossary,
+  "../../../../extension/src/settingsDefaults": { resolveTranslationStyleGuide },
   "../services/permissions": permissions,
   "./counts": counts,
   "./languages": languages,
@@ -691,11 +696,11 @@ describe("translation style prompt", () => {
     return byProp(root, "id", "ai-style-guide")!;
   }
 
-  it("shows the localized default text and its UTF-8 byte count while storage is empty", () => {
+  it("shows the effective default text and its UTF-8 byte count while storage is empty", () => {
     store.settings.value = { aiStyleGuide: "" };
     const root = mount(() => Vue.h(styleSection));
-    expect(editor(root).props.value).toBe(defaultTranslationPrompt("en"));
-    expect(text(root)).toContain(`${styleBytes(defaultTranslationPrompt("en"))} / 2000 bytes`);
+    expect(editor(root).props.value).toBe(DEFAULT_TRANSLATION_PROMPT);
+    expect(text(root)).toContain(`${styleBytes(DEFAULT_TRANSLATION_PROMPT)} / 2000 bytes`);
   });
 
   it("saves a custom prompt on blur and restores the default", async () => {
@@ -709,6 +714,18 @@ describe("translation style prompt", () => {
     buttonNamed(root, "aiStyleRestore").props.onClick();
     await flush();
     expect(store.apply).toHaveBeenLastCalledWith({ aiStyleGuide: "" });
+    expect(editor(root).props.value).toBe(DEFAULT_TRANSLATION_PROMPT);
+  });
+
+  it("restores the displayed default after the user clears the editor", async () => {
+    store.settings.value = { aiStyleGuide: "" };
+    const root = mount(() => Vue.h(styleSection));
+    editor(root).props.onInput({ target: { value: "   " } });
+    await flush();
+    editor(root).props.onBlur();
+    await flush();
+    expect(store.apply).not.toHaveBeenCalled();
+    expect(editor(root).props.value).toBe(DEFAULT_TRANSLATION_PROMPT);
   });
 
   it("commits an unblurred prompt before Escape closes the drawer", async () => {

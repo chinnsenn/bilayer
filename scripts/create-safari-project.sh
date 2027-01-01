@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# [INPUT]: WXT Safari 扩展与欢迎页资源、宿主模板和 converter。
+# [OUTPUT]: 写入版本、扩展标识及原生资源的 Xcode 工程。
+# [POS]: Safari 宿主工程的确定性生成入口。
+# [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 
 set -euo pipefail
 
@@ -11,7 +15,6 @@ BUNDLE_ID="${BUNDLE_ID:-com.chinnsenn.bilayer}"
 DEBUG_BUNDLE_ID="${DEBUG_BUNDLE_ID:-$BUNDLE_ID.dev}"
 PBXPROJ="$PROJECT_DIR/$APP_NAME/$APP_NAME.xcodeproj/project.pbxproj"
 JSON_PROJECT="$PROJECT_DIR/$APP_NAME/$APP_NAME.xcodeproj/project.xcproj"
-VIEW_CONTROLLER="$PROJECT_DIR/$APP_NAME/$APP_NAME/ViewController.swift"
 APP_INFO_PLIST="$PROJECT_DIR/$APP_NAME/$APP_NAME/Info.plist"
 VERSION="$(node -p "require('$ROOT_DIR/package.json').version")"
 IFS=. read -r VERSION_MAJOR VERSION_MINOR VERSION_PATCH <<< "$VERSION"
@@ -121,16 +124,23 @@ if [[ -f "$APP_INFO_PLIST" ]] && ! /usr/libexec/PlistBuddy -c "Print :SafariExte
   /usr/libexec/PlistBuddy -c "Add :SafariExtensionBundleIdentifier string \$(SAFARI_EXTENSION_BUNDLE_IDENTIFIER)" "$APP_INFO_PLIST"
 fi
 
-if [[ -f "$VIEW_CONTROLLER" ]]; then
-  export BUNDLE_ID
-  /usr/bin/perl -0pi -e '
-    s|let extensionBundleIdentifier = "[^"]+"|let extensionBundleIdentifier =\n    Bundle.main.object(forInfoDictionaryKey: "SafariExtensionBundleIdentifier") as? String ??\n    "$ENV{BUNDLE_ID}.Extension"|g
-  ' "$VIEW_CONTROLLER"
-fi
-
 # 原生诊断保存：converter 只登记三个 Swift 编译单元，共享合同在生成时前置拼接，
 # 不按随机 pbxproj UUID 追加文件；宿主与 .appex 各得一份合同副本。
 NATIVE_DIR="$ROOT_DIR/scripts/safari-native"
+# 覆盖 converter 已登记的编译单元与资源，保留工程本身的引用。
+for relative in ViewController.swift Resources/Base.lproj/Main.html Resources/Script.js Resources/Style.css; do
+  target="$PROJECT_DIR/$APP_NAME/$APP_NAME/$relative"
+  if [[ ! -f "$target" ]]; then
+    echo "converter 缺少宿主安装页文件 $relative" >&2
+    exit 1
+  fi
+  if [[ "$relative" == "Resources/Style.css" ]]; then
+    node "$NATIVE_DIR/guideStyles.mjs" "$EXTENSION_DIR" "$target"
+  else
+    cp "$NATIVE_DIR/${relative##*/}" "$target"
+  fi
+done
+
 NATIVE_APP_DELEGATE="$PROJECT_DIR/$APP_NAME/$APP_NAME/AppDelegate.swift"
 NATIVE_HANDLER="$PROJECT_DIR/$APP_NAME/$APP_NAME Extension/SafariWebExtensionHandler.swift"
 for template in \

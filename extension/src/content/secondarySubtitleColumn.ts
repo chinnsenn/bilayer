@@ -1,5 +1,7 @@
-
-
+// [INPUT]: 依赖播放菜单状态、共享字幕标签与站点原生菜单接口。
+// [OUTPUT]: 提供第二字幕列模型和操作转发。
+// [POS]: 把第二字幕选择投影到站点菜单。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { translator } from "../i18n";
 import { languageLabelKey } from "../../../ui/src/settings/ai/languages";
 import { languageLabel, trackLabel } from "../../../ui/src/player-menu/model";
@@ -53,10 +55,10 @@ function buildSecondaryColumnModel(state: PlayerMenuState, t: TFunction): Column
     const sameLanguage = languageCounts.get(language)! > 1;
     items.push({
       id: `track:${track.key}`,
-      label: sameLanguage ? trackLabel(track, t) : language,
+      label: sameLanguage || track.origin === "site-translation" ? trackLabel(track, t, tracks) : language,
       selected: choice.kind === "track" && choice.trackKey === track.key,
       disabled: false,
-      hint: "",
+      hint: track.origin === "site-translation" ? t("playerMenuPlatformTranslation") : "",
     });
   }
   if (choice.kind === "track" && !tracks.some((track) => track.key === choice.trackKey)) {

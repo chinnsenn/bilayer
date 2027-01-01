@@ -1,3 +1,7 @@
+// [INPUT]: 依赖语言注册表、翻译实例与消息路由。
+// [OUTPUT]: 验证语言切换、资源加载与回退。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +11,6 @@ import { createTranslator, resolveLocale } from "../../extension/src/i18n";
 import { matchBrowserLocale, resolveNativeCopyLocale } from "../../extension/src/localeRegistry";
 import { createMessageRouter } from "../../extension/src/background/message_router";
 import { parseAndValidateSettingsImport } from "../../extension/src/settingsTransfer";
-import { defaultTranslationPrompt } from "../../extension/src/settingsDefaults";
 import { checkLocales, checkLocaleUsage, checkNoChineseFallbacks, computeSourceRecord, extractUsedKeys, updateSourceHashes } from "../../scripts/check-locales.mjs";
 import { auditContentLocaleKeys } from "../../scripts/check.mjs";
 import { extractContentKeys } from "../../scripts/generate-locales.mjs";
@@ -282,8 +285,8 @@ test("English and Chinese plurals resolve consistently for 0, 1, and 2", async (
   assert.equal(page.translator.t("diagnosticsOccurrences", { count: 2, p1: "2" }), "2 times");
   assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 1, p1: "1" }), "Completed (1 line)");
   assert.equal(page.translator.t("diagnosticsCompletedCount", { count: 2, p1: "2" }), "Completed (2 lines)");
-  assert.equal(page.translator.t("aiContextSummary", { count: 1, p1: "1" }), "1 context subtitle on each side");
-  assert.equal(page.translator.t("aiContextSummary", { count: 2, p1: "2" }), "2 context subtitles on each side");
+  assert.equal(page.translator.t("aiContextSummary", { count: 1, p1: "1" }), "1 previous subtitle");
+  assert.equal(page.translator.t("aiContextSummary", { count: 2, p1: "2" }), "2 previous subtitles");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 1, p1: "1" }), "1 work");
   assert.equal(page.translator.t("aiGlossaryWorkCount", { count: 2, p1: "2" }), "2 works");
   await page.change("zh_CN");
@@ -421,17 +424,6 @@ test("settings import coerces unknown uiLanguage strings to auto while rejecting
   }));
   assert.equal(nonString.ok, false);
   assert.equal(nonString.errorCode, "invalid_value");
-});
-
-test("defaultTranslationPrompt returns Chinese only for zh* and English for all other languages", () => {
-  assert.ok(defaultTranslationPrompt("zh_CN").includes("专业"));
-  assert.ok(defaultTranslationPrompt("zh-TW").includes("专业"));
-  assert.ok(defaultTranslationPrompt("zh").includes("专业"));
-  assert.ok(defaultTranslationPrompt("en").includes("professional"));
-  assert.ok(defaultTranslationPrompt("ja").includes("professional"));
-  assert.ok(defaultTranslationPrompt("ko").includes("professional"));
-  assert.ok(defaultTranslationPrompt("es").includes("professional"));
-  assert.ok(defaultTranslationPrompt().includes("professional"));
 });
 
 test("CLDR plural checker, stale hash tracker, and two-tier strict gate enforce invariants", () => {

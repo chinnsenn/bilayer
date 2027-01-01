@@ -1,5 +1,5 @@
 import type { Cue, MediaContext, NativeSelectionEvent, NativeSelectionSnapshot, Track } from "../runtimeTypes";
-import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenu";
+import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenuAction";
 import type { NetflixPlotMetadata } from "../episodePlotContext";
 export interface GeometryFrame {
   left: number;
@@ -92,7 +92,6 @@ export interface AdapterGeometry {
   observe(listener: (snapshot: AdapterGeometrySnapshot) => void): Disposer;
 }
 export interface AdapterControlsBehavior {
-  readonly displayToggleWithNativeMenu?: boolean;
   readonly keepButtonWithNativeMenu?: boolean;
   readonly pinBeforeAnchor?: boolean;
   readonly omitSlotMargin?: boolean;

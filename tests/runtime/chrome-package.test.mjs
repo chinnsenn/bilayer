@@ -1,4 +1,7 @@
-
+// [INPUT]: 依赖打包脚本、命令清单和临时扩展目录。
+// [OUTPUT]: 验证浏览器打包入口、归档路径与载荷边界。
+// [POS]: Chrome、Edge 与 Safari 临时扩展 ZIP 归档的运行时测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { archiveFiles as readArchiveFiles, createExtensionOutput, extensionRoot, listFiles, temporaryDirectory, version } from "./helpers/packageFixture.mjs";
 import { execFileSync } from "node:child_process";
@@ -6,11 +9,60 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
 import { packageChromeExtension } from "../../scripts/package-chrome.mjs";
+import { packageTemporarySafariExtension } from "../../scripts/package-safari-temporary.mjs";
 
 
 function createChromeOutput(outputDir, options = {}) {
   return createExtensionOutput(outputDir, { browser: "chrome", ...options });
 }
+
+test("browser-specific package commands keep Safari installation separate", () => {
+  const { scripts } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+  assert.match(scripts["package:chrome"], /package-chrome\.mjs(?: chrome)?$/);
+  assert.match(scripts["package:edge"], /package-chrome\.mjs edge$/);
+  assert.match(scripts["package:firefox"], /package-firefox\.mjs$/);
+  assert.match(scripts["package:safari"], /package-dmg\.sh$/);
+  assert.match(scripts["package:safari:local"], /package-dmg\.sh --local$/);
+  assert.match(scripts["package:safari:temporary"], /npm run build:safari && node scripts\/package-safari-temporary\.mjs$/);
+  assert.doesNotMatch(scripts["package:safari:temporary"], /package-dmg|sign-app|safari:project/);
+  assert.match(scripts["install:safari"], /install-app\.sh$/);
+  for (const browser of ["chrome", "edge", "firefox", "safari", "safari:local", "safari:temporary"]) {
+    assert.doesNotMatch(scripts["package:" + browser], /install-app|install:safari/);
+  }
+  assert.equal(scripts["install:app"], undefined);
+  assert.equal(scripts["package:dmg"], undefined);
+});
+
+test("Safari temporary ZIP keeps the web manifest at archive root without a native app", (context) => {
+  const root = temporaryDirectory(context, "bilayer-safari-temporary-");
+  const output = join(root, ".output/safari-mv3");
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+  writeFileSync(join(output, "manifest.json"), JSON.stringify({ manifest_version: 3, version }));
+  writeFileSync(join(output, "background.js"), "globalThis.fixture = true;");
+  const env = { BILAYER_BUILD_TIME: "2026-10-14T19:30:45Z" };
+  const { stagingDir, archivePath } = packageTemporarySafariExtension({ root, env });
+  assert.equal(stagingDir, join(root, "build/safari-temporary"));
+  assert.equal(archivePath, join(root, "dist", `Bilayer-${version}-build.20261014.1930-safari-temporary.zip`));
+  assert.deepEqual(readArchiveFiles(archivePath).sort(), ["background.js", "manifest.json"]);
+});
+
+test("Chrome and Edge share a build but stage and archive independently", (context) => {
+  const root = temporaryDirectory(context, "bilayer-chromium-target-");
+  const output = join(root, ".output/chrome-mv3");
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
+  writeFileSync(join(output, "manifest.json"), JSON.stringify({ manifest_version: 3, version }));
+  const env = { BILAYER_BUILD_TIME: "2026-10-14T19:30:45Z" };
+  const chrome = packageChromeExtension({ root, env });
+  const edge = packageChromeExtension({ root, env, target: "edge" });
+  for (const [target, result] of [["chrome", chrome], ["edge", edge]]) {
+    assert.equal(result.stagingDir, join(root, "build", target + "-extension"));
+    assert.equal(result.archivePath, join(root, "dist", `Bilayer-${version}-build.20261014.1930-${target}.zip`));
+    assert.deepEqual(readArchiveFiles(result.archivePath), ["manifest.json"]);
+  }
+  assert.throws(() => packageChromeExtension({ root, target: "../safari" }), /Unsupported Chromium target/);
+});
 
 test("Chrome ZIP keeps the manifest at archive root and ships the WXT runtime files only", (context) => {
   const temporaryRoot = temporaryDirectory(context, "bilayer-chrome-package-");
@@ -120,7 +172,6 @@ test("Chrome packaging refuses a stale build output and excludes foreign agent c
   packageChromeExtension({ sourceDir, stagingDir, archivePath });
   const stagedFiles = listFiles(stagingDir);
   assert.ok(stagedFiles.includes("chunks/runtime.js"));
-  // 归档器按扩展名白名单以外的内容原样复制（只跳过点文件），因此外部 CLAUDE.md 会随包走；
   assert.ok(!stagedFiles.includes("chunks/CLAUDE.md"), "foreign agent context must be filtered from the package");
   const archiveFiles = execFileSync("unzip", ["-Z1", archivePath], { encoding: "utf8" });
   assert.ok(!archiveFiles.includes("chunks/CLAUDE.md"), "foreign file must not be archived");

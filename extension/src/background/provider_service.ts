@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: Provider transport, protocol adapters, settings and the subtitle line contract.
+ * [OUTPUT]: Provider connection probes, model catalogs, readiness and HTTP error classification.
+ * [POS]: Authorizes provider settings operations and shares the request transport with background callers.
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import { errorTrace, modelText, rawTrace, responseShape } from "./failure_trace";
 import { isTranslationCacheIdentity, type TranslationCacheIdentity } from "../runtimeTypes";
 import { translator, t } from "../i18n";
@@ -12,7 +18,8 @@ import { isRecord, type JsonObject } from "./types";
 import { createProviderHeadersTransport, providerSnapshot, ProviderTransportError, type ProviderSnapshot, type ProviderRequestOptions, type ProviderTransport } from "./provider_headers_transport";
 import type { ApiKind } from "../settingsTypes";
 import { normalizeProviderProtocol } from "../providerHeaders";
-import { providerCostInfo, type ProviderCostInfo } from "../providerPresets";
+import { LOCAL_ENDPOINT, providerCostInfo, type ProviderCostInfo } from "../providerPresets";
+import { hasUrlCredentials } from "../urlSafety";
 import { defaultEndpoint, endpointMatchesApiKind } from "../providerProtocol";
 import { modelsUrl } from "./provider_protocol_adapter";
 export function parseRetryAfterMs(value: string | null, now = Date.now()): number {
@@ -33,7 +40,13 @@ export function classifyProviderError(status: number, content: string): string {
     } catch { /* HTTP 错误正文可能不是 JSON。 */ }
     return "rate_limit";
   }
-  if (status === 400 || status === 404 || status === 422) return "configuration";
+  if (status === 400 || status === 404 || status === 422) {
+    try {
+      const body: unknown = JSON.parse(content);
+      if (isRecord(body) && isRecord(body.error) && body.error.code === "model_not_found") return "model_not_found";
+    } catch { /* HTTP 错误正文可能不是 JSON。 */ }
+    return "configuration";
+  }
   return "unavailable";
 }
 interface ProviderContext { isAllowedTestSender(sender: Sender): boolean }
@@ -56,8 +69,8 @@ export function createProviderService({ runtime, settings, context }: {
 }): ProviderService {
   const { pickProvider } = settings;
   const OPENAI_ENDPOINT = defaultEndpoint("chat_completions");
-  const KEYLESS_ENDPOINT = "http://localhost:11434/v1/chat/completions";
   const MAX_RESPONSE_BYTES = 80000;
+  const MAX_CATALOG_BYTES = 8 * 1024 * 1024;
   const MODEL_PATTERN = /^[^\s\x00-\x1f]{1,120}$/;
   const PROVIDER_PATTERN = /^[\w-]{1,48}$/;
   const transport = createProviderHeadersTransport({ runtime });
@@ -203,14 +216,24 @@ export function createProviderService({ runtime, settings, context }: {
     const controller = new AbortController();
     let requestCount = 0;
     try {
-      const { response, content: body } = await transport.requestText(modelEndpoint, "GET", snapshot, { signal: controller.signal, onDispatch: () => { requestCount++; } });
-      if (!response.ok) return { ok: false, errorCode: classifyProviderError(response.status, body), requestCount, status: response.status, ...rawTrace(body), ...responseShape(body, response.headers.get("content-type") ?? "", false, false) };
-      if (new TextEncoder().encode(body).length > MAX_RESPONSE_BYTES) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...responseShape(body, response.headers.get("content-type") ?? "", false, false) };
-      const data: unknown = JSON.parse(body);
-      if (!isRecord(data) || !Array.isArray(data.data)) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...rawTrace(body), ...responseShape(body, response.headers.get("content-type") ?? "", false, false) };
-      const models = [...new Set(data.data.map((item: unknown) => isRecord(item) ? item.id : undefined)
-        .filter((id: unknown): id is string => typeof id === "string" && MODEL_PATTERN.test(id)))].sort();
-      return { ok: true, models: models.slice(0, 200), requestCount };
+      const { response, content: body } = await transport.requestText(modelEndpoint, "GET", snapshot, {
+        signal: controller.signal, maxResponseBytes: MAX_CATALOG_BYTES, onDispatch: () => { requestCount++; },
+      });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!response.ok) return { ok: false, errorCode: classifyProviderError(response.status, body), requestCount, status: response.status, ...rawTrace(body), ...responseShape(body, contentType, false, false) };
+      let data: unknown;
+      try { data = JSON.parse(body); } catch { /* Report malformed catalogs as invalid responses. */ }
+      const ollamaEmpty = endpoint === LOCAL_ENDPOINT && isRecord(data) && data.data === null;
+      if (!isRecord(data) || (!Array.isArray(data.data) && !ollamaEmpty)) {
+        return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...rawTrace(body), ...responseShape(body, contentType, false, false) };
+      }
+      const entries: unknown[] = Array.isArray(data.data) ? data.data : [];
+      const ids = entries.map((item) => isRecord(item) ? item.id : undefined)
+        .filter((id): id is string => typeof id === "string" && MODEL_PATTERN.test(id));
+      const partial = ids.length < entries.length
+        || data.has_more === true || Boolean(data.next || data.next_page || data.next_cursor || data.next_page_token)
+        || /;\s*rel\s*=\s*(?:"next"|next)(?=\s*[,;]|\s*$)/i.test(response.headers.get("link") ?? "");
+      return { ok: true, models: [...new Set(ids)].sort(), partial, requestCount };
     } catch (error) { return { ok: false, errorCode: transportFailure(error), requestCount, ...rawTrace(errorTrace(error)) }; }
   }
   function isValidEndpoint(raw: unknown, apiKind: ApiKind = "chat_completions"): raw is string {
@@ -218,14 +241,14 @@ export function createProviderService({ runtime, settings, context }: {
     try {
       const url = new URL(raw);
       const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-      return (url.protocol === "https:" || url.protocol === "http:" && loopback) && !url.username && !url.password && !url.search && !url.hash &&
+      return (url.protocol === "https:" || url.protocol === "http:" && loopback) && !hasUrlCredentials(url) && !url.search && !url.hash &&
         endpointMatchesApiKind(raw, apiKind) && url.href === raw;
     } catch { return false; }
   }
   function providerIsConfigured(provider: Provider | null): boolean {
     if (!provider) return false;
     return typeof provider.credential === "string" && Boolean(provider.credential.trim()) ||
-      provider.endpoint === KEYLESS_ENDPOINT;
+      provider.endpoint === LOCAL_ENDPOINT;
   }
   async function aiReadinessSnapshot() {
     const stored = await settings.read({ providers: [], aiProviderId: DEFAULT_SETTINGS.aiProviderId, uiLanguage: "auto" });

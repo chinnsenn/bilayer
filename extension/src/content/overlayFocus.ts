@@ -1,6 +1,6 @@
 
 import { isLineElement, readClientRect, type SubtitleLine } from "./overlayTemplate";
-import type { SubtitleContextIntent, SubtitleLineLabels, SubtitleRole } from "./overlay";
+import type { SubtitleContextIntent, SubtitleLineLabels, SubtitleRole } from "./overlayTypes";
 
 /** roving 索引按可见行顺序推进；越界夹住，空列表返回 -1。 */
 export function stepRovingIndex(current: number, length: number, direction: -1 | 1): number {

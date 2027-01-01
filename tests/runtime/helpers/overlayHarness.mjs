@@ -148,6 +148,17 @@ export function createOverlay({
   editMeta.hidden = true;
   const editDone = fakeElement("button");
   editDone.hidden = true;
+  const editHud = fakeElement("div");
+  editHud.hidden = true;
+  const editHudRolePrimary = fakeElement("button");
+  const editHudRoleSecondary = fakeElement("button");
+  const editHudSizeStepper = fakeElement("div");
+  const editHudSizeDec = fakeElement("button");
+  const editHudSizeInc = fakeElement("button");
+  const editHudSizeValue = fakeElement("span");
+  const editHudWidthValue = fakeElement("span");
+  const editHudMore = fakeElement("button");
+  editHudMore.hidden = true;
   const editAffordance = fakeElement("button");
   editAffordance.hidden = true;
   const grips = {};
@@ -161,6 +172,15 @@ export function createOverlay({
     [".edit-band", editBand],
     [".edit-readout", editReadout],
     [".edit-meta", editMeta],
+    [".edit-hud", editHud],
+    ['[data-hud="role-primary"]', editHudRolePrimary],
+    ['[data-hud="role-secondary"]', editHudRoleSecondary],
+    ['[data-hud="size-stepper"]', editHudSizeStepper],
+    ['[data-hud="size-dec"]', editHudSizeDec],
+    ['[data-hud="size-inc"]', editHudSizeInc],
+    ['[data-hud="size-value"]', editHudSizeValue],
+    ['[data-hud="width-value"]', editHudWidthValue],
+    ['[data-hud="more"]', editHudMore],
     [".edit-done", editDone],
     [".edit-affordance", editAffordance],
     ...Object.entries(grips).map(([grip, element]) => [`[data-grip="${grip}"]`, element])
@@ -187,8 +207,21 @@ export function createOverlay({
       }
     }
   };
+  const documentListeners = new Map();
   const document = {
     activeElement: null,
+    addEventListener(type, listener) {
+      if (!documentListeners.has(type)) documentListeners.set(type, []);
+      documentListeners.get(type).push(listener);
+    },
+    removeEventListener(type, listener) {
+      documentListeners.set(type, (documentListeners.get(type) ?? []).filter((item) => item !== listener));
+    },
+    dispatch(type, event = {}) {
+      for (const listener of [...(documentListeners.get(type) ?? [])]) {
+        listener({ type, target: this, preventDefault() {}, stopPropagation() {}, ...event });
+      }
+    },
     createElement(tag) {
       if (host) return fakeElement(tag);
       host = {
@@ -245,6 +278,12 @@ export function createOverlay({
     document,
     overlay: modules.overlay.createSubtitleOverlay({ coordinateSpace, getMountTarget, getMountFrame }),
     primary, secondary, host, root, clock, documentElement, window,
-    edit: { layer: editLayer, band: editBand, readout: editReadout, meta: editMeta, done: editDone, grips, affordance: editAffordance }
+    edit: {
+      layer: editLayer, band: editBand, readout: editReadout, meta: editMeta, done: editDone,
+      hud: editHud, rolePrimary: editHudRolePrimary, roleSecondary: editHudRoleSecondary,
+      sizeStepper: editHudSizeStepper, sizeDec: editHudSizeDec, sizeInc: editHudSizeInc,
+      sizeValue: editHudSizeValue, widthValue: editHudWidthValue, more: editHudMore,
+      grips, affordance: editAffordance,
+    }
   };
 }

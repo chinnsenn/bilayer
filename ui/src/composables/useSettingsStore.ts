@@ -1,7 +1,7 @@
 /**
  * [INPUT]: Vue、设置存储事件与后台设置导入及服务操作。
  * [OUTPUT]: 提供设置页的读取、普通设置写入、服务选择与确认导入。
- * [POS]: 为设置页串行提交本页写入，并同步外部存储变化。
+ * [POS]: 串行提交设置写入，同步外部变化，按导入范围核验回包丢失的更新。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { getCurrentInstance, onBeforeUnmount, onMounted, readonly, ref, shallowRef, type Ref } from "vue";
@@ -19,11 +19,12 @@ export type SettingsImportOutcome = SettingsImportCommitResult
   | { ok: false; unconfirmed: true };
 
 // 导入合同中的对象值只有一层标量字段。存储往返可改变对象引用和键序。
-function matchesImportedValue(actual: unknown, expected: unknown): boolean {
+function matchesImportedValue(field: string, actual: unknown, expected: unknown): boolean {
   if (typeof expected !== "object" || expected === null) return actual === expected;
   if (typeof actual !== "object" || actual === null || Array.isArray(actual)) return false;
   const entries = Object.entries(expected);
-  return Object.keys(actual).length === entries.length
+  // 后台逐站合并偏好。备份未包含的站点沿用本机设置。
+  return (field === "sites" || Object.keys(actual).length === entries.length)
     && entries.every(([key, value]) => Object.hasOwn(actual, key) && Reflect.get(actual, key) === value);
 }
 
@@ -218,10 +219,10 @@ export function createSettingsStore(): SettingsStoreApi {
     let matches = true;
     for (const [key, expected] of entries) {
       const actual = stored[key];
-      if (!Object.hasOwn(stored, key) || !matchesImportedValue(actual, expected)) matches = false;
+      if (!Object.hasOwn(stored, key) || !matchesImportedValue(key, actual, expected)) matches = false;
       if (externalRevisions.get(key) === revisions.get(key)) {
         observed[key] = { newValue: actual };
-      } else if (!matchesImportedValue(settings.value?.[key as keyof ContentSettings], expected)) {
+      } else if (!matchesImportedValue(key, settings.value?.[key as keyof ContentSettings], expected)) {
         matches = false;
       }
     }

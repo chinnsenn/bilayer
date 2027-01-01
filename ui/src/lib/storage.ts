@@ -1,4 +1,10 @@
-import { CACHE_DEFAULTS, DEFAULT_SETTINGS, normalizeAiTargetLanguage, normalizeSecondSubtitle, withDefaults } from "../../../extension/src/settingsDefaults";
+// [INPUT]: 扩展存储 API、共享设置合同与站点偏好归一函数。
+// [OUTPUT]: 提供设置读取、普通字段写入和外部更新订阅。
+// [POS]: UI 设置存储边界。初始读取与增量同步共用字段归一逻辑。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import {
+  CACHE_DEFAULTS, DEFAULT_SETTINGS, normalizeAiTargetLanguage, normalizeSecondSubtitle, normalizeSitePreferences, withDefaults,
+} from "../../../extension/src/settingsDefaults";
 import type { StoredSettings, Provider } from "../../../extension/src/settingsTypes";
 import { callExtension } from "./runtime";
 export type { Provider } from "../../../extension/src/settingsTypes";
@@ -70,11 +76,12 @@ export function valuesFromChanges(changes: StorageChanges): Partial<SettingsStat
   for (const [key, change] of Object.entries(changes)) {
     if (!Object.hasOwn(known, key)) continue;
     const value = change.newValue === undefined ? known[key] : change.newValue;
-    patch[key] = key === "secondSubtitle"
-      ? normalizeSecondSubtitle(value)
-      : key === "aiTargetLanguage"
-        ? normalizeAiTargetLanguage(value)
-        : value;
+    switch (key) {
+      case "secondSubtitle": patch[key] = normalizeSecondSubtitle(value); break;
+      case "aiTargetLanguage": patch[key] = normalizeAiTargetLanguage(value); break;
+      case "sites": patch[key] = normalizeSitePreferences(value); break;
+      default: patch[key] = value;
+    }
   }
   return patch as Partial<SettingsState>;
 }

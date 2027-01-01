@@ -1,3 +1,7 @@
+// [INPUT]: 依赖构建检查器的访问范围审计。
+// [OUTPUT]: 验证播放权限的覆盖与隔离。
+// [POS]: 运行时回归测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -226,4 +230,35 @@ test("rejects repeated injection across identical and partially overlapping entr
     manifest.content_scripts = [entry, { ...entry, matches }];
     assert.throws(audit, { message: `firefox: content_scripts[1].matches would inject the playback script more than once on ${sites[0]}` });
   }
+});
+
+test("only the standard YouTube embed can opt into static all_frames, with no top-level duplicate", (context) => {
+  const { manifest, audit } = fixture(context);
+  const [top] = manifest.content_scripts;
+  const embed = { ...top, matches: ["https://www.youtube.com/embed/*"], all_frames: true };
+  manifest.content_scripts.push(embed);
+  assert.throws(audit, /top-frame exclusion/);
+  top.exclude_matches = [embed.matches[0]];
+  audit();
+  // 增强隐私域名按需授权。写进静态脚本同样会扩大升级时的权限范围。
+  for (const extra of ["https://www.youtube.com/*", "https://www.youtube-nocookie.com/embed/*"]) {
+    embed.matches.push(extra);
+    assert.throws(audit);
+    embed.matches.pop();
+  }
+  manifest.content_scripts.push(embed);
+  assert.throws(audit, /one restricted/);
+});
+
+test("TED and Vimeo players get the settings UI but no main-world page bridges", (context) => {
+  const { dir, manifest } = fixture(context);
+  const audit = () => auditPlaybackAccess(manifest, { dir, browser: "chrome", requireOptionalSites: true });
+  assert.throws(audit, /missing grant.*ted[.]com/);
+  const entry = { matches: ["https://www.ted.com/*"], resources: ["settings.html", "icons/icon-128.png", "assets/*.woff2"] };
+  manifest.web_accessible_resources.push(entry);
+  assert.throws(audit, /missing grant.*vimeo[.]com/);
+  entry.matches.push("https://vimeo.com/*", "https://www.vimeo.com/*", "https://player.vimeo.com/*");
+  audit();
+  entry.resources.push("netflix-page-bridge.js");
+  assert.throws(audit, /unapproved value/);
 });

@@ -8,7 +8,7 @@ Bilayer is a single WXT project that compiles Manifest V3 packages for Chrome, F
 
 ```mermaid
 flowchart LR
-  subgraph Page["Video Page (Netflix / YouTube / Bilibili)"]
+  subgraph Page["Video page or player frame"]
     Bridge["MAIN-world Page Bridge\n(netflix / bilibili / youtube-page-bridge.ts)"]
     Player["Native Video Player & Captions"]
     Shadow["Closed Shadow DOM Overlay\n+ Player Menu (ui/src/player-menu)"]
@@ -16,6 +16,7 @@ flowchart LR
   end
 
   subgraph Content["Content Script (ISOLATED world)"]
+    Tracks["Site adapters (TED / Vimeo)"]
     CS["entrypoints/bilayer.content.ts\nextension/src/content/*"]
   end
 
@@ -37,6 +38,7 @@ flowchart LR
   end
 
   Player <--> Bridge
+  Player --> Tracks --> CS
   Bridge -- "window messages\n(treated as untrusted candidates)" --> CS
   CS --> Shadow
   CS -. "authorized handoff" .-> Drawer
@@ -49,6 +51,8 @@ flowchart LR
   Coord -- "work metadata only\n(never subtitles or AI keys)" --> Glossary
   Pages -. "version check" .-> GH
 ```
+
+Standard YouTube embeds use the static content script. The privacy-enhanced host `www.youtube-nocookie.com` is an optional permission that follows the YouTube switch: `site_access.ts` registers its `/embed/*` frame script only after the user authorizes it, so an upgrade adds no required host. TED and Vimeo have separate site permissions. The Vimeo adapter runs on `https://vimeo.com/{numeric-id}` watch pages as well as standalone and embedded players at `https://player.vimeo.com/video/{numeric-id}`, reading text tracks exposed by the player. Its permission covers `vimeo.com`, `www.vimeo.com`, and `player.vimeo.com`. Standalone playback uses the normal translation pipeline. Vimeo embeds keep track selection and visibility inside the frame, use only player captions, and need no access to the surrounding page.
 
 ## 2. Translation, Cache, and Glossary Flow
 
@@ -108,7 +112,7 @@ Key invariants are enforced mechanically rather than by prose conventions:
 | `extension/src/` | Core runtime: shared contracts, `background/` services/stores, `content/` overlay & schedulers, `locales/`, and shipped notices. |
 | `ui/src/` | Vue 3 + Tailwind 4 + Reka UI components for Settings, Onboarding, Popup, and Player Menu. |
 | `dev/ui-preview/` | Isolated development preview gallery and Playwright visual/a11y checks (excluded from extension bundles). |
-| `site/` | Standalone bilingual landing page (Vite + Vue 3 + Tailwind 4) reusing Frosted Slate tokens and Twin Aperture mark. |
+| `site/` | Standalone landing page in every registered UI language (Vite + Vue 3 + Tailwind 4) reusing Frosted Slate tokens and Twin Aperture mark. |
 | `scripts/` | Build, audit, architecture, licensing, localization, benchmark, and Safari signing helpers. |
 | `cases/` | Synthetic and redistributable fixtures for parser regressions and model benchmarks. |
 | `tests/runtime/` | Vitest runtime, contract, package, architecture, and notice-generation regression suites. |

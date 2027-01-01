@@ -2,19 +2,19 @@ Use the repository’s existing build, check, and test commands.
 
 ## 项目定位与技术栈
 
-- **Bilayer**：Netflix / YouTube / Bilibili 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
+- **Bilayer**：Netflix / YouTube / Bilibili / TED / Vimeo 双语字幕 WebExtension（Chrome / Edge / Firefox / Safari MV3），优先原生字幕，缺失译文时按需接入用户自带的 AI 服务或本机 Ollama。
 - **技术栈**：WXT + TypeScript + Vue 3 + Tailwind 4 + i18next + Vitest + Playwright。
 
 ## 顶层目录
 
-- `extension/`：运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
+- [extension/](extension/AGENTS.md) 包含运行时源码（`src/background/`、`src/content/`、`src/page/`）、多语言包（`locales/`）、日语词典与图标资源。
 - `ui/`：Vue 3 + Tailwind 4 界面（`settings/`、`onboarding/`、`popup/`、`player-menu/`、`styles/`）。
 - `entrypoints/`：WXT 入口（`background.ts`、`bilayer.content.ts`、`*-page-bridge.ts`、`settings/`、`onboarding/`、`popup/`）。
-- `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店状态与外链在 `site/src/content/stores.ts`，三语文案在 `site/src/content/copy.ts`。
-- `scripts/`：构建审计、多语言校验/生成、打包与 Safari 签名脚本。
-- `tests/`：Vitest 运行时与架构不变量测试（`tests/runtime/`）。
+- `site/`：独立落地页（Vue 3 + Vite，部署至 GitHub Pages）；商店外链在 `site/src/content/stores.ts`，各商店的可安装与审核中版本由 `scripts/store-status.mjs` 在部署时写入 `site/src/content/storeStatus.json`（仓库里保持为空），文案合同在 `site/src/content/copy.ts`，各语言文案在 `site/src/content/locales/<id>.ts`（语言与扩展注册表一致），语言判断与浏览器识别在 `site/src/lib/locale.ts` 和 `browser.ts`。
+- [scripts/](scripts/AGENTS.md) 包含构建审计、后台启动探针、多语言生成、打包与 Safari 签名脚本。
+- [tests/](tests/AGENTS.md) 包含 Vitest 运行时与架构不变量测试（`tests/runtime/`）。
 - `dev/ui-preview/`：独立 UI 预览与 Playwright 检查（不进入扩展产物）。
-- `docs/`：架构、开发、多语言、分发与商店文案文档。
+- [docs/](docs/AGENTS.md) 包含架构、开发、公开字幕取样、多语言、分发与商店文案。
 
 ## 常用命令
 
@@ -22,12 +22,15 @@ Use the repository’s existing build, check, and test commands.
 - 构建：`npm run build:chrome`、`npm run build:firefox`、`npm run build:safari`、`npm run site:build`、`npm run ui:preview:build`
 - 检查与测试：`npm run check`、`npm test`
 - 多语言：`npm run locales:generate`、`npm run locales:check`、`npm run locales:sync-hashes`
-- 打包：`npm run package:chrome`、`npm run package:firefox`、`npm run package:dmg`、`npm run package:amo-source`
+- 打包：`npm run package:chrome`、`npm run package:edge`、`npm run package:firefox`、`npm run package:safari`、`npm run package:safari:local`、`npm run package:safari:temporary`、`npm run package:amo-source`
 
 ## 站点适配与播放管线
 
 - 站点清单与可选权限单一真相在 `extension/src/siteManifest.json`，注册解析在 `extension/src/siteRegistry.ts` 与 `extension/src/content/siteAdapterRegistry.ts`。
-- 各站适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
+- 内置站点适配器在 `extension/src/content/netflixAdapter.ts`、`youtubeAdapter.ts`、`bilibiliAdapter.ts`，主世界桥在 `entrypoints/*-page-bridge.ts`。
+- YouTube 嵌入页由 `extension/src/content/youtubeEmbed.ts` 按帧挂载。后台仲裁焦点。增强隐私域名 `www.youtube-nocookie.com` 按需授权并动态注册（`siteRegistry.ts` 的 `youtubePrivacyEmbed`），不得进入必需权限。
+- TED 的按需适配与字幕读取在 `extension/src/content/tedAdapter.ts` 和 `tedSubtitles.ts`。
+- Vimeo 独立与嵌入播放器共用 `extension/src/content/vimeoAdapter.ts` 与 `vimeoSubtitles.ts`。
 - 播放主控与字幕渲染在 `extension/src/content/content.ts`、`playbackCoordinator.ts`、`overlay.ts`。
 
 ## 多语言（i18n）
@@ -51,4 +54,4 @@ Use the repository’s existing build, check, and test commands.
 ## Git 与发布注意
 
 - 推送前先运行 `git remote -v` 与 `git branch -vv` 核对目标远端与分支，未获明确指示不擅自推送。
-- 版本号与发版流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- 版本号规则见 [CONTRIBUTING.md](CONTRIBUTING.md)，一键发布、商店密钥与审核状态见 [docs/distribution.md](docs/distribution.md)。

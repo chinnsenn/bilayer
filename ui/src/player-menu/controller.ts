@@ -1,3 +1,7 @@
+// [INPUT]: 播放器几何、菜单状态、原生轨能力与交互回调。
+// [OUTPUT]: 提供精简菜单的开关、更新、引导定位与焦点控制。
+// [POS]: 播放器内挂载 Vue 菜单，按控制栏上方空间测量和定位。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { createApp, h, nextTick, ref, shallowRef, type App, type VNode } from "vue";
 import I18NextVue from "i18next-vue";
 import { translator, t } from "../../../extension/src/i18n";
@@ -20,6 +24,8 @@ import {
   type Rect,
 } from "./fit";
 import { buildPanelModel } from "./model";
+import { createMenuFocusController, isDismissKey } from "./controllerFocus";
+import { createMenuMotionController } from "./controllerMotion";
 import BlThemeRoot from "../components/soft/BlThemeRoot.vue";
 import Panel from "./Panel.vue";
 import playerCss from "../styles/player-soft.css?inline";
@@ -31,26 +37,12 @@ import geistMono500 from "../assets/fonts/geist-mono-500.woff2?url";
 const instances = new WeakMap<Document, PlayerMenuController>();
 /** 每次打开后几何暂缺时的逐帧重试上限；约半秒。 */
 const MAX_LAYOUT_FRAMES = 30;
-/** CSS 退场未派发 transitionend 时的清理上限。 */
-const EXIT_FALLBACK_MS = 210;
 const rect = (frame: GeometryFrame): Rect => ({
   left: frame.left,
   top: frame.top,
   right: frame.left + frame.width,
   bottom: frame.top + frame.height,
 });
-/** 菜单项可聚焦的标签表；原生表单控件（select/input/textarea）保留自己的按键语义。 */
-const FOCUSABLE_TAGS: Record<string, true> = { button: true, select: true, input: true, textarea: true };
-function containsElement(root: Element | null, element: Element | null): boolean {
-  for (let current = element; current; current = current.parentElement) {
-    if (current === root) return true;
-  }
-  return false;
-}
-function isDismissKey(event: KeyboardEvent): boolean {
-  return event.key === "Escape" && !event.defaultPrevented && !event.isComposing
-    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
-}
 /** 面板引导的三步目标：第三行按站点落在外观开关或时间轴上，DOM 顺序决定同一选择器里的首选。 */
 export const COACH_TARGET_SELECTORS = [
   { id: "second", selector: '[data-guide="second"]' },
@@ -114,14 +106,26 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
   let coachSignature = "";
   let resizeObserver: ResizeObserver | null = null;
   let focusEnter = false;
-  let lastFocusedKey: string | null = null;
   /** 文档捕获阶段记录最近一次真实输入；open 一次性消费，程序化打开保持不抢焦点。 */
   let lastInput: "keyboard" | "pointer" | "none" = "none";
-  let pointerMotion = false;
-  let motionStarted = false;
   let freezeView: (() => void) | null = null;
-  /** 逻辑关闭后等待退场的层；dispose/pagehide 同步终结全部记录。 */
-  const exitCleanups = new Set<() => void>();
+  const focusCtl = createMenuFocusController({
+    doc,
+    getPortal: () => portal,
+    getShadow: () => shadow,
+    getStage: () => stage,
+    isNativeOnly: () => Boolean(state.value.nativeOnly),
+  });
+  const motion = createMenuMotionController({
+    win,
+    getAnchor: () => options.getAnchor() ?? options.adapter.controls.getAnchor(),
+    getPortal: () => portal,
+    getStage: () => stage,
+    onDetachStage(exitingStage) {
+      exitingStage.removeEventListener("keydown", keydown);
+      exitingStage.removeEventListener("focusin", focusCtl.trackMenuFocus);
+    },
+  });
   function button() {
     const el = options.getButton();
     return el?.isConnected ? el : null;
@@ -131,12 +135,8 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     const { key } = event;
     if (event.isComposing || key === "Shift" || key === "Control" || key === "Alt" || key === "Meta") return;
     lastInput = "keyboard";
-    if (pointerMotion && stage) {
-      pointerMotion = false;
-      stage.removeAttribute("data-menu-motion");
-      stage.removeAttribute("data-menu-state");
-    }
-    for (const finish of exitCleanups) finish();
+    motion.cancelPointerMotion();
+    motion.flushExits();
     if (opened && isDismissKey(event)) {
       const trigger = button();
       if (trigger && doc.activeElement === trigger && event.target === trigger) {
@@ -149,153 +149,9 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
   function trackPointer(): void {
     lastInput = "pointer";
   }
-  function prefersReducedMotion(): boolean {
-    return win.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-  }
-  function panelElement(): HTMLElement | null {
-    return (stage?.firstElementChild?.firstElementChild as HTMLElement | null) ?? null;
-  }
-  function setPanelTransformOrigin(panel: HTMLElement): void {
-    const anchor = options.getAnchor() ?? options.adapter.controls.getAnchor();
-    const rawAnchor = anchor?.isConnected ? anchor.getBoundingClientRect() : null;
-    const anchorRect = rawAnchor && rawAnchor.width > 0 && rawAnchor.height > 0 ? rawAnchor : null;
-    const panelRect = panel.getBoundingClientRect();
-    const scaleX = panel.offsetWidth ? panelRect.width / panel.offsetWidth : 1;
-    const scaleY = panel.offsetHeight ? panelRect.height / panel.offsetHeight : 1;
-    panel.style.transformOrigin = anchorRect
-      ? `${(anchorRect.left + anchorRect.width / 2 - panelRect.left) / scaleX}px ${(anchorRect.top + anchorRect.height / 2 - panelRect.top) / scaleY}px`
-      : "50% 100%";
-  }
-  /** 动画真实 panel 内层；stage 与 portal 的定位职责不变。 */
-  function beginPointerEntrance(): void {
-    if (!pointerMotion || motionStarted || !stage || portal?.style.visibility !== "visible") return;
-    const panel = panelElement();
-    if (!panel) return;
-    setPanelTransformOrigin(panel);
-    stage.setAttribute("data-menu-motion", "pointer");
-    stage.setAttribute("data-menu-state", "entering");
-    panel.getBoundingClientRect();
-    stage.setAttribute("data-menu-state", "open");
-    motionStarted = true;
-  }
-  function retireLayer(
-    exitingPortal: HTMLElement,
-    exitingStage: HTMLElement,
-    exitingPanel: HTMLElement,
-    exitingApp: App | null,
-  ): void {
-    exitingPortal.inert = true;
-    exitingPortal.setAttribute("aria-hidden", "true");
-    exitingPortal.removeAttribute("id");
-    exitingPortal.removeAttribute("data-bilayer-player-quick-menu-portal");
-    exitingStage.inert = true;
-    exitingStage.setAttribute("aria-hidden", "true");
-    exitingStage.style.pointerEvents = "none";
-    exitingStage.removeEventListener("keydown", keydown);
-    exitingStage.removeEventListener("focusin", trackMenuFocus);
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target === exitingPanel && event.propertyName === "opacity") finish();
-    };
-    const finish = () => {
-      if (!exitCleanups.delete(finish)) return;
-      clearTimeout(timer);
-      exitingPanel.removeEventListener("transitionend", onTransitionEnd);
-      exitingApp?.unmount();
-      exitingPortal.remove();
-    };
-    exitCleanups.add(finish);
-    exitingPanel.addEventListener("transitionend", onTransitionEnd);
-    const timer = setTimeout(finish, EXIT_FALLBACK_MS);
-    exitingStage.setAttribute("data-menu-state", "leaving");
-  }
-  /** 菜单内 focusin 记录活动项 data-fid；重开与重渲染都按它恢复焦点。 */
-  function trackMenuFocus(event: Event): void {
-    const key = (event.target as Element | null)?.getAttribute?.("data-fid");
-    if (typeof key === "string" && key) lastFocusedKey = key;
-  }
-  function activeInStage(): HTMLElement | null {
-    // closed ShadowRoot 下 document.activeElement 指向宿主，真实焦点在 shadow.activeElement。
-    const root = shadow as (ShadowRoot & { activeElement?: Element | null }) | null;
-    const active = root?.activeElement ?? doc.activeElement ?? null;
-    return containsElement(stage, active) ? (active as HTMLElement) : null;
-  }
-  function stageFocusables(): HTMLElement[] {
-    const scope: (Element & { querySelectorAll?: (selector: string) => ArrayLike<Element> }) | null = stage;
-    if (!scope || typeof scope.querySelectorAll !== "function") return [];
-    return Array.from(scope.querySelectorAll("*")).filter(isFocusableItem);
-  }
-  function isFocusableItem(element: Element): element is HTMLElement {
-    const tag = element.tagName?.toLowerCase() ?? "";
-    const interactive = FOCUSABLE_TAGS[tag] === true || (tag === "a" && element.hasAttribute("href"));
-    if (!interactive) return false;
-    return !element.hasAttribute("disabled")
-      && element.getAttribute("tabindex") !== "-1"
-      && element.getAttribute("aria-hidden") !== "true";
-  }
-  function menuItems(): HTMLElement[] {
-    return stageFocusables().filter((element) => element.hasAttribute("data-fid"));
-  }
-  function rememberedItem(items: HTMLElement[]): HTMLElement | undefined {
-    if (lastFocusedKey === null) return undefined;
-    return items.find((element) => element.getAttribute("data-fid") === lastFocusedKey);
-  }
-  function enterMenuFocus(): void {
-    const items = menuItems();
-    const pool = items.length ? items : stageFocusables();
-    (rememberedItem(items) ?? pool[0])?.focus({ preventScroll: true });
-  }
-  function canRecoverMenuFocus(): boolean {
-    const active = doc.activeElement;
-    return !active || active === doc.body || active === portal;
-  }
-  function focusMenuStep(delta: number): void {
-    const items = menuItems();
-    if (!items.length) return;
-    const active = activeInStage();
-    const index = active ? items.indexOf(active) : -1;
-    const next = index < 0
-      ? (delta > 0 ? 0 : items.length - 1)
-      : (index + delta + items.length) % items.length;
-    items[next]?.focus({ preventScroll: true });
-  }
-  /** 菜单内键盘导航：Tab 循环 + 按钮/开关项移动键；原生表单控件不拦截。 */
-  function menuKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.isComposing) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const inside = containsElement(stage, event.target as Element | null);
-    if (event.key === "Tab") {
-      const items = stageFocusables();
-      if (!items.length) return;
-      const active = activeInStage();
-      const index = active ? items.indexOf(active) : -1;
-      const wrap = event.shiftKey ? index <= 0 : index < 0 || index === items.length - 1;
-      if (inside && !wrap) return;
-      event.preventDefault();
-      (event.shiftKey ? items[items.length - 1] : items[0])?.focus({ preventScroll: true });
-      return;
-    }
-    if (!inside) return;
-    const active = activeInStage();
-    if (!active) return;
-    const tag = active.tagName?.toLowerCase() ?? "";
-    // 原生控件保留方向键与 Home/End（WCAG 2.1.1）；它们的值变更依赖这些键。
-    if (tag === "select" || tag === "input" || tag === "textarea") return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      focusMenuStep(event.key === "ArrowDown" ? 1 : -1);
-      return;
-    }
-    if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      const items = menuItems();
-      const next = event.key === "End" ? items[items.length - 1] : items[0];
-      next?.focus({ preventScroll: true });
-    }
-  }
   function close({ restoreFocus = true, animate = true }: { restoreFocus?: boolean; animate?: boolean } = {}) {
     if (!opened) return;
-    const pointerClose = animate && pointerMotion && motionStarted && lastInput !== "keyboard"
-      && !disposed && !prefersReducedMotion();
+    const pointerClose = motion.shouldAnimateClose(animate, lastInput, disposed);
     lastInput = "none";
     opened = false;
     options.onOpenChange?.(false);
@@ -320,7 +176,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
 
     const exitingPortal = portal;
     const exitingStage = stage;
-    const exitingPanel = panelElement();
+    const exitingPanel = motion.panelElement();
     const exitingApp = app;
     freezeView?.();
     freezeView = null;
@@ -328,7 +184,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     probe?.remove();
     if (pointerClose && exitingPortal?.style.visibility === "visible" && exitingStage && exitingPanel) {
       // 保留原始主题树和当前CSS值继续退场，不复制DOM或重启动效。
-      retireLayer(exitingPortal, exitingStage, exitingPanel, exitingApp);
+      motion.retireLayer(exitingPortal, exitingStage, exitingPanel, exitingApp);
     } else {
       exitingApp?.unmount();
       exitingPortal?.remove();
@@ -339,8 +195,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     shadow = null;
     mount = null;
     lastAnchor = null;
-    pointerMotion = false;
-    motionStarted = false;
+    motion.reset();
     button()?.setAttribute("aria-expanded", "false");
     if (restoreFocus) button()?.focus({ preventScroll: true });
   }
@@ -355,11 +210,11 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     close();
   }
   function keydown(event: KeyboardEvent) {
-    if (isDismissKey(event) && activeInStage()) {
+    if (isDismissKey(event) && focusCtl.activeInStage()) {
       dismissFromKeyboard(event);
       return;
     }
-    menuKeydown(event);
+    focusCtl.menuKeydown(event);
   }
   async function run(action: PlayerMenuAction): Promise<boolean> {
     if (pending.value) return false;
@@ -503,7 +358,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     }
     busy = true;
     const token = generation;
-    const hadMenuFocus = activeInStage() !== null;
+    const hadMenuFocus = focusCtl.activeInStage() !== null;
     try {
       do {
         dirty = false;
@@ -517,6 +372,10 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
         layoutFrames = 0;
         const playerWidth = bounds.right - bounds.left;
         const limits = availableHeights(bounds, bottom);
+        if (state.value.nativeOnly) {
+          portal?.style.setProperty("--bl2-native-menu-width", `${playerWidth}px`);
+          portal?.style.setProperty("--bl2-native-menu-height", `${Math.max(0, limits.clear)}px`);
+        }
         const measure = async (value: Density) => {
           probeDensity.value = value;
           await nextTick();
@@ -547,22 +406,22 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
         if (!position(liveGeometry.bounds, liveGeometry.anchor)) {
           close({
             animate: false,
-            restoreFocus: activeInStage() !== null || (hadMenuFocus && canRecoverMenuFocus()),
+            restoreFocus: focusCtl.activeInStage() !== null || (hadMenuFocus && focusCtl.canRecoverMenuFocus()),
           });
           return;
         }
         portal!.style.visibility = "visible";
-        beginPointerEntrance();
+        motion.beginPointerEntrance();
         if (focusSecond || focusEnter) {
           if (focusSecond) {
             focusSecond = false;
             stage?.querySelector<HTMLSelectElement>('select[data-fid="second"]')?.focus({ preventScroll: true });
           } else {
             focusEnter = false;
-            enterMenuFocus();
+            focusCtl.enterMenuFocus();
           }
-        } else if (hadMenuFocus && !activeInStage() && canRecoverMenuFocus()) {
-          enterMenuFocus();
+        } else if (hadMenuFocus && !focusCtl.activeInStage() && focusCtl.canRecoverMenuFocus()) {
+          focusCtl.enterMenuFocus();
         }
       } while (dirty);
     } finally {
@@ -614,8 +473,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     layoutFrames = 0;
     opened = true;
     options.onOpenChange?.(true);
-    pointerMotion = viaPointer && !prefersReducedMotion();
-    motionStarted = false;
+    motion.armPointerEntrance(viaPointer);
     focusSecond = focus === "second";
     focusEnter = viaKeyboard;
     // 新会话必须重新布局：上次会话的签名相同会跳过 layout，焦点意图就不会被消费。
@@ -658,7 +516,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
       stage.addEventListener(type, (event) => event.stopPropagation());
     // Escape 在菜单根处理；select 原生弹层优先处理自己的关闭。
     stage.addEventListener("keydown", keydown);
-    stage.addEventListener("focusin", trackMenuFocus);
+    stage.addEventListener("focusin", focusCtl.trackMenuFocus);
     shadow.append(style, probe, stage);
     mount.append(portal);
     const render = (value: Density) => {
@@ -666,6 +524,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
         model: buildPanelModel(state.value, t, { unreadNoticeKey: options.getUnreadNoticeKey?.() ?? null }),
         density: value,
         pending: pending.value, failed: failed.value, run, openSettings,
+        close: state.value.nativeOnly ? () => close() : undefined,
       };
       return h(BlThemeRoot, { surface: "video", lang: language.value }, {
         default: () => h(Panel, viewProps),
@@ -710,7 +569,7 @@ export function createPlayerQuickMenu(options: PlayerQuickMenuOptions): PlayerMe
     disposed = true;
     lastInput = "none";
     close({ restoreFocus: false });
-    for (const finish of exitCleanups) finish();
+    motion.flushExits();
     translator.instance.off("languageChanged", onLanguage);
     instances.delete(doc);
   }

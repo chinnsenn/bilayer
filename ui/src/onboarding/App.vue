@@ -1,21 +1,30 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch, type ComponentPublicInstance } from "vue";
+// [INPUT]: 语言注册表、共享字幕样本、站点访问状态和设置存储。
+// [OUTPUT]: 提供界面与字幕语言选择、统一站点列表与分站授权、翻译服务入口。
+// [POS]: 欢迎页根组件。先选语言，再按站点授权。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlThemeRoot from "../components/soft/BlThemeRoot.vue";
 import BlBrandMark from "../components/soft/BlBrandMark.vue";
 import BlButton from "../components/soft/BlButton.vue";
 import BlCard from "../components/soft/BlCard.vue";
+import { interfaceLanguageOptions } from "../settings/about/aboutModel";
+import { previewLine } from "../settings/groups/subtitlePreview";
+import { translator } from "../../../extension/src/i18n";
+import { normalizePreference } from "../../../extension/src/localeRegistry";
 import BlSelect from "../components/soft/BlSelect.vue";
 import BlTag from "../components/soft/BlTag.vue";
+import { useSiteAccess } from "../settings/useSiteAccess";
+import { setOptionalSiteEnabled } from "../settings/settingsBridge";
 import ServiceDialog from "../settings/services/ServiceDialog.vue";
-import { writeSettings } from "../lib/storage";
+import { writeSettings, onSettingsChanged } from "../lib/storage";
 import type { TargetLanguage } from "../../../extension/src/settingsTypes";
 import { TARGET_LANGUAGE_CODES } from "../../../extension/src/settingsDefaults";
 import { languageLabelKey } from "../settings/ai/languages";
 import {
-  SITES,
+  SITES as batchSites,
   hasSiteAccess,
-  needsAuthorization,
   requestSiteAccess,
   readWelcomeLanguage,
 } from "./environment";
@@ -24,15 +33,18 @@ import { completeWelcome, saveWelcomeLanguage, welcomeLanguage } from "./complet
 import "../styles/app-soft.css";
 const { t, i18next } = useTranslation();
 
-/* ---- 步骤与读取态：授权屏只在 Safari / Firefox 出现；读取未就绪前不渲染标题与卡片 ---- */
-const authorized = needsAuthorization();
-const step = ref<1 | 2>(authorized ? 1 : 2);
+const step = ref<1 | 2>(1);
 const progress = computed(() => t("welcomeProgress", { p1: String(step.value) }));
 const loadState = ref<"loading" | "ready" | "failed">("loading");
 const access = ref<Record<string, boolean>>({});
-/* 已发起过授权：仍未获得的站点如实显示“未授权”，未发起前显示“待授权” */
-const attempted = ref(false);
+const accessState = ref<"loading" | "ready" | "failed">("loading");
+const attempted = ref(new Set<string>());
+const requesting = ref(false);
 const busy = ref(false);
+const {
+  sites, STATUS, statusOf, granted, pending, authorize, error: siteError, readAccess,
+} = useSiteAccess();
+const inProgress = computed(() => busy.value || requesting.value || !!pending.value);
 /* 权限结果说明：部分站点缺失 / 全部缺失 */
 const notice = ref<"" | "welcomePartialAccess" | "welcomeAccessFailed">("");
 /* 保存语言与完成欢迎的失败说明 */
@@ -44,114 +56,155 @@ const stepHeading = ref<HTMLElement | null>(null);
 const retryFinishButton = ref<ComponentPublicInstance>();
 
 const language = ref<TargetLanguage>(welcomeLanguage(undefined, navigator.language));
-const languageChanged = ref(false);
-function onLanguageChange(value: string): void {
-  if (value !== language.value) {
-    language.value = value as TargetLanguage;
-    languageChanged.value = true;
+const uiLanguage = ref(translator.preference);
+const interfaces = computed(() => interfaceLanguageOptions(t));
+const stopSettings = onSettingsChanged((changes) => {
+  if (changes.uiLanguage) uiLanguage.value = normalizePreference(changes.uiLanguage.newValue);
+});
+onUnmounted(stopSettings);
+
+async function onInterfaceLanguageChange(value: string): Promise<void> {
+  const option = interfaces.value.find((item) => item.value === value);
+  if (!option || option.value === uiLanguage.value || busy.value) return;
+  busy.value = true;
+  flowError.value = "";
+  try {
+    await writeSettings({ uiLanguage: option.value });
+    uiLanguage.value = option.value;
+    if (translator.preference !== option.value) await translator.changeLanguage(option.value);
+  } catch {
+    flowError.value = t("commonActionFailed");
+  } finally {
+    busy.value = false;
   }
+}
+function onLanguageChange(value: string): void {
+  const code = TARGET_LANGUAGE_CODES.find((item) => item === value);
+  if (code) language.value = code;
 }
 const languages = computed(() =>
   TARGET_LANGUAGE_CODES.map((value) => ({ value, label: t(languageLabelKey(value)!) })),
 );
-const WELCOME_PREVIEW_SECOND: Readonly<Record<string, string>> = {
-  "zh-Hans": "火车六点半出发。",
-  "zh-Hant": "火車六點半出發。",
-  ja: "列車は六時半に出発します。",
-  ko: "기차는 여섯 시 반에 출발합니다.",
-  en: "The train leaves at half past six.",
-  es: "El tren sale a las seis y media.",
-  fr: "Le train part à six heures et demie.",
-  de: "Der Zug fährt um halb sieben ab.",
-  it: "Il treno parte alle sei e mezza.",
-  "pt-BR": "O trem parte às seis e meia.",
-  ru: "Поезд отправляется в половине седьмого.",
-  ar: "يغادر القطار في السادسة والنصف.",
-  hi: "ट्रेन साढ़े छह बजे रवाना होती है।",
-};
-const previewLines = computed(() => {
-  const code = language.value;
-  if (code === "en") {
-    return {
-      line1: WELCOME_PREVIEW_SECOND.ja,
-      line2: WELCOME_PREVIEW_SECOND.en,
-    };
-  }
-  return {
-    line1: WELCOME_PREVIEW_SECOND.en,
-    line2: WELCOME_PREVIEW_SECOND[code] ?? WELCOME_PREVIEW_SECOND["zh-Hans"],
-  };
-});
-const allAllowed = computed(
-  () => SITES.length > 0 && SITES.every((site) => access.value[site.id] === true),
+const firstLine = computed(() => previewLine("first", language.value, false));
+const secondLine = computed(() => previewLine("second", language.value, false));
+const allSitesAllowed = computed(
+  () => accessState.value === "ready"
+    && batchSites.every((site) => access.value[site.id] === true)
+    && sites.filter((site) => site.registration === "optional").every((site) => granted(site.id)),
 );
 
-function siteTag(id: string): { key: string; variant: "success" | "warning" | "error" } {
-  if (access.value[id]) return { key: "subtitlesSiteAllowed", variant: "success" };
-  if (attempted.value) return { key: "welcomeDenied", variant: "error" };
-  return { key: "welcomeNeedsAccess", variant: "warning" };
+function siteTag({ id, registration }: (typeof sites)[number]) {
+  if (registration === "static") {
+    if (accessState.value !== "ready") return STATUS[accessState.value === "loading" ? "loading" : "read-failure"];
+    if (access.value[id]) return STATUS.allowed;
+  } else {
+    const status = statusOf(id);
+    if (status !== "denied") return STATUS[status];
+  }
+  if (attempted.value.has(id)) return { key: "welcomeDenied", variant: "error" } as const;
+  return { key: "welcomeNeedsAccess", variant: "warning" } as const;
 }
 
-async function readAccess(): Promise<Record<string, boolean>> {
-  const permissions = await Promise.all(
-    SITES.map(async (site) => [site.id, await hasSiteAccess(site.id)] as const),
-  );
-  return Object.fromEntries(permissions);
+let accessRevision = 0;
+async function refreshAccess(): Promise<void> {
+  const revision = ++accessRevision;
+  accessState.value = "loading";
+  notice.value = "";
+  try {
+    const permissions = await Promise.all(
+      batchSites.map(async (site) => [site.id, await hasSiteAccess(site.id)] as const),
+    );
+    if (revision !== accessRevision) return;
+    access.value = Object.fromEntries(permissions);
+    accessState.value = "ready";
+  } catch {
+    if (revision === accessRevision) accessState.value = "failed";
+  }
 }
 
-/* 重读只重跑真实读取；失败时收起正文，不把默认值冒充为已读取 */
 async function read(): Promise<void> {
   loadState.value = "loading";
-  notice.value = "";
-  flowError.value = "";
   try {
-    const [stored, permissions] = await Promise.all([
-      readWelcomeLanguage(navigator.language),
-      readAccess(),
-    ]);
-    language.value = stored;
-    languageChanged.value = false;
-    access.value = permissions;
+    language.value = await readWelcomeLanguage(navigator.language);
     loadState.value = "ready";
   } catch {
     loadState.value = "failed";
   }
 }
 onMounted(read);
+async function enableGrantedOptionalSites(): Promise<void> {
+  const optionalSites = sites.filter((site) => site.registration === "optional");
+  let changed = false;
+  for (const site of optionalSites) {
+    if (statusOf(site.id) === "disabled") {
+      if (await setOptionalSiteEnabled(site.id, true)) changed = true;
+    }
+  }
+  if (changed) await readAccess(true);
+}
+
 watch(step, async () => {
+  flowError.value = "";
+  if (step.value === 2) {
+    void refreshAccess();
+    void readAccess().then(() => enableGrantedOptionalSites());
+  }
   await nextTick();
   stepHeading.value?.focus({ preventScroll: true });
 });
 
-/* 授权：真实请求后逐站重读；全部成功留在本屏显示“继续”，部分 / 全部失败如实说明 */
 async function requestAccess(id?: string): Promise<void> {
-  if (busy.value) return;
-  busy.value = true;
+  if (inProgress.value || accessState.value !== "ready") return;
+  requesting.value = true;
   notice.value = "";
   try {
     await requestSiteAccess(id);
-    attempted.value = true;
-    access.value = await readAccess();
-    const allowed = SITES.filter((site) => access.value[site.id] === true).length;
-    notice.value = allowed === SITES.length ? "" : allowed > 0 ? "welcomePartialAccess" : "welcomeAccessFailed";
+    if (id) {
+      attempted.value.add(id);
+      await refreshAccess();
+      if (accessState.value === "ready" && !access.value[id]) {
+        notice.value = batchSites.some((site) => access.value[site.id]) ? "welcomePartialAccess" : "welcomeAccessFailed";
+      }
+      return;
+    }
+    for (const site of sites) attempted.value.add(site.id);
+    await refreshAccess();
+    const optionalSites = sites.filter((site) => site.registration === "optional");
+    let anyOptionalGranted = false;
+    for (const site of optionalSites) {
+      let allowed = false;
+      try {
+        allowed = await hasSiteAccess(site.id);
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) continue;
+      anyOptionalGranted = true;
+      if (statusOf(site.id) !== "dynamic") {
+        await setOptionalSiteEnabled(site.id, true);
+      }
+    }
+    if (optionalSites.length > 0) await readAccess(true);
+    if (accessState.value === "ready" && !allSitesAllowed.value) {
+      const anyGranted = batchSites.some((site) => access.value[site.id])
+        || anyOptionalGranted
+        || optionalSites.some((site) => statusOf(site.id) === "dynamic");
+      notice.value = anyGranted ? "welcomePartialAccess" : "welcomeAccessFailed";
+    }
   } catch {
-    attempted.value = true;
     notice.value = "welcomeAccessFailed";
   } finally {
-    busy.value = false;
+    requesting.value = false;
   }
+}
+
+async function authorizeSite(id: string) {
+  await authorize(id);
+  attempted.value.add(id);
 }
 
 function allowSiteLabel(siteName: string): string {
   return t("welcomeAllowSite", { p1: siteName, defaultValue: `Allow ${siteName}` });
-}
-
-function onPrimaryAction(): void {
-  if (allAllowed.value) {
-    step.value = 2;
-    return;
-  }
-  void requestAccess();
 }
 
 async function finish(skipped = false): Promise<void> {
@@ -211,7 +264,7 @@ async function saved(): Promise<void> {
             <BlBrandMark tone="accent" :size="28" />
             <span>Bilayer</span>
           </span>
-          <span v-if="authorized && loadState === 'ready'" class="welcome-progress">{{ progress }}</span>
+          <span v-if="loadState === 'ready'" class="welcome-progress">{{ progress }}</span>
         </header>
         <!-- 读取状态始终跟随品牌页头，避免错误或加载提示先于品牌出现。 -->
         <BlCard v-if="loadState !== 'ready'" class="welcome-read-card">
@@ -221,7 +274,7 @@ async function saved(): Promise<void> {
             :data-state="loadState === 'failed' ? 'warning' : 'running'"
           >
             <p class="bl2-notice-message" role="status" aria-live="polite" :aria-atomic="true">
-              {{ loadState === "loading" ? t("welcomeReadingAccess") : t("welcomeReadAccessFailed") }}
+              {{ loadState === "loading" ? t("commonLoading") : t("commonActionFailed") }}
             </p>
             <div v-if="loadState === 'failed'" class="bl2-notice-action">
               <BlButton
@@ -229,74 +282,85 @@ async function saved(): Promise<void> {
                 size="sm"
                 @click="read"
               >
-                {{ t("welcomeRereadAccess") }}
+                {{ t("popupRetry") }}
               </BlButton>
             </div>
           </div>
         </BlCard>
         <template v-if="loadState === 'ready'">
-          <h1 ref="stepHeading" tabindex="-1" class="welcome-headline">{{ t("welcomeHeadline") }}</h1>
+          <h1 ref="stepHeading" tabindex="-1" class="welcome-headline">{{ step === 1 ? t("welcomeHeadline") : t("welcomeAccessTitle") }}</h1>
           <section class="bl2-card welcome-card">
-            <div v-if="authorized" class="welcome-steps" aria-hidden="true">
+            <div class="welcome-steps" aria-hidden="true">
               <i v-for="index in 2" :key="index" :class="{ on: step >= index }" />
             </div>
             <template v-if="step === 1">
               <div class="welcome-step-head">
-                <h2>{{ t("welcomeAccessTitle") }}</h2>
-                <p class="welcome-hint">{{ t("welcomeAccessHint") }}</p>
+                <h2>{{ t("uiLanguageLabel") }}</h2>
+                <p id="interface-hint" class="welcome-hint">{{ t("aboutLanguageHint") }}</p>
+                <BlSelect
+                  :model-value="uiLanguage" :aria-label="t('uiLanguageAria')" aria-describedby="interface-hint"
+                  :options="interfaces" welcome :disabled="busy" @update:model-value="onInterfaceLanguageChange"
+                />
               </div>
-              <div :class="['bl2-well', 'permission-list', { 'has-actions': !allAllowed }]">
-                <div v-for="site in SITES" :key="site.id" class="bl2-well-row static permission-row">
-                  <b>{{ site.name }}</b>
-                  <BlTag class="permission-status" :variant="siteTag(site.id).variant">{{ t(siteTag(site.id).key) }}</BlTag>
-                  <BlButton
-                    v-if="!access[site.id]"
-                    class="permission-allow"
-                    variant="secondary"
-                    size="sm"
-                    :disabled="busy"
-                    :aria-label="allowSiteLabel(site.name)"
-                    @click="requestAccess(site.id)"
-                  >
-                    {{ allowSiteLabel(site.name) }}
-                  </BlButton>
-                </div>
+              <div class="welcome-step-head">
+                <h2>{{ t("commonMyLanguage") }}</h2>
+                <p id="subtitle-hint" class="welcome-hint">{{ t("welcomeLanguageHint") }}</p>
+                <BlSelect
+                  :model-value="language" :aria-label="t('commonMyLanguage')" aria-describedby="subtitle-hint"
+                  :options="languages" welcome :disabled="busy" @update:model-value="onLanguageChange"
+                />
               </div>
-              <p v-if="notice" class="bl2-notice welcome-notice" data-state="warning" role="status">{{ t(notice) }}</p>
+              <div class="welcome-preview-box" aria-hidden="true">
+                <span class="welcome-preview-line1" :lang="firstLine.lang" dir="auto">{{ firstLine.text }}</span>
+                <span class="welcome-preview-line2" :lang="secondLine.lang" dir="auto">{{ secondLine.text }}</span>
+              </div>
+              <p v-if="flowError" class="welcome-error" role="alert">{{ flowError }}</p>
               <footer class="welcome-actions">
-                <BlButton v-if="!allAllowed" variant="quiet" :disabled="busy" @click="step = 2">
-                  {{ t("welcomeSkipForNow") }}
-                </BlButton>
-                <BlButton
-                  class="welcome-actions-primary"
-                  variant="primary"
-                  :busy="busy"
-                  @click="onPrimaryAction"
-                >
-                  {{ allAllowed ? t("commonContinue") : busy ? t("welcomeChecking") : t("welcomeAllow") }}
+                <BlButton class="welcome-actions-primary" variant="primary" :disabled="busy" @click="step = 2">
+                  {{ t("commonContinue") }}
                 </BlButton>
               </footer>
             </template>
             <template v-else>
-              <div class="welcome-step-head">
-                <h2>{{ t("commonMyLanguage") }}</h2>
-                <p class="welcome-hint">{{ t("welcomeLanguageHint") }}</p>
+              <p class="welcome-hint">{{ t("welcomeAccessHint") }}</p>
+              <div class="bl2-well permission-list">
+                <div v-for="site in sites" :key="site.id" class="bl2-well-row static permission-row">
+                  <b :id="'name-' + site.id">{{ site.label }}</b>
+                  <BlTag :variant="siteTag(site).variant" role="status">{{ t(siteTag(site).key) }}</BlTag>
+                  <template v-if="site.registration === 'static'">
+                    <BlButton v-if="accessState === 'ready' && !access[site.id]" variant="secondary" size="sm"
+                      :disabled="inProgress" @click="requestAccess(site.id)">
+                      {{ allowSiteLabel(site.label) }}
+                    </BlButton>
+                  </template>
+                  <BlButton v-else-if="statusOf(site.id) === 'denied'" size="sm" variant="secondary"
+                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="authorizeSite(site.id)">
+                    {{ allowSiteLabel(site.label) }}
+                  </BlButton>
+                  <BlButton v-else-if="statusOf(site.id) === 'unavailable'" size="sm" variant="secondary"
+                    :aria-describedby="'name-' + site.id" :disabled="inProgress" @click="readAccess(true)">
+                    {{ t("popupRetry") }}
+                  </BlButton>
+                  <BlButton v-else-if="statusOf(site.id) === 'unknown' || statusOf(site.id) === 'read-failure'"
+                    size="sm" variant="text" :disabled="inProgress" @click="readAccess()">
+                    {{ t("subtitlesSiteReread") }}
+                  </BlButton>
+                  <p v-if="siteError?.id === site.id" class="welcome-error" role="alert">{{ t(siteError.key) }}</p>
+                </div>
+                <div v-if="accessState !== 'ready' || !allSitesAllowed" class="permission-row permission-batch">
+                  <span v-if="accessState !== 'ready'" role="status" class="welcome-hint">
+                    {{ accessState === 'failed' ? t("welcomeReadAccessFailed") : t("welcomeReadingAccess") }}
+                  </span>
+                  <BlButton v-if="accessState === 'failed'" size="sm" variant="secondary" @click="refreshAccess">
+                    {{ t("welcomeRereadAccess") }}
+                  </BlButton>
+                  <BlButton v-else-if="accessState === 'ready'" variant="secondary" size="sm"
+                    :busy="requesting" :disabled="inProgress" @click="requestAccess()">
+                    {{ requesting ? t("welcomeChecking") : t("welcomeAllowAllSites", { defaultValue: "Allow all sites" }) }}
+                  </BlButton>
+                </div>
               </div>
-              <div class="language-confirm">
-                <BlSelect
-                  :model-value="language"
-                  :aria-label="t('commonMyLanguage')"
-                  :options="languages"
-                  welcome
-                  :disabled="busy"
-                  @update:model-value="onLanguageChange"
-                />
-                <span v-if="!languageChanged" class="welcome-prefilled">{{ t("welcomePrefilled") }}</span>
-              </div>
-              <div class="welcome-preview-box" aria-hidden="true">
-                <span class="welcome-preview-line1">{{ previewLines.line1 }}</span>
-                <span class="welcome-preview-line2">{{ previewLines.line2 }}</span>
-              </div>
+              <p v-if="notice" class="bl2-notice welcome-notice" data-state="warning" role="status">{{ t(notice) }}</p>
               <div class="welcome-ai-card">
                 <div class="welcome-ai-copy">
                   <p class="welcome-ai-title">{{ t("welcomeAiIntro") }}</p>
@@ -308,6 +372,7 @@ async function saved(): Promise<void> {
                   variant="secondary"
                   size="sm"
                   :busy="busy"
+                  :disabled="requesting || !!pending"
                   @click="connect"
                 >
                   {{ t("welcomeConnect") }}
@@ -315,7 +380,7 @@ async function saved(): Promise<void> {
               </div>
               <p v-if="flowError" class="welcome-error" role="alert">{{ flowError }}</p>
               <footer class="welcome-actions">
-                <BlButton v-if="authorized" class="welcome-back" variant="secondary" :disabled="busy" @click="step = 1">
+                <BlButton class="welcome-back" variant="secondary" :disabled="inProgress" @click="step = 1">
                   {{ t('commonBack') }}
                 </BlButton>
                 <BlButton
@@ -324,6 +389,7 @@ async function saved(): Promise<void> {
                   class="welcome-actions-primary"
                   variant="primary"
                   :busy="busy"
+                  :disabled="requesting || !!pending"
                   @click="finish(false)"
                 >
                   {{ t('welcomeRetryFinish', { defaultValue: 'Retry finish' }) }}
@@ -332,7 +398,7 @@ async function saved(): Promise<void> {
                   v-else
                   class="welcome-actions-primary"
                   variant="primary"
-                  :disabled="busy"
+                  :disabled="inProgress"
                   @click="finish(true)"
                 >
                   {{ t("welcomeLater") }}
@@ -355,12 +421,17 @@ async function saved(): Promise<void> {
 /* DESIGN：560px 居中列，固定顶部留白以防步 1 → 步 2 切换时品牌行与标题垂直跳动 */
 .welcome {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   min-height: 100vh;
   padding: 56px 20px 40px;
   color: var(--bl2-fg);
   font-family: var(--bl2-font-sans);
+}
+.welcome-column, .welcome-card, .welcome-step-head {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .welcome-column {
   width: min(560px, 100%);
@@ -396,7 +467,7 @@ async function saved(): Promise<void> {
 .welcome-headline {
   letter-spacing: -0.025em;
   margin: 0;
-  max-width: 540px;
+  text-wrap: balance;
   font-size: 32px;
   font-weight: var(--bl2-ref-display-weight);
   line-height: 1.15;
@@ -431,7 +502,7 @@ async function saved(): Promise<void> {
 }
 .welcome-step-head {
   display: grid;
-  gap: 4px;
+  gap: 8px;
 }
 .welcome-card h2 {
   margin: 0;
@@ -450,23 +521,29 @@ async function saved(): Promise<void> {
   border-radius: 12px;
 }
 .permission-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 8px 12px;
   background-color: color-mix(in srgb, var(--bl2-surface) 92%, transparent);
   border-bottom: 1px solid var(--bl2-rule);
   font-size: 14px;
   transition: background-color var(--bl2-duration) var(--bl2-ease);
 }
-.permission-list.has-actions .permission-row {
-  grid-template-columns: minmax(0, 1fr) auto 8.5rem;
+.permission-batch {
+  justify-content: flex-end;
 }
-.permission-status,
-.permission-allow {
-  justify-self: end;
+.permission-row b {
+  flex: 1 0 auto;
+}
+.permission-batch :deep(.bl2-button-face) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.permission-row .welcome-error {
+  flex-basis: 100%;
 }
 .permission-row:last-child {
   border-bottom: 0;
@@ -510,19 +587,9 @@ async function saved(): Promise<void> {
 .welcome-back :deep(.bl2-button-face)::before {
   content: "←";
 }
-.language-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-.language-confirm :deep([data-bl2-part="select"]) {
-  min-width: 204px;
-}
-.welcome-prefilled {
-  color: var(--bl2-subtle);
-  font-size: 12px;
-  line-height: 1.4;
+.welcome-step-head :deep([data-bl2-part="select"]) {
+  width: 100%;
+  min-width: 0;
 }
 .welcome-preview-box {
   padding: 14px 16px;
@@ -580,8 +647,8 @@ async function saved(): Promise<void> {
   .welcome {
     padding: 24px 16px 32px;
   }
-  .permission-list.has-actions .permission-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+  .permission-row :deep(button) {
+    flex-basis: 100%;
   }
   .welcome-headline {
     font-size: var(--bl2-ref-headline-lg-size);
@@ -598,14 +665,6 @@ async function saved(): Promise<void> {
   }
   .welcome-actions-primary {
     margin-inline-start: 0;
-  }
-  .language-confirm {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .language-confirm :deep([data-bl2-part="select"]) {
-    min-width: 0;
-    width: 100%;
   }
 }
 </style>

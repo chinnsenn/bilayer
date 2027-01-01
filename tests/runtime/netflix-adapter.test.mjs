@@ -7,6 +7,7 @@ const graph = await prepareModuleGraph({
     bridge: new URL("../../extension/src/page/netflix-page-bridge.ts", import.meta.url),
     coordinator: new URL("../../extension/src/content/playbackCoordinator.ts", import.meta.url),
     loading: new URL("../../extension/src/content/subtitleLoading.ts", import.meta.url),
+    arbiter: new URL("../../extension/src/content/promptArbiter.ts", import.meta.url),
     store: new URL("../../extension/src/content/subtitleStore.ts", import.meta.url),
     sourcePolicy: new URL("../../extension/src/subtitleSourcePolicy.ts", import.meta.url),
     state: new URL("../../extension/src/content/playbackState.ts", import.meta.url),
@@ -455,8 +456,13 @@ test("Netflix restored playback loads the first cue when native selection become
   };
   const noop = () => {};
   let renderedFirst;
+  const arbiter = modules.arbiter.createPromptArbiter({
+    prompts: { update: noop }, isActive: () => true, isDisposed: () => state.disposal.disposed,
+    hasSession: () => Boolean(state.session), text: (key) => key, onTracksNoticeExpired: noop,
+  });
   const view = {
-    active: () => true, mountOverlay: noop, controls: noop, dismissPrompt: noop,
+    active: () => true, mountOverlay: noop, controls: noop, dismissPrompt: () => arbiter.dismiss(),
+    resetPromptMedia: () => arbiter.resetMedia(),
     resolution: () => modules.sourcePolicy.resolveSubtitles(state.settings, state.session, state.tracks, false),
     render() {
       const timeMs = state.video.currentTime * 1000;
@@ -465,7 +471,7 @@ test("Netflix restored playback loads the first cue when native selection become
   };
   const translation = { sync: noop, cancelWait: noop, clearSchedulers: noop, refreshReadiness: async () => {} };
   const loading = modules.loading.createSubtitleLoading({
-    state, adapter, view, translation,
+    state, adapter, view, arbiter, translation,
     store: modules.store.createSubtitleStore(adapter),
     openSubtitlePicker() { throw new Error("unexpected subtitle picker during restored native playback"); },
     session: {
@@ -536,11 +542,12 @@ test("Netflix startup Off chooses audio-language text and external Off restores 
   const state = h.modules.state.createPlaybackState(h.modules.defaults.createDefaultSettings("en"));
   state.disposal.initialized = true;
   const noop = () => {};
+  const prompts = [];
   const coordinator = h.modules.coordinator.createPlaybackCoordinator({
     state, adapter: h.adapter,
     view: {
       active: () => true, mountOverlay: noop, controls: noop, render: noop,
-      dismissPrompt: () => { state.prompt = null; }, text: (key) => key
+      dismissPrompt: noop, resetPromptMedia: noop, text: (key) => key
     },
     loading: {
       clearReportTimer: noop, clearTrackQueries: noop, resetState: noop, clearCache: noop,
@@ -562,7 +569,7 @@ test("Netflix startup Off chooses audio-language text and external Off restores 
     await vi.advanceTimersByTimeAsync(1);
     assert.equal(state.session.nativeSelection.trackKey, "netflix:ja");
     assert.deepEqual(h.transitions, ["ja"], "音轨日语优先于列表首条英语");
-    assert.equal(state.prompt, null);
+    assert.equal(prompts.length, 0);
     await h.adapter.loadTrack(state.tracks.find((track) => track.key === "netflix:en"));
     await vi.advanceTimersByTimeAsync(1000);
     assert.equal(state.session.subtitlesVisible, true, "取轨临时切换不隐藏");
@@ -573,7 +580,7 @@ test("Netflix startup Off chooses audio-language text and external Off restores 
     await vi.advanceTimersByTimeAsync(1);
     assert.equal(state.session.nativeSelection.trackKey, "netflix:ja");
     assert.equal(state.session.subtitlesVisible, false);
-    assert.equal(state.prompt, null);
+    assert.equal(prompts.length, 0);
     coordinator.dispatch({ type: "toggleVisibility" });
     assert.equal(state.session.subtitlesVisible, true);
     await vi.advanceTimersByTimeAsync(2000);

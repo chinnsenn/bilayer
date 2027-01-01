@@ -656,7 +656,9 @@ test("hiding a colliding role restores the remaining role and repeated frames ke
   context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: ["訳文"] });
   assert.deepEqual([...context.overlay.getSubtitleRects()], first);
   context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: [] });
-  assert.equal(context.overlay.getSubtitleRects()[0].top, 502.4);
+  assert.equal(context.overlay.getSubtitleRects()[0].top, 502.4, "第二行只是此刻没有正文，第一行回到自己的位置");
+  context.overlay.render({ primaryCues: ["Tall first subtitle"], secondaryCues: [], singleLine: true });
+  assert.equal(context.overlay.getSubtitleRects()[0].top, 588.8, "本片只有一行时下沉");
 });
 
 test("unmount is terminal: it clears rows and the host, and later frames cannot remount it", () => {
@@ -894,8 +896,8 @@ test("每个手柄在调整模式有字段可访问名，退出后清名", () =>
   const { overlay, edit } = createOverlay();
   overlay.setEditMode({ role: "primary", labels });
   for (const kind of ["size-top", "size-bottom"]) {
-    assert.equal(edit.grips[kind].getAttribute("aria-label"), labels.size);
-    assert.equal(edit.grips[kind].getAttribute("role"), "slider");
+    assert.equal(edit.grips[kind].hidden, true);
+    assert.equal(edit.grips[kind].getAttribute("role"), null);
   }
   for (const kind of ["width-left", "width-right"]) {
     assert.equal(edit.grips[kind].getAttribute("aria-label"), labels.width);

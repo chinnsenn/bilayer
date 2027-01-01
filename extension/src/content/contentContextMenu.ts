@@ -43,6 +43,7 @@ export interface ContentContextMenuOptions {
     | "getContextTarget"
     | "getContextTexts"
     | "isEditAffordanceTarget"
+    | "isEditAffordanceCorridor"
     | "showEditAffordance"
     | "hideEditAffordance"
     | "setEditIntentHandler"
@@ -136,6 +137,7 @@ export function createContentContextMenu({
   const hoverEdit = createSubtitleHoverEdit({
     getContextTarget: (clientX, clientY) => overlay.getContextTarget(clientX, clientY),
     isAffordanceTarget: (target) => overlay.isEditAffordanceTarget(target),
+    isInAffordanceCorridor: (clientX, clientY) => overlay.isEditAffordanceCorridor?.(clientX, clientY) ?? false,
     showAffordance: (role, label) => overlay.showEditAffordance(role, label),
     hideAffordance: () => overlay.hideEditAffordance(),
     label: () => text("appearanceEditHover"),
@@ -146,10 +148,27 @@ export function createContentContextMenu({
     hoverEdit.handlePointerMove(event as PointerEvent);
   };
 
-  const onHoverPointerLeave = (): void => hoverEdit.handlePointerLeave();
+  const onHoverPointerLeave = (event?: Event): void => {
+    const target = event?.target;
+    if (target && target !== document && target !== document.documentElement) return;
+    hoverEdit.handlePointerLeave();
+  };
   const onHoverWindowBlur = (): void => hoverEdit.handleWindowBlur();
   const onHoverPointerOut = (event: Event): void => {
-    if ((event as PointerEvent).relatedTarget == null) hoverEdit.handlePointerLeave();
+    const pointer = event as PointerEvent;
+    if (pointer.relatedTarget != null) return;
+    const target = pointer.target;
+    const view = typeof window !== "undefined" ? window : null;
+    const width = Number(view?.innerWidth) || 0;
+    const height = Number(view?.innerHeight) || 0;
+    const hasCoords = typeof pointer.clientX === "number" && typeof pointer.clientY === "number";
+    const outsideViewport = hasCoords && (
+      pointer.clientX <= 0 || pointer.clientY <= 0
+      || (width > 0 && pointer.clientX >= width)
+      || (height > 0 && pointer.clientY >= height)
+    );
+    if (!outsideViewport && target && target !== document && target !== document.documentElement) return;
+    hoverEdit.handlePointerLeave();
   };
 
   /** closed ShadowRoot 在宿主外只暴露 host；composedPath 内可命中它才视为菜单内部。 */
@@ -225,7 +244,7 @@ export function createContentContextMenu({
     document.addEventListener("pointerdown", onContextMenuPointerDown, true);
     document.addEventListener("keydown", onContextMenuKeyDown, true);
     document.addEventListener("pointermove", onHoverPointerMove, { passive: true, capture: true });
-    document.addEventListener("pointerleave", onHoverPointerLeave, true);
+    document.addEventListener("pointerleave", onHoverPointerLeave, false);
     document.addEventListener("pointerout", onHoverPointerOut, true);
     window.addEventListener("blur", onHoverWindowBlur);
     window.addEventListener("scroll", onContextMenuScroll, true);
@@ -234,7 +253,7 @@ export function createContentContextMenu({
       document.removeEventListener("pointerdown", onContextMenuPointerDown, true);
       document.removeEventListener("keydown", onContextMenuKeyDown, true);
       document.removeEventListener("pointermove", onHoverPointerMove, { capture: true });
-      document.removeEventListener("pointerleave", onHoverPointerLeave, true);
+      document.removeEventListener("pointerleave", onHoverPointerLeave, false);
       document.removeEventListener("pointerout", onHoverPointerOut, true);
       window.removeEventListener("blur", onHoverWindowBlur);
       window.removeEventListener("scroll", onContextMenuScroll, true);

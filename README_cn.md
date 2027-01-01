@@ -8,7 +8,7 @@
 
 <p>
   优先使用站点自带字幕，缺少译文时才接入你的 AI 服务或本地 Ollama。<br />
-  免费、MIT 开源、零遥测，支持 Netflix、YouTube 与 Bilibili。
+  免费、MIT 开源、零遥测。支持 Netflix、YouTube、Bilibili、TED 和 Vimeo。
 </p>
 
 <p>
@@ -73,8 +73,8 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
       <p><strong>播放器菜单</strong> — 不离开视频即可互换上下行顺序、按 <code>0.1s</code> 步进微调时间偏移并切换字幕轨；窄屏播放器自动切换显示密度。</p>
     </td>
     <td width="50%" valign="top">
-      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="Bilayer 视频内外观设置抽屉实录动图：在暂停视频上方滑出 Frosted Slate 抽屉调整双行样式" />
-      <p><strong>外观抽屉</strong> — 在视频上方滑出 Frosted Slate 抽屉，独立调节上下行位置、字号、最大宽度、颜色与描边，改动实时呈现在画面上。</p>
+      <img src="site/public/demos/demo-appearance-drawer.webp" width="100%" alt="在暂停的视频画面上预览 Bilayer 两行字幕的样式变化" />
+      <p><strong>外观面板</strong> — 非全屏时，设置从浏览器窗口侧边打开。可分别调节两行字幕的位置、字号、最大宽度、颜色与描边，在视频上实时预览。</p>
     </td>
   </tr>
   <tr>
@@ -94,8 +94,11 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 | 站点 | 播放器集成方式 | 范围 |
 | :--- | :--- | :--- |
 | **Netflix** | 第二字幕选项融入原生**音频与字幕**面板；打开原生面板时自动避让隐藏。 | 电影与剧集（剧集自动共享同一份术语表绑定）。 |
-| **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 页面（按单视频绑定）。 |
+| **YouTube** | 宽屏并列显示，窄屏收进 **Bilayer 第二字幕**子菜单；按 `CC` 或 `c` 键同步开关。 | 桌面端 `/watch` 与 `/live/{id}` 页面（按单视频绑定）。 |
+| **YouTube 嵌入播放器** | 与 YouTube 共用开关。只显示平台字幕，不调用 AI，无需授权嵌入视频的外层网页。 | `www.youtube.com/embed/…`。增强隐私模式的 `www.youtube-nocookie.com/embed/…` 需先在**设置 › 字幕**单独授权。 |
 | **Bilibili** | 在播放器栏放置轻量 Bilayer 按钮并校验视频与分 P 身份；右键字幕可复制或加入术语表。 | 普通 BV/av 投稿（按单视频绑定）。 |
+| **TED** | Bilayer 图标替换原生字幕按钮，点击即可在精简面板选轨或关闭字幕。加载时保留 TED 字幕，就绪后隐藏。停用 Bilayer 后恢复原生按钮和字幕。 | `www.ted.com/talks/{slug}` 演讲页，需单独授权。 |
+| **Vimeo** | 打开 `vimeo.com/{数字编号}` 或独立 `player.vimeo.com/video/{数字编号}` 可按需使用 AI 翻译。嵌入播放器可选用平台文字字幕轨或关闭字幕。 | 单独授权 Vimeo（`vimeo.com`、`www.vimeo.com`、`player.vimeo.com`）；嵌入无需授权外层网页。 |
 
 **支持浏览器：** macOS Ventura 13.3 及以上的 Safari 18 及以上、Chrome 111 及以上、Microsoft Edge 111 及以上、Firefox 140 及以上。
 
@@ -105,18 +108,18 @@ Bilayer 目前处于 beta（0.x）阶段，详见[已知限制](#已知限制)�
 
 ### Safari（Mac）
 
-Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 DMG 不需要 Node.js。
+DMG 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。测试版采用 ad-hoc 签名，**未经 Apple 公证**。详见 DMG 内的中日英三语指南 `Start Here.txt`或 [Safari 安装指南](docs/safari-install.md)。
 
-1. 从 [Bilayer 发布页](https://github.com/chinnsenn/bilayer/releases)下载并打开最新版 DMG，再将 `Bilayer.app` 拖到「应用程序」。
-2. 打开 `Bilayer.app`。App 使用 ad-hoc 签名，**未经 Apple 公证**。如果 macOS 阻止打开，请确认下载来自发布页，再到**系统设置 › 隐私与安全性 › 仍要打开**确认。[Apple 的说明](https://support.apple.com/zh-cn/102445#openanyway)
-3. 在 Safari 中打开**设置 › 扩展**，启用 Bilayer。
-4. 允许 Bilayer 访问视频站点，然后重新加载视频页。
+1. 从 [Bilayer 发布页](https://github.com/chinnsenn/bilayer/releases)下载并打开 DMG。把 `Bilayer.app` 拖到「应用程序」，然后**推出磁盘映像**。
+2. 从「应用程序」打开一次 **Bilayer**。如 macOS 阻止打开，确认来源可信后，按 [Apple 的说明](https://support.apple.com/zh-cn/102445#openanyway)选择「仍要打开」。
+3. 在 **Safari › 设置 › 高级**勾选「显示网页开发者功能」，再到「开发者」勾选「允许未签名的扩展」。[每次完全退出 Safari 后都需要重新勾选。](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)
+4. 回到**设置 › 扩展**，勾选 Bilayer，允许访问要使用的网站，再刷新视频页。
 
 如果旧版的 Safari App 标识不同，升级后需要重新启用扩展并填写 AI 服务凭证。
 
 ### Chrome / Edge
 
-在 Chrome / Edge 111 及以上（或其他基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 或 [Microsoft Edge 外接程序商店](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) 一键安装。如需本地编译并以未打包扩展方式加载 `.output/chrome-mv3/`，详见[从源码编译](#从源码编译)。
+在 Chrome / Edge 111 及以上（或其他基于 Chromium 的浏览器）可直接前往 [Chrome Web Store](https://chromewebstore.google.com/detail/bilayer/doabnhncdcfnonmeifcdmgpkeocicpgj) 或 [Microsoft Edge 外接程序商店](https://microsoftedge.microsoft.com/addons/detail/emomdngbklohgkminmgjpogchipjmfdm) 一键安装。如需从源码构建 Chrome 或 Edge 扩展，详见[从源码编译](#从源码编译)。
 
 ### Firefox
 
@@ -124,10 +127,10 @@ Safari App 需要 macOS Ventura 13.3 及以上和 Safari 18 及以上。安装 D
 
 ## 开始使用
 
-1. **欢迎页。** 安装后先确认网站授权（Safari 与 Firefox），再选择**我的语言**，并可选接入 AI 服务。每一步都可以跳过，之后在设置里修改。
+1. **欢迎页。** 先选**界面语言**，再用**我的语言**设置第二字幕和默认 AI 翻译目标。第二步在站点列表中选择要使用的网站。使用 TED 或 Vimeo 时，在对应行点「授权并启用」，然后刷新视频页。AI 服务可稍后连接。
 2. **观看。** 在支持的站点打开视频，照常打开字幕，再从播放器中的 Bilayer 选项选择第二字幕。
 3. **工具栏。** 点击工具栏的 Bilayer 图标，可以开关 Bilayer、在当前站点关闭它、查看当前页面状态，或打开设置。
-4. **设置。** 设置保存三个站点共用的默认值，分为**字幕、外观、AI 翻译、翻译状态、关于**五组。在支持的播放页打开时，设置面板会以抽屉形式出现在视频旁。
+4. **设置。** 在**设置 › 字幕**逐站管理开关。TED 和 Vimeo 默认关闭，停用后保留授权，也可逐站撤销权限。要在增强隐私模式的 YouTube 嵌入视频中使用，在 YouTube 下方一行点「授权」，再刷新网页。导入设置不会自动授予浏览器权限。
 
 在 YouTube 上，**CC** 按钮或 **c** 键可显示或隐藏当前视频的 Bilayer 字幕。**字幕 › 标注读音**内置 IPADIC 候选词典并由 AI 按单句上下文消歧读音，假名只落在汉字词干上方。在字幕行上点右键，可复制第一行、第二行或两行。
 
@@ -147,7 +150,7 @@ Bilayer 没有付费方案，也没有自己的服务器。你使用的 AI 服�
 
 1. 在**设置 › AI 翻译**开启**按作品启用专有名词术语表**，分别授权所选来源。关闭后保留已保存词条；开启时撤销数据源权限，只暂停自动查询，已保存词条仍用于翻译。
 2. 播放器状态行显示作品、条数或待确认候选。快速视图最多显示五条最近命中的词条；**编辑**、**新增词条**和**打开完整术语表**进入抽屉。最窄面板直接打开抽屉。
-3. 搜索作品后，在标题、年份与简介对应的候选行点击**选择**，一步绑定。也可指定 QID 或创建本地术语表。YouTube 与 Bilibili 每个视频单独绑定，Netflix 剧集按整部剧绑定，电影按单片绑定。
+3. 搜索作品后，在标题、年份与简介对应的候选行点击**选择**，一步绑定。也可指定 QID 或创建本地术语表。YouTube、Bilibili 与 TED 每个视频单独绑定，Netflix 剧集按整部剧绑定，电影按单片绑定。
 4. 完整编辑页支持语言对、搜索、类型与来源筛选、读音、逗号分隔别名及恢复自动值。未出现的自动名称默认折叠，自己添加的词条始终显示。删除后可在八秒内**撤销**；悬停或聚焦提示时暂停倒计时，提示消失后仍可从已删除组恢复。
 5. 字幕右键选择**加入术语表…**可预填原文。编辑时暂停正在播放的视频；结束后，仅在用户未接管播放时恢复。换片与卸载不恢复旧视频。
 
@@ -175,6 +178,8 @@ Bilayer 扩展本体没有自有后台、账户系统或遥测。高开销与外
 
 完整隐私说明：
 
+- 授权并启用 TED 后，Bilayer 从 `hls.ted.com` 获取播放清单和字幕片段；从站内其他页面进入演讲时，还会从 `www.ted.com` 读取这场演讲的公开页面。请求均不带凭据且拒绝重定向。
+- YouTube 和 Vimeo 嵌入播放器均无需授权外层网页。Bilayer 不会把 Vimeo 或 YouTube 嵌入播放器的字幕发送到 AI 服务，包含 YouTube 增强隐私模式。
 - Bilayer 将选中的字幕及设置指定的相邻字幕发给你配置的 AI 服务。开启术语表后，翻译请求还会包含当前字幕块及其上下文中命中的术语。后台会向该服务发送保存的 API 密钥和自定义请求头。API 密钥保存在本机，**未加密**。Bilayer 不收集遥测数据，也没有账户后台。
 - 按作品专有名词术语表**默认关闭**。开启并授予可选域名权限后，Bilayer 向已授权的 `www.wikidata.org`、`query.wikidata.org`、`api.tvmaze.com` 和 `graphql.anilist.co` 发送作品或实体标识、标题或搜索词，以及原语言和目标语言代码，不向这些站点发送字幕正文、API 密钥或账户信息。
 - **TMDB 可选：** 由用户自行提供密钥并单独授权 `api.themoviedb.org`，不配置或不授权时跳过。只有 TMDB 请求使用该密钥。密钥仅留扩展后台的本地存储，未加密，不进入内容脚本、视频页面、设置备份或诊断导出。TMDB 只接收作品元数据，不接收字幕正文或 AI 服务凭证。
@@ -199,7 +204,7 @@ Bilayer 仍是 beta 版。目前实站测试以 Safari 最完整，Chrome 经过
 需要准备：
 
 - Node.js 22.x（最低 22.12）、24.x，或 26 及以上
-- 系统 `zip`，用于打包 Chrome 与 Firefox 版
+- 系统 `zip`，用于打包 Chrome、Edge 与 Firefox 版
 - 装有完整 Xcode 的 Mac，用于构建 Safari App
 
 ```sh
@@ -214,7 +219,15 @@ npm ci
 npm run package:chrome
 ```
 
-打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `.output/chrome-mv3/`。
+打开 `chrome://extensions`，启用**开发者模式**，选择**加载已解压的扩展程序**，然后选中 `build/chrome-extension/`。
+
+### Edge
+
+```sh
+npm run package:edge
+```
+
+打开 `edge://extensions`，启用**开发人员模式**，选择**加载解压缩的扩展**，然后选中 `build/edge-extension/`。
 
 ### Firefox
 
@@ -227,7 +240,7 @@ npm run package:firefox
 ### Safari
 
 ```sh
-npm run package:dmg
+npm run package:safari
 ```
 
 这会在 `dist/` 生成 ad-hoc 签名的 DMG，不会自动挂载或安装。打开 DMG，把 Bilayer 拖进「应用程序」，再按 [Safari 安装步骤](#safarimac)操作。

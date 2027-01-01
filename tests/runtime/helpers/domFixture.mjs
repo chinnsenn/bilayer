@@ -307,6 +307,7 @@ class FakeShadowRoot extends FakeNode {
     for (const [selector, className] of [
       [".edit-band", "edit-band"],
       [".edit-readout", "edit-readout"],
+      [".edit-hud", "edit-hud"],
       [".edit-done", "edit-done"],
     ]) {
       const node = new FakeNode(className === "edit-done" ? "button" : "div", this.ownerDocument);
@@ -315,6 +316,23 @@ class FakeShadowRoot extends FakeNode {
       node.parentElement = editLayer;
       editLayer.children.push(node);
       this._containers.set(selector, node);
+    }
+    const editHud = this._containers.get(".edit-hud");
+    for (const [key, tag] of [
+      ["role-primary", "button"],
+      ["role-secondary", "button"],
+      ["size-stepper", "div"],
+      ["size-dec", "button"],
+      ["size-inc", "button"],
+      ["size-value", "span"],
+      ["width-value", "span"],
+      ["more", "button"],
+    ]) {
+      const node = new FakeNode(tag, this.ownerDocument);
+      node.setAttribute("data-hud", key);
+      node.parentElement = editHud;
+      editHud.children.push(node);
+      this._containers.set(`[data-hud="${key}"]`, node);
     }
     // 悬停外观入口：真实模板里位于 .affordance-layer 的按钮。
     const affordanceLayer = new FakeNode("div", this.ownerDocument);

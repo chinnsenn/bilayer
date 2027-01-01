@@ -1,3 +1,7 @@
+// [INPUT]: App Group 文件事件与诊断交接合同。
+// [OUTPUT]: 在系统保存面板中串行导出诊断文件。
+// [POS]: 宿主应用的诊断文件接收端。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import AppKit
 import Darwin
 import UniformTypeIdentifiers

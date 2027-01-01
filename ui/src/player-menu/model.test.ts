@@ -1,3 +1,7 @@
+// [INPUT]: 依赖播放会话、菜单模型与多语言文案。
+// [OUTPUT]: 验证各站字幕入口、嵌入帧能力、选轨与面板状态。
+// [POS]: 播放器精简面板的模型测试。
+// [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, it, expect, vi } from "vitest";
 import { createTranslator } from "../../../extension/src/i18n";
 import englishCopy from "../../../extension/locales/en.json";
@@ -48,6 +52,18 @@ function state(): PlayerMenuState {
   };
 }
 describe("本片菜单", () => {
+  it("第一字幕、第二字幕和 AI 来源均标明站点译文的来源轨", () => {
+    const input = state();
+    input.tracks = [...input.tracks, {
+      key: "en-zh", label: "English → Chinese", language: "zh-Hans", type: "translated",
+      format: "text", origin: "site-translation", baseTrackKey: "en",
+    }];
+    const model = buildPanelModel(input, t);
+    const expected = `${t("langEn")} · ${t("playerMenuTrackHuman")} → ${t("langZhHans")}`;
+    expect(model.first[1].label).toBe(expected);
+    expect(model.second.find(choice => choice.value === "track:en-zh")?.label).toBe(expected);
+    expect(model.sources.find(choice => choice.value === "en-zh")?.label).toBe(expected);
+  });
   it("本片目标语言与只显示译文优先于共用默认，不改输入设置", () => {
     const input = state();
     input.settings.translationOnly = true;
@@ -282,13 +298,52 @@ describe("本片菜单", () => {
     );
   });
 
-  it.each(["bilibili", "youtube", "netflix"])("%s 的本片显示入口", (siteId) => {
+  it.each([
+    ["bilibili", true], ["youtube", true], ["ted", true], ["vimeo", true], ["netflix", false],
+  ] as const)("%s 的本片显示入口", (siteId, visible) => {
     const input = state();
     input.siteId = siteId;
     input.session.subtitlesVisible = false;
     const model = buildPanelModel(input, t);
-    expect(model.showVisibility).toBe(siteId !== "netflix");
+    expect(model.showVisibility).toBe(visible);
     expect(model.visible).toBe(false);
+  });
+
+  it.each(["auto", "ai"] as const)("嵌入帧仅展示原生双轨，保留顶层 %s 偏好", (kind) => {
+    const input = state();
+    input.siteId = "vimeo";
+    input.nativeOnly = true;
+    input.providerReadiness.configured = false;
+    input.resolved.secondChoice = { kind };
+    input.resolved.second = { source: { kind: "ai", language: "zh-Hans" }, status: "unavailable", reason: "providerMissing" };
+    input.session.aiSourceOverride = { kind: "language", language: "ja" };
+    input.glossary = { mediaId: "vimeo:42", contextKey: "42", sourceLanguage: "en", targetLanguage: "ja" };
+    for (const readiness of ["providerMissing", "sourceNotText", "sourceUnavailable"] as const) {
+      input.readiness = readiness;
+      const model = buildPanelModel(input, t);
+      expect(model).toMatchObject({
+        nativeOnly: true, ai: false, connectService: false, showVisibility: true, targetVisible: false,
+        sources: [], languages: [], secondValue: "native", notice: null,
+      });
+      expect(model.glossary).toBeUndefined();
+      expect(model.second.map(item => item.value)).toEqual(["off", "native", "track:en"]);
+    }
+    input.nativeOnly = false;
+    const full = buildPanelModel(input, t);
+    expect(full.secondValue).toBe(kind);
+    expect(full.second.map(item => item.value)).toEqual(["off", "auto", "native", "ai", "track:en"]);
+    expect(full.glossary).toEqual(input.glossary);
+  });
+
+  it("原生轨读取失败仍可重试，已消失的精确轨保留占位", () => {
+    const input = state();
+    input.nativeOnly = true;
+    input.readiness = "bodyFailed";
+    input.resolved.secondChoice = { kind: "track", trackKey: "gone" };
+    const model = buildPanelModel(input, t);
+    expect(model.notice?.action).toEqual({ type: "reload" });
+    expect(model.secondValue).toBe("track:gone");
+    expect(model.second.at(-1)).toMatchObject({ value: "track:gone", disabled: true });
   });
 
   it("只有读取中/无视频/无轨道/读取失败阻断整块，其余状态保留行", () => {

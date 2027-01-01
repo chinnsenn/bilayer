@@ -29,16 +29,17 @@ try {
   }
   // act's host runner requires a writable isolated cache and a workspace, but no image or remote action.
   mkdirSync(join(root, "cache"));
-  for (const [event, ref, deleted, expected] of [
+  for (const [event, ref, deleted, expected, inputs] of [
     ["push", "refs/tags/v3.6.1", false, ["checkout-0", "publish"]],
     ["push", "refs/tags/v3.6.1", true, []],
     ["push", "refs/tags/other", false, ["checkout-0"]],
     ["push", "refs/heads/main", false, ["checkout-0"]],
     ["workflow_dispatch", "refs/heads/main", false, ["checkout-1", "artifact"]],
     ["workflow_dispatch", "refs/tags/v3.6.1", false, ["checkout-1", "artifact"]],
+    ["workflow_dispatch", "refs/heads/main", false, ["checkout-1", "artifact", "publish"], { publish: "true" }],
   ]) {
     rmSync(report, { force: true });
-    writeFileSync(eventFile, JSON.stringify({ ref, deleted, repository: { default_branch: "main", full_name: "local/release-probe" } }));
+    writeFileSync(eventFile, JSON.stringify({ ref, deleted, inputs, repository: { default_branch: "main", full_name: "local/release-probe" } }));
     const run = spawnSync("act", [event, "-W", workflow, "-e", eventFile, "-P", `${runner}=-self-hosted`, "--pull=false",
       "--action-offline-mode", "--no-cache-server", "--action-cache-path", join(root, "cache")],
     { cwd: root, env, encoding: "utf8", timeout: 8000 });
@@ -48,7 +49,7 @@ try {
     const observed = existsSync(report) ? readFileSync(report, "utf8").trim().split("\n") : [];
     assert.deepEqual(observed, expected, `${event} ${ref} deleted=${deleted}\n${run.stdout}\n${run.stderr}`);
   }
-  console.log("D133 09bcebc: six Actions condition cases passed using local markers");
+  console.log("D133 09bcebc: seven Actions condition cases passed using local markers");
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

@@ -2,20 +2,10 @@
 // [OUTPUT]: 经当前媒体身份核验的作品线索，以及仅显式请求时返回的简介与期数。
 // [POS]: 主世界桥的有界作品元数据读取，不猜测 watch ID、不发网络请求。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
-import { asRecord, collectObjects, safeCall } from "./netflix-bridge-discovery";
+import { asRecord, collectObjects, safeCall, type NetflixWorkMetadata } from "./netflix-bridge-discovery";
 import { boundPlotText, episodeNumber, type EpisodePosition, type NetflixPlotMetadata } from "../episodePlotContext";
 
-export interface NetflixWorkMetadata {
-  netflixId: string;
-  netflixKind: "series" | "standalone";
-  title?: string;
-  titles?: string[];
-  year?: number;
-  originalLanguage?: string;
-  seasonCount?: number;
-  episodeCount?: number;
-  plot?: NetflixPlotMetadata;
-}
+export type { NetflixWorkMetadata };
 
 type MetadataRecord = Record<string, unknown>;
 

@@ -7,7 +7,8 @@ import { languageLabelKey } from "../../../ui/src/settings/ai/languages";
 import type { Cue } from "../runtimeTypes";
 import type { SiteAdapter, SiteTrackReport } from "./siteAdapter";
 import type { PlaybackState } from "./playbackState";
-import { isLowerPriorityPrompt, type PlaybackView } from "./playbackView";
+import type { PlaybackView } from "./playbackView";
+import type { PromptArbiter } from "./promptArbiter";
 import type { PlayerMenuAction } from "../../../ui/src/contracts/playerMenu";
 import type { SubtitleStore, TimerHandle } from "./types";
 import type { PlaybackTimelines } from "./playbackRendering";
@@ -38,6 +39,7 @@ export interface SubtitleLoadingDeps {
   adapter: SiteAdapter;
   store: SubtitleStore;
   view: PlaybackView;
+  arbiter: PromptArbiter;
   /** 翻译与注音端口：加载结算后同步调度源、换源时清调度世代。 */
   translation: SubtitleLoadingTranslationPort;
   session: SubtitleLoadingSessionPort;
@@ -63,6 +65,7 @@ export function createSubtitleLoading({
   adapter,
   store,
   view,
+  arbiter,
   translation,
   session,
   openSubtitlePicker,
@@ -113,7 +116,7 @@ export function createSubtitleLoading({
     state.authoritativeTracks = false;
     state.loadDiagnostics = {};
     state.readDiagnostic = null;
-    state.pendingSecondMissingPrompt = null;
+    arbiter.clearPendingSecondMissing();
   }
   function resetReload() {
     state.loadSignature = "";
@@ -204,8 +207,7 @@ export function createSubtitleLoading({
     view.render();
     const currentResolution = view.resolution();
     const missingKey = `secondMissing:${live.mediaId}`;
-    const ownedPrompt = state.prompt?.key === missingKey ? state.prompt
-      : state.pendingSecondMissingPrompt?.key === missingKey ? state.pendingSecondMissingPrompt : null;
+    const ownedPrompt = arbiter.findSecondMissing(missingKey);
     if (currentResolution.secondMissing && (ownedPrompt || !live.promptsShown.secondMissing)) {
       const targetLabelKey = languageLabelKey(currentResolution.targetLanguage);
       const targetLabel = targetLabelKey ? view.text(targetLabelKey) : currentResolution.targetLanguage;
@@ -223,8 +225,7 @@ export function createSubtitleLoading({
       };
       if (ownedPrompt) {
         const refreshed = { ...ownedPrompt, title, message, secondary: aiAction };
-        if (state.prompt === ownedPrompt) state.prompt = refreshed;
-        else state.pendingSecondMissingPrompt = refreshed;
+        arbiter.updateSecondMissing(ownedPrompt, refreshed);
       } else {
         const prompt = {
           key: missingKey,
@@ -241,11 +242,11 @@ export function createSubtitleLoading({
           },
           secondary: aiAction,
         };
-        if (state.prompt && !isLowerPriorityPrompt(state.prompt.key)) state.pendingSecondMissingPrompt = prompt;
+        if (arbiter.hasBlocking()) arbiter.queueSecondMissing(prompt);
         else {
           session.dispatch({ type: "promptShown", prompt: "secondMissing" });
-          state.prompt = prompt;
-          state.pendingSecondMissingPrompt = null;
+          arbiter.present("secondMissing", prompt, { flush: false });
+          arbiter.clearPendingSecondMissing();
         }
       }
     }

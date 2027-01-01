@@ -44,6 +44,21 @@ const drawerAppearance = isDrawer
   ? createDrawerAppearanceBridge((message) => window.parent.postMessage(message, "*"))
   : undefined;
 const drawerDiagnostic = shallowRef<DiagnosticDrawerSelection | null>(null);
+const drawerAction = ref<"change-model" | null>(query.get("action") === "change-model" ? "change-model" : null);
+if (drawerAction.value) {
+  const cleaned = new URL(globalThis.location.href);
+  cleaned.searchParams.delete("action");
+  globalThis.history.replaceState(null, "", cleaned);
+}
+function consumeDrawerAction(): "change-model" | null {
+  const value = drawerAction.value;
+  drawerAction.value = null;
+  return value;
+}
+function requestChangeModel(): void {
+  drawerAction.value = "change-model";
+  selectGroup("ai");
+}
 const drawerGlossary = shallowRef<GlossaryDrawerSelection | null>(null);
 const glossaryPlayback = shallowRef<GlossaryDrawerSelection | null>(null);
 const appliedDrawerRequests = new Set<string>();
@@ -127,6 +142,10 @@ function onDrawerMessage(event: MessageEvent<unknown>): void {
     const current = new URL(location.href);
     if (url.protocol !== current.protocol || url.host !== current.host || url.pathname !== current.pathname
       || url.searchParams.get("drawer") !== "1") return;
+    if (url.searchParams.get("action") === "change-model") {
+      drawerAction.value = "change-model";
+      url.searchParams.delete("action");
+    }
     history.replaceState(null, "", url);
   }
   selectGroup(group, "replace");
@@ -223,6 +242,9 @@ provide(SETTINGS_CONTEXT, {
   selectGroup: (id: GroupId) => selectGroup(id),
   drawerDiagnostic,
   consumeDrawerDiagnostic,
+  drawerAction,
+  consumeDrawerAction,
+  requestChangeModel,
   glossaryPage,
   glossaryWorkId,
   openGlossary,

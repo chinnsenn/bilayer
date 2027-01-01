@@ -1,6 +1,6 @@
 {
   "name": "bilayer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "WebExtension that shows two subtitle lines on streaming video pages, with optional AI translation through an OpenAI-compatible service.",
   "private": true,
   "license": "MIT",
@@ -43,12 +43,15 @@
     "build:firefox": "wxt build -b firefox",
     "build:safari": "wxt build -b safari",
     "package:chrome": "wxt build -b chrome && node scripts/package-chrome.mjs",
+    "package:edge": "wxt build -b chrome && node scripts/package-chrome.mjs edge",
     "package:firefox": "wxt build -b firefox && node scripts/package-firefox.mjs",
     "package:amo-source": "node scripts/package-amo-source.mjs",
     "test": "vitest run",
     "safari:project": "npm run build:safari && bash scripts/create-safari-project.sh",
-    "package:dmg": "npm run locales:check && bash scripts/package-dmg.sh",
-    "install:app": "bash scripts/install-app.sh"
+    "package:safari": "npm run locales:check && bash scripts/package-dmg.sh",
+    "package:safari:local": "npm run locales:check && bash scripts/package-dmg.sh --local",
+    "package:safari:temporary": "npm run locales:check && npm run build:safari && node scripts/package-safari-temporary.mjs",
+    "install:safari": "bash scripts/install-app.sh"
   },
   "overrides": {
     "playwright-core": "1.56.1"

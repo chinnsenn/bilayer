@@ -2,6 +2,22 @@
 
 Version numbering restarts at 0.1.0. The new Safari app identity requires enabling the extension again and re-entering provider credentials.
 
+## 0.5.0 (unreleased)
+
+### Added
+
+- Add optional TED subtitles and a focused YouTube embed player with native tracks. Privacy-enhanced embeds (`www.youtube-nocookie.com`) work after you authorize them in Settings › Subtitles. Upgrading from 0.4.0 adds no required site access.
+- Add optional Vimeo native and embedded player dual subtitles.
+- Redesign the Safari native installation guide with all 9 supported languages, visual step schematics, a streamlined 3-step ad-hoc setup flow, and a dedicated temporary-extension fallback screen.
+
+### Changed
+
+- Choose a model explicitly for new services. Search the returned list or type an ID. Saved models stay selected.
+- Send preceding source lines during concurrent translation and use the default style shown in AI settings. On-device subtitles cached with the previous default may be translated again once, which can incur provider charges.
+- Replace the static-only onboarding batch button with one-click “Allow all sites” covering both built-in and optional video sites.
+- Show a lone first subtitle at the lower line’s position when the second subtitle is off or has no track. A position you set yourself is kept.
+- Unify the player control-bar button click across all sites (including YouTube with its native menu mounted) to open the compact quick menu, and match its icon size to native SVG painted-ink dimensions.
+
 ## 0.4.0 (2026-12-22)
 
 ### Added

@@ -68,6 +68,16 @@ test.for(browsers)("%s rejects missing, expanded, duplicate, and malformed host 
   }
 });
 
+test.for(browsers)("%s asks for privacy-enhanced YouTube embeds only on demand", (browser) => {
+  const manifest = buildManifest(browser);
+  const origin = "https://www.youtube-nocookie.com/*";
+  assert.equal(manifest.host_permissions.includes(origin), false);
+  assert.equal(manifest.optional_host_permissions.includes("https://*/*"), true);
+  assert.throws(() => auditHostPermissions({ ...manifest, host_permissions: [...manifest.host_permissions, origin] }, { browser }), {
+    message: /host_permissions\[\d+\] has an unapproved value.*youtube-nocookie/,
+  });
+});
+
 test("keeps the YouTube and broad required-host diagnostics", () => {
   const browser = "firefox";
   const manifest = buildManifest(browser);

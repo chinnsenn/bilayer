@@ -3,6 +3,7 @@
 // [POS]: 在后台解析轨道身份，并在访问字幕 CDN 前核验请求仍有效。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { bilibiliPlaybackPath } from "../siteRegistry";
+import { isCredentialFreeHttpsUrl } from "../urlSafety";
 import { isRecord, type JsonObject } from "./types";
 
 type VideoKind = "bvid" | "aid";
@@ -135,8 +136,7 @@ const READ_REASONS = new Set([
 function parsePlaybackUrl(value: unknown): Readonly<PlaybackRoute> | null {
   let url: URL;
   try { url = new URL(String(value)); } catch { return null; }
-  if (url.protocol !== "https:" || !["bilibili.com", "www.bilibili.com"].includes(url.hostname) ||
-      url.username || url.password || url.port) return null;
+  if (!isCredentialFreeHttpsUrl(url) || !["bilibili.com", "www.bilibili.com"].includes(url.hostname)) return null;
   const match = url.pathname.match(bilibiliPlaybackPath);
   if (!match) return null;
   const pages = url.searchParams.getAll("p");
@@ -529,7 +529,7 @@ function normalizeLanguage(value: unknown): string {
 function normalizeSubtitleUrl(value: unknown, expectedAid = 0, expectedCid = 0): URL | null {
   let url: URL;
   try { url = new URL(String(value ?? ""), "https://" + SUBTITLE_HOST + "/"); } catch { return null; }
-  if (url.protocol !== "https:" || url.hostname !== SUBTITLE_HOST || url.username || url.password || url.port ||
+  if (!isCredentialFreeHttpsUrl(url) || url.hostname !== SUBTITLE_HOST ||
       !url.pathname.startsWith("/") || url.pathname.startsWith("//") ||
       !subtitlePathMatchesPlayer(url, expectedAid, expectedCid)) return null;
   return url;
