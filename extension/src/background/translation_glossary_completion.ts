@@ -119,6 +119,8 @@ export async function requestGlossaryCompletion(input: GlossaryCompletionRequest
     const raw = await readGlossaryProviderBody(response, signal, wait, BLOCK_GLOSSARY_LIMITS.modelResponseBytes);
     if (raw === undefined) return new Map();
     input.onResponse(response, raw);
+    const completion = extractCompletionText(apiKind, raw);
+    attempt.usage = completion.usage ? { status: "reported", ...completion.usage } : { status: "missing" };
     if (!response.ok) {
       const code = classifyProviderError(response.status, raw);
       const retryAt = code === "rate_limit" ? clock.now() + parseRetryAfterMs(response.headers.get("Retry-After"), clock.now()) : null;
@@ -126,8 +128,6 @@ export async function requestGlossaryCompletion(input: GlossaryCompletionRequest
       if (healthFailure) input.health?.recordFailure(provider.id, healthFingerprint, healthFailure);
       return new Map();
     }
-    const completion = extractCompletionText(apiKind, raw);
-    attempt.usage = completion.usage ? { status: "reported", ...completion.usage } : { status: "missing" };
     if (!completion.ok) return new Map();
     input.health?.recordSuccess(provider.id, healthFingerprint);
     await wait(input.verifyContext());

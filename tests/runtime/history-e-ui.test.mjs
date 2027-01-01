@@ -185,7 +185,8 @@ test("D146 f02150d6 071e2f1d pending/failed/no-playback reads are distinct at th
     const runtime = { queryActiveTabs: () => tabs, getSettingsSource: async () => ({ ok: true, source: null }),
       getTabState: async id => ({ url: `https://www.netflix.com/watch/${id}`, siteId: "netflix", contextKey: `netflix:${id}`, mediaId: `netflix:${id}`,
         playbackDiagnostics: { source: "ai", cue: null, inFlight: 0, failure: null, retryAt: null } }),
-      onDiagnosticsChanged: () => () => {}, onPlaybackDiagnosticsChanged: () => () => {} };
+      onDiagnosticsChanged: () => () => {}, onPlaybackDiagnosticsChanged: () => () => {},
+      onProviderHealthChanged: () => () => {}, retryProvider: async () => null };
     const Component = compileComponent(new URL("../../ui/src/settings/usage/CurrentPlayback.vue", import.meta.url), {
       ...soft, "@/lib/runtime": runtime, "@/lib/pageState": { mediaIdOf },
       "../../../../extension/src/siteRegistry": { siteForUrl }, "../../../../extension/src/diagnosticsTypes": { isPlaybackDiagnosticsState },
