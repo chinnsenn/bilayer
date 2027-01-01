@@ -140,6 +140,62 @@ export function describeModelsFailure(errorCode: unknown): string {
   return "providerModelsFailedShort";
 }
 
+export type FailureGuidanceAction = "change-model" | "open-ai-settings";
+
+export interface FailureGuidance {
+  titleKey: string;
+  hintKey: string;
+  action?: FailureGuidanceAction;
+}
+
+/** 将常见 HTTP 状态与错误码映射为直观的根因分类、排查建议与推荐跳转动作。 */
+export function describeFailureGuidance(trace: FailureTrace): FailureGuidance | null {
+  if (trace.status === 401 || trace.errorCode === "auth" || trace.errorCode === "authentication") {
+    return {
+      titleKey: "providerErrorAuth",
+      hintKey: "diagnosticsReason_credential_missing",
+      action: "open-ai-settings",
+    };
+  }
+  if (trace.status === 403 || trace.errorCode === "quota") {
+    return {
+      titleKey: trace.errorCode === "quota" ? "providerErrorQuota" : "providerErrorAuth",
+      hintKey: "diagnosticsReason_http_error",
+      action: "open-ai-settings",
+    };
+  }
+  if (trace.status === 404 || trace.errorCode === "model_not_found") {
+    return {
+      titleKey: "providerErrorModelNotFound",
+      hintKey: "diagnosticsReason_model_not_found",
+      action: "change-model",
+    };
+  }
+  if (trace.status === 429 || trace.errorCode === "rate_limit") {
+    return {
+      titleKey: "providerErrorRateLimit",
+      hintKey: "playbackStatusRateLimitDetail",
+      action: "change-model",
+    };
+  }
+  if ((typeof trace.status === "number" && trace.status >= 500 && trace.status < 600)
+    || trace.errorCode === "unavailable") {
+    return {
+      titleKey: "providerErrorUnavailable",
+      hintKey: "diagnosticsReason_network_error",
+      action: "change-model",
+    };
+  }
+  if (trace.errorCode === "invalid_response") {
+    return {
+      titleKey: "providerErrorInvalidResponse",
+      hintKey: trace.text ? "serviceTestLogTextNotAccepted" : "serviceTestLogInvalidResponse",
+      action: "change-model",
+    };
+  }
+  return null;
+}
+
 /** 只取字符串模型 id，去重保序 */
 export function modelsFromResult(result: BackgroundResult | null): string[] {
   const models = Array.isArray(result?.models) ? (result?.models as unknown[]) : [];

@@ -365,6 +365,7 @@ watch([mediaId, () => playback.value?.failure?.batchId], () => {
         @enable-capture="requestCapture"
         @back="backToList"
         @navigate="navigateGroup"
+        @change-model="openChangeModel"
         @open-related="openRelated"
       />
       <template v-else>

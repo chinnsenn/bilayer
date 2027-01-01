@@ -164,6 +164,7 @@ const testResult = component("./ServiceTestResult.vue", {
   vue: Vue, "i18next-vue": i18n,
   "@/components/soft/BlButton.vue": { default: button },
   "@/components/soft/BlDisclosure.vue": { default: disclosure },
+  "./services/diagnostics": diagnostics,
 });
 
 const tag = Vue.defineComponent({
@@ -186,7 +187,7 @@ const serviceModules = {
   "@/components/soft/BlCard.vue": { default: card },
   "./ServiceHeaders.vue": { default: headers },
   "./ServiceTestResult.vue": { default: testResult },
-  "./serviceDialog": controller, "./providerOps": providerOps, "./presets": presets, "./diagnostics": diagnostics,
+  "./serviceDialog": controller, "./providerOps": providerOps, "./presets": presets, "./diagnostics": diagnostics, "./services/diagnostics": diagnostics,
 };
 const serviceEditView = component("./ServiceEditView.vue", serviceModules);
 const serviceDialog = component("./ServiceDialog.vue", serviceModules);

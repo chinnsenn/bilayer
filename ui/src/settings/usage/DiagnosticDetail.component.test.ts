@@ -99,6 +99,7 @@ function buildDetail(realProjections = false): Vue.Component {
     if (id === "./subtitlePreview") return realProjections ? subtitlePreview : { buildSubtitleCards: () => [] };
     if (id === "./RubyText.vue") return { __esModule: true, default: stub("span") };
     if (id === "./JsonTree.vue" || id === "../FailureLog.vue") return { __esModule: true, default: stub("div") };
+    if (id === "../services/diagnostics") return { describeFailureGuidance: () => null };
     if (id === "@/components/soft/BlButton.vue") return { __esModule: true, default: buttonStub };
     if (id === "@/components/soft/BlSegmented.vue") return { __esModule: true, default: stub("div") };
     if (id === "@/components/soft/BlTag.vue") return { __esModule: true, default: stub("span") };
