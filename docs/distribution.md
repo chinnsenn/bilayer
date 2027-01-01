@@ -11,13 +11,32 @@ Bilayer supports Chrome and Edge 111+, Firefox 140+, and Safari 18+ on macOS Ven
    - builds the DMG and the Chrome, Edge and Firefox packages from the same commit and build time;
    - creates the `v<version>` tag and the GitHub Release. A failed build leaves no tag behind;
    - submits each configured store in its own job. The Firefox job first rebuilds the XPI from the source archive on Linux and compares every file;
-   - redeploys the website and moves `dev` to the next patch version.
+   - redeploys the website;
+   - [restarts `dev` from `main`](#dev-after-a-release) and moves it to the next patch version. Update a local `dev` with `git pull --rebase` afterwards.
 
 Leaving **正式发布** unchecked is a rehearsal on any branch. It builds everything, checks the configured keys, prints the store status the website would show, and publishes nothing. Pushing a `v*` tag by hand runs the same steps as a checked run.
 
 A store without its secrets is skipped with a warning on the run page, and the rest of the release continues. Add the secrets, then re-run that one `submit` job within 30 days. A failed store can be re-run the same way.
 
 Store review, Edge listing text, and answers to new store disclosures stay manual. Safari is not submitted anywhere. Its DMG is attached to the GitHub Release.
+
+### `dev` after a release
+
+`main` only takes squash or rebase merges, so the merged commits on `main` are not the ones on `dev`. Without a correction, the next pull request from `dev` to `main` lists the old commits again and conflicts in the version and changelog lines.
+
+The `next-version` job therefore puts `dev` on top of `main` before it raises the version. Commits that reached `dev` after the merge are replayed in order, and commits made directly on `main` are brought along. This rewrites `dev` with a force push that only succeeds while `dev` is still at the commit the job read. The run summary names the previous `dev` commit.
+
+When the job fails, `dev` is unchanged and the release itself is not affected. Re-run the job first. If it fails again, for example on a conflict or because GitHub does not let Actions push commits that change workflow files, do it locally on an up-to-date `dev`, then re-run the job to raise the version:
+
+```bash
+git fetch origin
+node scripts/align-dev.mjs
+git push --force-with-lease origin dev
+```
+
+If the script reports a conflict after commit `<sha>`, replace its line with `git rebase --onto origin/main <sha>` and resolve it. Move a branch that started from the old `dev` with `git rebase --onto origin/dev <previous dev commit>`.
+
+The same commands also help when `dev` needs a second pull request to `main` before the release.
 
 ### Store credentials
 

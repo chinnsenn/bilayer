@@ -21,3 +21,4 @@ export const artifactCondition = namedStep("Upload the ad-hoc DMG as a workflow 
 export const releaseCondition = release.if;
 export const checkoutDepth = release.steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.with?.["fetch-depth"];
 export const releaseEvents = workflow.on;
+export const nextVersionStep = workflow.jobs["next-version"].steps.find((step) => step.run).run;

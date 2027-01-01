@@ -20,6 +20,7 @@ on:
       - "BETA.md"
       - "BETA_cn.md"
       - "LICENSE"
+      - "docs/safari-install.md"
       - "docs/third-party-licenses.md"
       - "docs/third-party-licenses_cn.md"
       - ".github/workflows/pages.yml"
