@@ -278,8 +278,10 @@ export function recordFailureTrace(record: DiagnosticRecord): FailureTrace | und
   const jsonKeys = traceStrings(failure.jsonKeys, 12);
   const contentType = typeof failure.contentType === "string" ? failure.contentType : "";
   const message = typeof failure.message === "string" ? failure.message.trim() : "";
+  const providerErrorCode = typeof failure.providerErrorCode === "string" ? failure.providerErrorCode.trim() : "";
+  const providerErrorType = typeof failure.providerErrorType === "string" ? failure.providerErrorType.trim() : "";
   if (status === undefined && detail === "" && events.length === 0 && jsonKeys.length === 0
-    && contentType === "" && message === "") return undefined;
+    && contentType === "" && message === "" && providerErrorCode === "" && providerErrorType === "") return undefined;
   return {
     errorCode,
     ...(status !== undefined ? { status } : {}),
@@ -293,5 +295,7 @@ export function recordFailureTrace(record: DiagnosticRecord): FailureTrace | und
     ...(events.length > 0 ? { events } : {}),
     ...(jsonKeys.length > 0 ? { jsonKeys } : {}),
     ...(message !== "" ? { message } : {}),
+    ...(providerErrorCode !== "" ? { providerErrorCode } : {}),
+    ...(providerErrorType !== "" ? { providerErrorType } : {}),
   };
 }

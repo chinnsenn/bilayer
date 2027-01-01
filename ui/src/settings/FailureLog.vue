@@ -11,6 +11,13 @@ const { t } = useTranslation();
 const copyStatus = ref<"copied" | "failed" | null>(null);
 const copyText = computed(() => JSON.stringify(props.trace, null, 2));
 const guidance = computed(() => describeFailureGuidance(props.trace));
+const displayCode = computed(() => [
+  props.trace.errorCode,
+  props.trace.providerErrorCode,
+  props.trace.providerErrorType && props.trace.providerErrorType !== props.trace.providerErrorCode
+    ? props.trace.providerErrorType
+    : "",
+].filter(Boolean).join(" · "));
 const guidanceActionLabel = computed(() => {
   const kind = guidance.value?.action;
   if (kind === "change-model") return t("serviceChangeModel");
@@ -61,7 +68,7 @@ async function copyDetails(): Promise<void> {
       <dl class="service-failure-facts">
         <div>
           <dt>{{ t("serviceTestLogCode") }}</dt>
-          <dd><code>{{ trace.errorCode }}</code></dd>
+          <dd><code>{{ displayCode }}</code></dd>
         </div>
         <div v-if="trace.status !== undefined">
           <dt>{{ t("serviceTestLogStatus") }}</dt>

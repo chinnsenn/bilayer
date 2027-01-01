@@ -37,6 +37,16 @@ export function responseShape(content: string, contentType: string, stream: bool
   if (isRecord(parsed)) {
     shape.jsonKeys = Object.keys(parsed).slice(0, 12);
     const error = isRecord(parsed.error) ? parsed.error : null;
+    const rawCode = error?.code ?? parsed.code;
+    const rawType = error?.type ?? parsed.type;
+    if (typeof rawCode === "string" || typeof rawCode === "number") {
+      const code = String(rawCode).trim().slice(0, 80);
+      if (code) shape.providerErrorCode = code;
+    }
+    if (typeof rawType === "string" || typeof rawType === "number") {
+      const type = String(rawType).trim().slice(0, 80);
+      if (type) shape.providerErrorType = type;
+    }
     const message = typeof error?.message === "string" ? error.message
       : typeof parsed.message === "string" ? parsed.message : null;
     if (message) shape.message = failureTrace(message);
