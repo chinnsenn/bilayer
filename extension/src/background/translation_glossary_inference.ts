@@ -16,7 +16,7 @@ import { readBlockGlossary } from "./translation_block_glossary";
 import { readGlossaryProviderBody } from "./translation_glossary_completion";
 import { classifyProviderError, parseRetryAfterMs } from "./provider_service";
 import { providerConfigFingerprint } from "../providerHealth";
-import { classifyHealthFailure, type ProviderHealthStore } from "./provider_health_store";
+import { classifyOptionalHealthFailure, type ProviderHealthStore } from "./provider_health_store";
 
 type InferenceRequest = {
   glossary: GlossaryService;
@@ -118,7 +118,7 @@ export async function inferGlossaryFromBlock(input: InferenceRequest): Promise<v
     if (!response.ok) {
       const code = classifyProviderError(response.status, raw);
       const retryAt = code === "rate_limit" ? clock.now() + parseRetryAfterMs(response.headers.get("Retry-After"), clock.now()) : null;
-      const healthFailure = classifyHealthFailure(code, retryAt);
+      const healthFailure = classifyOptionalHealthFailure(code, retryAt);
       if (healthFailure) input.health?.recordFailure(provider.id, healthFingerprint, healthFailure);
       return;
     }

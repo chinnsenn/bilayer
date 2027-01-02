@@ -11,7 +11,7 @@ import { buildProviderRequestBody, extractCompletionText } from "./provider_prot
 import { errorTrace, rawTrace, responseShape } from "./failure_trace";
 import { defaultEndpoint } from "../providerProtocol";
 import { providerConfigFingerprint } from "../providerHealth";
-import { classifyHealthFailure } from "./provider_health_store";
+import { classifyOptionalHealthFailure } from "./provider_health_store";
 
 export interface AnnotationDispatchContext {
   verifyJapaneseAnnotationContext(sender: Sender, contextKey: unknown): Promise<{ mediaId: string; contextKey: string } | null>;
@@ -191,7 +191,7 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
       if (!response.ok) {
         const errorCode = classifyProviderError(response.status, content);
         const retryAfterMs = errorCode === "rate_limit" ? parseRetryAfterMs(response.headers.get("retry-after")) : undefined;
-        const healthFailure = classifyHealthFailure(errorCode, retryAfterMs !== undefined ? Date.now() + retryAfterMs : null);
+        const healthFailure = classifyOptionalHealthFailure(errorCode, retryAfterMs !== undefined ? Date.now() + retryAfterMs : null);
         if (healthFailure) providerService.health?.recordFailure(provider.id, healthFingerprint, { ...healthFailure, batchId: association.batchId });
         return reject(errorCode, "rejected", { reason: "http_error", status: response.status, ...responseTrace(),
           ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) });

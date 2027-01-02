@@ -174,6 +174,8 @@ L2 · [父级](../AGENTS.md)
 - `player-settings-button.test.mjs`　字幕槽尺寸、菜单开关与焦点交接。
 - `provider-headers-transport.test.mjs`　自定义请求头传输。
 - `provider-headers.test.mjs`　服务请求头约束。
+- `provider-health-playback.test.mjs`　服务停用后播放页的恢复。
+- `provider-health.test.mjs`　服务健康注册表与上报边界。
 - `provider-mutations.test.mjs`　服务配置变更与局部站点导入。
 - `provider-presets.test.mjs`　预设与模型选择。
 - `provider-protocol-adapter.test.mjs`　协议请求与响应。

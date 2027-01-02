@@ -113,12 +113,20 @@ export function createPlaybackTranslation({
   const glossaryHits = new Map<string, GlossaryCueHitEvidence>();
   const displayedGlossaryCues = new Map<string, GlossaryCueHitEvidence | undefined>();
   let displayedGlossaryWorkId = "";
-  let healthState: { bootId: string; revision: number } | null = null;
-  let lastHealthEntry: ProviderHealthEntry | null = null;
+  /** 已知最新的后台健康快照。来自就绪响应时只含当前服务这一项。 */
+  let knownHealth: ProviderHealthSnapshot | null = null;
+  /** 调度器当前的门禁是否来自后台健康态；本页自己的失败不算。 */
+  let healthGated = false;
 
-  function applyHealthEntry(entry: ProviderHealthEntry | null): void {
-    lastHealthEntry = entry;
-    const gate = providerHealthToFailure(entry, systemClock.now());
+  /**
+   * 把当前服务的健康态投影到调度器与失败提示。
+   * 健康态为空时，只有后台确实变化过（lift）或门禁本就来自后台才放行：
+   * 重复读取就绪度不能清掉后台没有记录的本页失败，否则会反复重试。
+   */
+  function projectHealth(lift: boolean): void {
+    const gate = providerHealthToFailure(state.readiness.health, systemClock.now());
+    if (gate === null && !healthGated && !lift) return;
+    healthGated = gate !== null;
     scheduler.setProviderGate(gate);
     if (gate === null && (prompt?.classification === "user_action" || prompt?.classification === "rate_limit")) {
       prompt = null;
@@ -128,16 +136,30 @@ export function createPlaybackTranslation({
   }
   function applyProviderHealth(snapshot: ProviderHealthSnapshot): void {
     if (state.disposal.disposed) return;
-    if (!isNewerProviderHealthSnapshot(healthState, snapshot)) return;
-    healthState = { bootId: snapshot.bootId, revision: snapshot.revision };
+    if (!isNewerProviderHealthSnapshot(knownHealth, snapshot)) return;
+    knownHealth = snapshot;
+    // 服务刚变更、身份还没读回：先记下快照，就绪响应到达时再按新服务取值。
     const providerId = state.readiness.cacheIdentity?.providerId;
     if (!providerId) return;
-    const entry = snapshot.entries[providerId] ?? null;
-    state.readiness = { ...state.readiness, health: entry, healthBootId: snapshot.bootId };
-    applyHealthEntry(entry);
+    state.readiness = { ...state.readiness, health: snapshot.entries[providerId] ?? null, healthBootId: snapshot.bootId };
+    projectHealth(true);
     getView().controls();
     getView().render();
     invalidateLiveSnapshot();
+  }
+  /** 就绪响应带回当前服务的健康态。响应途中已收到更新的广播时，改从广播里取当前服务。 */
+  function adoptReportedHealth(
+    providerId: string | undefined,
+    reported: { bootId: string; revision: number; health: ProviderHealthEntry | null },
+  ): { health: ProviderHealthEntry | null; changed: boolean } {
+    const { bootId, revision, health } = reported;
+    if (!bootId) return { health, changed: false };
+    if (knownHealth?.bootId === bootId && revision < knownHealth.revision) {
+      return { health: (providerId && knownHealth.entries[providerId]) || null, changed: true };
+    }
+    const changed = isNewerProviderHealthSnapshot(knownHealth, reported);
+    knownHealth = { bootId, revision, entries: health ? { [health.providerId]: health } : {} };
+    return { health, changed };
   }
 
   function invalidateLiveSnapshot(): void {
@@ -408,7 +430,8 @@ export function createPlaybackTranslation({
         // 先对齐真实播放头再启用时间线：暂停在非零位置时不能先计划片头块。
         scheduler.updatePlaybackHead(timeSeconds());
         scheduler.updateContext(current, { source: nextTimeline }, hydrated.size ? hydrated : undefined);
-        applyHealthEntry(lastHealthEntry ?? state.readiness.health ?? null);
+        // 上面的更新清掉了门禁：按当前服务重新投影，不沿用上一个服务的状态。
+        projectHealth(false);
         firstCueWait.setContext(current.contextKey, epoch, waitEnabled());
         observeCurrent();
         view.render();
@@ -437,6 +460,12 @@ export function createPlaybackTranslation({
           }
         : null;
       const billing = response.billing && typeof response.billing === "object" ? response.billing as Record<string, unknown> : null;
+      const healthBootId = typeof response.healthBootId === "string" ? response.healthBootId : "";
+      const { health, changed: healthChanged } = adoptReportedHealth(identity?.providerId, {
+        bootId: healthBootId,
+        revision: typeof response.healthRevision === "number" ? response.healthRevision : 0,
+        health: isProviderHealthEntry(response.health) ? response.health : null,
+      });
       const readiness: AiReadiness = {
         configured: response.configured === true,
         providerName: typeof response.providerName === "string" && response.providerName.trim() ? response.providerName.trim() : null,
@@ -449,17 +478,11 @@ export function createPlaybackTranslation({
         tracksNotice: typeof response.tracksNotice === "string" ? response.tracksNotice : "",
         noSubtitlesNotice: typeof response.noSubtitlesNotice === "string" ? response.noSubtitlesNotice : "",
         unreadNotice: typeof response.unreadNotice === "string" ? response.unreadNotice : "",
-        health: isProviderHealthEntry(response.health) ? response.health : null,
-        healthBootId: typeof response.healthBootId === "string" ? response.healthBootId : "",
+        health,
+        healthBootId,
       };
       state.readiness = readiness;
-      if (readiness.healthBootId) {
-        const incomingRev = readiness.health?.revision ?? 0;
-        if (!healthState || healthState.bootId !== readiness.healthBootId || incomingRev >= healthState.revision) {
-          healthState = { bootId: readiness.healthBootId, revision: incomingRev };
-          applyHealthEntry(readiness.health ?? null);
-        }
-      }
+      projectHealth(healthChanged);
       void refreshSubtitles();
       getView().controls();
       getView().render();
