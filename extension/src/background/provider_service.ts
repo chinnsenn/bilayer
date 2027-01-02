@@ -110,17 +110,20 @@ export function createProviderService({ runtime, settings, context, health = cre
     return false;
   }
 
-  function consumeProbeStep(step: ResponseExtractStep, accumulator: LineAccumulator): { acceptedAny: boolean; mergedCount: number } {
+  function consumeProbeStep(step: ResponseExtractStep, accumulator: LineAccumulator): { acceptedAny: boolean; mergedCount: number; duplicateCount: number } {
     let acceptedAny = false;
     let mergedCount = 0;
+    let duplicateCount = 0;
     for (const event of step.events) {
       if (event.kind === "wire") {
         if (accumulator.accept(event.wire).kind === "accepted") acceptedAny = true;
       } else if (event.kind === "merged_line") {
         mergedCount++;
+      } else if (event.kind === "duplicate_sentinel") {
+        duplicateCount++;
       }
     }
-    return { acceptedAny, mergedCount };
+    return { acceptedAny, mergedCount, duplicateCount };
   }
 
   type ProbeResult =

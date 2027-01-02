@@ -28,6 +28,8 @@ export interface NormalizedResponse {
 export type ResponseExtractEvent =
   | { kind: "wire"; wire: string }
   | { kind: "merged_line"; id?: string }
+  | { kind: "missing_line"; id?: string }
+  | { kind: "duplicate_sentinel"; id: string }
   | { kind: "dropped" }
   | { kind: "json_fallback"; dropped: number };
 
@@ -40,6 +42,8 @@ export interface ResponseExtractStep {
 export interface ResponseExtractorOptions {
   maxLineBytes?: number;
   maxCarryBytes?: number;
+  /** 整块全部编号（如补译时传入整块 expectedIds），仅用作边界截断而不接收。 */
+  boundaryIds?: readonly string[];
 }
 
 export interface ResponseExtractor {
@@ -64,12 +68,14 @@ interface SentinelMatch {
   end: number;
   index: number;
   id: string;
+  outOfScope?: boolean;
 }
 
 interface PendingSentinel {
   index: number;
   id: string;
   text: string;
+  sealed?: boolean;
 }
 
 const UTF8_ENCODER = new TextEncoder();
@@ -93,7 +99,20 @@ const DIGITS_ONLY = /^\d+$/;
 // token 边界：空白或标点。
 const BOUNDARY_CHAR = /[\s\p{P}]/u;
 // 明确的记录分隔符：纯数字仅剩一个后续 id 时要求紧邻这些字符才判粘连。
-const EXPLICIT_RECORD_SEP = /[\t:：|]/;
+const EXPLICIT_RECORD_SEP = /[\t:：|;；]/;
+// 数字枚举/区间连接符与日期/时间/量词后缀：避免把 "12 今天 13、14、15 号都行。" 误判为粘连。
+const NUMERIC_LIST_SEP_BEFORE = /[、,，/／\-~～至到和与跟]/;
+const NUMERIC_LIST_SEP_AFTER = /[、,，/／\-~～]/;
+const NUMERIC_UNIT_SUFFIX = /^(?:号|日|月|年|点|分|秒|天|周|个|岁|次|遍|名|位|人|元|块|毛|折|倍|%|％|度|米|厘米|公里|克|千克|斤|小时|分钟|秒钟)/;
+const SENTENCE_END_BEFORE_ID = /[.!?。！？…]["'”’」』）)]*\s+$/;
+const MULTI_SPACE_BEFORE_ID = /[ \t]{2,}$/;
+// 未知 [[...]] 边界哨兵：非闭合标记，最多 64 字符。
+const UNKNOWN_BRACKET_SENTINEL = /\[\[([^\[\]\/\r\n][^\[\]\r\n]{0,63})\]\]/g;
+// 思考标签（大小写不敏感）。
+const THINK_OPEN = /<think(?:\s[^>]*)?>/i;
+const THINK_CLOSE = /<\/think\s*>/i;
+const THINK_PREFIX_MAX_LEN = 128;
+const REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 // 成对包裹的引号/反引号；只剥一对，正文内部的标点保持原样。
 const QUOTE_PAIRS: Readonly<Record<string, string>> = {
   '"': '"', "'": "'", "`": "`", "“": "”", "‘": "’", "「": "」", "『": "』",
@@ -157,8 +176,23 @@ function isBoundaryChar(ch: string | undefined): boolean {
   return ch === undefined || BOUNDARY_CHAR.test(ch);
 }
 
+function isNumericListOrUnit(body: string, found: number, idLen: number, before: string | undefined, after: string | undefined): boolean {
+  if (before !== undefined && NUMERIC_LIST_SEP_BEFORE.test(before)) return true;
+  if (after !== undefined && NUMERIC_LIST_SEP_AFTER.test(after)) return true;
+  const tail = body.slice(found + idLen).replace(/^[ \t]+/, "");
+  return NUMERIC_UNIT_SUFFIX.test(tail);
+}
+
+function hasStrongRecordBoundary(body: string, found: number, idLen: number, before: string | undefined, after: string | undefined): boolean {
+  if (before !== undefined && EXPLICIT_RECORD_SEP.test(before)) return true;
+  if (after !== undefined && EXPLICIT_RECORD_SEP.test(after)) return true;
+  const head = body.slice(0, found);
+  return SENTENCE_END_BEFORE_ID.test(head) || MULTI_SPACE_BEFORE_ID.test(head);
+}
+
 /** 在正文从 from 起查找处于 token 边界的精确 id。 */
 function findBoundedId(body: string, id: string, from: number, requireRecordSep: boolean): number {
+  const numeric = DIGITS_ONLY.test(id);
   let pos = from;
   while (pos <= body.length - id.length) {
     const found = body.indexOf(id, pos);
@@ -166,26 +200,48 @@ function findBoundedId(body: string, id: string, from: number, requireRecordSep:
     const before = found === 0 ? undefined : body[found - 1];
     const after = found + id.length >= body.length ? undefined : body[found + id.length];
     if (isBoundaryChar(before) && isBoundaryChar(after)) {
-      if (!requireRecordSep) return found + id.length;
-      const beforeSep = before !== undefined && EXPLICIT_RECORD_SEP.test(before);
-      const afterSep = after !== undefined && EXPLICIT_RECORD_SEP.test(after);
-      if (beforeSep || afterSep) return found + id.length;
+      if (numeric && isNumericListOrUnit(body, found, id.length, before, after)) {
+        pos = found + 1;
+        continue;
+      }
+      if (!requireRecordSep || hasStrongRecordBoundary(body, found, id.length, before, after)) {
+        return found + id.length;
+      }
     }
     pos = found + 1;
   }
   return -1;
 }
 
-/** 后备路径同行粘连判定：后续全部预期 id 按顺序出现在译文正文里即拒收。 */
+/** 后备路径同行粘连判定：拦截剩余全部 id 按序出现，或下一期待 id 以明确记录边界紧随其后。 */
 function hasMergedFallbackIds(body: string, currentId: string, orderedIds: readonly string[]): boolean {
   const currentIndex = orderedIds.indexOf(currentId);
   if (currentIndex < 0) return false;
   const remaining = orderedIds.slice(currentIndex + 1);
   if (remaining.length === 0) return false;
-  const singleNumeric = remaining.length === 1 && DIGITS_ONLY.test(remaining[0]!);
+  const nextId = remaining[0]!;
+  if (findBoundedId(body, nextId, 0, DIGITS_ONLY.test(nextId)) >= 0) {
+    if (remaining.length === 1 || !DIGITS_ONLY.test(nextId)) return true;
+    // 4 条批处理中前两条挤在一行（"12 第一句。 13 第二句。"）：检查是否具备句末/分隔符强边界。
+    let pos = 0;
+    while (pos <= body.length - nextId.length) {
+      const found = body.indexOf(nextId, pos);
+      if (found < 0) break;
+      const before = found === 0 ? undefined : body[found - 1];
+      const after = found + nextId.length >= body.length ? undefined : body[found + nextId.length];
+      if (isBoundaryChar(before) && isBoundaryChar(after)
+        && !isNumericListOrUnit(body, found, nextId.length, before, after)
+        && hasStrongRecordBoundary(body, found, nextId.length, before, after)) {
+        return true;
+      }
+      pos = found + 1;
+    }
+  }
+  if (remaining.length === 1) return false;
+  const singleNumeric = false;
   let cursor = 0;
-  for (const nextId of remaining) {
-    const end = findBoundedId(body, nextId, cursor, singleNumeric);
+  for (const id of remaining) {
+    const end = findBoundedId(body, id, cursor, singleNumeric);
     if (end < 0) return false;
     cursor = end;
   }
@@ -292,26 +348,64 @@ function normalizeFallbackLine(
   return { kind: "dropped" };
 }
 
-function cleanSentinelText(raw: string, isTail: boolean): string {
+function cleanSentinelText(raw: string, id: string, isTail: boolean): string {
   let value = raw.replace(INVISIBLE, "").replace(/\r\n?/g, "\n");
   value = value.replace(LEADING_SENTINEL_SEPARATOR, "");
+  // 去掉闭合标签 </id> 与 [[/id]] 及其后残留内容。
+  const escapedId = id.replace(REGEXP_SPECIAL, "\\$&");
+  const closingTag = new RegExp(`(?:\\[\\[\\s*\\/\\s*${escapedId}\\s*\\]\\]|<\\s*\\/\\s*${escapedId}\\s*>)`, "i");
+  const closeMatch = closingTag.exec(value);
+  if (closeMatch) value = value.slice(0, closeMatch.index);
   if (isTail) {
-    value = value.trimEnd();
-    // 末尾条目可能带收尾围栏，剥离独立行 ``` 后再清理尾空行。
-    value = value.replace(TRAILING_FENCE_CLOSE, "");
-    value = trimBlankLines(value);
+    const lines = value.split("\n");
+    let start = 0;
+    while (start < lines.length && !lines[start]!.trim()) start++;
+    const kept: string[] = [];
+    for (let i = start; i < lines.length; i++) {
+      const line = lines[i]!;
+      // 最后一条遇到空行或围栏行即截断，丢弃末尾说明。
+      if (!line.trim() || /^\s*```/.test(line)) break;
+      kept.push(line);
+    }
+    value = kept.join("\n").replace(TRAILING_FENCE_CLOSE, "").trimEnd();
   } else {
     value = value.trimEnd();
     value = value.replace(TRAILING_LIST_PREFIX, "").trimEnd();
   }
-  return unwrapText(value);
+  // 哨兵路径保留对话引号（如 「行くぞ」）。
+  return value.trim();
+}
+
+function partialTagPrefixLength(text: string, target: string): number {
+  const lt = text.lastIndexOf("<");
+  if (lt < 0) return 0;
+  const suffix = text.slice(lt);
+  if (suffix.length > THINK_PREFIX_MAX_LEN) return 0;
+  const lower = suffix.toLowerCase();
+  if (target.startsWith(lower)) return suffix.length;
+  if (target === "<think" && lower.startsWith("<think") && !suffix.includes(">")) return suffix.length;
+  if (target === "</think" && lower.startsWith("</think") && !suffix.includes(">")) return suffix.length;
+  return 0;
+}
+
+function unknownBracketPrefixLength(text: string): number {
+  const openDouble = text.lastIndexOf("[[");
+  if (openDouble >= 0) {
+    const suffix = text.slice(openDouble);
+    if (suffix.length <= 68 && !suffix.includes("]]") && !suffix.includes("\n") && !suffix.includes("\r")) {
+      return suffix.length;
+    }
+  }
+  return text.endsWith("[") ? 1 : 0;
 }
 
 /**
  * 构建流式按序哨兵状态机提取器：
+ * - 提取前流式跳过 `<think>...</think>` 思考过程；
  * - 优先识别 `[[id]]` 与 `<id>` 自定界哨兵，按滞后 1 条规则确认上屏；
- * - 跳号、乱序或结尾缺号时将边界不可信条目判为 `merged_line` 拒收，避免吞句污染缓存；
- * - 首个完整内容无哨兵时自动退回既有逐行后备解析，并拦截同行粘连；
+ * - 整块全部编号与未知 `[[...]]` 均作边界，只接收本次期待的编号；
+ * - 跳号或结尾缺号发 `missing_line` 拒收；重复哨兵发 `duplicate_sentinel` 并封口前条等待下一编号确认；
+ * - 首个完整内容无哨兵时自动退回逐行后备解析，并拦截同行粘连（不误伤枚举与量词）；
  * - 流结束且 0 产出时尝试一次整段 JSON 回退。
  */
 export function createResponseExtractor(
@@ -327,6 +421,14 @@ export function createResponseExtractor(
     if (!expectedSet.has(id)) {
       expectedSet.add(id);
       orderedIds.push(id);
+    }
+  }
+  const extraBoundaryIds: string[] = [];
+  const boundarySeen = new Set<string>(expectedSet);
+  for (const id of options.boundaryIds ?? []) {
+    if (!boundarySeen.has(id)) {
+      boundarySeen.add(id);
+      extraBoundaryIds.push(id);
     }
   }
 
@@ -347,42 +449,113 @@ export function createResponseExtractor(
     registerToken(`[[${id}]]`, index, id);
     registerToken(`<${id}>`, index, id);
   });
+  extraBoundaryIds.forEach((id) => {
+    registerToken(`[[${id}]]`, -1, id);
+    registerToken(`<${id}>`, -1, id);
+  });
   // 同首字符按长度降序，避免短前缀抢先命中。
   for (const bucket of tokensByFirstChar.values()) {
     bucket.sort((a, b) => b.token.length - a.token.length);
   }
 
-  const findNextSentinel = (text: string, from = 0): SentinelMatch | null => {
+  const findNextSentinel = (text: string, from = 0, includeUnknownBracket = false): SentinelMatch | null => {
+    let best: SentinelMatch | null = null;
     for (let i = from; i < text.length; i++) {
       const bucket = tokensByFirstChar.get(text[i]!);
       if (!bucket) continue;
       for (const candidate of bucket) {
         if (text.startsWith(candidate.token, i)) {
-          return { pos: i, end: i + candidate.token.length, index: candidate.index, id: candidate.id };
+          // 在 undecided 模式中跳过越界编号，避免无关文本误入 sentinel 模式。
+          if (!includeUnknownBracket && candidate.index < 0) continue;
+          best = {
+            pos: i,
+            end: i + candidate.token.length,
+            index: candidate.index,
+            id: candidate.id,
+            ...(candidate.index < 0 ? { outOfScope: true } : {}),
+          };
+          break;
         }
       }
+      if (best) break;
     }
-    return null;
+    if (!includeUnknownBracket) return best;
+    UNKNOWN_BRACKET_SENTINEL.lastIndex = from;
+    const unknown = UNKNOWN_BRACKET_SENTINEL.exec(text);
+    if (unknown && (!best || unknown.index < best.pos)) {
+      const candidateId = unknown[1]!;
+      const knownIndex = expectedSet.has(candidateId) ? orderedIds.indexOf(candidateId) : -1;
+      return {
+        pos: unknown.index,
+        end: unknown.index + unknown[0].length,
+        index: knownIndex,
+        id: candidateId,
+        ...(knownIndex < 0 ? { outOfScope: true } : {}),
+      };
+    }
+    return best;
   };
 
   /** 计算缓冲区末尾可能构成某个哨兵真前缀的最大保留长度。 */
-  const trailingPrefixLength = (text: string): number => {
-    if (!text || maxTokenLen <= 1) return 0;
-    const maxCheck = Math.min(text.length, maxTokenLen - 1);
-    for (let len = maxCheck; len > 0; len--) {
-      const suffix = text.slice(text.length - len);
-      const bucket = tokensByFirstChar.get(suffix[0]!);
-      if (!bucket) continue;
-      for (const candidate of bucket) {
-        if (candidate.token.length > len && candidate.token.startsWith(suffix)) return len;
+  const trailingPrefixLength = (text: string, includeUnknownBracket = false): number => {
+    let keep = 0;
+    if (text && maxTokenLen > 1) {
+      const maxCheck = Math.min(text.length, maxTokenLen - 1);
+      for (let len = maxCheck; len > 0; len--) {
+        const suffix = text.slice(text.length - len);
+        const bucket = tokensByFirstChar.get(suffix[0]!);
+        if (!bucket) continue;
+        for (const candidate of bucket) {
+          if (candidate.token.length > len && candidate.token.startsWith(suffix)) {
+            keep = len;
+            break;
+          }
+        }
+        if (keep > 0) break;
       }
     }
-    return 0;
+    if (includeUnknownBracket) {
+      const unknownKeep = unknownBracketPrefixLength(text);
+      if (unknownKeep > keep) keep = unknownKeep;
+    }
+    return keep;
+  };
+
+  let inThink = false;
+  let thinkCarry = "";
+  const stripThinkChunks = (chunk: string, isFinal: boolean): string => {
+    thinkCarry += chunk;
+    let out = "";
+    while (thinkCarry.length > 0) {
+      if (inThink) {
+        const close = THINK_CLOSE.exec(thinkCarry);
+        if (!close) {
+          const keep = isFinal ? 0 : partialTagPrefixLength(thinkCarry, "</think");
+          thinkCarry = keep > 0 ? thinkCarry.slice(thinkCarry.length - keep) : "";
+          break;
+        }
+        thinkCarry = thinkCarry.slice(close.index + close[0].length);
+        inThink = false;
+      } else {
+        const open = THINK_OPEN.exec(thinkCarry);
+        if (!open) {
+          const keep = isFinal ? 0 : partialTagPrefixLength(thinkCarry, "<think");
+          out += keep > 0 ? thinkCarry.slice(0, thinkCarry.length - keep) : thinkCarry;
+          thinkCarry = keep > 0 ? thinkCarry.slice(thinkCarry.length - keep) : "";
+          break;
+        }
+        out += thinkCarry.slice(0, open.index);
+        thinkCarry = thinkCarry.slice(open.index + open[0].length);
+        inThink = true;
+      }
+    }
+    return out;
   };
 
   let mode: "undecided" | "sentinel" | "fallback" = "undecided";
   let carry = "";
   let pending: PendingSentinel | null = null;
+  let discarding = false;
   const seenIndices = new Set<number>();
   let emittedWireCount = 0;
   let rawText = "";
@@ -406,8 +579,18 @@ export function createResponseExtractor(
     }
   };
 
+  const confirmPending = (isTail: boolean, events: ResponseExtractEvent[]): void => {
+    if (!pending) return;
+    const cleaned = cleanSentinelText(pending.text, pending.id, isTail);
+    if (cleaned) {
+      events.push({ kind: "wire", wire: encodeWireLine(pending.id, cleaned) });
+      emittedWireCount++;
+    }
+    pending = null;
+  };
+
   const appendPendingText = (chunk: string, events: ResponseExtractEvent[]): boolean => {
-    if (!pending || !chunk) return true;
+    if (!pending || pending.sealed || discarding || !chunk) return true;
     pending.text += chunk;
     if (byteLength(pending.text) > maxLineBytes) {
       terminate("line_too_large", events);
@@ -417,48 +600,61 @@ export function createResponseExtractor(
   };
 
   const handleSentinelHit = (match: SentinelMatch, events: ResponseExtractEvent[]): void => {
+    // 越界或未知哨兵：仅作为边界，丢弃其后文本。
+    if (match.outOfScope || match.index < 0) {
+      discarding = true;
+      if (pending !== null) {
+        if (pending.index === orderedIds.length - 1) {
+          confirmPending(false, events);
+        } else {
+          pending.sealed = true;
+        }
+      }
+      return;
+    }
+    // 编号重复：不立刻拒收前一条，封口等待其下一个编号到了再确认。
+    if (seenIndices.has(match.index)) {
+      events.push({ kind: "duplicate_sentinel", id: match.id });
+      discarding = true;
+      if (pending !== null) pending.sealed = true;
+      return;
+    }
+    discarding = false;
     if (pending === null) {
-      if (seenIndices.has(match.index)) {
-        events.push({ kind: "merged_line", id: match.id });
-        return;
-      }
       seenIndices.add(match.index);
       pending = { index: match.index, id: match.id, text: "" };
       return;
     }
-    if (!seenIndices.has(match.index) && match.index === pending.index + 1) {
-      const cleaned = cleanSentinelText(pending.text, false);
-      if (cleaned) {
-        events.push({ kind: "wire", wire: encodeWireLine(pending.id, cleaned) });
-        emittedWireCount++;
-      }
+    if (match.index === pending.index + 1) {
+      confirmPending(false, events);
       seenIndices.add(match.index);
       pending = { index: match.index, id: match.id, text: "" };
       return;
     }
-    if (!seenIndices.has(match.index) && match.index > pending.index + 1) {
-      // 中间跳号：漏标导致上一条极可能吞并缺失句，拒收上一条并继续向后恢复。
-      events.push({ kind: "merged_line", id: pending.id });
+    if (match.index > pending.index + 1) {
+      // 中间跳号：发专用 missing_line 事件，拒收上一条并继续向后恢复。
+      events.push({ kind: "missing_line", id: pending.id });
       seenIndices.add(match.index);
       pending = { index: match.index, id: match.id, text: "" };
       return;
     }
-    // 乱序或重复哨兵：边界不可信，拒收上一条并丢弃当前冲突。
+    // 乱序且未见过的哨兵：边界不可信，拒收上一条并丢弃当前冲突。
     events.push({ kind: "merged_line", id: pending.id });
     pending = null;
+    discarding = true;
   };
 
   const consumeSentinel = (isFinal: boolean, events: ResponseExtractEvent[]): boolean => {
     while (carry.length > 0) {
-      const hit = findNextSentinel(carry, 0);
+      const hit = findNextSentinel(carry, 0, true);
       if (!hit) {
-        const keep = isFinal ? 0 : trailingPrefixLength(carry);
+        const keep = isFinal ? 0 : trailingPrefixLength(carry, true);
         const safe = carry.slice(0, carry.length - keep);
         carry = carry.slice(carry.length - keep);
         if (safe) {
-          if (pending !== null) {
+          if (pending !== null && !pending.sealed && !discarding) {
             if (!appendPendingText(safe, events)) return false;
-          } else {
+          } else if (!discarding) {
             const nonEmpty = safe.split("\n").some((line) => {
               const t = line.trim();
               return t && !FENCE_OPEN.test(t) && !FENCE_CLOSE.test(t);
@@ -471,9 +667,9 @@ export function createResponseExtractor(
       const before = carry.slice(0, hit.pos);
       carry = carry.slice(hit.end);
       if (before) {
-        if (pending !== null) {
+        if (pending !== null && !pending.sealed && !discarding) {
           if (!appendPendingText(before, events)) return false;
-        } else {
+        } else if (!discarding) {
           const nonEmpty = before.split("\n").some((line) => {
             const t = line.trim();
             return t && !FENCE_OPEN.test(t) && !FENCE_CLOSE.test(t);
@@ -584,44 +780,41 @@ export function createResponseExtractor(
     return true;
   };
 
+  const feedNormalized = (chunk: string, isFinal: boolean, events: ResponseExtractEvent[]): boolean => {
+    if (chunk) {
+      if (emittedWireCount === 0 && rawText.length < maxCarryBytes * 4) rawText += chunk;
+      carry += chunk;
+    }
+    if (mode === "undecided") {
+      return consumeUndecided(isFinal, events);
+    }
+    if (mode === "sentinel") {
+      return consumeSentinel(isFinal, events);
+    }
+    return consumeFallback(isFinal, events);
+  };
+
   return {
     push(chunk: string): ResponseExtractStep {
       if (ended) return { events: [], terminated: true, reason: terminationReason ?? "finished" };
       const events: ResponseExtractEvent[] = [];
-      const normalized = chunk.replace(INVISIBLE, "").replace(/\r\n?/g, "\n");
-      if (emittedWireCount === 0 && rawText.length < maxCarryBytes * 4) rawText += normalized;
-      carry += normalized;
-      if (mode === "undecided") {
-        if (!consumeUndecided(false, events)) return { events, terminated: true, reason: terminationReason };
-      } else if (mode === "sentinel") {
-        if (!consumeSentinel(false, events)) return { events, terminated: true, reason: terminationReason };
-      } else {
-        if (!consumeFallback(false, events)) return { events, terminated: true, reason: terminationReason };
-      }
+      const normalized = stripThinkChunks(chunk.replace(INVISIBLE, "").replace(/\r\n?/g, "\n"), false);
+      if (!feedNormalized(normalized, false, events)) return { events, terminated: true, reason: terminationReason };
       return { events, terminated: false };
     },
     finish(): ResponseExtractStep {
       if (ended) return { events: [], terminated: true, reason: terminationReason ?? "finished" };
       const events: ResponseExtractEvent[] = [];
-      if (mode === "undecided") {
-        if (!consumeUndecided(true, events)) return { events, terminated: true, reason: terminationReason };
-      } else if (mode === "sentinel") {
-        if (!consumeSentinel(true, events)) return { events, terminated: true, reason: terminationReason };
-        if (pending !== null) {
-          // 仅当结尾无缺号时才确认最后一条；否则与中间跳号对称拒收。
-          if (pending.index === orderedIds.length - 1) {
-            const cleaned = cleanSentinelText(pending.text, true);
-            if (cleaned) {
-              events.push({ kind: "wire", wire: encodeWireLine(pending.id, cleaned) });
-              emittedWireCount++;
-            }
-          } else {
-            events.push({ kind: "merged_line", id: pending.id });
-          }
+      const tail = stripThinkChunks("", true);
+      if (!feedNormalized(tail, true, events)) return { events, terminated: true, reason: terminationReason };
+      if (mode === "sentinel" && pending !== null) {
+        // 仅当结尾无缺号时才确认最后一条；否则发 missing_line 等待补译。
+        if (pending.index === orderedIds.length - 1) {
+          confirmPending(true, events);
+        } else {
+          events.push({ kind: "missing_line", id: pending.id });
           pending = null;
         }
-      } else {
-        if (!consumeFallback(true, events)) return { events, terminated: true, reason: terminationReason };
       }
       ended = true;
       // 整段 JSON 回退：仅当流结束且全过程 0 产出时触发。

@@ -402,6 +402,8 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
           } else if (event.kind === "merged_line") {
             drops.value++;
             if (capturesRaw()) lineIds.merged_line.push(event.id ?? "");
+          } else if (event.kind === "missing_line" || event.kind === "duplicate_sentinel") {
+            drops.value++;
           } else {
             drops.value++;
           }
@@ -588,7 +590,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
               if (completion.reason === "missing_text") return;
               throw new BlockFailure(completion.reason);
             }
-            const extractor = createResponseExtractor(attemptExpectedIds);
+            const extractor = createResponseExtractor(attemptExpectedIds, { boundaryIds: input.expectedIds });
             await consumeExtracted(extractor.push(completion.text), drops);
             await consumeExtracted(extractor.finish(), drops);
             normalizedDropped += drops.value;
@@ -602,7 +604,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
             recordAttemptUsage();
             throw new BlockFailure("non_sse_response");
           }
-          const extractor = createResponseExtractor(attemptExpectedIds);
+          const extractor = createResponseExtractor(attemptExpectedIds, { boundaryIds: input.expectedIds });
           let extractorFinished = false;
           try {
             for await (const event of readStreamEvents(observed.body, apiKind, signal)) {

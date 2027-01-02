@@ -34,9 +34,11 @@ test("exposes the stage A limits and the seven-part line prompt contract", () =>
   assert.equal(contract.WIRE_PROTOCOL_VERSION, "sentinel-v1");
   const prompt = contract.LINE_PROMPT_CONTRACT;
   assert.equal(prompt.split("\n").length, 7);
-  for (const phrase of ["contextBefore", "每个期待 id", "[[c1]]", "[[42]]", "严禁重新编号", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
+  for (const phrase of ["contextBefore", "每个期待 id", "[[s9]]", "[[42]]", "严禁重新编号", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
     assert.ok(prompt.includes(phrase), phrase);
   }
+  assert.equal(prompt.includes("[[c1]]"), false);
+  assert.equal(prompt.includes("c1"), false);
   assert.equal(prompt.includes("<id>"), false);
   assert.equal(prompt.includes("<纯文本译文>"), false);
 });
@@ -191,8 +193,8 @@ test("extracts wire rows from id-keyed object maps, dropping unknown keys, empty
   assert.equal(mixed.dropped, 1);
 });
 
-function runExtractor(raw, expectedIds, chunkCuts = []) {
-  const extractor = normalizer.createResponseExtractor(expectedIds);
+function runExtractor(raw, expectedIds, chunkCuts = [], options = {}) {
+  const extractor = normalizer.createResponseExtractor(expectedIds, options);
   const events = [];
   const chunks = chunkCuts.length ? chunksAt(raw, chunkCuts) : [raw];
   for (const chunk of chunks) {
@@ -251,7 +253,7 @@ test("sentinel state machine holds back 1 item and rejects both sides of a gap o
   assert.deepEqual(
     plain(middleEvents),
     [
-      { kind: "merged_line", id: "12" },
+      { kind: "missing_line", id: "12" },
       { kind: "wire", wire: "14\t我们应该离开了。" },
       { kind: "wire", wire: "15\t没人注意到。" },
     ],
@@ -261,8 +263,101 @@ test("sentinel state machine holds back 1 item and rejects both sides of a gap o
   const live = normalizer.createResponseExtractor(["12", "13", "14"]);
   assert.deepEqual(plain(live.push("[[12]] 你好。").events), []);
   assert.deepEqual(plain(live.push("[[13]] 保持镇定。").events), [{ kind: "wire", wire: "12\t你好。" }]);
-  // 结尾缺号（缺少 14）：最后收到的 13 同样判 merged_line 拒收
-  assert.deepEqual(plain(live.finish().events), [{ kind: "merged_line", id: "13" }]);
+  // 结尾缺号（缺少 14）：最后收到的 13 发专用 missing_line 事件
+  assert.deepEqual(plain(live.finish().events), [{ kind: "missing_line", id: "13" }]);
+});
+
+test("boundaryIds and unknown [[...]] sentinels prevent raw sentinel leakage during repair and extra tail output", () => {
+  const repair = "[[12]] 你好。\n[[13]] 稳住。\n[[14]] 我们该走了。\n[[15]] 没人注意到。";
+  const repairEvents = runExtractor(repair, ["12", "13"], [4, 12, 20, 26], { boundaryIds: ["12", "13", "14", "15"] });
+  assert.deepEqual(
+    repairEvents.filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t你好。", "13\t稳住。"],
+  );
+
+  const extra = "[[12]] 你好。 [[13]] 稳住。 [[16]] 多出来的。";
+  const extraEveryChar = Array.from({ length: extra.length - 1 }, (_, i) => i + 1);
+  const extraEvents = runExtractor(extra, ["12", "13"], extraEveryChar);
+  assert.deepEqual(
+    extraEvents.filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t你好。", "13\t稳住。"],
+  );
+});
+
+test("strips closing tags, truncates tail commentary/fences, and preserves dialogue quotes in sentinel path", () => {
+  const raw = "[[12]] 「行くぞ」[[/12]] 额外说明\n[[13]] \"Go\"</13> 注释\n[[14]] 没人注意到。\n\nNote: translated naturally.";
+  const events = runExtractor(raw, ["12", "13", "14"]);
+  assert.deepEqual(
+    events.filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t「行くぞ」", "13\t\"Go\"", "14\t没人注意到。"],
+  );
+
+  const fencedTail = "[[12]] 你好。\n[[13]] 没人注意到。\n```\n说明文本";
+  assert.deepEqual(
+    runExtractor(fencedTail, ["12", "13"]).filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t你好。", "13\t没人注意到。"],
+  );
+});
+
+test("skips <think>...</think> across split chunks and handles duplicate sentinels non-destructively", () => {
+  const withThink = '<think>Consider [[12]] Hello，译成“你好”</think>\n[[12]] 你好。\n[[13]] 再见。';
+  const cuts = Array.from({ length: withThink.length - 1 }, (_, i) => i + 1);
+  assert.deepEqual(
+    runExtractor(withThink, ["12", "13"], cuts).filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t你好。", "13\t再见。"],
+  );
+
+  const unclosedThink = "[[12]] 你好。\n[[13]] 再见。<THINK>unfinished [[14]] leaked";
+  assert.deepEqual(
+    runExtractor(unclosedThink, ["12", "13"]).filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t你好。", "13\t再见。"],
+  );
+
+  // 重复哨兵：封口前一条，等下一编号到了再确认，不发 merged_line。
+  const dupConfirmed = runExtractor("[[12]] 第一版。\n[[12]] 重复干扰。\n[[13]] 稳住。", ["12", "13"]);
+  assert.deepEqual(plain(dupConfirmed), [
+    { kind: "duplicate_sentinel", id: "12" },
+    { kind: "wire", wire: "12\t第一版。" },
+    { kind: "wire", wire: "13\t稳住。" },
+  ]);
+
+  // 重复哨兵且后续编号没到：结尾发 missing_line 等待补译。
+  const dupMissing = runExtractor("[[12]] 第一版。\n[[12]] 重复干扰。", ["12", "13"]);
+  assert.deepEqual(plain(dupMissing), [
+    { kind: "duplicate_sentinel", id: "12" },
+    { kind: "missing_line", id: "12" },
+  ]);
+});
+
+test("fallback merged-line detection catches 2-cue and edge pairs without rejecting numeric lists or dates", () => {
+  // 2 条批处理同行粘连
+  assert.deepEqual(
+    plain(runExtractor("12 第一句。 13 第二句。", ["12", "13"])),
+    [{ kind: "merged_line", id: "12" }],
+  );
+  // 4 条批处理前两条或最后两条挤在一行
+  assert.deepEqual(
+    plain(runExtractor("12 第一句。 13 第二句。\n14 第三句。\n15 第四句。", ["12", "13", "14", "15"])),
+    [
+      { kind: "merged_line", id: "12" },
+      { kind: "wire", wire: "14\t第三句。" },
+      { kind: "wire", wire: "15\t第四句。" },
+    ],
+  );
+  assert.deepEqual(
+    plain(runExtractor("12 第一句。\n13 第二句。\n14 第三句。 15 第四句。", ["12", "13", "14", "15"])),
+    [
+      { kind: "wire", wire: "12\t第一句。" },
+      { kind: "wire", wire: "13\t第二句。" },
+      { kind: "merged_line", id: "14" },
+    ],
+  );
+  // 枚举与日期单位不误拒
+  assert.deepEqual(
+    runExtractor("12 今天 13、14、15 号都行。\n13 好的。\n14 没问题。\n15 收到。", ["12", "13", "14", "15"])
+      .filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t今天 13、14、15 号都行。", "13\t好的。", "14\t没问题。", "15\t收到。"],
+  );
 });
 
 test("fallback path streams unbracketed lines, blocks merged same-line records and spares body digits", () => {

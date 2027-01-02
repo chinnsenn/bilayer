@@ -301,7 +301,13 @@ test("strict probe accepts angle/double-bracket sentinels and rejects merged, in
     const incomplete = await makeWorkerFor("[[c1]] 你好。 [[c2]] 保持镇定。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
     assert.equal(incomplete.ok, false, mode);
     assert.equal(incomplete.errorCode, "invalid_response", mode);
-    assert.equal(incomplete.reason, "merged_output", `${mode}: truncated sentinel tail flags last item as merged_output`);
+    assert.equal(incomplete.reason, "incomplete_output", `${mode}: truncated sentinel tail reports incomplete_output`);
+
+    const duplicate = await makeWorkerFor("[[c1]] 你好。 [[c1]] 重复。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(duplicate.ok, true, `${mode}: duplicate sentinel must not count as merged_output -> ${JSON.stringify(duplicate)}`);
+
+    const withThink = await makeWorkerFor("<think>Consider [[c1]] Hello</think>\n[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(withThink.ok, true, `${mode}: think block should be ignored -> ${JSON.stringify(withThink)}`);
 
     const incompleteFallback = await makeWorkerFor("c1 你好。\nc2 保持镇定。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
     assert.equal(incompleteFallback.ok, false, mode);

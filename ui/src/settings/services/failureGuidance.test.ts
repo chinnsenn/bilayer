@@ -47,10 +47,27 @@ describe("describeFailureGuidance", () => {
     expect(describeFailureGuidance({ errorCode: "unavailable" })?.action).toBe("change-model");
   });
 
-  it("maps invalid_response with or without model output text", () => {
+  it("maps invalid_response with reason or model output text", () => {
     expect(describeFailureGuidance({ errorCode: "invalid_response" })?.hintKey).toBe("serviceTestLogInvalidResponse");
     expect(describeFailureGuidance({ errorCode: "invalid_response", text: "raw reply" })?.hintKey)
       .toBe("serviceTestLogTextNotAccepted");
+    expect(describeFailureGuidance({ errorCode: "invalid_response", reason: "merged_output" })?.hintKey)
+      .toBe("serviceTestLogMergedOutput");
+    expect(describeFailureGuidance({ errorCode: "invalid_response", reason: "incomplete_output" })?.hintKey)
+      .toBe("serviceTestLogIncompleteOutput");
+    expect(describeFailureGuidance({ errorCode: "invalid_response", reason: "format_mismatch" })?.hintKey)
+      .toBe("serviceTestLogFormatMismatch");
+  });
+
+  it("forwards reason in failureTraceFrom even without other trace fields", () => {
+    expect(failureTraceFrom({
+      ok: false,
+      errorCode: "invalid_response",
+      reason: "incomplete_output",
+    }, "unavailable")).toEqual({
+      errorCode: "invalid_response",
+      reason: "incomplete_output",
+    });
   });
 
   it("returns null for unclassified error codes without matching HTTP status", () => {

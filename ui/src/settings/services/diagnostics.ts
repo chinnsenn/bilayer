@@ -17,6 +17,7 @@ export interface ErrorCopy {
 
 export interface FailureTrace {
   errorCode: string;
+  reason?: string;
   status?: number;
   detail?: string;
   /** 原始正文总字符数；大于 detail.length 时只保留了首尾。 */
@@ -56,6 +57,7 @@ function strings(value: unknown, limit: number): string[] {
 
 export function failureTraceFrom(result: BackgroundResult | null, fallbackCode: string): FailureTrace | undefined {
   const status = typeof result?.status === "number" ? result.status : undefined;
+  const reason = typeof result?.reason === "string" ? result.reason.trim() : "";
   const detail = typeof result?.detail === "string" ? result.detail.trim() : "";
   const events = strings(result?.events, 8);
   const jsonKeys = strings(result?.jsonKeys, 12);
@@ -63,11 +65,12 @@ export function failureTraceFrom(result: BackgroundResult | null, fallbackCode: 
   const message = typeof result?.message === "string" ? result.message.trim() : "";
   const providerErrorCode = typeof result?.providerErrorCode === "string" ? result.providerErrorCode.trim() : "";
   const providerErrorType = typeof result?.providerErrorType === "string" ? result.providerErrorType.trim() : "";
-  if (status === undefined && detail === "" && events.length === 0 && jsonKeys.length === 0
+  if (status === undefined && reason === "" && detail === "" && events.length === 0 && jsonKeys.length === 0
     && contentType === "" && message === "" && providerErrorCode === "" && providerErrorType === "") return undefined;
   const requestCount = typeof result?.requestCount === "number" ? result.requestCount : undefined;
   return {
     errorCode: typeof result?.errorCode === "string" ? result.errorCode : fallbackCode,
+    ...(reason !== "" ? { reason } : {}),
     ...(status !== undefined ? { status } : {}),
     ...(detail !== "" ? { detail } : {}),
     ...(requestCount !== undefined ? { requestCount } : {}),
@@ -257,9 +260,16 @@ export function describeFailureGuidance(trace: FailureTrace): FailureGuidance | 
     };
   }
   if (trace.errorCode === "invalid_response") {
+    const hintKey = trace.reason === "merged_output"
+      ? "serviceTestLogMergedOutput"
+      : trace.reason === "incomplete_output"
+        ? "serviceTestLogIncompleteOutput"
+        : trace.reason === "format_mismatch"
+          ? "serviceTestLogFormatMismatch"
+          : trace.text ? "serviceTestLogTextNotAccepted" : "serviceTestLogInvalidResponse";
     return {
       titleKey: "providerErrorInvalidResponse",
-      hintKey: trace.text ? "serviceTestLogTextNotAccepted" : "serviceTestLogInvalidResponse",
+      hintKey,
       action: "change-model",
     };
   }

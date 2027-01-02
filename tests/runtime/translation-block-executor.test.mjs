@@ -1046,3 +1046,39 @@ test("Chat usage compatibility fallback rejects generic invalid-parameter errors
   assert.equal(h.requests.length, 1);
   assert.equal(h.records[0].upstreamAttempts[0].usage.status, "missing");
 });
+test("repair response echoing all block sentinels never leaks out-of-scope markers into subtitles or cache", async () => {
+  const items = [
+    { id: "12", text: "Hello." },
+    { id: "13", text: "Hold steady." },
+    { id: "14", text: "We should leave." },
+    { id: "15", text: "No one noticed." },
+  ];
+  const h = await setup({
+    mode: "never",
+    responses: (count) => Response.json({
+      choices: [{
+        message: {
+          content: count === 1
+            ? "[[14]] 我们该走了。\n[[15]] 没人注意到。"
+            : "[[12]] 你好。\n[[13]] 稳住。\n[[14]] 我们该走了。\n[[15]] 没人注意到。",
+        },
+      }],
+    }),
+  });
+  await h.start({ ...open(), items, expectedIds: items.map(({ id }) => id) });
+  await h.done;
+  assert.equal(h.requests.length, 2);
+  const byId = Object.fromEntries(h.commits.map(({ id, text }) => [id, text]));
+  assert.deepEqual(byId, {
+    "14": "我们该走了。",
+    "15": "没人注意到。",
+    "12": "你好。",
+    "13": "稳住。",
+  });
+  assert.equal(h.commits.some(({ text }) => text.includes("[[")), false);
+  const acceptedById = Object.fromEntries(
+    h.p.messages.filter((m) => m.type === "block.accepted").map(({ id, text }) => [id, text]),
+  );
+  assert.deepEqual(acceptedById, byId);
+  assert.deepEqual(h.p.messages.at(-1).missingIds, []);
+});
