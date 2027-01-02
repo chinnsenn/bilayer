@@ -89,6 +89,8 @@ export interface PlaybackViewDeps {
   openSettings(): void;
   /** 快捷直达当前服务的更换模型弹窗。 */
   openChangeModel?(): void;
+  /** 用户在失败提示条点击“重试”时重置当前服务阻断态。 */
+  retryProvider?(): Promise<void> | void;
   /** 打开当前播放对应的安全诊断记录或翻译状态页。 */
   openReason(request: { mediaId: string; contextKey: string; batchId: string | null }): Promise<void>;
 }
@@ -127,6 +129,7 @@ export function createPlaybackView({
   refreshTranslator,
   openSettings,
   openChangeModel,
+  retryProvider,
   openReason,
 }: PlaybackViewDeps): PlaybackView {
   let nativeHidden: boolean | undefined;
@@ -186,6 +189,10 @@ export function createPlaybackView({
       nativeMenuStatus: state.nativeMenuStatus,
       loadErrors: state.loadErrors,
     });
+    const failure = getTranslation().failure();
+    const blocked = state.readiness.health?.status === "blocked"
+      || (failure?.classification === "user_action" && failure.reason !== "provider_missing");
+    menu.providerReadiness = { configured: state.readiness.configured, ...(blocked ? { blocked: true } : {}) };
     if (state.glossary) menu.glossary = state.glossary;
     return menu;
   }
@@ -253,6 +260,13 @@ export function createPlaybackView({
       ...(failure.batchId ? { batchId: failure.batchId } : {}),
       primary: promptAction(copy.primaryAction, session, failure.batchId ?? null),
       secondary: promptAction(copy.secondaryAction, session, failure.batchId ?? null),
+      ...(failure.classification === "user_action" && failure.reason !== "provider_missing" && retryProvider ? {
+        tertiary: {
+          label: text("settingsRetry"),
+          shortLabel: text("settingsRetry"),
+          run: () => retryProvider(),
+        },
+      } : {}),
       close: dismissPrompt,
     };
   }

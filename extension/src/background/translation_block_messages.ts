@@ -19,6 +19,7 @@ import type { DailyUsageRecorder } from "./daily_usage_store";
 import { siteForUrl } from "../siteRegistry";
 import type { GlossaryService } from "./glossary_service";
 import type { TranslationPlotContext } from "./translation_plot_context";
+import type { ProviderHealthStore } from "./provider_health_store";
 
 export interface TranslationBlockMessagesDeps {
   runtime: typeof chrome;
@@ -32,9 +33,10 @@ export interface TranslationBlockMessagesDeps {
   usage?: DailyUsageRecorder;
   glossary?: GlossaryService;
   plot?: TranslationPlotContext;
+  health?: ProviderHealthStore;
 }
 interface MessagePort extends PortLike { receive(message: unknown): void }
-export function createTranslationBlockMessages({ runtime, settings, provider, cache, diagnostics, isContentSender, verifyPlaybackMediaId, usage, glossary, plot }: TranslationBlockMessagesDeps) {
+export function createTranslationBlockMessages({ runtime, settings, provider, cache, diagnostics, isContentSender, verifyPlaybackMediaId, usage, glossary, plot, health }: TranslationBlockMessagesDeps) {
   const records = createTranslationBlockRecord(diagnostics);
   const ports = new Map<number, Map<string, MessagePort>>();
   const inferenceScopes = new Map<number, { contextKey: string; key: string; ordinal: number; controller: AbortController }>();
@@ -145,7 +147,7 @@ export function createTranslationBlockMessages({ runtime, settings, provider, ca
       return controller.signal;
     }
     void createTranslationBlockExecutor({ readSettings, resolveContext, transport: provider.transport, cache, records,
-      usage, glossary, inferencePlaybackSignal, clock: systemClock,
+      usage, glossary, health, inferencePlaybackSignal, clock: systemClock,
       ...(plot && !sender.tab?.incognito ? { plot: input => plot.read({ ...input, tabId }) } : {}) }).runBlockPort(port);
     port.receive(raw);
     return { ok: true };

@@ -455,4 +455,17 @@ describe("本片菜单", () => {
     expect(model.notice?.text).toBe(t("bilibiliUnreadLoginRequired"));
     expect(model.notice?.action).toEqual({ type: "reload" });
   });
+
+  it("仅在已配置且阻断时暴露 providerBlocked", () => {
+    const configured = state();
+    configured.resolved.secondChoice = { kind: "ai" };
+    configured.providerReadiness = { configured: true, blocked: true };
+    expect(buildPanelModel(configured, t).providerBlocked).toBe(true);
+
+    configured.providerReadiness = { configured: true, blocked: false };
+    expect(buildPanelModel(configured, t).providerBlocked).toBe(false);
+
+    configured.providerReadiness = { configured: false, blocked: true };
+    expect(buildPanelModel(configured, t).providerBlocked).toBe(false);
+  });
 });

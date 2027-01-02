@@ -40,6 +40,7 @@ export interface PanelModel {
   sourceValue: string;
   ai: boolean;
   connectService: boolean;
+  providerBlocked: boolean;
   translationOnly: boolean;
   visible: boolean;
   showVisibility: boolean;
@@ -220,6 +221,7 @@ export function buildPanelModel(state: PlayerMenuState, t: TFunction, options?: 
     sourceValue,
     ai,
     connectService: ai && !state.providerReadiness.configured,
+    providerBlocked: Boolean(ai && state.providerReadiness.configured && state.providerReadiness.blocked),
     translationOnly: state.session.translationOnly,
     visible: state.session.subtitlesVisible,
     showVisibility: state.siteId !== "netflix",

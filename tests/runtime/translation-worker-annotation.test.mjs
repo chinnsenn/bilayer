@@ -1,6 +1,7 @@
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import {
+  blockStream,
   sender,
   testProvider,
   providerResponse,
@@ -119,6 +120,29 @@ test("Responses provider without an endpoint derives the Responses path and keep
   assert.equal(record.request.body, undefined);
   assert.equal(record.request.headers, undefined);
   assert.deepEqual(JSON.parse(JSON.stringify(record.response)), { status: 400 });
+});
+
+test("an annotation request the service rejects leaves subtitle translation running, a bad key does not", async () => {
+  for (const [status, terminal, translated] of [[400, "block.completed", 1], [401, "block.failed", 0]]) {
+    let translations = 0;
+    const worker = createWorker(async (_url, options) => {
+      if (JSON.parse(options.body).stream !== true) return new Response('{"error":{"message":"stream must be true"}}', { status });
+      translations++;
+      return blockStream(["0\t你好"]);
+    }, { enabled: true, aiJapaneseRuby: true, aiProviderId: testProvider.id, providers: [{ ...testProvider, streamMode: "always" }] });
+    const target = annotationSender(4274);
+    const prepared = await worker(annotationPrepare(), target);
+    const dispatched = await worker(
+      { type: "BILAYER_DISPATCH_JA_ANNOTATION", contextKey: "netflix:42", nonce: prepared.dispatches[0].nonce },
+      target,
+    );
+    assert.equal(dispatched.ok, false);
+    const port = worker.connectBlock();
+    port.open();
+    await vi.waitFor(() => assert.ok(port.messages.some(({ type }) => type === "block.completed" || type === "block.failed")));
+    assert.equal(port.messages.at(-1).type, terminal, `HTTP ${status}`);
+    assert.equal(translations, translated, `HTTP ${status}`);
+  }
 });
 
 test("a Responses provider pointed at a chat endpoint fails configuration without a request", async () => {

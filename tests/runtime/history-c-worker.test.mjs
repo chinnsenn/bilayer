@@ -131,7 +131,7 @@ test('D079 navigation after the first lookup fences physical dispatch, late cues
   }
 });
 
-test('D084 worker classifies Retry-After against the dispatch clock and leaves a second tab independent', async () => {
+test('D084 worker classifies Retry-After against the dispatch clock and shares rate-limit gate across tabs', async () => {
   const now = 2_000_000_000_000;
   for (const [header, delay] of [[null,30000], ['',30000], ['garbage',30000], ['0',0], ['0.5',500], ['180',120000],
     [new Date(now - 1000).toUTCString(),30000], [new Date(now + 9000).toUTCString(),9000], [new Date(now + 300000).toUTCString(),120000]]) {
@@ -150,11 +150,17 @@ test('D084 worker classifies Retry-After against the dispatch clock and leaves a
     const {classification, reason, retryAt} = terminal(first);
     assert.deepEqual([classification, reason, retryAt], ['rate_limit','rate_limit',now + delay]);
     assert.equal(other.open({mediaId:'netflix:43', contextKey:'netflix:43'}).ok, true);
-    // The two tabs see different media. The first tab's Retry-After must not gate the second.
     await waitFor(() => terminal(other));
-    assert.equal(terminal(other).type, 'block.completed');
-    assert.deepEqual(other.accepted().map(({text}) => text), ['另一标签']);
-    assert.equal(requests.length, 2);
+    if (delay > 0) {
+      assert.equal(terminal(other).type, 'block.failed');
+      assert.equal(terminal(other).classification, 'rate_limit');
+      assert.equal(terminal(other).retryAt, now + delay);
+      assert.equal(requests.length, 1);
+    } else {
+      assert.equal(terminal(other).type, 'block.completed');
+      assert.deepEqual(other.accepted().map(({text}) => text), ['另一标签']);
+      assert.equal(requests.length, 2);
+    }
   }
 });
 

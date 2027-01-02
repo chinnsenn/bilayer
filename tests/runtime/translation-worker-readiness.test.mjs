@@ -11,6 +11,18 @@ import {
   unconfiguredProvider,
 } from "./helpers/translationWorkerHarness.mjs";
 
+function stripInitialHealth(raw) {
+  const value = JSON.parse(JSON.stringify(raw));
+  assert.equal(value.health, null);
+  assert.equal(typeof value.healthBootId, "string");
+  assert.ok(value.healthBootId.length > 0);
+  assert.equal(value.healthRevision, 0);
+  delete value.health;
+  delete value.healthBootId;
+  delete value.healthRevision;
+  return value;
+}
+
 test.each(["en", "zh_CN"])("readiness returns both neutral and AI missing-track wording in %s", async (uiLanguage) => {
   const worker = createWorker(localeFetcher(), { uiLanguage, providers: [], aiProviderId: "" });
   const result = await worker(readinessRequest, sender);
@@ -24,7 +36,7 @@ test("empty service lists report unconfigured and reject translation without an 
     fetches++;
     throw new Error("must not reach the network");
   }, { providers: [], aiProviderId: "" });
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
     cacheIdentity: null,
@@ -58,7 +70,7 @@ test("AI readiness answers provider configuration and localized hints without an
     },
   );
   const result = await worker(readinessRequest, sender);
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+  assert.deepEqual(stripInitialHealth(result), {
     ok: true,
     configured: true,
     cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "openai", model: "gpt-4o-mini" },
@@ -89,7 +101,7 @@ test("a credential-less provider counts as ready only when it is the keyless loc
     ],
     aiProviderId: "ollama",
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(await local(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await local(readinessRequest, sender)), {
     ok: true,
     configured: true,
     cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "ollama", model: "qwen2.5:7b" },
@@ -108,7 +120,7 @@ test("a credential-less provider counts as ready only when it is the keyless loc
     ],
     aiProviderId: "custom",
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(await remote(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await remote(readinessRequest, sender)), {
     ok: true,
     configured: false,
     cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
@@ -122,7 +134,7 @@ test("a credential-less provider counts as ready only when it is the keyless loc
 
   // 没有与 aiProviderId 匹配的条目：与翻译侧 pickProvider() 的判定一致，按未配置处理
   const missing = createWorker(fetcher, { providers: [], aiProviderId: "openai" });
-  assert.deepEqual(JSON.parse(JSON.stringify(await missing(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await missing(readinessRequest, sender)), {
     ok: true,
     configured: false,
     cacheIdentity: null,
@@ -157,7 +169,7 @@ test("readiness returns the same reference link for official, proxy and loopback
 test("a missing localization key yields no hint instead of half a sentence", async () => {
   const fetcher = localeFetcher({ texts: new Map([["extension://locales/en.json", { noticeSubtitleTracksMissing: "tracks" }]]) });
   const worker = createWorker(fetcher, { providers: [], aiProviderId: "openai" });
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
     cacheIdentity: null,
@@ -261,18 +273,18 @@ test("readiness hints follow the stored uiLanguage bundle and fetch it only once
     unreadNotice: noticeText("zh_CN", "noticeSubtitleTracksUnread"),
   };
 
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), expected);
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), expected);
   // 命中包内文案后不再回落浏览器语言
 
   // 缓存：重复询问（含解析器状态在两次调用间变化）不再取包
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), expected);
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), expected);
   assert.deepEqual(fetcher.calls, ["extension://locales/zh_CN.json"]);
 });
 
 test("a concrete uiLanguage resolves its own bundle instead of the browser language", async () => {
   const fetcher = localeFetcher();
   const worker = createWorker(fetcher, { uiLanguage: "en", ...unconfiguredProvider });
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
     providerName: "Custom",
@@ -305,7 +317,7 @@ test("auto, missing and invalid uiLanguage load only the browser-selected langua
 test("an unavailable bundle preserves empty caller defaults without failing the answer", async () => {
   const rejected = localeFetcher({ reject: true });
   const worker = createWorker(rejected, { uiLanguage: "zh_CN", ...unconfiguredProvider });
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readinessRequest, sender))), {
+  assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
     providerName: "Custom",
@@ -321,7 +333,7 @@ test("an unavailable bundle preserves empty caller defaults without failing the 
   for (const texts of [new Map(), new Map([["extension://locales/zh_CN.json", "{ not json"]])]) {
     const fetcher = localeFetcher({ texts });
     const result = await createWorker(fetcher, { uiLanguage: "zh_CN" })(readinessRequest, sender);
-    assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    assert.deepEqual(stripInitialHealth(result), {
       ok: true,
       configured: true,
       providerName: "OpenAI 官方",
@@ -351,7 +363,7 @@ test("missing bundle keys use empty caller defaults and never request another la
   });
   const worker = createWorker(fetcher, { uiLanguage: "zh_CN", ...unconfiguredProvider });
   const result = await worker(readinessRequest, sender);
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+  assert.deepEqual(stripInitialHealth(result), {
     ok: true,
     configured: false,
     providerName: "Custom",
@@ -363,4 +375,17 @@ test("missing bundle keys use empty caller defaults and never request another la
     unreadNotice: "",
   });
   assert.deepEqual(fetcher.calls, [url]);
+});
+
+test("an explicit retry reaches playback pages even when no failure was recorded", async () => {
+  const worker = createWorker(localeFetcher());
+  const sent = () => worker.tabCalls.sendMessage.filter(({ request }) => request.type === "BILAYER_PROVIDER_HEALTH_CHANGED");
+  const before = (await worker(readinessRequest, sender)).healthRevision;
+  const result = await worker({ type: "BILAYER_RETRY_PROVIDER" }, worker.blockSender);
+  assert.equal(result.ok, true);
+  assert.equal(result.snapshot.revision, before + 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent().length > 0, true);
+  assert.equal(sent().at(-1).request.snapshot.revision, before + 1);
+  assert.equal((await worker(readinessRequest, sender)).healthRevision, before + 1);
 });

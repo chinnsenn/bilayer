@@ -72,6 +72,7 @@ export function reducePrefetchState(state: PrefetchState, event: PrefetchStateEv
   }
 }
 export type PrefetchPrompt = { classification: "transient" | "rate_limit" | "user_action"; reason: string; retryAt?: number; batchId?: string } | null;
+export type ProviderHealthGate = { classification: "rate_limit" | "user_action"; reason: string; retryAt?: number | null; batchId?: string | null } | null;
 export interface PrefetchFailure { classification: "transient" | "rate_limit" | "user_action"; reason: string; batchId?: string }
 export interface PrefetchDependencies {
   capacity: DispatchCapacity;
@@ -149,7 +150,8 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
   let head = 0, blockSequence = 0;
   // 水位包含已占位的请求，与单块流式阶段分开。逐行接受不改变预取范围。
   let windowFull = false;
-  let firstBlock = true, blocked = false, disposed = false, pumping = false, pumpAgain = false;
+  let firstBlock = true, localBlocked = false, disposed = false, pumping = false, pumpAgain = false;
+  let providerGate: ProviderHealthGate = null;
   let rateUntil = 0;
   let timer: number | undefined;
   const requested = deps.maxInFlight ?? 1;
@@ -268,9 +270,10 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       if (state.consecutiveFailures >= 3) notify({ classification, reason, batchId });
     } else if (classification === "rate_limit") {
       rateUntil = Math.max(deps.clock.now() + 1, retryAt ?? deps.clock.now() + COOLDOWN_MS);
+      providerGate = { classification: "rate_limit", reason, retryAt: rateUntil, batchId: batchId ?? null };
       notify({ classification, reason, retryAt: rateUntil, batchId });
     } else {
-      blocked = true;
+      providerGate = { classification: "user_action", reason, batchId: batchId ?? null };
       reportFailed(block);
       notify({ classification, reason, batchId });
     }
@@ -342,6 +345,8 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     } else if (event.type === "block.completed") {
       if (owner.block.missingIds.length === 0) {
         change({ type: "success" });
+        providerGate = null;
+        rateUntil = 0;
         lastFailure = null;
         notify(null);
       } else fail(owner.block, "transient", "missing_lines");
@@ -389,7 +394,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     const items = fillBlock(message, candidates, firstBlock ? FIRST_BLOCK_MAX_ITEMS : MAX_BLOCK_ITEMS);
     if (!items.length) {
       windowFull = false;
-      blocked = true;
+      localBlocked = true;
       phase("Blocked");
       notify({ classification: "user_action", reason: "request_too_large" });
       return;
@@ -495,10 +500,11 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
     const gapCue = gap >= 0 ? cueAt(gap) : undefined;
     if (!gapCue || gapCue.start >= head + HIGH_WATER) windowFull = true;
   }
+  const isBlocked = (): boolean => localBlocked || providerGate?.classification === "user_action";
   function plan(): void {
     const cueCount = (source ?? cues).length;
     if (!context || !cueCount) { windowFull = false; phase("Idle"); return; }
-    if (blocked) { phase("Blocked"); return; }
+    if (isBlocked()) { phase("Blocked"); return; }
     const now = deps.clock.now();
     if (rateUntil > now) { phase("RateLimited", rateUntil); wakeAt(rateUntil); return; }
     rateUntil = 0;
@@ -544,7 +550,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       }
       void open(first, candidates);
       // open 在首个 await 前已登记 opening 与 busy；没有登记则说明同步失败，退出循环。
-      if (blocked || openings.size + flights.length <= 0) return;
+      if (isBlocked() || openings.size + flights.length <= 0) return;
     }
     // 最后一个槽刚被占用时也要记录水位，后续帧在释放槽位前无需重查。
     syncHighWater(cueCount);
@@ -577,11 +583,49 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
       // 播放端为每次 hydration 交付独立快照。动态接受与在途状态仍在候选序号上检查。
       hydrated = accepted;
       confirmed.clear(); texts.clear(); retries.clear();
-      firstBlock = true; windowFull = false; blocked = false; rateUntil = 0;
+      firstBlock = true; windowFull = false; localBlocked = false; providerGate = null; rateUntil = 0;
       lastFailure = null;
       notify(null);
       pump();
       if (hadLiveState) deps.onLiveChange?.();
+    },
+    setProviderGate(nextGate: ProviderHealthGate) {
+      if (disposed) return;
+      if (nextGate === null) {
+        const hadProviderFailure = providerGate !== null || lastFailure?.classification === "user_action" || lastFailure?.classification === "rate_limit";
+        if (!hadProviderFailure) return;
+        providerGate = null;
+        rateUntil = 0;
+        if (lastFailure?.classification === "user_action" || lastFailure?.classification === "rate_limit") {
+          lastFailure = null;
+          notify(null);
+        }
+        clearTimer();
+        windowFull = false;
+        notifyFlightChange();
+        pump();
+        return;
+      }
+      const sameGate = providerGate !== null
+        && providerGate.classification === nextGate.classification
+        && providerGate.reason === nextGate.reason
+        && (providerGate.retryAt ?? null) === (nextGate.retryAt ?? null)
+        && (providerGate.batchId ?? null) === (nextGate.batchId ?? null);
+      if (sameGate) return;
+      providerGate = { ...nextGate };
+      windowFull = false;
+      release("provider_blocked");
+      const batchId = nextGate.batchId ?? undefined;
+      lastFailure = { classification: nextGate.classification, reason: nextGate.reason, ...(batchId ? { batchId } : {}) };
+      if (nextGate.classification === "rate_limit") {
+        rateUntil = Math.max(deps.clock.now() + 1, nextGate.retryAt ?? deps.clock.now() + COOLDOWN_MS);
+        notify({ classification: "rate_limit", reason: nextGate.reason, retryAt: rateUntil, ...(batchId ? { batchId } : {}) });
+      } else {
+        rateUntil = 0;
+        notify({ classification: "user_action", reason: nextGate.reason, ...(batchId ? { batchId } : {}) });
+      }
+      notifyFlightChange();
+      pump();
     },
     updateTimeline(timeline: readonly PrefetchCue[]) {
       if (disposed) return;

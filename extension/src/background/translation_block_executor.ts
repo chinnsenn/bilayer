@@ -18,6 +18,8 @@ import { buildProviderRequestBody, extractCompletionText, rejectsChatUsageOption
 import { readStreamEvents } from "./provider_sse";
 import { providerSnapshot, ProviderTransportError, type ProviderSnapshot, type ProviderTransport, type ProviderRequestOptions } from "./provider_headers_transport";
 import { classifyProviderError, parseRetryAfterMs } from "./provider_service";
+import { providerConfigFingerprint } from "../providerHealth";
+import type { ProviderHealthStore } from "./provider_health_store";
 import { completeTranslationIdentity, type TranslationCacheCommitService, type PlaybackTranslationIdentity } from "./translation_cache_commit";
 import type { TranslationBlockRecord, TranslationBlockRecordCapture, TranslationUpstreamAttempt } from "./translation_block_record";
 import type { DailyUsageRecorder } from "./daily_usage_store";
@@ -51,6 +53,7 @@ export interface TranslationBlockExecutorDeps {
   clock: { now(): number; setTimeout(callback: () => void, milliseconds: number): number; clearTimeout(handle: number | undefined): void };
   usage?: DailyUsageRecorder;
   glossary?: GlossaryService;
+  health?: ProviderHealthStore;
   inferencePlaybackSignal?(block: BlockOpenMessage): AbortSignal;
   plot?(input: Omit<PlotContextRequest, "tabId">): TranslationPlot | undefined;
 }
@@ -86,6 +89,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
     // 首行窗口按每次实际派发（含修复请求）重开；硬上限也从该次派发起算。
     let firstLineOpen = false, dispatchStartedAt = 0;
     let usageIdentity: { providerId: string; providerName: string | null; model: string } | null = null;
+    let resolvedProvider: { id: string; fingerprint: string } | null = null;
     let firstDispatchAt: number | null = null;
     let newlyTranslatedCues = 0;
     let resolveDone!: () => void, rejectDone!: (error: unknown) => void;
@@ -96,6 +100,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
     void aborted.catch(() => { /* 取消会由 execute 的竞速边界消费；open 前断开也必须处理此拒绝。 */ });
     const wait = <T>(work: Promise<T>): Promise<T> => Promise.race([work, aborted]);
     const missing = () => (block?.expectedIds ?? []).filter(id => !committed.has(id));
+    const inputBlockId = () => block?.blockId ?? activeFence.blockId;
     /** 单次 start；迟到的 captureStart 由 finishRecord 补写同一 handle。 */
     function beginRecord(): Promise<DiagnosticCapture | null> {
       if (recordStart) return recordStart;
@@ -202,7 +207,17 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         acceptedText.clear(); glossaryRuntime?.clearRawMismatches();
       }
       if (interruption) Object.assign(record, { outcome: "interrupted", reason: interruption, workerInterruption: interruption });
-      else if (failure) Object.assign(record, { outcome: "failed", reason: failure.reason, classification: failure.classification });
+      else if (failure) {
+        Object.assign(record, { outcome: "failed", reason: failure.reason, classification: failure.classification });
+        if (resolvedProvider && failure.reason !== "context_changed") {
+          const healthFailure = failure.classification === "rate_limit"
+            ? { classification: "rate_limit" as const, reason: failure.reason, retryAt: failure.retryAt ?? null, batchId: inputBlockId() }
+            : failure.classification === "user_action"
+              ? { classification: "user_action" as const, reason: failure.reason, batchId: inputBlockId() }
+              : null;
+          if (healthFailure) deps.health?.recordFailure(resolvedProvider.id, resolvedProvider.fingerprint, healthFailure);
+        }
+      }
       if (!interruption && failure) post({ ...activeFence, type: "block.failed", classification: failure.classification, reason: failure.reason, missingIds: missing(),
         ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }) } satisfies BlockFailedMessage);
       finished = true;
@@ -277,6 +292,8 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         sourceTrackKey: context.sourceTrackKey, sourceVersion: context.sourceVersion, sourceLanguage: input.sourceLanguage,
         targetLanguage: input.targetLanguage };
       const provider = structuredClone(settings.provider), snapshot = providerSnapshot(provider);
+      const providerFingerprint = providerConfigFingerprint(provider);
+      resolvedProvider = { id: provider.id, fingerprint: providerFingerprint };
       const limit = contextLimit(settings.aiContextCount);
       const contextBefore = limit === 0 ? [] : input.contextBefore.slice(-limit);
       const sourceTextById = new Map(input.items.map(item => [item.id, item.text]));
@@ -311,6 +328,8 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
       await checkDispatchSnapshot({ ...settings, provider });
       const endpoint = provider.endpoint ? String(provider.endpoint) : defaultEndpoint(provider.apiKind);
       if (!endpointMatchesApiKind(endpoint, provider.apiKind)) throw new BlockFailure("endpoint_invalid", "user_action");
+      const gate = deps.health?.gate(provider.id, providerFingerprint, clock.now());
+      if (gate && !gate.allowed) throw new BlockFailure(gate.reason, gate.classification, gate.retryAt ?? undefined);
       record.stage = "cache_prepare";
       const session = await wait(deps.cache.prepare(identity, () => !signal.aborted));
       accumulator = new LineAccumulator({ expectedIds: input.expectedIds, items: input.items, sourceLanguage: playback.sourceLanguage, targetLanguage: playback.targetLanguage });
@@ -421,7 +440,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         glossary: deps.glossary, transport: deps.transport, provider, endpoint, snapshot,
         mediaId: context.mediaId, sourceLanguage: input.sourceLanguage, targetLanguage: input.targetLanguage,
         contextBefore, scope: inferenceScope, playbackSignal: inferencePlaybackSignal, blockSignal: signal,
-        clock, usage: deps.usage, capturesRaw, wait, verifyContext: verifyGlossaryContext,
+        clock, usage: deps.usage, health: deps.health, capturesRaw, wait, verifyContext: verifyGlossaryContext,
         onCompletionAttempt: (attempt, body) => { upstreamAttempts.push(attempt); captureRequest(body); },
         onCompletionResponse: (response, body) => {
           if (capturesRaw()) responses.push({ status: response.status, statusText: response.statusText, headers: [...response.headers.entries()], body });
@@ -643,6 +662,9 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         attempt++;
       }
       record.outcome = missing().length ? "partial" : "completed";
+      if (resolvedProvider && (!missing().length || committed.size > 0)) {
+        deps.health?.recordSuccess(resolvedProvider.id, resolvedProvider.fingerprint);
+      }
       post({ ...activeFence, type: "block.completed", acceptedIds: input.expectedIds.filter(id => committed.has(id)), missingIds: missing(), timing: { ...timing, completedAt: clock.now() } } satisfies BlockCompletedMessage);
     }
     port.onMessage.addListener(onMessage); port.onDisconnect.addListener(onDisconnect);

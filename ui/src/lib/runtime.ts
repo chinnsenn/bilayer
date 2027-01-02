@@ -11,6 +11,8 @@ import type { ContentSettings, ProviderMutation, ProviderMutationResult, Provide
 export type { DiagnosticsFilter } from "../../../extension/src/diagnosticsTypes";
 import type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
 export type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
+import { isProviderHealthSnapshot, PROVIDER_HEALTH_CHANGED, type ProviderHealthSnapshot } from "../../../extension/src/providerHealth";
+export type { ProviderHealthEntry, ProviderHealthSnapshot } from "../../../extension/src/providerHealth";
 
 /* ===== 回包类型：只描述页面实际读取的字段，其余保持开放 ===== */
 export interface BackgroundResult {
@@ -324,6 +326,36 @@ export function onPlaybackDiagnosticsChanged(handler: (tabId: number) => void): 
     const tabId = sender?.tab?.id;
     if (message?.type === "BILAYER_PLAYBACK_DIAGNOSTICS_CHANGED" && sender?.id === runtimeId
       && sender.frameId === 0 && typeof tabId === "number" && Number.isSafeInteger(tabId) && tabId >= 0) handler(tabId);
+  };
+  onMessage.addListener(listener);
+  return () => onMessage.removeListener(listener);
+}
+
+/** 读取后台内存中的 AI 服务健康快照。 */
+export async function getProviderHealth(): Promise<ProviderHealthSnapshot | null> {
+  const res = await sendBackground<BackgroundResult & { snapshot?: unknown }>({ type: "BILAYER_GET_PROVIDER_HEALTH" });
+  return res.ok && isProviderHealthSnapshot(res.snapshot) ? res.snapshot : null;
+}
+
+/** 重置指定或当前活跃服务的健康阻断态并广播给所有页面。 */
+export async function retryProvider(providerId?: string): Promise<ProviderHealthSnapshot | null> {
+  const res = await sendBackground<BackgroundResult & { snapshot?: unknown }>({
+    type: "BILAYER_RETRY_PROVIDER",
+    ...(providerId ? { providerId } : {}),
+  });
+  return res.ok && isProviderHealthSnapshot(res.snapshot) ? res.snapshot : null;
+}
+
+/** 订阅后台广播的 AI 服务健康态变更。 */
+export function onProviderHealthChanged(handler: (snapshot: ProviderHealthSnapshot) => void): () => void {
+  const rt = api(), onMessage = rt?.runtime?.onMessage, runtimeId = rt?.runtime.id;
+  if (!onMessage?.addListener || !runtimeId) return () => {};
+  const listener = (message: unknown, sender: chrome.runtime.MessageSender): void => {
+    if (sender?.id !== runtimeId || !message || typeof message !== "object") return;
+    const value = message as Record<string, unknown>;
+    if (value.type === PROVIDER_HEALTH_CHANGED && isProviderHealthSnapshot(value.snapshot)) {
+      handler(value.snapshot);
+    }
   };
   onMessage.addListener(listener);
   return () => onMessage.removeListener(listener);

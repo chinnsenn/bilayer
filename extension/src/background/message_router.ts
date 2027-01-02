@@ -16,6 +16,8 @@ interface MessageHandlers {
   installYouTubeBridge: AsyncHandler;
   siteAccess: AsyncHandler;
   provider: Pick<ProviderService, "testProviderConnection" | "listProviderModels" | "aiReadinessSnapshot">;
+  providerHealth?: AsyncHandler;
+  retryProvider?: AsyncHandler;
   providerMutations: ProviderMutations;
   tmdbCredential: AsyncHandler;
   openSettings: AsyncHandler;
@@ -173,6 +175,26 @@ export function createMessageRouter(handlers: MessageHandlers, privateWindow = f
           return true;
         }
         return respond(handlers.provider.aiReadinessSnapshot().then((snapshot) => ({ ok: true, ...snapshot })));
+      case "BILAYER_GET_PROVIDER_HEALTH":
+        if (!handlers.isReadinessSender(sender) && !handlers.isOwnUiSender(sender)) {
+          sendResponse({ ok: false, errorCode: "configuration" });
+          return true;
+        }
+        if (!handlers.providerHealth) {
+          sendResponse({ ok: false, errorCode: "unavailable" });
+          return false;
+        }
+        return respond(handlers.providerHealth(message, sender));
+      case "BILAYER_RETRY_PROVIDER":
+        if (!handlers.isOwnUiSender(sender) && !handlers.isPotentialContentSender(sender)) {
+          sendResponse({ ok: false, errorCode: "configuration" });
+          return true;
+        }
+        if (!handlers.retryProvider) {
+          sendResponse({ ok: false, errorCode: "unavailable" });
+          return false;
+        }
+        return respond(handlers.retryProvider(message, sender));
       case "BILAYER_GET_DAILY_USAGE":
       case "BILAYER_CLEAR_DAILY_USAGE":
         if (!handlers.isSettingsSender(sender)) {

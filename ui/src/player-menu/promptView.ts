@@ -42,6 +42,7 @@ export interface PromptView {
   batchId?: string;
   primary?: PromptAction;
   secondary?: PromptAction;
+  tertiary?: PromptAction;
   dismiss?: PromptAction;
   /** 需求卡离开预约期限后不可首次展示，提示层只在可见时确认曝光。 */
   exposure?: { expiresAt: number; observe(): void };

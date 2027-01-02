@@ -18,6 +18,7 @@ import type { SubtitleResolution } from "../subtitleSourcePolicy";
 import type { TranslationPipelineStatus } from "./types";
 import type { ContentRuntime, RuntimeSend } from "./ports";
 import { NETFLIX_PLOT_CONTEXT } from "../episodePlotContext";
+import { isProviderHealthSnapshot, PROVIDER_HEALTH_CHANGED } from "../providerHealth";
 
 export interface PlaybackMessagesDeps {
   state: PlaybackState;
@@ -112,6 +113,12 @@ export function createPlaybackMessages({
       case "changeModel": {
         const response = await send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }) as { ok?: boolean } | undefined;
         return response?.ok === true;
+      }
+      case "retryProvider": {
+        const response = await send({ type: "BILAYER_RETRY_PROVIDER" }) as { ok?: boolean } | undefined;
+        if (response?.ok !== true) return false;
+        void translation.refreshReadiness();
+        return true;
       }
     }
     await loading.refresh();
@@ -243,6 +250,10 @@ export function createPlaybackMessages({
     if (payload.type === "BILAYER_RELOAD") {
       reload();
       respond({ ok: true });
+      return false;
+    }
+    if (payload.type === PROVIDER_HEALTH_CHANGED && isBackgroundSender(sender) && isProviderHealthSnapshot(payload.snapshot)) {
+      translation.applyProviderHealth(payload.snapshot);
       return false;
     }
     if (payload.type === "BILAYER_GET_STATE") {

@@ -14,6 +14,9 @@ import type { ProviderRequestOptions, ProviderSnapshot, ProviderTransport } from
 import { buildProviderRequestBody, extractCompletionText } from "./provider_protocol_adapter";
 import { readBlockGlossary } from "./translation_block_glossary";
 import { readGlossaryProviderBody } from "./translation_glossary_completion";
+import { classifyProviderError, parseRetryAfterMs } from "./provider_service";
+import { providerConfigFingerprint } from "../providerHealth";
+import { classifyOptionalHealthFailure, type ProviderHealthStore } from "./provider_health_store";
 
 type InferenceRequest = {
   glossary: GlossaryService;
@@ -26,6 +29,7 @@ type InferenceRequest = {
   endpoint: string;
   snapshot: ProviderSnapshot;
   usage?: DailyUsageRecorder;
+  health?: ProviderHealthStore;
   clock: { now(): number; setTimeout(callback: () => void, milliseconds: number): number; clearTimeout(handle: number | undefined): void };
   blockSignal: AbortSignal;
   playbackSignal?: AbortSignal;
@@ -56,6 +60,7 @@ export async function inferGlossaryFromBlock(input: InferenceRequest): Promise<v
   const usageIdentity = { providerId: provider.id, providerName: typeof provider.name === "string" ? provider.name.trim() || null : null,
     model: String(provider.model) };
   const apiKind = provider.apiKind ?? "chat_completions";
+  const healthFingerprint = providerConfigFingerprint(provider);
   let at: number | undefined;
   active.add(glossary);
   try {
@@ -102,13 +107,23 @@ export async function inferGlossaryFromBlock(input: InferenceRequest): Promise<v
         void input.usage?.recordDispatch({ ...usageIdentity, at }).catch(() => { /* 用量存储与推断独立。 */ });
       },
     };
+    const gate = input.health?.gate(provider.id, healthFingerprint, clock.now());
+    if (gate && !gate.allowed) return;
     const response = await wait(input.transport.request(input.endpoint, "POST", snapshot, options));
     const raw = await readGlossaryProviderBody(response, signal, wait, limits.responseBytes);
     if (raw === undefined) return;
     const completion = extractCompletionText(apiKind, raw);
     if (completion.usage && at !== undefined) void input.usage?.recordUsage({ ...usageIdentity, at, usage: completion.usage })
       .catch(() => { /* 用量存储与推断独立。 */ });
-    if (!response.ok || !completion.ok) return;
+    if (!response.ok) {
+      const code = classifyProviderError(response.status, raw);
+      const retryAt = code === "rate_limit" ? clock.now() + parseRetryAfterMs(response.headers.get("Retry-After"), clock.now()) : null;
+      const healthFailure = classifyOptionalHealthFailure(code, retryAt);
+      if (healthFailure) input.health?.recordFailure(provider.id, healthFingerprint, healthFailure);
+      return;
+    }
+    if (!completion.ok) return;
+    input.health?.recordSuccess(provider.id, healthFingerprint);
     const proposals = parseInferenceProposals(completion.text, sampled, anchors, view, scope.sourceLanguage,
       new Map(hashed.map(({ cue, digest }) => [cue.id, digest])));
     if (!proposals.length) return;

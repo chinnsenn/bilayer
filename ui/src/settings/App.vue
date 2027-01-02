@@ -6,9 +6,10 @@ import BlButton from "@/components/soft/BlButton.vue";
 import BlBrandMark from "@/components/soft/BlBrandMark.vue";
 import BlThemeRoot from "@/components/soft/BlThemeRoot.vue";
 import { useSettingsStore } from "@/composables/useSettingsStore";
-import { authorizeSettingsDrawer, onGlossaryDrawer, onSelectSettingsTab, openSettingsPage } from "@/lib/runtime";
+import { authorizeSettingsDrawer, getProviderHealth, onGlossaryDrawer, onProviderHealthChanged, onSelectSettingsTab, openSettingsPage, retryProvider as sendRetryProvider } from "@/lib/runtime";
 import type { DiagnosticDrawerSelection } from "../../../extension/src/diagnosticsTypes";
 import type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
+import { isNewerProviderHealthSnapshot, type ProviderHealthSnapshot } from "../../../extension/src/providerHealth";
 import { readVersion } from "./about/aboutModel";
 import { SETTINGS_CONTEXT } from "./context";
 import { createDrawerAppearanceBridge } from "./drawerAppearance";
@@ -36,7 +37,8 @@ const activeGroup = ref<GroupId>(query.get("page") === "glossary" ? "ai" : initi
 const glossaryPage = ref(query.get("page") === "glossary");
 const glossaryWorkId = ref<string | null>(glossaryPage.value ? query.get("work") : null);
 const ActiveComponent = computed(() => COMPONENTS[activeGroup.value]);
-const statusAttention = ref(false);
+const providerHealth = shallowRef<ProviderHealthSnapshot | null>(null);
+const playbackAttention = ref(false);
 const isDrawer = query.get("drawer") === "1";
 const showSettingsGuide = !isDrawer && !query.has("tab");
 /* 抽屉只同步模式与选中行；任何持久化都必须回到 content → 后台。 */
@@ -208,7 +210,21 @@ function restoreFromLocation(): void {
 
 let stopSelectTab: (() => void) | undefined;
 let stopGlossaryDrawer: (() => void) | undefined;
+let stopProviderHealth: (() => void) | undefined;
+function applyHealthSnapshot(snapshot: ProviderHealthSnapshot): void {
+  if (isNewerProviderHealthSnapshot(providerHealth.value, snapshot)) {
+    providerHealth.value = snapshot;
+  }
+}
+async function retryProviderById(providerId?: string): Promise<void> {
+  const snapshot = await sendRetryProvider(providerId);
+  if (snapshot) applyHealthSnapshot(snapshot);
+}
 onMounted(() => {
+  stopProviderHealth = onProviderHealthChanged(applyHealthSnapshot);
+  void getProviderHealth().then((snapshot) => {
+    if (snapshot) applyHealthSnapshot(snapshot);
+  });
   stopGlossaryDrawer = onGlossaryDrawer(applyGlossarySelection);
   // 后台复用窗口时切组；非法分组名由 runtime 层回 {ok:false, errorCode:"configuration"}
   stopSelectTab = onSelectSettingsTab((tab) => {
@@ -229,6 +245,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopSelectTab?.();
   stopGlossaryDrawer?.();
+  stopProviderHealth?.();
   globalThis.removeEventListener("popstate", restoreFromLocation);
   window.removeEventListener("message", onDrawerMessage);
   window.removeEventListener("message", onDrawerAppearanceMessage);
@@ -237,8 +254,16 @@ onBeforeUnmount(() => {
 
 /* ---- 状态：只向设置组提供三站共用设置 store ---- */
 const store = useSettingsStore();
+const activeProviderBlocked = computed(() => {
+  const activeId = store.settings.value?.aiProviderId ?? "";
+  if (!activeId) return false;
+  return providerHealth.value?.entries[activeId]?.status === "blocked";
+});
+const statusAttention = computed(() => activeProviderBlocked.value || (activeGroup.value === "data" && playbackAttention.value));
 provide(SETTINGS_CONTEXT, {
   store,
+  providerHealth,
+  retryProvider: retryProviderById,
   selectGroup: (id: GroupId) => selectGroup(id),
   drawerDiagnostic,
   consumeDrawerDiagnostic,
@@ -365,7 +390,7 @@ const version = readVersion();
           </section>
           <div v-else class="page">
             <div :key="activeGroup" class="page-body">
-              <DataGroup v-if="activeGroup === 'data'" @attention="statusAttention = $event" />
+              <DataGroup v-if="activeGroup === 'data'" @attention="playbackAttention = $event" />
               <component :is="ActiveComponent" v-else />
             </div>
           </div>
