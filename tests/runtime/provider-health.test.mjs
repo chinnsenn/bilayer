@@ -1,5 +1,5 @@
 // [INPUT]: 服务健康契约、后台健康注册表、provider_service 与 provider_mutations。
-// [OUTPUT]: 验证配置指纹、状态迁移、限流到期放行、草稿隔离与变更失效。
+// [OUTPUT]: 验证配置指纹、状态迁移、限流到期放行、附加请求隔离、草稿隔离与变更失效。
 // [POS]: AI 服务全局健康状态单一真相的单元测试。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { describe, expect, it } from "vitest";
@@ -11,10 +11,12 @@ import {
 } from "../../extension/src/providerHealth";
 import {
   classifyHealthFailure,
+  classifyOptionalHealthFailure,
   createProviderHealthStore,
 } from "../../extension/src/background/provider_health_store";
 import { createProviderService } from "../../extension/src/background/provider_service";
 import { createProviderMutations } from "../../extension/src/background/provider_mutations";
+import { requestGlossaryCompletion } from "../../extension/src/background/translation_glossary_completion";
 
 function makeProvider(overrides = {}) {
   return {
@@ -178,6 +180,41 @@ describe("providerHealth contract & store", () => {
     expect(classifyHealthFailure("unavailable")).toBeNull();
     expect(classifyHealthFailure("context_changed")).toBeNull();
     expect(classifyHealthFailure("invalid_response")).toBeNull();
+  });
+});
+
+describe("optional requests and main translation", () => {
+  it("reports service-level failures but not a request the service merely rejects", () => {
+    expect(classifyOptionalHealthFailure("configuration")).toBeNull();
+    for (const code of ["auth", "quota", "model_not_found", "rate_limit"]) {
+      expect(classifyOptionalHealthFailure(code, 999)).toEqual(classifyHealthFailure(code, 999));
+    }
+    expect(classifyOptionalHealthFailure("unavailable")).toBeNull();
+  });
+
+  it.each([
+    [400, "healthy", { error: { message: "This model only supports stream mode" } }],
+    [401, "blocked", { error: { message: "bad key" } }],
+    [402, "blocked", {}],
+    [404, "blocked", { error: { code: "model_not_found" } }],
+    [429, "rate_limited", {}],
+  ])("glossary completion HTTP %i leaves the service %s", async (status, expected, body) => {
+    const provider = makeProvider({ streamMode: "always" });
+    const fp = providerConfigFingerprint(provider);
+    const health = createProviderHealthStore({ bootId: "boot-opt" });
+    health.recordSuccess(provider.id, fp);
+    const result = await requestGlossaryCompletion({
+      glossary: {}, transport: { request: async () => Response.json(body, { status }) },
+      provider, endpoint: provider.endpoint,
+      snapshot: { credential: provider.credential, headers: [], parameters: {}, modelParametersKey: "{}" },
+      mediaId: "netflix:42", sourceLanguage: "en", targetLanguage: "zh-Hans", items: [], contextBefore: [],
+      workId: "w", originalView: {}, missing: [], signal: new AbortController().signal,
+      clock: { now: () => 1000, setTimeout, clearTimeout }, health,
+      beforeDispatch: async () => {}, verifyContext: async () => {}, onDispatch: () => {}, onResponse: () => {},
+    });
+    expect(result.size).toBe(0);
+    expect(health.entryOf(provider.id, fp)?.status).toBe(expected);
+    expect(health.gate(provider.id, fp, 1000).allowed).toBe(expected === "healthy");
   });
 });
 

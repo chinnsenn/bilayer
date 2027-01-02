@@ -17,7 +17,7 @@ import { MAX_BLOCK_REQUEST_BYTES } from "../translationBlockLimits";
 import { BLOCK_GLOSSARY_LIMITS, readBlockGlossary, matchBlockGlossary, parseGlossaryTargets, type GlossaryHit } from "./translation_block_glossary";
 import { classifyProviderError, parseRetryAfterMs } from "./provider_service";
 import { providerConfigFingerprint } from "../providerHealth";
-import { classifyHealthFailure, type ProviderHealthStore } from "./provider_health_store";
+import { classifyOptionalHealthFailure, type ProviderHealthStore } from "./provider_health_store";
 
 export interface GlossaryCompletionRequest {
   glossary: GlossaryService;
@@ -124,7 +124,7 @@ export async function requestGlossaryCompletion(input: GlossaryCompletionRequest
     if (!response.ok) {
       const code = classifyProviderError(response.status, raw);
       const retryAt = code === "rate_limit" ? clock.now() + parseRetryAfterMs(response.headers.get("Retry-After"), clock.now()) : null;
-      const healthFailure = classifyHealthFailure(code, retryAt);
+      const healthFailure = classifyOptionalHealthFailure(code, retryAt);
       if (healthFailure) input.health?.recordFailure(provider.id, healthFingerprint, healthFailure);
       return new Map();
     }

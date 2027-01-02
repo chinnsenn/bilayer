@@ -64,6 +64,14 @@ export function classifyHealthFailure(errorCode: string, retryAt?: number | null
   return null;
 }
 
+/**
+ * 术语与注音这类附加请求的正文和传输方式都与主翻译不同，400 一类的 configuration 只说明这一次请求不被接受。
+ * 密钥、额度、限流和模型不存在对整个服务都成立，照常上报。
+ */
+export function classifyOptionalHealthFailure(errorCode: string, retryAt?: number | null): ProviderHealthFailureInput | null {
+  return errorCode === "configuration" ? null : classifyHealthFailure(errorCode, retryAt);
+}
+
 function cloneEntry(entry: ProviderHealthEntry): ProviderHealthEntry {
   return { ...entry };
 }

@@ -23,7 +23,7 @@ function response(text, status = 200) {
   return Response.json({ choices: [{ message: { content: text } }] }, { status });
 }
 
-async function runInference({ sourceLanguage, targetLanguage, responseValue = response("[]"), stale = false, cues } = {}) {
+async function runInference({ sourceLanguage, targetLanguage, responseValue = response("[]"), stale = false, cues, health } = {}) {
   const loaded = await modules();
   const inference = loaded.inference;
   const originalView = view();
@@ -45,7 +45,7 @@ async function runInference({ sourceLanguage, targetLanguage, responseValue = re
   } };
   await inference.inferGlossaryFromBlock({ glossary, originalView, scope, targetLanguage,
     cues: cues ?? [{ id: "1", text: sourceLanguage === "ja" ? "（アキラ）月の社へ行く。" : "Akira: Go to Moon Guild." }],
-    transport, provider, endpoint: "https://provider.invalid/chat", snapshot, clock,
+    transport, provider, health, endpoint: "https://provider.invalid/chat", snapshot, clock,
     blockSignal: new AbortController().signal, verifyContext: async () => {
       verifyCount++;
       if (stale && verifyCount > 1) throw new Error("context_changed");
@@ -83,6 +83,17 @@ test("empty evidence, offline provider failure and stale response never create a
   const stale = await runInference({ sourceLanguage: "ja", targetLanguage: "zh",
     responseValue: response(JSON.stringify([{ id: "Q1", source: "アキラ", kind: "character", cueIds: ["1"] }])), stale: true });
   assert.equal(stale.saved.length, 0);
+});
+
+test("a rejected inference request reports only failures that stop the whole service", async () => {
+  for (const [status, recorded] of [[400, []], [422, []], [401, ["auth"]], [429, ["rate_limit"]]]) {
+    const failures = [];
+    const health = { gate: () => ({ allowed: true }), recordSuccess() {},
+      recordFailure: (_id, _fingerprint, failure) => failures.push(failure.reason) };
+    const result = await runInference({ sourceLanguage: "ja", targetLanguage: "zh", responseValue: response("rejected", status), health });
+    assert.equal(result.requests.length, 1);
+    assert.deepEqual(failures, recorded, `HTTP ${status}`);
+  }
 });
 
 test("ambiguous one-character and ordinary-word proposals stay out of pending inference", async () => {
