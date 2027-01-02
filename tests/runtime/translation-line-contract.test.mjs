@@ -34,7 +34,7 @@ test("exposes the stage A limits and the seven-part line prompt contract", () =>
   assert.equal(contract.WIRE_PROTOCOL_VERSION, "sentinel-v1");
   const prompt = contract.LINE_PROMPT_CONTRACT;
   assert.equal(prompt.split("\n").length, 7);
-  for (const phrase of ["contextBefore", "每个期待 id", "[[1]]", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
+  for (const phrase of ["contextBefore", "每个期待 id", "[[c1]]", "[[42]]", "严禁重新编号", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
     assert.ok(prompt.includes(phrase), phrase);
   }
   assert.equal(prompt.includes("<id>"), false);

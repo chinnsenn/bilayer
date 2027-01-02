@@ -16,8 +16,8 @@ export const MAX_WIRE_CARRY_BYTES = 40000;
 const UTF8_ENCODER = new TextEncoder();
 
 export const LINE_PROMPT_CONTRACT = [
-  "1. 只翻译 items；contextBefore 只用于理解，不输出。",
-  "2. 每个期待 id 最多产生一行，用双方括号包裹原样 id，格式为 [[1]] 你好。（把 1 换成该条目的实际 id）。",
+  "1. 只翻译 items；绝不翻译或输出 contextBefore（contextBefore 只用于理解语境）。",
+  "2. 每个期待 id 最多产生一行，原样照抄该条目的 id 并用双方括号包裹（示例：id 为 c1 输出 [[c1]] 你好。；id 为 42 输出 [[42]] 你好。），严禁重新编号。",
   "3. 不要写占位符尖括号、Markdown、标题、解释、思考过程、代码围栏或 JSON 包装。",
   "4. 译文正文中的实际换行编码为两个字符 \\n；正文里的实际制表符替换为空格；实际 LF 只能作为行边界。",
   "5. 不因某条 cue 无法翻译而改写其他行；流结束前不输出汇总对象。",
