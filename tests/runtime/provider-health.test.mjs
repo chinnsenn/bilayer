@@ -146,6 +146,12 @@ describe("providerHealth contract & store", () => {
     expect(store.reset("magpie")).toBe(false);
     expect(events).toHaveLength(3);
     expect(store.gate("magpie", fp, now).allowed).toBe(true);
+
+    // 用户重试即使没有记录可清，也要让播放页看到一次更新的快照。
+    store.retry("magpie");
+    expect(events).toHaveLength(4);
+    expect(isNewerProviderHealthSnapshot(events[2], events[3])).toBe(true);
+    expect(events[3].entries).toEqual({});
   });
 
   it("allows demand-driven retry once rate_limit window expires", () => {
@@ -253,6 +259,13 @@ describe("provider_service draft vs saved probe health isolation", () => {
       const readiness = await svc.aiReadinessSnapshot();
       expect(readiness.health?.status).toBe("blocked");
       expect(readiness.healthBootId).toBe("boot-svc");
+      expect(readiness.healthRevision).toBe(health.snapshot().revision);
+
+      // 换成没有记录的配置时，条目为空，修订仍是全局值：播放页靠它判断新旧。
+      storage.providers = [makeProvider({ credential: "sk-new" })];
+      const rekeyed = await svc.aiReadinessSnapshot();
+      expect(rekeyed.health).toBeNull();
+      expect(rekeyed.healthRevision).toBe(health.snapshot().revision);
     } finally {
       globalThis.fetch = originalFetch;
     }

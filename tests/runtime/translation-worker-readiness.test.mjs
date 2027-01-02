@@ -16,8 +16,10 @@ function stripInitialHealth(raw) {
   assert.equal(value.health, null);
   assert.equal(typeof value.healthBootId, "string");
   assert.ok(value.healthBootId.length > 0);
+  assert.equal(value.healthRevision, 0);
   delete value.health;
   delete value.healthBootId;
+  delete value.healthRevision;
   return value;
 }
 
@@ -373,4 +375,17 @@ test("missing bundle keys use empty caller defaults and never request another la
     unreadNotice: "",
   });
   assert.deepEqual(fetcher.calls, [url]);
+});
+
+test("an explicit retry reaches playback pages even when no failure was recorded", async () => {
+  const worker = createWorker(localeFetcher());
+  const sent = () => worker.tabCalls.sendMessage.filter(({ request }) => request.type === "BILAYER_PROVIDER_HEALTH_CHANGED");
+  const before = (await worker(readinessRequest, sender)).healthRevision;
+  const result = await worker({ type: "BILAYER_RETRY_PROVIDER" }, worker.blockSender);
+  assert.equal(result.ok, true);
+  assert.equal(result.snapshot.revision, before + 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sent().length > 0, true);
+  assert.equal(sent().at(-1).request.snapshot.revision, before + 1);
+  assert.equal((await worker(readinessRequest, sender)).healthRevision, before + 1);
 });

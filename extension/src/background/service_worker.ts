@@ -169,7 +169,7 @@ export function installBackground() {
           targetId = stored.aiProviderId;
         }
       }
-      if (targetId) providerHealth.reset(targetId);
+      if (targetId) providerHealth.retry(targetId);
       return { ok: true, snapshot: providerHealth.snapshot() };
     },
     providerMutations, diagnostics, cache, guidance, appearance,

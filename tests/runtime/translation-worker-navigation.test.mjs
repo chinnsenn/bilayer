@@ -272,7 +272,8 @@ test("the settings page is authorized by URL whether or not the sender carries a
   assert.equal(typeof readiness.healthBootId, "string");
   assert.ok(readiness.healthBootId.length > 0);
   assert.equal(readiness.health?.status, "healthy");
-  const { health: _health, healthBootId: _bootId, ...readinessCore } = readiness;
+  assert.equal(readiness.healthRevision, readiness.health.revision);
+  const { health: _health, healthBootId: _bootId, healthRevision: _revision, ...readinessCore } = readiness;
   assert.deepEqual(readinessCore, {
     ok: true,
     configured: true,

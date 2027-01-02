@@ -55,7 +55,7 @@ interface ProviderContext { isAllowedTestSender(sender: Sender): boolean }
 export interface ProviderService {
   testProviderConnection(target: unknown, sender: Sender): Promise<JsonObject>;
   listProviderModels(message: JsonObject, sender: Sender): Promise<JsonObject>;
-  aiReadinessSnapshot(): Promise<{ configured: boolean; cacheIdentity: TranslationCacheIdentity | null; providerName: string | null; billing: ProviderCostInfo; notice: string | null; tracksNotice: string; noSubtitlesNotice: string; unreadNotice: string; health: ProviderHealthEntry | null; healthBootId: string }>;
+  aiReadinessSnapshot(): Promise<{ configured: boolean; cacheIdentity: TranslationCacheIdentity | null; providerName: string | null; billing: ProviderCostInfo; notice: string | null; tracksNotice: string; noSubtitlesNotice: string; unreadNotice: string; health: ProviderHealthEntry | null; healthBootId: string; healthRevision: number }>;
   configurationFailure(provider: Provider | null, stored: JsonObject, annotation?: boolean): string | null;
   hasPermission(endpoint: string): Promise<boolean>;
   fetchCompletion(endpoint: string, options: ProviderRequestOptions & { snapshot: ProviderSnapshot; body: string }): Promise<{ response: Response; content: string }>;
@@ -312,7 +312,7 @@ export function createProviderService({ runtime, settings, context, health = cre
     return { configured, cacheIdentity, providerName: typeof provider?.name === "string" && provider.name.trim() ? provider.name.trim() : null,
       billing: providerCostInfo(provider), notice: configured ? null : t("noticeProviderMissing", { defaultValue: "" }) || null,
       tracksNotice: t("noticeSubtitleTracksMissing", { defaultValue: "" }), noSubtitlesNotice: t("noticeNoSubtitles", { defaultValue: "" }), unreadNotice: t("noticeSubtitleTracksUnread", { defaultValue: "" }),
-      health: healthEntry, healthBootId: healthSnapshot.bootId };
+      health: healthEntry, healthBootId: healthSnapshot.bootId, healthRevision: healthSnapshot.revision };
   }
   function configurationFailure(provider: Provider | null, stored: JsonObject, annotation = false): string | null {
     if (!provider) return "provider_missing";

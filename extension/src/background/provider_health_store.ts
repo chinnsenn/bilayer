@@ -34,6 +34,8 @@ export interface ProviderHealthStore {
   recordSuccess(providerId: string, fingerprint: string): boolean;
   recordFailure(providerId: string, fingerprint: string, input: ProviderHealthFailureInput): boolean;
   reset(providerId: string): boolean;
+  /** 用户明确重试：没有记录也推进修订并通知，播放页据此解除只有自己知道的失败。 */
+  retry(providerId: string): void;
   prune(validIds: ReadonlySet<string>): boolean;
   onChange(listener: (snapshot: ProviderHealthSnapshot) => void): () => void;
 }
@@ -188,6 +190,12 @@ export function createProviderHealthStore({
     return true;
   }
 
+  function retry(providerId: string): void {
+    entries.delete(providerId);
+    revision++;
+    emit();
+  }
+
   function prune(validIds: ReadonlySet<string>): boolean {
     let changed = false;
     for (const id of [...entries.keys()]) {
@@ -207,5 +215,5 @@ export function createProviderHealthStore({
     return () => { listeners.delete(listener); };
   }
 
-  return { snapshot: buildSnapshot, entryOf, gate, recordSuccess, recordFailure, reset, prune, onChange };
+  return { snapshot: buildSnapshot, entryOf, gate, recordSuccess, recordFailure, reset, retry, prune, onChange };
 }
