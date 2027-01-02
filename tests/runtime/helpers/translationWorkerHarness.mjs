@@ -501,8 +501,14 @@ const unconfiguredProvider = {
 // VM 里造的窗口参数/返回对象与本文件不同 realm，deepStrictEqual 会因原型不同报“结构相同但非同一引用”。
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-// 连通性测试的固定回包：探测要求一条能被行合同接受的 wire 行。
-const connectionProbeFetcher = async () => blockStream(["c1\t你好"]);
+// 连通性测试的固定回包：探测要求 4 条探测句满足高覆盖率（≥3/4）且无粘连。
+const PROBE_LINES = [
+  "[[c1]] 你好。",
+  "[[c2]] 保持镇定。",
+  "[[c3]] 我们应该离开了。",
+  "[[c4]] 没人注意到。",
+];
+const connectionProbeFetcher = async () => blockStream(PROBE_LINES);
 
 function annotationSender(id = 4250) {
   const url = "https://www.netflix.com/watch/42";

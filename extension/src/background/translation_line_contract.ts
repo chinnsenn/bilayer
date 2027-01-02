@@ -1,16 +1,25 @@
+/**
+ * [INPUT]: 依赖 runtimeTypes 的 TranslationItem 类型。
+ * [OUTPUT]: 导出线协议版本、缓存语义版本、七条提示词合同、wire 编解码、流式行切分与行累积验收器。
+ * [POS]: background 翻译响应契约层，与 translation_response_normalizer 和 translation_block_executor 协作。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 import type { TranslationItem } from "../runtimeTypes";
 
-/** 逐行提示词与解析语义的版本：缓存身份与基准脚本共用同一个事实。 */
+/** 缓存语义版本：仅在翻译语义变化时升级；线格式哨兵调整不触发旧缓存重翻。 */
 export const LINE_CONTRACT_VERSION = "line-v2";
+export const CACHE_SEMANTIC_VERSION = LINE_CONTRACT_VERSION;
+/** 线协议与提示词定界版本：与缓存语义版本解耦。 */
+export const WIRE_PROTOCOL_VERSION = "sentinel-v1";
 export const MAX_WIRE_LINE_BYTES = 16000;
 export const MAX_WIRE_CARRY_BYTES = 40000;
 const UTF8_ENCODER = new TextEncoder();
 
 export const LINE_PROMPT_CONTRACT = [
-  "1. 只翻译 items；contextBefore 只用于理解，不输出。",
-  "2. 每个期待 id 最多产生一行；id 必须原样输出。",
-  "3. 输出只能是 <id> + 一个真正的制表符（TAB） + <纯文本译文>（示例：<id>\t你好。）；不要用空格、冒号或其他字符分隔；不带 Markdown、标题、解释、思考过程、代码围栏或 JSON 包装。",
-  "4. 译文正文中的实际换行编码为两个字符 \\n；正文里的实际制表符替换为空格（行首分隔符除外）；实际 LF 只能作为行边界。",
+  "1. 只翻译 items；绝不翻译或输出 contextBefore（contextBefore 只用于理解语境）。",
+  "2. 每个期待 id 最多产生一行，原样照抄该条目的 id 并用双方括号包裹（示例：id 为 s9 输出 [[s9]] 晚安。；id 为 42 输出 [[42]] 明白了。），严禁重新编号。",
+  "3. 不要写占位符尖括号、Markdown、标题、解释、思考过程、代码围栏或 JSON 包装。",
+  "4. 译文正文中的实际换行编码为两个字符 \\n；正文里的实际制表符替换为空格；实际 LF 只能作为行边界。",
   "5. 不因某条 cue 无法翻译而改写其他行；流结束前不输出汇总对象。",
   "6. 译文使用目标语言；必要的人名、专名和拟声词可以按语义保留。",
   "7. 按输入 items 的顺序输出各行。",

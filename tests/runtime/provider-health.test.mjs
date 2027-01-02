@@ -92,7 +92,7 @@ function makeSettings(storage) {
 function probeOkResponse() {
   return new Response(
     JSON.stringify({
-      choices: [{ message: { content: "c1\t你好。" }, finish_reason: "stop" }],
+      choices: [{ message: { content: "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。" }, finish_reason: "stop" }],
     }),
     { status: 200, headers: { "Content-Type": "application/json" } },
   );

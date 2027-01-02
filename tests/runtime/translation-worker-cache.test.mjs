@@ -358,3 +358,35 @@ test("sourceVersion is validated at the worker boundary and isolates text edits,
     rows: [{ id: "0", text: "首句译文" }, { id: "1", text: "次句译文" }],
   });
 });
+
+test("sentinel upgrade keeps cache promptVersion at line-v2 and repairs both sides of a mid-stream gap", async () => {
+  const provider = { id: "openai", name: "OpenAI 官方", endpoint: "", model: "gpt-4o-mini", credential: "private-key" };
+  const requests = [];
+  const worker = createWorker(async (_url, { body }) => {
+    const payload = JSON.parse(JSON.parse(body).messages[1].content);
+    requests.push(payload.items.map(({ id }) => id));
+    if (requests.length === 1) {
+      return blockStream(["[[0]] 吞并译文。 [[2]] 第三句。"]);
+    }
+    return blockStream(["[[0]] 第一句。 [[1]] 第二句。"]);
+  }, { aiCacheMode: "local" }, true, { aiCacheMode: "local" });
+  const port = worker.connectBlock();
+  port.open({
+    items: [
+      { id: "0", text: "First." },
+      { id: "1", text: "Second." },
+      { id: "2", text: "Third." },
+    ],
+    expectedIds: ["0", "1", "2"],
+  });
+  await flushUntil(() => port.messages.some((value) => value?.type === "block.completed"), "repaired block completed");
+  assert.deepEqual(requests, [["0", "1", "2"], ["0", "1"]]);
+  const rows = structuredClone((await worker(readRequest(provider))).rows).sort((a, b) => a.id.localeCompare(b.id));
+  assert.deepEqual(rows, [
+    { id: "0", text: "第一句。" },
+    { id: "1", text: "第二句。" },
+    { id: "2", text: "第三句。" },
+  ]);
+  const cues = worker.idbSnapshot().cues;
+  assert.equal(cues.every((cue) => cue.identity.promptVersion === "line-v2"), true);
+});

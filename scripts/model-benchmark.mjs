@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
 import * as lines from "../extension/src/background/translation_line_contract.ts";
+import { createResponseExtractor } from "../extension/src/background/translation_response_normalizer.ts";
 import { buildProviderRequestBody } from "../extension/src/background/provider_protocol_adapter.ts";
 import * as annotationContract from "../extension/src/background/japanese_annotation_contract.ts";
 
@@ -131,8 +132,9 @@ export async function runBenchmark({ mode = "live", candidates, maxRequests = 24
   const candidateIdentity = actualCandidates.map(({ name, model, endpoint, pricing }) => ({ name, model, endpoint, pricing }));
   const requestProfile = { styleGuide: "", temperature: 0.2, annotationContexts: "per-cue fixture context" };
   const contractVersion = lines.LINE_CONTRACT_VERSION;
+  const wireProtocolVersion = lines.WIRE_PROTOCOL_VERSION;
   const fingerprint = createHash("sha256").update(JSON.stringify({ mode, candidateIdentity, fixtureSha256,
-    contractVersion, contractSha256, annotationContractVersion: annotationContract.SEMANTICS_VERSION,
+    contractVersion, wireProtocolVersion, contractSha256, annotationContractVersion: annotationContract.SEMANTICS_VERSION,
     annotationContractSha256, requestProfile })).digest("hex");
   if (resumeReport && (resumeReport.mode !== mode || resumeReport.fingerprint !== fingerprint)) throw new Error("checkpoint_does_not_match_candidates_or_cases");
   const generatedTime = resumeReport?.generatedAt ?? generatedAt;
@@ -171,6 +173,7 @@ export async function runBenchmark({ mode = "live", candidates, maxRequests = 24
     fixtureSha256,
     contractSha256,
     contractVersion,
+    wireProtocolVersion,
     annotationContractSha256,
     annotationContractVersion: annotationContract.SEMANTICS_VERSION,
     requestProfile,
@@ -207,24 +210,31 @@ export function translateRequestBody(model, message) {
   }));
 }
 
-/** 翻译回包校验：chat-completions 正文 → 文本增量 → wire 行，全部 ID 都要被接受。 */
+/** 翻译回包校验：chat-completions 正文 → 流式哨兵/后备提取器 → LineAccumulator，全部 ID 都要被接受且无粘连。 */
 export function validateTranslationCompletion(rawText, message) {
   const completion = extractCompletionTextSafe(rawText);
   if (!completion.ok) return { ok: false, reason: completion.reason };
-  const accumulator = new lines.LineAccumulator({ expectedIds: message.items.map(({ id }) => id), items: message.items,
+  const expectedIds = message.items.map(({ id }) => id);
+  const accumulator = new lines.LineAccumulator({ expectedIds, items: message.items,
     sourceLanguage: message.sourceLanguage, targetLanguage: message.targetLanguage });
-  const parser = new lines.IncrementalLineParser();
+  const extractor = createResponseExtractor(expectedIds);
   const items = [];
-  const consume = (result) => {
-    for (const line of result.lines) {
-      const decision = accumulator.accept(line);
-      if (decision.kind === "accepted") items.push({ id: decision.id, text: decision.text });
+  let mergedCount = 0;
+  const consume = (step) => {
+    for (const event of step.events) {
+      if (event.kind === "wire") {
+        const decision = accumulator.accept(event.wire);
+        if (decision.kind === "accepted") items.push({ id: decision.id, text: decision.text });
+      } else if (event.kind === "merged_line") {
+        mergedCount++;
+      }
     }
   };
-  consume(parser.push(completion.text));
-  consume(parser.finish());
+  consume(extractor.push(completion.text));
+  consume(extractor.finish());
+  if (mergedCount > 0) return { ok: false, reason: "merged_output", items };
   const accepted = new Set(items.map(({ id }) => id));
-  const missing = message.items.map(({ id }) => id).filter((id) => !accepted.has(id));
+  const missing = expectedIds.filter((id) => !accepted.has(id));
   return missing.length ? { ok: false, reason: "items_mismatch", items } : { ok: true, items };
 }
 

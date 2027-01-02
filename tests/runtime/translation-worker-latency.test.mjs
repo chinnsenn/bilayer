@@ -4,7 +4,7 @@ import { testProvider, blockStream, createWorker } from "./helpers/translationWo
 
 /** 延迟用例里需要控制正文完成时机，先取同一份 SSE 文本再自己交回。 */
 async function probeStreamText() {
-  return (await blockStream(["c1\t你好"]).text());
+  return (await blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]).text());
 }
 const PROBE_STREAM = await probeStreamText();
 
@@ -92,7 +92,7 @@ test("provider test latency covers only the round that produced the valid respon
     async () => {
       round++;
       // 首轮 503 由传输层重试一次：探测重试不计入延迟，延迟只覆盖产生有效回包的那一轮。
-      const response = round === 1 ? new Response("busy", { status: 503 }) : blockStream(["c1\t你好"]);
+      const response = round === 1 ? new Response("busy", { status: 503 }) : blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]);
       now += 900;
       return response;
     },
@@ -129,10 +129,10 @@ test("provider test latency excludes time spent waiting in the same-endpoint que
       calls++;
       if (calls === 1) {
         await firstGate;
-        return blockStream(["c1\t你好"]);
+        return blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]);
       }
       now += 800;
-      return blockStream(["c1\t你好"]);
+      return blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]);
     },
     { aiProviderId: testProvider.id, providers: [testProvider] },
     true,
