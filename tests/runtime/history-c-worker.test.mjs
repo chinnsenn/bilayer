@@ -25,7 +25,7 @@ function timedWorker(fetcher, permission = true, platform = {}) {
 }
 
 function successfulSettingsResponse(command) {
-  return command === listModels ? Response.json({data:[{id:'beta'}, {id:'alpha'}]}) : providerResponse('c1\t你好');
+  return command === listModels ? Response.json({data:[{id:'beta'}, {id:'alpha'}]}) : providerResponse('[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。');
 }
 
 function assertSettingsSuccess(command, reply, count) {

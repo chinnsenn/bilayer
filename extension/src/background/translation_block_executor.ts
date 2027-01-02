@@ -10,8 +10,8 @@ import { sameFence, type BlockFence, type BlockOpenMessage,
   type BlockAcceptedMessage, type BlockActivityMessage, type BlockCompletedMessage, type BlockFailedMessage } from "../translationBlockContract";
 import { isTranslationSourceVersion } from "../translationCacheKey";
 import { isRecord } from "./types";
-import { IncrementalLineParser, LineAccumulator, LINE_PROMPT_CONTRACT, type LineParserResult } from "./translation_line_contract";
-import { normalizeResponseLine, normalizeResponseText } from "./translation_response_normalizer";
+import { LineAccumulator, LINE_PROMPT_CONTRACT } from "./translation_line_contract";
+import { createResponseExtractor, type ResponseExtractStep } from "./translation_response_normalizer";
 import { MAX_BLOCK_REQUEST_BYTES } from "../translationBlockLimits";
 import { defaultEndpoint, endpointMatchesApiKind } from "../providerProtocol";
 import { buildProviderRequestBody, extractCompletionText, rejectsChatUsageOption, requestsStream, shouldFallbackToNonStreaming } from "./provider_protocol_adapter";
@@ -64,7 +64,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
     const record: TranslationBlockRecord = { at: clock.now(), completedAt: clock.now(), blockId: "", outcome: "pending", stage: "await_open" };
     const timing: Record<string, number> = {};
     const requests: unknown[] = [], responses: CapturedResponse[] = [], upstreamAttempts: TranslationUpstreamAttempt[] = [], fenceDrops: unknown[] = [];
-    const lineIds: Record<string, string[]> = { malformed: [], unknown_id: [], duplicate_id: [], empty: [], untranslated: [] };
+    const lineIds: Record<string, string[]> = { malformed: [], unknown_id: [], duplicate_id: [], empty: [], untranslated: [], merged_line: [] };
     const committed = new Set<string>();
     const acceptedText = new Map<string, string>();
     let glossaryRuntime: ReturnType<typeof createBlockGlossaryRuntime> | undefined;
@@ -333,7 +333,6 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
       record.stage = "cache_prepare";
       const session = await wait(deps.cache.prepare(identity, () => !signal.aborted));
       accumulator = new LineAccumulator({ expectedIds: input.expectedIds, items: input.items, sourceLanguage: playback.sourceLanguage, targetLanguage: playback.targetLanguage });
-      const expectedSet = new Set(input.expectedIds);
       // 冲突 id 已由缓存保留首文：修复请求重发只会再撞一次，不进入可修复集合。
       const unrepairable = new Set<string>();
       let wireLines = 0;
@@ -392,14 +391,22 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
           ...(acceptedHits ? { glossaryHits: acceptedHits } : {}),
           ...(glossaryMismatches?.length ? { glossaryMismatches } : {}) } satisfies BlockAcceptedMessage);
       }
-      async function consumeParsed(parsed: LineParserResult, drops: { value: number }): Promise<void> {
-        for (const line of parsed.lines) {
+      async function consumeExtracted(step: ResponseExtractStep, drops: { value: number }): Promise<void> {
+        for (const event of step.events) {
           signal.throwIfAborted();
-          const normalized = normalizeResponseLine(line, expectedSet);
-          if (normalized.wire === null) { if (normalized.dropped) drops.value++; continue; }
-          await consumeWire(normalized.wire);
+          if (event.kind === "wire") {
+            await consumeWire(event.wire);
+          } else if (event.kind === "json_fallback") {
+            // 整段 JSON 回退接管前序无效文本行，仅统计 JSON 内部丢弃条目。
+            drops.value = event.dropped;
+          } else if (event.kind === "merged_line") {
+            drops.value++;
+            if (capturesRaw()) lineIds.merged_line.push(event.id ?? "");
+          } else {
+            drops.value++;
+          }
         }
-        if (parsed.terminated) throw new BlockFailure(parsed.reason!);
+        if (step.terminated) throw new BlockFailure(step.reason!);
       }
       const streamMode = provider.streamMode ?? "auto";
       const apiKind = provider.apiKind ?? "chat_completions";
@@ -452,7 +459,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         if (repairMode) post({ ...activeFence, type: "block.activity" as const, stage: "repair_dispatch" });
         // 已经为流式能力回退过的块不再消耗第二次回退：一个块总共只回退一次。
         let stream = record.fallback === true ? false : requestsStream(streamMode);
-        let rawText = "";
+        const attemptExpectedIds = items.map(({ id }) => id);
         const drops = { value: 0 };
         while (true) {
           signal.throwIfAborted();
@@ -581,9 +588,10 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
               if (completion.reason === "missing_text") return;
               throw new BlockFailure(completion.reason);
             }
-            const normalized = normalizeResponseText(completion.text, expectedSet);
-            normalizedDropped += normalized.dropped;
-            for (const line of normalized.lines) await consumeWire(line);
+            const extractor = createResponseExtractor(attemptExpectedIds);
+            await consumeExtracted(extractor.push(completion.text), drops);
+            await consumeExtracted(extractor.finish(), drops);
+            normalizedDropped += drops.value;
             return;
           }
           if (!/^text\/event-stream(?:;|$)/i.test(response.headers.get("Content-Type") ?? "")) {
@@ -594,8 +602,8 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
             recordAttemptUsage();
             throw new BlockFailure("non_sse_response");
           }
-          const parser = new IncrementalLineParser();
-          const before = wireLines;
+          const extractor = createResponseExtractor(attemptExpectedIds);
+          let extractorFinished = false;
           try {
             for await (const event of readStreamEvents(observed.body, apiKind, signal)) {
               signal.throwIfAborted();
@@ -603,14 +611,14 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
               if (event.kind === "usage") { attempt.usage = { status: "reported", ...event.usage }; continue; }
               if (event.kind === "delta") {
                 timing.firstDeltaAt ??= clock.now();
-                if (wireLines === before) rawText += event.text;
-                await consumeParsed(parser.push(event.text), drops);
-                if (wireLines !== before) rawText = "";
+                await consumeExtracted(extractor.push(event.text), drops);
               } else if (event.kind === "failed") { record.sseEnd = event.reason; throw new BlockFailure(observed.oversize ? "response_oversize" : event.reason); }
               else {
                 if (event.usage) attempt.usage = { status: "reported", ...event.usage };
                 else if (attempt.usage.status === "pending") attempt.usage = { status: "missing" };
-                record.sseEnd = "completed"; await consumeParsed(parser.finish(), drops);
+                record.sseEnd = "completed";
+                extractorFinished = true;
+                await consumeExtracted(extractor.finish(), drops);
               }
             }
           } catch (error) {
@@ -619,14 +627,8 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
           }
           recordAttemptUsage();
           signal.throwIfAborted();
-          if (wireLines === before && rawText.trim()) {
-            // 逐行没有任何产出：流式正文可能整体是围栏 JSON，用完整正文再归一一次。
-            const normalized = normalizeResponseText(rawText, expectedSet);
-            normalizedDropped += normalized.dropped;
-            for (const line of normalized.lines) await consumeWire(line);
-          } else {
-            normalizedDropped += drops.value;
-          }
+          if (!extractorFinished) await consumeExtracted(extractor.finish(), drops);
+          normalizedDropped += drops.value;
           return;
         }
       }

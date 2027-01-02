@@ -152,7 +152,7 @@ test("Promise-only host permission allows service testing and blocks requests af
     modules: { service: new URL("../../extension/src/background/provider_service.ts", import.meta.url) },
     globals: { fetch: async (url) => {
       requests.push(url);
-      return Response.json({ choices: [{ message: { content: "c1\t你好。" } }] });
+      return Response.json({ choices: [{ message: { content: "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。" } }] });
     } },
   });
   let granted = true;
@@ -269,10 +269,9 @@ test("SSE with only lifecycle events reports the event sequence instead of a bar
 });
 
 test("a completed stream with a space separator is normalized and accepted", async () => {
-  const text = "c1 你好。";
   const frames = [
     'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"c1 "}\n',
-    'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"你好。"}\n',
+    'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"你好。\\nc2 保持镇定。\\nc3 我们应该离开了。\\nc4 没人注意到。"}\n',
     'event: response.completed\ndata: {"type":"response.completed"}\n',
   ];
   const providerService = await providerServiceFor(async () => new Response(frames.join("\n"), { status: 200, headers: { "Content-Type": "text/event-stream" } }));

@@ -6,12 +6,12 @@ import { waitForCondition } from "./helpers/test-wait.mjs";
 
 const plain = value => structuredClone(value);
 const sourceVersion = "a".repeat(64);
-// Frozen issue #45 pre-change wire contract: deliberately not imported from production.
+// Frozen wire contract (sentinel-v1): deliberately not imported from production.
 const baselineInstruction = [
   "1. 只翻译 items；contextBefore 只用于理解，不输出。",
-  "2. 每个期待 id 最多产生一行；id 必须原样输出。",
-  "3. 输出只能是 <id> + 一个真正的制表符（TAB） + <纯文本译文>（示例：<id>\t你好。）；不要用空格、冒号或其他字符分隔；不带 Markdown、标题、解释、思考过程、代码围栏或 JSON 包装。",
-  "4. 译文正文中的实际换行编码为两个字符 \\n；正文里的实际制表符替换为空格（行首分隔符除外）；实际 LF 只能作为行边界。",
+  "2. 每个期待 id 最多产生一行，用双方括号包裹原样 id，格式为 [[1]] 你好。（把 1 换成该条目的实际 id）。",
+  "3. 不要写占位符尖括号、Markdown、标题、解释、思考过程、代码围栏或 JSON 包装。",
+  "4. 译文正文中的实际换行编码为两个字符 \\n；正文里的实际制表符替换为空格；实际 LF 只能作为行边界。",
   "5. 不因某条 cue 无法翻译而改写其他行；流结束前不输出汇总对象。",
   "6. 译文使用目标语言；必要的人名、专名和拟声词可以按语义保留。",
   "7. 按输入 items 的顺序输出各行。",

@@ -8,8 +8,8 @@ import { errorTrace, modelText, rawTrace, responseShape } from "./failure_trace"
 import { isTranslationCacheIdentity, type TranslationCacheIdentity } from "../runtimeTypes";
 import { translator, t } from "../i18n";
 import { DEFAULT_SETTINGS } from "../settingsDefaults";
-import { IncrementalLineParser, LineAccumulator, LINE_PROMPT_CONTRACT, type LineParserResult } from "./translation_line_contract";
-import { normalizeResponseLine, normalizeResponseText } from "./translation_response_normalizer";
+import { LineAccumulator, LINE_PROMPT_CONTRACT } from "./translation_line_contract";
+import { createResponseExtractor, type ResponseExtractStep } from "./translation_response_normalizer";
 import { buildProviderRequestBody, extractCompletionText, requestsStream, shouldFallbackToNonStreaming } from "./provider_protocol_adapter";
 import { readStreamEvents } from "./provider_sse";
 import { type Provider, type BackgroundSettings } from "./background_settings";
@@ -97,55 +97,85 @@ export function createProviderService({ runtime, settings, context, health = cre
   ];
   const PROBE_LANGUAGES = { sourceLanguage: "en", targetLanguage: "zh-Hans" };
 
-  const PROBE_IDS: ReadonlySet<string> = new Set(PROBE_ITEMS.map(({ id }) => id));
-  /* 与块执行器同一归一链：替代分隔符（空格/冒号）先改写为 wire 行再验收，模型不必逐字节照抄 TAB。 */
-  function acceptsProbeWire(lines: Iterable<string>, accumulator: LineAccumulator): boolean {
-    for (const wire of lines) if (accumulator.accept(wire).kind === "accepted") return true;
+  const PROBE_IDS: ReadonlyArray<string> = PROBE_ITEMS.map(({ id }) => id);
+  const PROBE_MIN_ACCEPTED = 3;
+  const FOREIGN_PROBE_ID_PATTERN = /(?:^|[\s\p{P}])(c[1-4])(?:$|[\s\p{P}])/gu;
+
+  function hasForeignProbeId(ownId: string, text: string): boolean {
+    FOREIGN_PROBE_ID_PATTERN.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = FOREIGN_PROBE_ID_PATTERN.exec(text)) !== null) {
+      if (match[1] !== ownId) return true;
+    }
     return false;
   }
-  function acceptsProbeLine(result: LineParserResult, accumulator: LineAccumulator): boolean {
-    const wires: string[] = [];
-    for (const line of result.lines) {
-      const normalized = normalizeResponseLine(line, PROBE_IDS);
-      if (normalized.wire !== null) wires.push(normalized.wire);
+
+  function consumeProbeStep(step: ResponseExtractStep, accumulator: LineAccumulator): { acceptedAny: boolean; mergedCount: number } {
+    let acceptedAny = false;
+    let mergedCount = 0;
+    for (const event of step.events) {
+      if (event.kind === "wire") {
+        if (accumulator.accept(event.wire).kind === "accepted") acceptedAny = true;
+      } else if (event.kind === "merged_line") {
+        mergedCount++;
+      }
     }
-    return acceptsProbeWire(wires, accumulator);
+    return { acceptedAny, mergedCount };
   }
+
+  type ProbeResult =
+    | { accepted: true; text: string; acceptedAt: number }
+    | { accepted: false; reason: "merged_output" | "incomplete_output" | "format_mismatch"; text: string; acceptedAt: 0 };
+
+  function finalizeProbe(received: string, accumulator: LineAccumulator, mergedCount: number): ProbeResult {
+    const { accepted } = accumulator.getState();
+    if (mergedCount > 0 || accepted.some((entry) => hasForeignProbeId(entry.id, entry.text))) {
+      return { accepted: false, reason: "merged_output", text: received, acceptedAt: 0 };
+    }
+    if (accepted.length >= PROBE_MIN_ACCEPTED) {
+      return { accepted: true, text: received, acceptedAt: Date.now() };
+    }
+    if (accepted.length > 0) {
+      return { accepted: false, reason: "incomplete_output", text: received, acceptedAt: 0 };
+    }
+    return { accepted: false, reason: "format_mismatch", text: received, acceptedAt: 0 };
+  }
+
   /**
-   * 与块执行器同一条解析链：provider_sse → provider_protocol_adapter → 行合同。
-   * 流式与非流式各自取出同一份文本增量，再按 wire 行判一行是否被接受。
+   * 与块执行器同一条解析链：provider_sse → provider_protocol_adapter → 流式哨兵状态机。
+   * 完整消费 4 条探测句后严格校验：零 merged_line、零混入他 id、至少接受 3/4 条。
    */
-  async function probeAccepted(content: string, apiKind: ApiKind, stream: boolean, contentType: string, signal: AbortSignal): Promise<{ accepted: boolean; text: string; acceptedAt: number }> {
-    const acceptedAt = () => Date.now();
-    const accumulator = new LineAccumulator({ expectedIds: [...PROBE_IDS], items: PROBE_ITEMS, ...PROBE_LANGUAGES });
-    const parser = new IncrementalLineParser();
+  async function probeAccepted(content: string, apiKind: ApiKind, stream: boolean, contentType: string, signal: AbortSignal): Promise<ProbeResult> {
+    const accumulator = new LineAccumulator({ expectedIds: PROBE_IDS, items: PROBE_ITEMS, ...PROBE_LANGUAGES });
+    const extractor = createResponseExtractor(PROBE_IDS);
     let received = "";
+    let mergedCount = 0;
     if (!stream) {
       const completion = extractCompletionText(apiKind, content);
-      if (!completion.ok) return { accepted: false, text: "", acceptedAt: 0 };
+      if (!completion.ok) return { accepted: false, reason: "format_mismatch", text: "", acceptedAt: 0 };
       received = completion.text;
-      if (acceptsProbeWire(normalizeResponseText(completion.text, PROBE_IDS).lines, accumulator)) return { accepted: true, text: received, acceptedAt: acceptedAt() };
-      return { accepted: false, text: received, acceptedAt: 0 };
+      mergedCount += consumeProbeStep(extractor.push(completion.text), accumulator).mergedCount;
+      mergedCount += consumeProbeStep(extractor.finish(), accumulator).mergedCount;
+      return finalizeProbe(received, accumulator, mergedCount);
     }
-    if (!/^text\/event-stream(?:;|$)/i.test(contentType)) return { accepted: false, text: "", acceptedAt: 0 };
+    if (!/^text\/event-stream(?:;|$)/i.test(contentType)) return { accepted: false, reason: "format_mismatch", text: "", acceptedAt: 0 };
     const body = new Response(content).body;
-    if (!body) return { accepted: false, text: "", acceptedAt: 0 };
+    if (!body) return { accepted: false, reason: "format_mismatch", text: "", acceptedAt: 0 };
+    let finished = false;
     for await (const event of readStreamEvents(body, apiKind, signal)) {
       if (event.kind === "delta") {
         received += event.text;
-        if (acceptsProbeLine(parser.push(event.text), accumulator)) return { accepted: true, text: received, acceptedAt: acceptedAt() };
+        mergedCount += consumeProbeStep(extractor.push(event.text), accumulator).mergedCount;
       }
-      if (event.kind === "failed") return { accepted: false, text: received, acceptedAt: 0 };
+      if (event.kind === "failed") return { accepted: false, reason: "format_mismatch", text: received, acceptedAt: 0 };
       if (event.kind === "completed") {
-        if (acceptsProbeLine(parser.finish(), accumulator)) return { accepted: true, text: received, acceptedAt: acceptedAt() };
+        finished = true;
+        mergedCount += consumeProbeStep(extractor.finish(), accumulator).mergedCount;
         break;
       }
     }
-    if (acceptsProbeLine(parser.finish(), accumulator)) return { accepted: true, text: received, acceptedAt: acceptedAt() };
-    if (received.trim() && acceptsProbeWire(normalizeResponseText(received, PROBE_IDS).lines, accumulator)) {
-      return { accepted: true, text: received, acceptedAt: acceptedAt() };
-    }
-    return { accepted: false, text: received, acceptedAt: 0 };
+    if (!finished) mergedCount += consumeProbeStep(extractor.finish(), accumulator).mergedCount;
+    return finalizeProbe(received, accumulator, mergedCount);
   }
 
   async function resolveHealthOwner(target: unknown, provider: Provider): Promise<{ providerId: string; fingerprint: string } | null> {
@@ -204,8 +234,8 @@ export function createProviderService({ runtime, settings, context, health = cre
         parameters: provider.modelParameters });
       // 延迟从真正派发算到首行被接受；流式分片到达即计时，回退或重试重置本轮的计时。
       let dispatchedAt = 0, firstLineAt = 0;
-      let liveAccumulator = new LineAccumulator({ expectedIds: [...PROBE_IDS], items: PROBE_ITEMS, ...PROBE_LANGUAGES });
-      let liveParser = new IncrementalLineParser();
+      let liveAccumulator = new LineAccumulator({ expectedIds: PROBE_IDS, items: PROBE_ITEMS, ...PROBE_LANGUAGES });
+      let liveExtractor = createResponseExtractor(PROBE_IDS);
       try {
         const { response, content } = await fetchCompletion(endpoint, {
           snapshot,
@@ -214,12 +244,12 @@ export function createProviderService({ runtime, settings, context, health = cre
           retry: true,
           onTextChunk: stream ? (text) => {
             if (firstLineAt) return;
-            if (acceptsProbeLine(liveParser.push(text), liveAccumulator)) firstLineAt = Date.now();
+            if (consumeProbeStep(liveExtractor.push(text), liveAccumulator).acceptedAny) firstLineAt = Date.now();
           } : undefined,
           onDispatch: () => {
             requestCount++; dispatchedAt = Date.now(); firstLineAt = 0;
-            liveAccumulator = new LineAccumulator({ expectedIds: [...PROBE_IDS], items: PROBE_ITEMS, ...PROBE_LANGUAGES });
-            liveParser = new IncrementalLineParser();
+            liveAccumulator = new LineAccumulator({ expectedIds: PROBE_IDS, items: PROBE_ITEMS, ...PROBE_LANGUAGES });
+            liveExtractor = createResponseExtractor(PROBE_IDS);
           },
         });
         if (!response.ok) {
@@ -235,7 +265,7 @@ export function createProviderService({ runtime, settings, context, health = cre
         if (new TextEncoder().encode(content).byteLength > MAX_RESPONSE_BYTES) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback) };
         const probe = await probeAccepted(content, apiKind, stream, response.headers.get("Content-Type") ?? "",
           new AbortController().signal);
-        if (!probe.accepted) return { ok: false, errorCode: "invalid_response", requestCount, status: response.status, ...rawTrace(content), ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback), ...modelText(probe.text) };
+        if (!probe.accepted) return { ok: false, errorCode: "invalid_response", reason: probe.reason, requestCount, status: response.status, ...rawTrace(content), ...responseShape(content, response.headers.get("Content-Type") ?? "", stream, fallback), ...modelText(probe.text) };
         if (healthOwner) health.recordSuccess(healthOwner.providerId, healthOwner.fingerprint);
         const firstLineMs = (firstLineAt || probe.acceptedAt) - dispatchedAt;
         return { ok: true, requestCount, latencyMs: firstLineMs, firstLineMs };

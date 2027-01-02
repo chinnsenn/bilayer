@@ -8,13 +8,14 @@ import { boundedInteger, type Provider } from "./background_settings";
 import { providerSnapshot } from "./provider_headers_transport";
 import { defaultEndpoint } from "../providerProtocol";
 import * as store from "./translation_cache_store";
-import { LINE_CONTRACT_VERSION } from "./translation_line_contract";
+import { CACHE_SEMANTIC_VERSION } from "./translation_line_contract";
 import { isTranslationSourceVersion, sha256Hex } from "../translationCacheKey";
 import { CACHE_DEFAULTS, CACHE_RANGES } from "../settingsDefaults";
 import type { JsonObject } from "./types";
 import type { GlossaryCueHitEvidence } from "../glossary";
 
-export const TRANSLATION_PROMPT_VERSION = LINE_CONTRACT_VERSION;
+/** 仅在翻译语义变化时升级；线格式与哨兵调整不改变已落盘纯文本译文语义。 */
+export const TRANSLATION_PROMPT_VERSION = CACHE_SEMANTIC_VERSION;
 export interface PlaybackTranslationIdentity {
   mediaId: string;
   sourceTrackKey: string;

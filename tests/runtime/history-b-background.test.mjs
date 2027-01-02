@@ -192,7 +192,7 @@ test("D050 e2b0f449 reads and saves legacy drafts through the UI and background 
 });
 
 test("D057 706e7f20 b0cee721 probe latency adds body time and excludes rejected attempts", async () => {
-  const stream = await blockStream(["c1\t你好"]).text();
+  const stream = await blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]).text();
   for (const [head, body] of [[5, 10], [160, 4200], [1000, 20]]) for (const retry of [false, true]) for (const usable of [false, true]) {
     let now = 2000, attempts = 0;
     class Clock extends Date { static now() { return now; } }
@@ -223,7 +223,7 @@ test("D057 706e7f20 b0cee721 waiting for another probe on the same endpoint cann
     const worker = createWorker(async () => {
       if (++attempts === 1) { enteredFirstFetch.resolve(); await gate.promise; }
       else now += 127;
-      return blockStream(["c1\t你好"]);
+      return blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]);
     }, { aiProviderId: testProvider.id, providers: [testProvider] }, true, undefined, {}, { Date: Clock });
     const probe = () => worker.asSettings({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: testProvider.id } });
     const first = probe();

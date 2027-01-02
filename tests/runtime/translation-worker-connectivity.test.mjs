@@ -112,7 +112,7 @@ test("onboarding page is authorized to run provider connectivity test and reject
   const worker = createWorker(
     async (url, options) => {
       sent = { url, options };
-      return blockStream(["c1\t你好"]);
+      return blockStream(["[[c1]] 你好。", "[[c2]] 保持镇定。", "[[c3]] 我们应该离开了。", "[[c4]] 没人注意到。"]);
     },
     {
       aiProviderId: "openai",
@@ -162,7 +162,7 @@ test("connectivity probe falls back once to a non-streaming body when the provid
         });
       }
       return Response.json({
-        choices: [{ finish_reason: "stop", message: { content: "c1\t你好" } }],
+        choices: [{ finish_reason: "stop", message: { content: "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。" } }],
       });
     },
     {
@@ -195,7 +195,7 @@ test("a non-streaming provider is probed with a plain body and accepted from the
   const worker = createWorker(
     async (_url, options) => {
       sent = JSON.parse(options.body);
-      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "c1\t你好" } }] });
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。" } }] });
     },
     {
       aiProviderId: "plain",
@@ -236,7 +236,7 @@ test("the probe follows the provider's apiKind: a responses provider is tested w
       sent = JSON.parse(options.body);
       // Responses API 的事件形状：output_text.delta + response.completed。
       return new Response([
-        `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "c1\t你好" })}\n\n`,
+        `data: ${JSON.stringify({ type: "response.output_text.delta", delta: "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。" })}\n\n`,
         `data: ${JSON.stringify({ type: "response.completed" })}\n\n`,
       ].join(""), { headers: { "Content-Type": "text/event-stream" } });
     },
@@ -270,4 +270,47 @@ test("a provider that answers with a non-parseable body never reports a successf
   assert.equal(result.ok, false);
   assert.equal(result.errorCode, "invalid_response");
   assert.equal("warning" in result, false);
+});
+
+test("strict probe accepts angle/double-bracket sentinels and rejects merged, incomplete and non-matching outputs", async () => {
+  const angleInline = "<c1> 你好。 <c2> 保持镇定。 <c3> 我们应该离开了。 <c4> 没人注意到。";
+  const bracketInline = "[[c1]] 你好。 [[c2]] 保持镇定。 [[c3]] 我们应该离开了。 [[c4]] 没人注意到。";
+  const bracketLines = "[[c1]] 你好。\n[[c2]] 保持镇定。\n[[c3]] 我们应该离开了。\n[[c4]] 没人注意到。";
+  const mergedUnbracketed = "c1 你好。 c2 保持镇定。 c3 我们应该离开了。 c4 没人注意到。";
+
+  for (const mode of ["always", "never"]) {
+    const respond = (text) => mode === "always"
+      ? blockStream([text])
+      : Response.json({ choices: [{ finish_reason: "stop", message: { content: text } }] });
+    const makeWorkerFor = (text) => createWorker(async () => respond(text), {
+      aiProviderId: "probe",
+      providers: [{ id: "probe", name: "Probe", endpoint: "https://probe.example/v1/chat/completions",
+        streamMode: mode, model: "m1", credential: "key" }],
+    });
+
+    for (const okText of [angleInline, bracketInline, bracketLines]) {
+      const result = await makeWorkerFor(okText)({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+      assert.equal(result.ok, true, `${mode} should accept: ${okText} -> ${JSON.stringify(result)}`);
+    }
+
+    const merged = await makeWorkerFor(mergedUnbracketed)({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(merged.ok, false, mode);
+    assert.equal(merged.errorCode, "invalid_response", mode);
+    assert.equal(merged.reason, "merged_output", mode);
+
+    const incomplete = await makeWorkerFor("[[c1]] 你好。 [[c2]] 保持镇定。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(incomplete.ok, false, mode);
+    assert.equal(incomplete.errorCode, "invalid_response", mode);
+    assert.equal(incomplete.reason, "merged_output", `${mode}: truncated sentinel tail flags last item as merged_output`);
+
+    const incompleteFallback = await makeWorkerFor("c1 你好。\nc2 保持镇定。")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(incompleteFallback.ok, false, mode);
+    assert.equal(incompleteFallback.errorCode, "invalid_response", mode);
+    assert.equal(incompleteFallback.reason, "incomplete_output", mode);
+
+    const mismatch = await makeWorkerFor("hello world")({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "probe" } }, settingsSender);
+    assert.equal(mismatch.ok, false, mode);
+    assert.equal(mismatch.errorCode, "invalid_response", mode);
+    assert.equal(mismatch.reason, "format_mismatch", mode);
+  }
 });

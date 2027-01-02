@@ -29,11 +29,16 @@ test("exposes the stage A limits and the seven-part line prompt contract", () =>
   assert.equal(limits.MAX_BLOCK_SOURCE_CHARS, 4000);
   assert.equal(limits.MAX_BLOCK_REQUEST_BYTES, 40000);
   assert.equal(limits.FIRST_BLOCK_MAX_ITEMS, 20);
+  assert.equal(contract.LINE_CONTRACT_VERSION, "line-v2");
+  assert.equal(contract.CACHE_SEMANTIC_VERSION, "line-v2");
+  assert.equal(contract.WIRE_PROTOCOL_VERSION, "sentinel-v1");
   const prompt = contract.LINE_PROMPT_CONTRACT;
   assert.equal(prompt.split("\n").length, 7);
-  for (const phrase of ["contextBefore", "每个期待 id", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
+  for (const phrase of ["contextBefore", "每个期待 id", "[[1]]", "Markdown", "两个字符 \\n", "实际制表符", "不因某条 cue", "目标语言", "输入 items 的顺序"]) {
     assert.ok(prompt.includes(phrase), phrase);
   }
+  assert.equal(prompt.includes("<id>"), false);
+  assert.equal(prompt.includes("<纯文本译文>"), false);
 });
 
 test("round-trips newline, quotes, full-width quotes and backslashes while tabs become spaces", () => {
@@ -184,4 +189,110 @@ test("extracts wire rows from id-keyed object maps, dropping unknown keys, empty
   const mixed = normalizer.normalizeResponseText(JSON.stringify({ "17": "甲", "999": "未知" }), expected);
   assert.deepEqual(plain(mixed.lines), ["17\t甲"]);
   assert.equal(mixed.dropped, 1);
+});
+
+function runExtractor(raw, expectedIds, chunkCuts = []) {
+  const extractor = normalizer.createResponseExtractor(expectedIds);
+  const events = [];
+  const chunks = chunkCuts.length ? chunksAt(raw, chunkCuts) : [raw];
+  for (const chunk of chunks) {
+    const step = extractor.push(chunk);
+    assert.equal(step.terminated, false);
+    events.push(...step.events);
+  }
+  const tail = extractor.finish();
+  assert.equal(tail.terminated, false);
+  events.push(...tail.events);
+  return events;
+}
+
+test("sentinel state machine handles inline and per-line [[id]] and <id> across split chunks", () => {
+  const cases = [
+    {
+      ids: ["12", "13", "14"],
+      raw: "[[12]] 你好。 [[13]] 保持镇定。 [[14]] 再见。",
+      expected: ["12\t你好。", "13\t保持镇定。", "14\t再见。"],
+    },
+    {
+      ids: ["c1", "c2", "c3", "c4"],
+      raw: "<c1> 你好。 <c2> 保持镇定。 <c3> 我们应该离开了。 <c4> 没人注意到。",
+      expected: ["c1\t你好。", "c2\t保持镇定。", "c3\t我们应该离开了。", "c4\t没人注意到。"],
+    },
+    {
+      ids: ["12", "13", "14"],
+      raw: "[[12]]\t你好。\n- [[13]]: 保持镇定。\n[[14]] 再见。",
+      expected: ["12\t你好。", "13\t保持镇定。", "14\t再见。"],
+    },
+    {
+      ids: ["12", "13"],
+      raw: "以下是译文：\n```\n[[12]] 你好。\n[[13]] 再见。\n```\n",
+      expected: ["12\t你好。", "13\t再见。"],
+    },
+  ];
+  for (const { ids, raw, expected } of cases) {
+    assert.deepEqual(
+      runExtractor(raw, ids).filter((e) => e.kind === "wire").map((e) => e.wire),
+      expected,
+      `non-streaming: ${raw}`,
+    );
+    // 逐字符切片验证跨分片哨兵前缀保护
+    const everyChar = Array.from({ length: raw.length - 1 }, (_, i) => i + 1);
+    assert.deepEqual(
+      runExtractor(raw, ids, everyChar).filter((e) => e.kind === "wire").map((e) => e.wire),
+      expected,
+      `streaming char-by-char: ${raw}`,
+    );
+  }
+});
+
+test("sentinel state machine holds back 1 item and rejects both sides of a gap or truncated tail", () => {
+  const middleGap = "[[12]] 你好。 保持镇定。 [[14]] 我们应该离开了。 [[15]] 没人注意到。";
+  const middleEvents = runExtractor(middleGap, ["12", "13", "14", "15"], [1, 3, 6, 15, 22]);
+  assert.deepEqual(
+    plain(middleEvents),
+    [
+      { kind: "merged_line", id: "12" },
+      { kind: "wire", wire: "14\t我们应该离开了。" },
+      { kind: "wire", wire: "15\t没人注意到。" },
+    ],
+  );
+
+  // 流式未收到下一哨兵前，上一条不提前推送
+  const live = normalizer.createResponseExtractor(["12", "13", "14"]);
+  assert.deepEqual(plain(live.push("[[12]] 你好。").events), []);
+  assert.deepEqual(plain(live.push("[[13]] 保持镇定。").events), [{ kind: "wire", wire: "12\t你好。" }]);
+  // 结尾缺号（缺少 14）：最后收到的 13 同样判 merged_line 拒收
+  assert.deepEqual(plain(live.finish().events), [{ kind: "merged_line", id: "13" }]);
+});
+
+test("fallback path streams unbracketed lines, blocks merged same-line records and spares body digits", () => {
+  // 无哨兵逐行仍可流式上屏
+  const streaming = normalizer.createResponseExtractor(["12", "13"]);
+  assert.deepEqual(plain(streaming.push("12 你好。\n").events), [{ kind: "wire", wire: "12\t你好。" }]);
+  assert.deepEqual(plain(streaming.push("13 保持镇定。").events), []);
+  assert.deepEqual(plain(streaming.finish().events), [{ kind: "wire", wire: "13\t保持镇定。" }]);
+
+  // 同行无括号粘连（空格 / TAB 均须拒收）
+  const mergedSpace = runExtractor("c1 你好。 c2 保持镇定。 c3 我们应该离开了。 c4 没人注意到。", ["c1", "c2", "c3", "c4"]);
+  assert.deepEqual(plain(mergedSpace), [{ kind: "merged_line", id: "c1" }]);
+  const mergedTab = runExtractor("c1\t你好。 c2 保持镇定。 c3 我们应该离开了。 c4 没人注意到。", ["c1", "c2", "c3", "c4"]);
+  assert.deepEqual(plain(mergedTab), [{ kind: "merged_line", id: "c1" }]);
+
+  // 正文含数字不误伤
+  const bodyDigits = runExtractor(
+    "12 今天买了 13 个苹果。\n13 很好吃。\n14 明天再买。\n15 好的。",
+    ["12", "13", "14", "15"],
+  );
+  assert.deepEqual(
+    bodyDigits.filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t今天买了 13 个苹果。", "13\t很好吃。", "14\t明天再买。", "15\t好的。"],
+  );
+});
+
+test("extractor falls back to whole-payload JSON only when zero lines were emitted", () => {
+  const jsonEvents = runExtractor('```json\n{"12":"甲","13":"乙"}\n```', ["12", "13"]);
+  assert.deepEqual(
+    jsonEvents.filter((e) => e.kind === "wire").map((e) => e.wire),
+    ["12\t甲", "13\t乙"],
+  );
 });
