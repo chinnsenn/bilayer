@@ -236,6 +236,7 @@ describe("settings import commits", () => {
         skippedProviderId: false,
         addedProviders: 0,
         skippedProviders: 0,
+        pendingSecretProviders: 0,
         keptCurrentProvider: false,
       });
       expect(pageWrites).toEqual([]);
@@ -295,6 +296,7 @@ describe("settings import commits", () => {
         skippedProviderId: aiProviderId !== "",
         addedProviders: 0,
         skippedProviders: 0,
+        pendingSecretProviders: 0,
         keptCurrentProvider: false,
       });
       expect(pageWrites).toEqual([]);
@@ -334,7 +336,7 @@ describe("settings import commits", () => {
       acknowledgement.resolve();
       readRelease.resolve();
       expect(await saving).toEqual(timing === "acknowledged"
-        ? { ok: true, update: imported, skippedProviderId: false, addedProviders: 0, skippedProviders: 0, keptCurrentProvider: false }
+        ? { ok: true, update: imported, skippedProviderId: false, addedProviders: 0, skippedProviders: 0, pendingSecretProviders: 0, keptCurrentProvider: false }
         : { ok: false, unconfirmed: true });
       expect(await store.retryPending()).toBe(false);
       expect(backgroundWrites).toEqual([imported, { providers: [a], aiProviderId: "a" }]);

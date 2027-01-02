@@ -81,6 +81,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   const testing = ref(false);
   const saving = ref(false);
   const tested = ref(false);
+  const testedInSession = ref(false);
   const result = shallowRef<ConnectionTestCopy | null>(null);
   const errorKey = ref("");
   const saveError = ref("");
@@ -142,6 +143,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     busy.value = false;
     testing.value = false;
     tested.value = false;
+    testedInSession.value = false;
     result.value = null;
     errorKey.value = "";
     saveError.value = "";
@@ -239,6 +241,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
       const copy = describeConnectionTest(response);
       result.value = copy;
       tested.value = copy.passed;
+      testedInSession.value = copy.passed;
     } finally {
       if (mine === generation) {
         busy.value = false;
@@ -299,7 +302,9 @@ export function useServiceDialog(browser: () => "safari" | "other") {
       await commitProviders(editing
         ? patchProvider(
           provider.id,
-          modelOnly ? { model: provider.model } : { ...configurationValue, pendingSecrets: null },
+          modelOnly
+            ? { model: provider.model }
+            : (testedInSession.value ? { ...configurationValue, pendingSecrets: null } : configurationValue),
         )
         : addProvider(provider));
       return active && mine === generation;

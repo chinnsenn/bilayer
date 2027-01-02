@@ -281,7 +281,7 @@ test("remote provider without an API key lists models and passes connectivity pr
         headers: { "Content-Type": "application/json" },
       });
     }
-    return blockStream(["c1\t你好"]);
+    return blockStream(["c1\t你好", "c2\t稳住。", "c3\t我们该走了。", "c4\t没人注意到。"]);
   }, {
     aiProviderId: "keyless-remote",
     providers: [{

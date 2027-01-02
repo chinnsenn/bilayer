@@ -539,4 +539,35 @@ describe("private service editor", () => {
     expect(editor.errorKey.value).toBe("");
     expect(pending).toEqual([]);
   });
+
+  it("renaming a pending-secret service without running a passing test preserves pendingSecrets", async () => {
+    const imported: Provider = {
+      ...draftFromTemplate(templateList()[0]),
+      id: "imported-pending",
+      name: "Imported OpenAI",
+      credential: "",
+      headers: [],
+      model: "gpt-4.1-mini",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+      pendingSecrets: { credential: true, headers: true },
+    };
+    data.providers = [imported];
+    data.aiProviderId = imported.id;
+    const editor = useServiceDialog(() => "other");
+    editor.open(imported);
+    editor.update("name", "Renamed OpenAI");
+    expect(await editor.save()).toBe(true);
+    expect((data.providers as Provider[])[0].name).toBe("Renamed OpenAI");
+    expect((data.providers as Provider[])[0].pendingSecrets).toEqual({ credential: true, headers: true });
+
+    // Running a passing connection test in this editing session clears remaining pendingSecrets on save.
+    const testing = editor.runTest();
+    await flush();
+    pending.at(-1)!.reply({ ok: true, latencyMs: 500 });
+    await testing;
+    expect(await editor.save()).toBe(true);
+    expect((data.providers as Provider[])[0].pendingSecrets).toBeUndefined();
+  });
 });

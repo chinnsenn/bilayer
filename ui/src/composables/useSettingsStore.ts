@@ -5,7 +5,7 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { getCurrentInstance, onBeforeUnmount, onMounted, readonly, ref, shallowRef, type Ref } from "vue";
-import { validateSettingsImportPatch, type ExportedProvider, type SettingsImportCommitResult } from "../../../extension/src/settingsTransfer";
+import { validateSettingsImportPatch, type ExportedProvider, type SettingsImportCommitResult, type SettingsImportPatch } from "../../../extension/src/settingsTransfer";
 import type { ContentSettings } from "../../../extension/src/settingsTypes";
 import { commitUpdate } from "../actions/apply";
 import { commitSettingsImport, mutateProvider } from "../lib/runtime";
@@ -23,8 +23,8 @@ function matchesImportedValue(field: string, actual: unknown, expected: unknown)
   if (typeof expected !== "object" || expected === null) return actual === expected;
   if (typeof actual !== "object" || actual === null || Array.isArray(actual)) return false;
   const entries = Object.entries(expected);
-  // 后台逐站合并偏好。备份未包含的站点沿用本机设置。
-  return (field === "sites" || Object.keys(actual).length === entries.length)
+  // 后台逐站合并偏好、逐键合并 guidance。备份未包含的字段沿用本机设置。
+  return (field === "sites" || field === "guidance" || Object.keys(actual).length === entries.length)
     && entries.every(([key, value]) => Object.hasOwn(actual, key) && Reflect.get(actual, key) === value);
 }
 
@@ -45,7 +45,7 @@ export interface SettingsStoreApi {
   /** 乐观写入共享默认；updater 在执行时读取最新设置。失败时按字段所有权回滚并保留这次更新等待重试。提交排队期间 writeState 为 saving */
   apply(input: SettingsUpdateInput): Promise<boolean>;
   selectProvider(id: string): Promise<boolean>;
-  importSettings(settings: Partial<ContentSettings>, providers?: readonly ExportedProvider[]): Promise<SettingsImportOutcome>;
+  importSettings(settings: SettingsImportPatch, providers?: readonly ExportedProvider[]): Promise<SettingsImportOutcome>;
   /** 重放最后一次失败的更新 */
   retryPending(): Promise<boolean>;
   setSavedToastPaused(paused: boolean): void;
@@ -200,7 +200,7 @@ export function createSettingsStore(): SettingsStoreApi {
     return serialize(run);
   }
 
-  async function verifyStoredImport(imported: Partial<ContentSettings>): Promise<SettingsImportOutcome> {
+  async function verifyStoredImport(imported: SettingsImportPatch): Promise<SettingsImportOutcome> {
     // 非空服务 ID 仍是核对目标。读到目标服务已被删除，无法推断后台提交时是否跳过它。
     const checked = validateSettingsImportPatch(imported);
     if (!checked.ok) return { ok: false, unconfirmed: true };
@@ -236,7 +236,7 @@ export function createSettingsStore(): SettingsStoreApi {
   }
 
   function importSettings(
-    imported: Partial<ContentSettings>,
+    imported: SettingsImportPatch,
     importedProviders?: readonly ExportedProvider[],
   ): Promise<SettingsImportOutcome> {
     return serialize(async () => {

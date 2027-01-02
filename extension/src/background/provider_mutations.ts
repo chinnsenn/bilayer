@@ -5,12 +5,13 @@
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { normalizeModelParameters, normalizePendingSecrets, normalizeProviderHeaders, normalizeStoredProvider } from "../providerHeaders";
-import { planSettingsImport, validateSettingsImportPatch, type ExportedProvider, type SettingsImportCommitResult } from "../settingsTransfer";
-import type { ContentSettings, Provider, ProviderMutation, ProviderMutationResult, ProviderPendingSecrets, StoredSettings } from "../settingsTypes";
+import { planSettingsImport, validateSettingsImportPatch, type ExportedProvider, type SettingsImportCommitResult, type SettingsImportPatch } from "../settingsTransfer";
+import { DEFAULT_GUIDANCE } from "../settingsDefaults";
+import type { Provider, ProviderMutation, ProviderMutationResult, ProviderPendingSecrets, StoredSettings } from "../settingsTypes";
 import type { Sender } from "./sender_context";
 import { isRecord, type JsonObject } from "./types";
 
-type Mutation = ProviderMutation | { kind: "importSettings"; settings: Partial<ContentSettings>; providers?: ExportedProvider[] };
+type Mutation = ProviderMutation | { kind: "importSettings"; settings: SettingsImportPatch; providers?: ExportedProvider[] };
 type MutationResult = ProviderMutationResult | SettingsImportCommitResult;
 
 export interface ProviderMutationEvent {
@@ -112,15 +113,16 @@ export function createProviderMutations({ runtime, isAllowedSender, onMutated }:
     if (operation.kind === "importSettings") {
       const { settings, providers } = operation;
       const needsProviderState = Boolean(settings.aiProviderId || (providers && providers.length > 0));
-      const existing = needsProviderState || settings.sites ? await read({
+      const existing = needsProviderState || settings.sites || settings.guidance ? await read({
         ...(needsProviderState ? { providers: [], aiProviderId: "" } : {}),
         ...(settings.sites ? { sites: {} } : {}),
+        ...(settings.guidance ? { guidance: DEFAULT_GUIDANCE } : {}),
       }) : {};
       const currentProviders = Array.isArray(existing.providers)
         ? existing.providers.map(normalizeStoredProvider)
         : [];
       const currentAiProviderId = typeof existing.aiProviderId === "string" ? existing.aiProviderId : "";
-      const plan = planSettingsImport({ settings, providers }, currentProviders, currentAiProviderId, existing.sites);
+      const plan = planSettingsImport({ settings, providers }, currentProviders, currentAiProviderId, existing.sites, existing.guidance);
       const writePayload: Partial<StoredSettings> = { ...plan.settingsPatch };
       if (plan.providersToAdd.length > 0) {
         writePayload.providers = [...currentProviders, ...plan.providersToAdd];
@@ -132,12 +134,16 @@ export function createProviderMutations({ runtime, isAllowedSender, onMutated }:
           ...(plan.providersToAdd.length > 0 ? { providers: writePayload.providers } : {}),
         });
       }
+      const pendingSecretProviders = plan.providersToAdd.filter(
+        (item) => Boolean(item.pendingSecrets?.credential || item.pendingSecrets?.headers),
+      ).length;
       return {
         ok: true,
         update: plan.settingsPatch,
         skippedProviderId: plan.skippedProviderId,
         addedProviders: plan.providersToAdd.length,
         skippedProviders: plan.providersSkipped.length,
+        pendingSecretProviders,
         keptCurrentProvider: plan.keptCurrentProvider,
       };
     }

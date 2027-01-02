@@ -147,6 +147,7 @@ test.each([
     skippedProviderId: false,
     addedProviders: 0,
     skippedProviders: 0,
+    pendingSecretProviders: 0,
     keptCurrentProvider: false,
   });
   expect(store.sites).toEqual(expected);
@@ -177,6 +178,7 @@ test("an import queued behind provider deletion preserves the surviving provider
     skippedProviderId: true,
     addedProviders: 0,
     skippedProviders: 0,
+    pendingSecretProviders: 0,
     keptCurrentProvider: false,
   });
   expect(store).toEqual({ providers: [a], aiProviderId: "a", enabled: false });
@@ -193,6 +195,7 @@ test.each([{}, { aiProviderId: "" }, { aiProviderId: "missing" }])(
       skippedProviderId: selection.aiProviderId === "missing",
       addedProviders: 0,
       skippedProviders: 0,
+      pendingSecretProviders: 0,
       keptCurrentProvider: false,
     });
     expect(store).toEqual({ providers: [a], aiProviderId: "a", enabled: false });
@@ -271,6 +274,7 @@ test("atomic import adds sanitized services idempotently, never grants permissio
     skippedProviderId: false,
     addedProviders: 1,
     skippedProviders: 0,
+    pendingSecretProviders: 1,
     keptCurrentProvider: false,
   });
   expect(store.providers[0].pendingSecrets).toEqual({ credential: true, headers: true });
@@ -290,4 +294,30 @@ test("atomic import adds sanitized services idempotently, never grants permissio
   await worker(message({ kind: "patch", id: "backup-openai", patch: { credential: "sk-restored", headers: [], pendingSecrets: null } }), settingsSender);
   expect(store.providers[0].credential).toBe("sk-restored");
   expect(store.providers[0].pendingSecrets).toBeUndefined();
+});
+
+test("partial guidance import preserves existing stored guidance flags", async () => {
+  const store = {
+    providers: [],
+    aiProviderId: "",
+    guidance: {
+      entrySeen: false,
+      settingsSeen: true,
+      panelSeen: true,
+      aiPromptDismissed: true,
+      aiCostAcknowledged: true,
+      aiPromptCount: 3,
+    },
+  };
+  const worker = workerFor(store);
+  const result = await worker(message({ kind: "importSettings", settings: { guidance: { entrySeen: true } } }), settingsSender);
+  expect(result.ok).toBe(true);
+  expect(store.guidance).toEqual({
+    entrySeen: true,
+    settingsSeen: true,
+    panelSeen: true,
+    aiPromptDismissed: true,
+    aiCostAcknowledged: true,
+    aiPromptCount: 3,
+  });
 });

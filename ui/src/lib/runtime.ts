@@ -6,8 +6,8 @@
  */
 import type { DiagnosticsFilter, DiagnosticExportRequest, DiagnosticsChanged, DiagnosticDrawerSelection, DailyUsageRow, LiveTranslationCuePreview, PlaybackDiagnosticsState } from "../../../extension/src/diagnosticsTypes";
 export type { PlaybackDiagnosticsState } from "../../../extension/src/diagnosticsTypes";
-import type { ExportedProvider, SettingsImportCommitResult } from "../../../extension/src/settingsTransfer";
-import type { ContentSettings, ProviderMutation, ProviderMutationResult, ProviderRequestTarget, SettingsTab, TmdbCredentialOperation, TmdbCredentialResult } from "../../../extension/src/settingsTypes";
+import type { ExportedProvider, SettingsImportCommitResult, SettingsImportPatch } from "../../../extension/src/settingsTransfer";
+import type { ProviderMutation, ProviderMutationResult, ProviderRequestTarget, SettingsTab, TmdbCredentialOperation, TmdbCredentialResult } from "../../../extension/src/settingsTypes";
 export type { DiagnosticsFilter } from "../../../extension/src/diagnosticsTypes";
 import type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
 export type { GlossaryDrawerSelection } from "../../../extension/src/glossary";
@@ -176,7 +176,7 @@ export const mutateProvider = (operation: ProviderMutation) =>
 
 /** undefined 表示未获得提交结果。后台已提交时，传输也可能失败。 */
 export async function commitSettingsImport(
-  settings: Partial<ContentSettings>,
+  settings: SettingsImportPatch,
   providers?: readonly ExportedProvider[],
 ): Promise<SettingsImportCommitResult | undefined> {
   try {

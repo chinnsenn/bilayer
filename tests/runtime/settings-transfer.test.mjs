@@ -138,9 +138,18 @@ describe("settingsTransfer", () => {
     assert.equal(parsed.schemaVersion, 1);
     assert.deepEqual(parsed.settings.sites, { netflix: true });
     assert.deepEqual(parsed.skippedSites, ["futureVideoSite"]);
-    assert.deepEqual(parsed.settings.guidance, {
+    assert.deepEqual(parsed.settings.guidance, { entrySeen: true });
+    const plan = transfer.planSettingsImport(parsed, [], "", undefined, {
+      entrySeen: false,
+      settingsSeen: true,
+      panelSeen: false,
+      aiPromptCount: 0,
+      aiPromptDismissed: false,
+      aiCostAcknowledged: false,
+    });
+    assert.deepEqual(plan.settingsPatch.guidance, {
       entrySeen: true,
-      settingsSeen: false,
+      settingsSeen: true,
       panelSeen: false,
       aiPromptCount: 0,
       aiPromptDismissed: false,
@@ -369,5 +378,147 @@ describe("settingsTransfer", () => {
     const empty = transfer.prepareImportedSettingsUpdate({ enabled: true, aiProviderId: "" }, []);
     assert.equal(empty.skippedProviderId, false);
     assert.equal(Object.hasOwn(empty.update, "aiProviderId"), false);
+  });
+
+  it("treats header-only pending services as unusable and never displaces a usable current selection", () => {
+    const current = {
+      id: "local-usable",
+      name: "Usable",
+      endpoint: "http://localhost:11434/v1/chat/completions",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      credential: "",
+      model: "qwen2.5:7b",
+      headers: [],
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+    };
+    const headerOnlyBackup = {
+      id: "backup-header-only",
+      name: "Header Only",
+      endpoint: "https://proxy.example/v1/chat/completions",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      model: "m1",
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+      credentialRedacted: false,
+      hadCustomHeaders: true,
+    };
+    const plan = transfer.planSettingsImport(
+      { settings: { aiProviderId: "backup-header-only" }, providers: [headerOnlyBackup] },
+      [current],
+      "local-usable",
+    );
+    assert.equal(plan.keptCurrentProvider, true);
+    assert.equal(Object.hasOwn(plan.settingsPatch, "aiProviderId"), false);
+    assert.deepEqual(plan.providersToAdd[0].pendingSecrets, { headers: true });
+  });
+
+  it("remaps aiProviderId when skipped by serviceKey only when unique on both local and backup sides", () => {
+    const localOne = {
+      id: "local-1",
+      name: "OpenAI Local",
+      endpoint: "",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      credential: "sk-local",
+      model: "gpt-4.1-mini",
+      headers: [],
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+    };
+    const backupOne = {
+      id: "backup-1",
+      name: "OpenAI Backup",
+      endpoint: "",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      model: "gpt-4.1-mini",
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+      credentialRedacted: true,
+      hadCustomHeaders: false,
+    };
+    const uniquePlan = transfer.planSettingsImport(
+      { settings: { aiProviderId: "backup-1" }, providers: [backupOne] },
+      [localOne],
+      "other-local",
+    );
+    assert.equal(uniquePlan.skippedProviderId, false);
+    assert.equal(uniquePlan.settingsPatch.aiProviderId, "local-1");
+
+    // Local has multiple matching serviceKey -> keep current
+    const localTwo = { ...localOne, id: "local-2", name: "OpenAI Local 2" };
+    const localAmbiguous = transfer.planSettingsImport(
+      { settings: { aiProviderId: "backup-1" }, providers: [backupOne] },
+      [localOne, localTwo],
+      "local-2",
+    );
+    assert.equal(localAmbiguous.skippedProviderId, false);
+    assert.equal(localAmbiguous.keptCurrentProvider, true);
+    assert.equal(Object.hasOwn(localAmbiguous.settingsPatch, "aiProviderId"), false);
+
+    // Backup has multiple matching serviceKey -> keep current
+    const backupTwo = { ...backupOne, id: "backup-2", name: "OpenAI Backup 2" };
+    const backupAmbiguous = transfer.planSettingsImport(
+      { settings: { aiProviderId: "backup-1" }, providers: [backupOne, backupTwo] },
+      [localOne],
+      "local-1",
+    );
+    assert.equal(backupAmbiguous.skippedProviderId, false);
+    assert.equal(backupAmbiguous.keptCurrentProvider, true);
+    assert.equal(Object.hasOwn(backupAmbiguous.settingsPatch, "aiProviderId"), false);
+  });
+
+  it("validates providers on export, skips invalid ones, and clears dangling aiProviderId", () => {
+    const validProvider = {
+      id: "valid-p",
+      name: "Valid",
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      credential: "sk-1",
+      model: "gpt-4.1-mini",
+      headers: [],
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+    };
+    const invalidProvider = {
+      ...validProvider,
+      id: "bad-p",
+      name: "Bad Endpoint",
+      endpoint: "http://remote.example/v1/chat/completions",
+    };
+    const report = transfer.exportNonSecretSettingsWithReport({
+      ...sampleSettingsWithSecrets(),
+      aiProviderId: "bad-p",
+      providers: [validProvider, invalidProvider],
+    });
+    assert.deepEqual(report.payload.settings.providers.map((p) => p.id), ["valid-p"]);
+    assert.deepEqual(report.skippedProviders, [{ id: "bad-p", name: "Bad Endpoint" }]);
+    assert.equal(report.payload.settings.aiProviderId, "");
+    const reimported = transfer.parseAndValidateSettingsImport(JSON.stringify(report.payload));
+    assert.equal(reimported.ok, true);
+  });
+
+  it("merges partial guidance flags with existing local guidance instead of resetting missing keys", () => {
+    const parsed = transfer.parseAndValidateSettingsImport(JSON.stringify({
+      format: "bilayer-settings",
+      schemaVersion: 2,
+      settings: { guidance: { entrySeen: true } },
+    }));
+    assert.equal(parsed.ok, true);
+    assert.deepEqual(parsed.settings.guidance, { entrySeen: true });
+    const plan = transfer.planSettingsImport(
+      parsed,
+      [],
+      "",
+      undefined,
+      { entrySeen: false, settingsSeen: true, panelSeen: true, aiPromptDismissed: true, aiCostAcknowledged: true, aiPromptCount: 2 },
+    );
+    assert.deepEqual(plan.settingsPatch.guidance, {
+      entrySeen: true,
+      settingsSeen: true,
+      panelSeen: true,
+      aiPromptDismissed: true,
+      aiCostAcknowledged: true,
+      aiPromptCount: 2,
+    });
   });
 });
