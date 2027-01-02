@@ -53,6 +53,14 @@ export function installBackground() {
   const cachePolicy = createCachePolicy({ read: () => settings.read(CACHE_POLICY_DEFAULTS) });
   const cues = createTranslationCacheCommit({ policy: cachePolicy });
   const cache = createTranslationCacheService({ runtime, context: senderContext, cues, policy: cachePolicy, usage: dailyUsage });
+  runtime.storage?.onChanged?.addListener?.((changes, areaName) => {
+    if (areaName !== "local" || !changes?.aiCacheMode) return;
+    if (changes.aiCacheMode.newValue === "local" && changes.aiCacheMode.oldValue !== "local") {
+      void cachePolicy.read()
+        .then((resolved) => translationCacheStore.flushSessionToLocal({ ...resolved, mode: "local" }))
+        .catch(() => { /* 刷盘失败不影响设置写入。 */ });
+    }
+  });
   const providerHealth = createProviderHealthStore();
   const provider = createProviderService({ runtime, settings, context: senderContext, health: providerHealth });
   const providerMutations = createProviderMutations({

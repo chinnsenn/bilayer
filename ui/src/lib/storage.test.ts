@@ -122,7 +122,7 @@ describe("loadSettings", () => {
     const loaded = await loadSettings();
     expect(loaded.translationOnly).toBe(true);
     expect(loaded.enabled).toBe(true);
-    expect(loaded.aiCacheMode).toBe("session");
+    expect(loaded.aiCacheMode).toBe("local");
     expect(loaded.providers).toEqual([provider("a")]);
     expect(Object.hasOwn(loaded, "aiRole")).toBe(false);
   });

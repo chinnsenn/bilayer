@@ -249,6 +249,7 @@ async function remove(): Promise<void> {
       <ServiceDialog
         v-if="dialogOpen"
         :open="dialogOpen"
+        :first-service="providers.length === 0"
         :trigger="addTrigger"
         @close-auto-focus="onCloseAutoFocus"
         @update:open="openChanged"

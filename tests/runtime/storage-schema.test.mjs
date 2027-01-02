@@ -22,7 +22,7 @@ function fixture(version) {
 }
 test("current schema is the base plus one version per migration", () => {
   assert.equal(STORAGE_SCHEMA_VERSION, MIGRATIONS.length + 1);
-  assert.equal(STORAGE_SCHEMA_VERSION, 2);
+  assert.equal(STORAGE_SCHEMA_VERSION, 3);
 });
 test("stored 2 to target 4 runs only migrations 2 and 3 and commits after each", async () => {
   const f = fixture(2);
@@ -93,13 +93,38 @@ test.each([1, undefined, null, "invalid"])("approved second modes: schema cleanu
   assert.equal(f.writes.length, writes, "completed cleanup is not repeated");
 });
 
-test.each([2, 3])("current or future schema %s never cleans stored data", async (version) => {
+test.each([3, 4])("current or future schema %s never cleans stored data", async (version) => {
   const f = fixture(version);
   const legacy = { kind: "native", language: "fr", preference: null };
   f.values.secondSubtitle = legacy;
   await migrateStorage({ storage: f.storage });
   assert.equal(f.values.secondSubtitle, legacy);
   assert.deepEqual(f.writes, []);
+});
+
+test("schema 2 to 3 removes aiCacheRetentionDays, prompts legacy session users with providers, and upgrades empty-provider users", async () => {
+  const removed = [];
+  const withProviders = fixture(2);
+  withProviders.storage.remove = async (keys) => {
+    removed.push(...keys);
+    for (const key of keys) delete withProviders.values[key];
+  };
+  withProviders.values.providers = [{ id: "saved" }];
+  withProviders.values.aiCacheMode = "session";
+  withProviders.values.aiCacheRetentionDays = 30;
+  await migrateStorage({ storage: withProviders.storage });
+  assert.deepEqual(removed, ["aiCacheRetentionDays"]);
+  assert.equal(withProviders.values.aiCacheMode, "session");
+  assert.equal(withProviders.values.guidance.localCachePromptPending, true);
+  assert.equal(withProviders.values[STORAGE_SCHEMA_KEY], 3);
+
+  const withoutProviders = fixture(2);
+  withoutProviders.values.providers = [];
+  withoutProviders.values.aiCacheMode = "session";
+  await migrateStorage({ storage: withoutProviders.storage });
+  assert.equal(withoutProviders.values.aiCacheMode, "local");
+  assert.equal(withoutProviders.values.guidance, undefined);
+  assert.equal(withoutProviders.values[STORAGE_SCHEMA_KEY], 3);
 });
 
 test.each([1, undefined])("failed native cleanup with marker %s preserves data and retries before committing version", async (version) => {
@@ -116,5 +141,12 @@ test.each([1, undefined])("failed native cleanup with marker %s preserves data a
   assert.deepEqual(f.writes, []);
   f.storage.set = set;
   await migrateStorage({ storage: f.storage });
-  assert.deepEqual(JSON.parse(JSON.stringify(f.writes)), [{ secondSubtitle: { kind: "native" } }, { [STORAGE_SCHEMA_KEY]: 2 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.writes)), version === 1 ? [
+    { secondSubtitle: { kind: "native" } },
+    { [STORAGE_SCHEMA_KEY]: 2 },
+    { [STORAGE_SCHEMA_KEY]: 3 },
+  ] : [
+    { secondSubtitle: { kind: "native" } },
+    { [STORAGE_SCHEMA_KEY]: 3 },
+  ]);
 });

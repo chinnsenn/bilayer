@@ -2,8 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
 import BlButton from "@/components/soft/BlButton.vue";
+import BlCard from "@/components/soft/BlCard.vue";
 import BlDialog from "@/components/soft/BlDialog.vue";
+import BlSettingRow from "@/components/soft/BlSettingRow.vue";
+import BlSwitch from "@/components/soft/BlSwitch.vue";
 import BlTag from "@/components/soft/BlTag.vue";
+import { readStoredSettings, writeSettings } from "@/lib/storage";
 import ServiceTemplatePicker from "./ServiceTemplatePicker.vue";
 import ServiceForm from "./ServiceForm.vue";
 import { useServiceDialog, type ServiceStep } from "./serviceDialog";
@@ -12,6 +16,7 @@ const props = defineProps<{
   open: boolean;
   browser?: "safari" | "other";
   trigger?: HTMLElement;
+  firstService?: boolean;
 }>();
 const emit = defineEmits<{
   "update:open": [value: boolean];
@@ -23,6 +28,9 @@ const browser = computed(() => props.browser
   ?? (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent) ? "safari" : "other"));
 const state = useServiceDialog(() => browser.value);
 const { step, busy, saving, tested, saveError } = state;
+const saveLocally = ref(true);
+const providerSaved = ref(false);
+let cacheModeLoadSeq = 0;
 const form = ref<InstanceType<typeof ServiceForm>>();
 const stepName = computed(() => t(({
   1: "serviceStepTemplate",
@@ -30,8 +38,18 @@ const stepName = computed(() => t(({
   3: "serviceStepTest",
 })[step.value]));
 watch(() => props.open, (open) => {
-  if (open) state.open();
-  else state.close();
+  const seq = ++cacheModeLoadSeq;
+  providerSaved.value = false;
+  if (open) {
+    saveLocally.value = true;
+    void readStoredSettings(["aiCacheMode"])
+      .then((stored) => {
+        if (seq !== cacheModeLoadSeq) return;
+        saveLocally.value = stored.aiCacheMode !== "session";
+      })
+      .catch(() => undefined);
+    state.open();
+  } else state.close();
 }, { immediate: true });
 // 进入凭据步骤时归焦名称；进入测试步骤时聚焦连接测试区；打开第 1 步的初焦点交给 BlDialog 原语
 watch(step, async (value) => {
@@ -70,7 +88,18 @@ async function test(): Promise<void> {
 async function complete(): Promise<void> {
   if (!form.value?.validate()) return;
   if (!tested.value) return;
-  if (!(await state.save())) return;
+  if (!providerSaved.value) {
+    if (!(await state.save())) return;
+    providerSaved.value = true;
+  }
+  if (props.firstService) {
+    try {
+      await writeSettings({ aiCacheMode: saveLocally.value ? "local" : "session" });
+    } catch {
+      saveError.value = "providerWriteFailed";
+      return;
+    }
+  }
   close();
   emit("saved");
 }
@@ -104,6 +133,21 @@ async function complete(): Promise<void> {
       @test="test"
       @submit="step === 2 ? next() : complete()"
     />
+    <BlCard v-if="step === 3 && firstService" class="service-local-cache-card">
+      <BlSettingRow
+        :label="t('serviceLocalCacheToggleTitle')"
+        :hint="t('serviceLocalCacheToggleHint')"
+      >
+        <template #control>
+          <BlSwitch
+            :model-value="saveLocally"
+            :disabled="busy"
+            :aria-label="t('serviceLocalCacheToggleTitle')"
+            @update:model-value="saveLocally = $event"
+          />
+        </template>
+      </BlSettingRow>
+    </BlCard>
     <template #footer>
       <div class="service-footer">
         <div class="service-actions" :class="{ 'has-back': step > 1 }">
@@ -193,6 +237,9 @@ async function complete(): Promise<void> {
   font-size: 13px;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+.service-local-cache-card :deep(.bl2-setting-row) {
+  padding: 12px 14px;
 }
 .service-footer {
   display: grid;

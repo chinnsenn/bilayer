@@ -90,7 +90,7 @@ const graph = await prepareModuleGraph({ modules: {
 test('D080 73c3fa5a installer waits for schema and fills only absent values', async () => {
   for (const reason of ['install', 'update', 'browser_update']) for (const complete of [false, true]) for (const initialized of [false, true]) {
     const preserved = { enabled:false, aiContextCount:0, providers:[], myLanguage:'ja', onboardingCompleted:complete };
-    const disk = { ...structuredClone(preserved), ...(initialized ? {storageSchemaVersion:2} : {}) };
+    const disk = { ...structuredClone(preserved), ...(initialized ? {storageSchemaVersion:3} : {}) };
     const gate = deferred(), opened = [], writes = [];
     let readDefaults = false;
     const runtime = {
@@ -125,13 +125,14 @@ test('D098 contract 9bbec9dd eb693c55 migration failure retains its previous ver
     let fail = true;
     const storage = { async get(keys) { if (fail && failure === 'read') throw Error('io'); return Object.fromEntries(keys.map((key) => [key,disk[key]])); },
       async set(patch) { const field = Object.keys(patch)[0]; attempts.push(field); if (fail && field === failure) throw Error('io'); Object.assign(disk, patch); } };
-    if (!(version >= 2) || failure === 'read') await assert.rejects(migrateStorage({storage}), /io/);
+    const shouldFail = failure === 'read' || !(version >= 2) || (version === 2 && failure === 'storageSchemaVersion');
+    if (shouldFail) await assert.rejects(migrateStorage({storage}), /io/);
     else await migrateStorage({storage});
-    assert.equal(disk.storageSchemaVersion, version);
-    assert.deepEqual(attempts, version >= 2 || failure === 'read' ? [] : failure === 'secondSubtitle' ? ['secondSubtitle'] : ['secondSubtitle','storageSchemaVersion']);
+    assert.equal(disk.storageSchemaVersion, shouldFail || version >= 3 ? version : 3);
+    assert.deepEqual(attempts, version >= 3 || failure === 'read' ? [] : version === 2 ? ['storageSchemaVersion'] : failure === 'secondSubtitle' ? ['secondSubtitle'] : ['secondSubtitle','storageSchemaVersion']);
     fail = false;
     await migrateStorage({storage});
-    assert.deepEqual(disk, version >= 2 ? original : {...original, storageSchemaVersion:2, secondSubtitle:{kind:'native'}});
+    assert.deepEqual(disk, version >= 3 ? original : version === 2 ? {...original, storageSchemaVersion:3} : {...original, storageSchemaVersion:3, secondSubtitle:{kind:'native'}});
     const before = attempts.length;
     await migrateStorage({storage});
     assert.equal(attempts.length, before);

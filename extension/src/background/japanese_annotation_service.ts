@@ -33,7 +33,6 @@ export interface AnnotationSettings {
   aiJapaneseRuby: boolean;
   cacheIdentity: TranslationCacheIdentity | null;
   aiCacheMode: string;
-  aiCacheRetentionDays: number;
   aiCacheMaxBytes: number;
   aiContextCount: unknown;
   provider: unknown;
@@ -222,7 +221,7 @@ function create({ runtime, candidateService, cacheStore, contract, verifyContext
       for (const group of groups.values()) {
         let cached: JapaneseAnnotationRead;
         try { cached = await cacheStore.readJapaneseAnnotation(group.cacheKey, group.identityJson, {
-          retentionDays: settings.aiCacheRetentionDays, maxBytes: settings.aiCacheMaxBytes
+          maxBytes: settings.aiCacheMaxBytes
         }); }
         catch { continue; }
         if (!cached.ok) continue;

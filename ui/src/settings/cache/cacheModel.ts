@@ -1,16 +1,16 @@
 import { CACHE_DEFAULTS, CACHE_RANGES } from "../../../../extension/src/settingsDefaults";
 import type { BackgroundResult, CacheActionName, PageState } from "../../lib/runtime";
 
-export const CACHE_LIMIT_KEYS = ["aiCacheRetentionDays", "aiCacheMaxMiB"] as const;
+export const CACHE_LIMIT_KEYS = ["aiCacheMaxMiB"] as const;
 export type CacheLimitKey = (typeof CACHE_LIMIT_KEYS)[number];
 export type CacheRanges = Record<CacheLimitKey, number>;
 
 export function cacheRanges(): CacheRanges {
-  return { aiCacheRetentionDays: CACHE_RANGES.aiCacheRetentionDays, aiCacheMaxMiB: CACHE_RANGES.aiCacheMaxMiB };
+  return { aiCacheMaxMiB: CACHE_RANGES.aiCacheMaxMiB };
 }
 
 export function cacheDefaults(): CacheRanges {
-  return { aiCacheRetentionDays: CACHE_DEFAULTS.aiCacheRetentionDays, aiCacheMaxMiB: CACHE_DEFAULTS.aiCacheMaxMiB };
+  return { aiCacheMaxMiB: CACHE_DEFAULTS.aiCacheMaxMiB };
 }
 
 /**

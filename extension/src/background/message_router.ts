@@ -130,6 +130,7 @@ export function createMessageRouter(handlers: MessageHandlers, privateWindow = f
       case "BILAYER_READ_GUIDANCE":
       case "BILAYER_MARK_GUIDANCE":
       case "BILAYER_DISMISS_AI_PROMPT":
+      case "BILAYER_DISMISS_LOCAL_CACHE_PROMPT":
         if (!handlers.isOwnUiSender(sender) && !handlers.isPotentialContentSender(sender)) {
           sendResponse({ ok: false, errorCode: "configuration" });
           return true;
@@ -217,11 +218,11 @@ export function createMessageRouter(handlers: MessageHandlers, privateWindow = f
           return true;
         }
         return respond(handlers.diagnostics.handleDiagnosticsMessage(message), storageFailure);
-      case "BILAYER_REGISTER_TRANSLATION_CACHE_SOURCE":
-      case "BILAYER_READ_TRANSLATION_CACHE":
       case "BILAYER_READ_TRANSLATION_CUES":
       case "BILAYER_GET_TRANSLATION_CACHE_STATS":
       case "BILAYER_CLEAR_TRANSLATION_CACHE":
+      case "BILAYER_FLUSH_SESSION_CACHE":
+      case "BILAYER_ENABLE_LOCAL_CACHE":
         if (!handlers.isPotentialContentSender(sender) && !handlers.isSettingsSender(sender)) {
           sendResponse({ ok: false, errorCode: "configuration" });
           return true;

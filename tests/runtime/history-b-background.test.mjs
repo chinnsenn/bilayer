@@ -246,17 +246,15 @@ const cacheGraph = await prepareModuleGraph({ modules: {
   commit: new URL("../../extension/src/background/translation_cache_commit.ts", import.meta.url),
 } });
 
-test("D058 febb489d persistent source registration uses the same bounded hash for an ordered Unicode corpus", async () => {
-  const { indexedDB } = createIndexedDBHarness();
-  const { store } = cacheGraph.run({ indexedDB, IDBKeyRange }).modules;
+test("D058 febb489d persistent source hash is deterministic for an ordered Unicode corpus", async () => {
+  const hashes = new Set();
   for (const mediaId of ["netflix:41", "netflix:42"]) for (const texts of [["先頭", "終り🎬"], ["終り🎬", "先頭"]]) {
     const identity = { mediaId, sourceTrackKey: "human-ja", sourceLanguage: "ja", trackKind: "sdh", texts };
     const expected = await translationCacheSourceId(identity);
-    const registration = await store.registerSource(identity, "local");
-    assert.equal(registration.sourceId, expected);
-    assert.equal((await store.source(expected)).mediaId, mediaId);
-    assert.equal((await store.registerSource(identity, "local")).sourceId, expected);
+    assert.equal(await translationCacheSourceId(identity), expected);
+    hashes.add(expected);
   }
+  assert.equal(hashes.size, 4);
 });
 
 test("D059 d00a2ec1 current cache fences pre-clear writes by media and actual source across clear scopes", async () => {

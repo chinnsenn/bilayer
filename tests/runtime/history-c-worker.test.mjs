@@ -111,13 +111,13 @@ test('D079 D095 worker acknowledges open before live lookup and binds replies to
     const tabId = await enter.promise;
     assert.deepEqual(requests, []);
     assert.deepEqual(channel.messages, []);
-    assert.equal((worker.idbSnapshot().cues ?? []).length, 0);
+    assert.equal((worker.idbSnapshot().cueEntries ?? []).length, 0);
     lookup.resolve({id:tabId, url:facts.url, incognito:false});
     await waitFor(() => terminal(channel));
     assert.equal(terminal(channel).type, facts.allowed ? 'block.completed' : 'block.failed');
     assert.deepEqual(requests, facts.allowed ? ['POST'] : []);
     assert.deepEqual(channel.accepted().map(({text}) => text), facts.allowed ? ['译文'] : []);
-    assert.equal((worker.idbSnapshot().cues ?? []).length, Number(facts.allowed));
+    assert.equal((worker.idbSnapshot().cueEntries ?? []).length, Number(facts.allowed));
     assert.deepEqual(foreign.messages, []);
     const events = worker.tabCalls.sendMessage.filter(({request}) => request.type === 'BILAYER_TRANSLATION_BLOCK_EVENT');
     assert.ok(events.length > 0);
@@ -276,6 +276,6 @@ test('D088 real worker joins byte and SSE delta partitions and repairs only miss
     assert.equal(terminal(channel).type, 'block.completed');
     assert.deepEqual(channel.accepted().map(({id,text}) => [id,text]), expected);
     assert.deepEqual(bodies.map(({items}) => items.map(({id}) => id)), [['0','1','2'], ['1']]);
-    assert.equal((worker.idbSnapshot().cues ?? []).length, 3);
+    assert.equal((worker.idbSnapshot().cueEntries ?? []).length, 3);
   }
 });

@@ -4,7 +4,7 @@
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { TRANSLATION_MAX_IN_FLIGHT } from "../translationBlockLimits";
 import { isTranslationCacheIdentity } from "../runtimeTypes";
-import { translationSourceVersion } from "../translationCacheKey";
+import { buildCueContentDescriptors, translationSourceVersion } from "../translationCacheKey";
 import { systemClock } from "../systemClock";
 import { MODEL_PRICING_COMPARE_URL } from "../providerPresets";
 import { isNewerProviderHealthSnapshot, isProviderHealthEntry, providerHealthToFailure, type ProviderHealthEntry, type ProviderHealthSnapshot } from "../providerHealth";
@@ -94,6 +94,7 @@ export function createPlaybackTranslation({
   const model = createTranslationRenderModel();
   const firstCueWait = createFirstCueWait({ clock: systemClock });
   let aiCostPromptedGeneration = -1;
+  let localCachePromptedGeneration = -1;
   let promptSource = "";
   let prompt: PrefetchPrompt = null;
   let sourceEpoch = 0;
@@ -358,6 +359,43 @@ export function createPlaybackTranslation({
         primary: { label: view.text("playbackAiCostAgree"), run: acknowledge },
         close: () => arbiter.dismiss("aiCost"),
       });
+    } else if (
+      state.settings.guidance.aiCostAcknowledged &&
+      state.settings.aiCacheMode === "session" &&
+      state.settings.guidance.localCachePromptPending &&
+      localCachePromptedGeneration !== state.generations.media &&
+      !arbiter.hasBlocking()
+    ) {
+      localCachePromptedGeneration = state.generations.media;
+      const enableLocal = async () => {
+        const result = await send<{ ok?: boolean }>({ type: "BILAYER_ENABLE_LOCAL_CACHE" });
+        if (!result?.ok) throw new Error("local_cache_not_saved");
+        state.settings = {
+          ...state.settings,
+          aiCacheMode: "local",
+          guidance: { ...state.settings.guidance, localCachePromptPending: false },
+        };
+        arbiter.dismiss("localCachePrompt");
+      };
+      const dismissLocal = async () => {
+        const result = await send<{ ok?: boolean }>({ type: "BILAYER_DISMISS_LOCAL_CACHE_PROMPT" }).catch(() => null);
+        if (result?.ok) {
+          state.settings = {
+            ...state.settings,
+            guidance: { ...state.settings.guidance, localCachePromptPending: false },
+          };
+        }
+        arbiter.dismiss("localCachePrompt");
+      };
+      arbiter.present("localCachePrompt", {
+        key: `localCachePrompt:${session.mediaId}`,
+        title: view.text("playbackLocalCacheTitle"),
+        message: view.text("playbackLocalCacheBody"),
+        errorLabel: view.text("playbackLocalCacheNotSaved"),
+        primary: { label: view.text("playbackLocalCacheEnable"), run: enableLocal },
+        dismiss: { label: view.text("playbackLocalCacheDismiss"), run: () => { void dismissLocal(); } },
+        close: () => { void dismissLocal(); },
+      });
     }
     const source = resolved.aiSource;
     const nextTimeline = state.timelines.source;
@@ -391,7 +429,10 @@ export function createPlaybackTranslation({
     model.setContext(renderContextKey());
     const token = ++hydrateToken;
     const epoch = sourceEpoch;
-    void translationSourceVersion(nextTimeline).then((version) => {
+    void Promise.all([
+      translationSourceVersion(nextTimeline),
+      buildCueContentDescriptors(nextTimeline),
+    ]).then(([version, cueDescriptors]) => {
       if (token !== hydrateToken || state.disposal.disposed || timeline !== nextTimeline) return;
       sourceVersion = version;
       // 重译只作用于确认时的媒体、来源、服务与时间线；换片或改译文身份时恢复正常缓存策略。
@@ -418,6 +459,7 @@ export function createPlaybackTranslation({
         sourceVersion: version,
         sourceLanguage: source.language,
         targetLanguage: resolved.aiTargetLanguage,
+        cues: cueDescriptors,
       });
       void read.then((hydratedOk) => {
         // 身份已换：旧读取既不能投影正文，也不能启动旧块。

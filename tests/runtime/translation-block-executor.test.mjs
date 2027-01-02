@@ -311,10 +311,15 @@ test("prepare timeout before open finishes the port and records await_open", asy
   assert.equal(h.time.timers.size, 0);
 });
 // 真实的散列不可控，用永不返回的替身把 identity 步骤卡住；其余导出保持可用。
-const staleHash = [{ specifier: "../translationCacheKey", code: `export function translationCacheSourceKey(input) { return JSON.stringify(input); }
+const staleHash = [{ specifier: "../translationCacheKey", code: `export const DEFAULT_STYLE_GUIDE_KEY = "default";
+export const LEGACY_DEFAULT_STYLE_GUIDE_HASHES = new Set();
+export function matchContentAddressedCues() { return []; }
+export function normalizeCueText(text) { return text.replace(/\\r\\n?/g, "\\n").trim(); }
+export function cueContentKey(textHash, occurrenceIndex) { return \`\${textHash}#\${occurrenceIndex}\`; }
+export function translationCacheSourceKey(input) { return JSON.stringify(input); }
 export function isTranslationSourceVersion(value) { return typeof value === "string" && /^[0-9a-f]{64}$/.test(value); }
 export async function sha256Hex() { return globalThis.stallIdentity(); }
-export async function translationCacheSourceId(input) { return JSON.stringify(input); }
+export function translationCacheSourceId(input) { return JSON.stringify(input); }
 ` }];
 const stalls = [
   ["read_settings", stall => ({ overrides: { readSettings: stall } })],

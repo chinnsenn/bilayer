@@ -235,7 +235,10 @@ test('D087 production playback opens a whitelisted envelope with whole Unicode c
     assert.deepEqual(Object.keys(message).sort(), ['blockId','contextBefore','contextKey','expectedIds','generation','identity','items',
       'mediaId','planRevision','sourceLanguage','sourceTrackKey','sourceVersion','subtitleRange','targetLanguage','type']);
     assert.deepEqual(message.expectedIds,['0','1']);
-    assert.deepEqual(message.items,[{id:'0',text:'whole cue 😀'},{id:'1',text:'日本語の一行'}]);
+    assert.deepEqual(message.items,[
+      {id:'0',text:'whole cue 😀',occurrenceIndex:0,approxStartMs:4000},
+      {id:'1',text:'日本語の一行',occurrenceIndex:0,approxStartMs:8000},
+    ]);
     assert.deepEqual(message.subtitleRange,{firstIndex:0,lastIndex:1,startMs:4000,endMs:11000});
     assert.deepEqual([message.sourceLanguage,message.targetLanguage],['en','zh-Hans']);
     assert.match(message.sourceVersion,/^[0-9a-f]{64}$/);

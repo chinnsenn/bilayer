@@ -13,12 +13,13 @@ import { DEFAULT_SETTINGS } from "../settingsDefaults";
 import type { ActiveTranslationBlock, ActiveTranslationBlockStage, LiveTranslationCuePreview } from "../diagnosticsTypes";
 import type { Cue, TranslationItem } from "../runtimeTypes";
 import { createBlockState, reduceBlockState, sameFence } from "../translationBlockContract";
+import { computeCueOccurrenceIndices } from "../translationCacheKey";
 import type { BlockContextBeforeItem, BlockIdentity, BlockOpenMessage, BlockPortMessage, BlockReducerEvent, BlockState } from "../translationBlockContract";
 import type { DispatchCapacity, Lease } from "./translation_dispatch_capacity";
 import type { GlossaryCueHitEvidence } from "../glossary";
 import { CueEndIndex, isStableTimeline } from "./subtitleTimelineIndex";
 
-export interface PrefetchCue { id: string; text: string; start: number; end: number }
+export interface PrefetchCue { id: string; text: string; start: number; end: number; occurrenceIndex?: number; approxStartMs?: number }
 /** 原生来源按稳定的数组位置编号。仅窗口内候选需要分配调度 cue。 */
 type PrefetchTimeline = readonly PrefetchCue[] | { readonly source: readonly Cue[] };
 export interface PrefetchContext {
@@ -127,8 +128,14 @@ function fillBlock(message: BlockOpenMessage, candidates: readonly PrefetchCue[]
   let chars = 0, boundary = 0;
   const items: TranslationItem[] = [];
   for (const cue of candidates) {
-    const item = { id: cue.id, text: cue.text };
-    const size = ENCODER.encode(JSON.stringify(item)).byteLength + ENCODER.encode(JSON.stringify(item.id)).byteLength + (items.length ? 2 : 0);
+    const item: TranslationItem = {
+      id: cue.id,
+      text: cue.text,
+      ...(cue.occurrenceIndex !== undefined ? { occurrenceIndex: cue.occurrenceIndex } : {}),
+      ...(cue.approxStartMs !== undefined ? { approxStartMs: cue.approxStartMs } : {}),
+    };
+    const sizeItem = { id: cue.id, text: cue.text };
+    const size = ENCODER.encode(JSON.stringify(sizeItem)).byteLength + ENCODER.encode(JSON.stringify(sizeItem.id)).byteLength + (items.length ? 2 : 0);
     const characters = sourceCharacters(cue.text);
     if (items.length >= limit || bytes + size > MAX_BLOCK_REQUEST_BYTES || (items.length && chars + characters > MAX_BLOCK_SOURCE_CHARS)) break;
     items.push(item); bytes += size; chars += characters;
@@ -144,6 +151,7 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
   let context: PrefetchContext | null = null;
   let cues: readonly PrefetchCue[] = [];
   let source: readonly Cue[] | null = null;
+  let occurrenceIndices: number[] = [];
   let stableSource = false;
   let cueEnds: CueEndIndex | undefined;
   let hydrated: Pick<ReadonlySet<string>, "has"> | undefined;
@@ -358,13 +366,30 @@ export function createTranslationPrefetchScheduler(deps: PrefetchDependencies) {
   function setTimeline(timeline: PrefetchTimeline): void {
     source = "source" in timeline ? timeline.source : null;
     cues = "source" in timeline ? [] : timeline;
+    occurrenceIndices = source
+      ? computeCueOccurrenceIndices(source.map((cue) => cue.text))
+      : computeCueOccurrenceIndices(cues.map((cue) => cue.text));
     stableSource = source !== null && isStableTimeline(source);
     cueEnds = undefined;
   }
   function cueAt(index: number): PrefetchCue | undefined {
-    if (!source) return cues[index];
+    if (!source) {
+      const cue = cues[index];
+      return cue && {
+        ...cue,
+        occurrenceIndex: cue.occurrenceIndex ?? occurrenceIndices[index] ?? 0,
+        approxStartMs: cue.approxStartMs ?? Math.max(0, Math.round(cue.start * 1000)),
+      };
+    }
     const cue = source[index];
-    return cue && { id: String(index), text: cue.text, start: cue.startMs / 1000, end: cue.endMs / 1000 };
+    return cue && {
+      id: String(index),
+      text: cue.text,
+      start: cue.startMs / 1000,
+      end: cue.endMs / 1000,
+      occurrenceIndex: occurrenceIndices[index] ?? 0,
+      approxStartMs: Math.max(0, Math.round(cue.startMs)),
+    };
   }
   function beforeContext(index: number): BlockContextBeforeItem[] {
     const limit = deps.getContextCount?.() ?? DEFAULT_SETTINGS.aiContextCount;

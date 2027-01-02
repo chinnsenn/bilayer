@@ -283,7 +283,7 @@ export const fr: SiteCopy = {
       },
       {
         key: "Cache de traduction",
-        value: "Par défaut, uniquement en mémoire de session (vidée au redémarrage de l’arrière-plan). Le cache local facultatif dans IndexedDB est lié à une empreinte SHA-256 de la chronologie source.",
+        value: "Stocké localement dans IndexedDB par défaut (LRU de 256 MiB et adressage par contenu par œuvre) pour éviter de retraduire. Vous pouvez basculer vers la mémoire de session dans les Paramètres.",
       },
       {
         key: "Glossaire et contexte",

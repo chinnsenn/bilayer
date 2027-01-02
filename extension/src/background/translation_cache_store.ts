@@ -1,11 +1,15 @@
-// [INPUT]: 依赖 background_db 的 IndexedDB 连接、缓存身份与容量政策。
-// [OUTPUT]: 提供翻译与日语标注缓存读写、用量统计及带 generation 的清除。
-// [POS]: background 缓存存储层，通过 META 事务完成顺序发布会话缓存变更。
+// [INPUT]: 依赖 background_db 的 IndexedDB v12 连接、内容寻址匹配与容量政策。
+// [OUTPUT]: 提供 O(1) 字节账本的 Scope+CueEntry 读写、Scope LRU 淘汰、Read-Repair、会话刷盘、注音缓存与带 generation 的清除。
+// [POS]: background 缓存存储层，通过 META 事务完成顺序发布会话与本机缓存变更。
 // [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
 import { isRecord } from "./types";
 import { openBackgroundDb as open } from "./background_db";
-import { isTranslationCacheIdentity, type TranslationCacheIdentity } from "../runtimeTypes";
-import { isTranslationSourceVersion, sha256Hex, translationCacheSourceKey } from "../translationCacheKey";
+import {
+  cueContentKey,
+  matchContentAddressedCues,
+  sha256Hex,
+  type CueContentDescriptor,
+} from "../translationCacheKey";
 import { CACHE_DEFAULTS } from "../settingsDefaults";
 import type { ApiKind } from "../settingsTypes";
 import type { GlossaryCueHitEvidence } from "../glossary";
@@ -17,43 +21,8 @@ export interface Generation {
 export type CacheMode = "local" | "session";
 export interface CacheSettings {
   maxBytes?: number;
-  retentionDays?: number;
   /** 缺省按 local 持久化；生产入口总是注入已解析政策。 */
   mode?: CacheMode;
-}
-export interface SourceRow {
-  sourceId: string;
-  mediaId: string;
-  sourceTrackKey: string;
-  sourceLanguage: string;
-  trackKind: string;
-  texts: string[];
-  createdAt: number;
-  lastUsedAt: number;
-  inFlightUntil?: number;
-  bytes: number;
-}
-export interface BatchItem {
-  id: string;
-  text: string;
-  sourceText: string;
-  translatedText: string;
-}
-export interface BatchRow extends TranslationCacheIdentity {
-  id: string;
-  sourceId: string;
-  mediaId: string;
-  itemIndices: number[];
-  beforeIndices: number[];
-  afterIndices: number[];
-  items: BatchItem[];
-  targetLanguage: string;
-  semanticIntent: string;
-  translationSemantics: string;
-  provenance: unknown;
-  createdAt: number;
-  lastUsedAt: number;
-  bytes: number;
 }
 export interface AnnotationCacheRow {
   cacheKey: string;
@@ -64,73 +33,64 @@ export interface AnnotationCacheRow {
   lastUsedAt: number;
   bytes: number;
 }
-export interface CueIdentity extends TranslationCacheIdentity {
+export interface CueScopeIdentity {
   mediaId: string;
   sourceTrackKey: string;
-  /** 来源轨道全部 cue 的规范时间线 SHA-256 摘要：同轨改字、增删位移或重组即隔离缓存。 */
-  sourceVersion: string;
   sourceLanguage: string;
   targetLanguage: string;
   endpoint: string;
   apiKind: ApiKind;
+  model: string;
+  modelParametersKey: string;
   promptVersion: string;
-  /** 自定义风格指南的摘要：改指南即换身份，正文不落盘。 */
+  /** 默认风格固定为 "default"，自定义风格为 SHA-256 摘要，正文不落盘。 */
   styleGuideKey: string;
 }
-export interface CueCacheRow {
-  identityKey: string;
-  identity: CueIdentity;
+/** 兼容旧测试与内部引用的别名。 */
+export type CueIdentity = CueScopeIdentity;
+export interface CacheScopeRow {
+  scopeKey: string;
+  mediaId: string;
+  lastUsedAt: number;
+  bytes: number;
+  cueCount: number;
+}
+export interface CueEntryRow {
+  scopeKey: string;
+  contentKey: string;
+  mediaId: string;
   cueId: string;
+  textHash: string;
+  occurrenceIndex: number;
+  approxStartMs: number;
   text: string;
   glossaryHits?: GlossaryCueHitEvidence;
   provenance: { blockId: string; generation: number; planRevision: number };
   createdAt: number;
-  lastUsedAt: number;
   bytes: number;
 }
-export interface SourceInput {
-  mediaId?: unknown;
-  sourceLanguage?: unknown;
-  sourceTrackKey?: unknown;
-  trackKind?: unknown;
-  texts?: unknown;
-}
-interface ValidSource {
-  mediaId: string;
-  sourceTrackKey: string;
-  sourceLanguage: string;
-  trackKind: string;
-  texts: string[];
-}
-export interface ReadQuery {
-  mediaId?: unknown;
-  sourceLanguage?: unknown;
-  sourceTrackKey?: unknown;
-  trackKind?: unknown;
-  targetLanguage?: unknown;
-  semanticIntent?: unknown;
-  providerId?: unknown;
-  model?: unknown;
-  modelParametersKey?: unknown;
-}
-export interface CommitBatchInput extends TranslationCacheIdentity {
-  mediaId?: unknown;
-  sourceId: string;
-  sourceLanguage: unknown;
-  sourceTrackKey: string;
-  trackKind: unknown;
-  generation?: Generation;
-  itemIndices: number[];
-  beforeIndices: number[];
-  afterIndices: number[];
-  sourceTexts: string[];
-  beforeTexts: string[];
-  afterTexts: string[];
-  items: BatchItem[];
-  targetLanguage: string;
-  semanticIntent?: unknown;
-  provenance: unknown;
+interface LegacyCueRow {
+  identityKey: string;
+  cueId: string;
+  mediaId?: string;
+  legacyScopeKey?: string;
+  sourceVersion?: string;
+  text: string;
+  glossaryHits?: GlossaryCueHitEvidence;
+  provenance?: { blockId: string; generation: number; planRevision: number };
   createdAt?: number;
+  bytes?: number;
+  identity?: Record<string, unknown>;
+}
+export interface ReadCuesOptions {
+  settings?: CacheSettings;
+  cues?: readonly CueContentDescriptor[];
+  sourceVersion?: string;
+}
+export interface ReadCueHit {
+  id: string;
+  text: string;
+  glossaryHits?: GlossaryCueHitEvidence;
 }
 export interface CommitJapaneseAnnotationInput {
   mediaId?: unknown;
@@ -152,288 +112,327 @@ export interface JapaneseAnnotationCommit {
   generation?: Generation;
 }
 
-const SOURCES = "cacheSources";
-const BATCHES = "cacheBatches";
+const SCOPES = "cacheScopes";
+const ENTRIES = "cueEntries";
 const ANNOTATIONS = "japaneseAnnotationRows";
-const CUES = "cues";
+const LEGACY_CUES = "cues";
 const META = "meta";
+const TOTAL_BYTES_KEY = "translationCacheTotalBytes";
 const encoder = new TextEncoder();
-const requestResult = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error ?? new Error("storage_idb_request"));
-});
+
 const done = (tx: IDBTransaction): Promise<void> => new Promise((resolve, reject) => {
   tx.oncomplete = () => resolve();
   tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("storage_idb_transaction"));
+});
+const requestResult = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error ?? new Error("storage_idb_request"));
 });
 const clone = <T>(value: T): T => structuredClone(value);
 const bytesOf = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
 /** 容量缺失按设置默认收口；显式 0 是设置页写明的“不限”，不能当缺省处理。 */
 const capacityOf = (settings: CacheSettings): number => settings.maxBytes ?? CACHE_DEFAULTS.aiCacheMaxMiB * 1048576;
-/** 保留期缺失按设置默认；显式 0 保留“不按时间淘汰”的既有语义。 */
-const retentionCutoff = (settings: CacheSettings): number => {
-  const days = settings.retentionDays ?? CACHE_DEFAULTS.aiCacheRetentionDays;
-  return days ? Date.now() - days * 86400000 : 0;
-};
-/** session 模式的逐 cue 正文只存活于当前 background 实例：不写 cues 表，会话/worker 结束即消失。 */
-const sessionCues = new Map<string, Map<string, CueCacheRow>>();
-function forgetSessionCues(mediaId: unknown): void {
-  if (mediaId == null) { sessionCues.clear(); return; }
-  for (const [identityKey, rows] of sessionCues) {
-    for (const [cueId, row] of rows) if (row.identity.mediaId === mediaId) rows.delete(cueId);
-    if (!rows.size) sessionCues.delete(identityKey);
-  }
+
+function isOptionsObject(value: CacheSettings | ReadCuesOptions | undefined): value is ReadCuesOptions {
+  return Boolean(value && typeof value === "object" && ("cues" in value || "sourceVersion" in value || "settings" in value));
 }
-function validSource(input: unknown): input is ValidSource {
-  return isRecord(input) && typeof input.mediaId === "string" && /^[a-z]+:[^\s]+$/.test(input.mediaId) &&
-    typeof input.sourceTrackKey === "string" && input.sourceTrackKey.length > 0 &&
-    typeof input.sourceLanguage === "string" && typeof input.trackKind === "string" &&
-    Array.isArray(input.texts) && input.texts.length > 0 && input.texts.every((text: unknown) => typeof text === "string");
+function unpackReadArgs(input?: CacheSettings | ReadCuesOptions): { settings: CacheSettings; queryCues?: readonly CueContentDescriptor[]; sourceVersion?: string } {
+  if (!input) return { settings: {} };
+  if (isOptionsObject(input)) return { settings: input.settings ?? {}, queryCues: input.cues, sourceVersion: input.sourceVersion };
+  return { settings: input };
 }
-async function registerSource(rawInput: unknown, mode: string, settings: CacheSettings = {}): Promise<Outcome> {
-  if (!validSource(rawInput)) return { ok: false, errorCode: "configuration" };
-  const input: ValidSource = rawInput;
-  // 来源键与散列只来自共享单源：会话快照与本地行键必须同形。
-  const sourceId = await sha256Hex(translationCacheSourceKey(input));
-  if (mode !== "local") return { ok: true, sourceId, persisted: false };
-  const db = await open();
-  const tx = db.transaction(SOURCES, "readwrite");
-  const complete = done(tx);
-  const maxBytes = capacityOf(settings);
-  const store = tx.objectStore(SOURCES);
-  let inserted = false;
-  const existing = store.get(sourceId);
-  existing.onsuccess = () => {
-    if (existing.result) {
-      existing.result.lastUsedAt = Date.now();
-      existing.result.inFlightUntil = Date.now() + 60000;
-      store.put(existing.result);
-      return;
-    }
-    const source: SourceRow = { sourceId, mediaId: input.mediaId, sourceTrackKey: input.sourceTrackKey, sourceLanguage: input.sourceLanguage, trackKind: input.trackKind,
-      texts: clone(input.texts), createdAt: Date.now(), lastUsedAt: Date.now(), inFlightUntil: Date.now() + 60000, bytes: 0 };
-    source.bytes = bytesOf(source);
-    if (maxBytes > 0 && source.bytes > maxBytes) { inserted = false; return; }
-    store.put(source);
-    inserted = true;
-  };
-  await complete;
-  if (inserted || maxBytes) await enforceCap(db, maxBytes, new Set([sourceId]));
-  return { ok: true, sourceId, persisted: inserted || Boolean(await source(sourceId)) };
-}
-function compatible(batch: BatchRow, query: ReadQuery): boolean {
-  const intent = String(query.semanticIntent ?? "").trim() || "default-v1";
-  return isTranslationCacheIdentity(query) && batch.providerId === query.providerId && batch.model === query.model &&
-    batch.modelParametersKey === query.modelParametersKey && batch.targetLanguage === query.targetLanguage &&
-    batch.semanticIntent === intent && batch.translationSemantics === "cue-v1";
-}
-async function read(rawQuery: ReadQuery, settings: CacheSettings = {}): Promise<Outcome> {
-  if (!isTranslationCacheIdentity(rawQuery)) return { ok: true, snapshots: [] };
-  const query = rawQuery;
-  const db = await open();
-  await prune(db, settings);
-  const cutoff = retentionCutoff(settings);
-  const snapshot = await readRows(db, cutoff);
-  const selectedSources = snapshot.sources.filter((source) => source.mediaId === query.mediaId &&
-    source.sourceTrackKey === query.sourceTrackKey && source.sourceLanguage === query.sourceLanguage && source.trackKind === query.trackKind);
-  const snapshots: Array<{ sourceId: string } & Record<string, unknown>> = [];
-  for (const source of selectedSources) {
-    const matching = snapshot.batches.filter((batch) => batch.sourceId === source.sourceId && compatible(batch, query))
-      .sort((a, b) => b.createdAt - a.createdAt || Number(b.id.slice(6)) - Number(a.id.slice(6)))
-      .map(({ id, itemIndices, beforeIndices, afterIndices, items, targetLanguage, semanticIntent,
-        translationSemantics, provenance, createdAt, providerId, model, modelParametersKey }) => ({ id, itemIndices,
-        beforeIndices, afterIndices, items: items.map(({ id, text, sourceText, translatedText }) => ({ id, text, sourceText, translatedText })),
-        targetLanguage, semanticIntent, translationSemantics, provenance, createdAt, providerId, model, modelParametersKey }));
-    if (!matching.length) continue;
-    snapshots.push({ sourceId: source.sourceId, mediaId: source.mediaId, sourceTrackKey: source.sourceTrackKey, sourceLanguage: source.sourceLanguage, trackKind: source.trackKind, texts: source.texts, batches: matching });
-  }
-  const usedSourceIds = new Set(snapshots.map((item) => item.sourceId));
-  await touchSources(db, usedSourceIds);
-  return { ok: true, snapshots };
-}
-async function readRows(db: IDBDatabase, cutoff: number): Promise<{ sources: SourceRow[]; batches: BatchRow[] }> {
-  const tx = db.transaction([SOURCES, BATCHES], "readonly");
-  const donePromise = done(tx);
-  const sourceRequest = tx.objectStore(SOURCES).getAll();
-  const batchRequest = tx.objectStore(BATCHES).getAll();
-  const rows = await new Promise<{ sources: SourceRow[]; batches: BatchRow[] }>((resolve, reject) => {
-    let remaining = 2;
-    const finish = () => { if (--remaining === 0) resolve({ sources: sourceRequest.result, batches: batchRequest.result }); };
-    sourceRequest.onsuccess = batchRequest.onsuccess = finish;
-    sourceRequest.onerror = batchRequest.onerror = () => reject(new Error("storage_idb_request"));
-  });
-  await donePromise;
-  return { sources: rows.sources, batches: rows.batches.filter((row) => row.createdAt >= cutoff) };
-}
-async function touchSources(db: IDBDatabase, sourceIds: Set<string>): Promise<void> {
-  if (!sourceIds.size) return;
-  const tx = db.transaction(SOURCES, "readwrite");
-  const complete = done(tx);
-  const store = tx.objectStore(SOURCES);
-  for (const sourceId of sourceIds) {
-    const request = store.get(sourceId);
-    request.onsuccess = () => { if (request.result) { request.result.lastUsedAt = Date.now(); store.put(request.result); } };
-  }
-  await complete;
-}
-function sumBytes(rows: readonly { bytes: number }[]): number {
+function sumBytes(rows: readonly { bytes?: number }[]): number {
   let bytes = 0;
-  for (const row of rows) bytes += row.bytes;
+  for (const row of rows) bytes += Number.isFinite(row.bytes) ? Number(row.bytes) : 0;
   return bytes;
 }
-async function usage(db: IDBDatabase) {
-  const tx = db.transaction([SOURCES, BATCHES, ANNOTATIONS, CUES], "readonly"), complete = done(tx);
-  const sources = tx.objectStore(SOURCES).getAll(), batches = tx.objectStore(BATCHES).getAll();
-  const annotations = tx.objectStore(ANNOTATIONS).getAll(), cues = tx.objectStore(CUES).getAll();
-  const rows = await new Promise<{ sources: SourceRow[]; batches: BatchRow[]; annotations: AnnotationCacheRow[]; cues: CueCacheRow[] }>((resolve, reject) => {
-    let remaining = 4;
-    const finish = () => { if (--remaining === 0) resolve({ sources: sources.result, batches: batches.result, annotations: annotations.result, cues: cues.result }); };
-    sources.onsuccess = batches.onsuccess = annotations.onsuccess = cues.onsuccess = finish;
-    sources.onerror = batches.onerror = annotations.onerror = cues.onerror = () => reject(new Error("storage_idb_request"));
-  });
-  await complete;
-  return { ...rows, bytes: sumBytes(rows.sources) + sumBytes(rows.batches) + sumBytes(rows.annotations) + sumBytes(rows.cues) };
+/** bytes 包含其自身数字字段；迭代至十进制位宽稳定，容量统计等于实际序列化字节。 */
+function updateEntryBytes(row: CueEntryRow): void {
+  let bytes = bytesOf(row);
+  while (bytes !== row.bytes) { row.bytes = bytes; bytes = bytesOf(row); }
 }
-async function stats(rawMediaId: unknown, settings: CacheSettings = {}): Promise<Outcome> {
+function updateScopeBytes(row: CacheScopeRow): void {
+  void row;
+}
+
+/** 统一内存 session 存储：与 IDB v12 同构（Scope + CueEntry），支持原子刷入本机。 */
+interface SessionScopeBucket {
+  scope: CacheScopeRow;
+  entries: Map<string, CueEntryRow>;
+}
+const sessionScopes = new Map<string, SessionScopeBucket>();
+function forgetSessionCues(mediaId: unknown): void {
+  if (mediaId == null) { sessionScopes.clear(); return; }
+  for (const [scopeKey, bucket] of sessionScopes) {
+    if (bucket.scope.mediaId === mediaId) sessionScopes.delete(scopeKey);
+  }
+}
+
+const totalBytesReady = new WeakSet<IDBDatabase>();
+async function ensureTotalBytes(db: IDBDatabase): Promise<number> {
+  if (totalBytesReady.has(db)) return 0;
+  const checkTx = db.transaction(META, "readonly");
+  const existing = await requestResult(checkTx.objectStore(META).get(TOTAL_BYTES_KEY));
+  await done(checkTx);
+  if (existing && typeof existing.value === "number" && Number.isFinite(existing.value) && existing.value >= 0) {
+    totalBytesReady.add(db);
+    return existing.value;
+  }
+  const tx = db.transaction([SCOPES, ANNOTATIONS, LEGACY_CUES, META], "readwrite");
+  const complete = done(tx);
+  const scopesReq = tx.objectStore(SCOPES).getAll();
+  const annotationsReq = tx.objectStore(ANNOTATIONS).getAll();
+  const legacyReq = tx.objectStore(LEGACY_CUES).getAll();
+  const meta = tx.objectStore(META);
+  let total = 0;
+  let remaining = 3;
+  const finish = () => {
+    if (--remaining !== 0) return;
+    total = sumBytes(scopesReq.result) + sumBytes(annotationsReq.result) + sumBytes(legacyReq.result);
+    meta.put({ key: TOTAL_BYTES_KEY, value: total });
+  };
+  scopesReq.onsuccess = annotationsReq.onsuccess = legacyReq.onsuccess = finish;
+  await complete;
+  totalBytesReady.add(db);
+  return total;
+}
+
+function mapEntriesToHits(entries: CueEntryRow[], queryCues?: readonly CueContentDescriptor[]): ReadCueHit[] {
+  if (queryCues && queryCues.length > 0) {
+    return matchContentAddressedCues(queryCues, entries).map(({ id, entry }) => ({
+      id,
+      text: entry.text,
+      ...(entry.glossaryHits ? { glossaryHits: clone(entry.glossaryHits) } : {}),
+    }));
+  }
+  return [...entries]
+    .sort((a, b) => (a.cueId < b.cueId ? -1 : a.cueId > b.cueId ? 1 : 0))
+    .map((entry) => ({
+      id: entry.cueId,
+      text: entry.text,
+      ...(entry.glossaryHits ? { glossaryHits: clone(entry.glossaryHits) } : {}),
+    }));
+}
+
+async function deleteScopeEntriesCursor(entries: IDBObjectStore, scopeKey: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const req = entries.index("scopeKey").openCursor(scopeKey);
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) { resolve(); return; }
+      cursor.delete();
+      cursor.continue();
+    };
+    req.onerror = () => reject(req.error ?? new Error("storage_idb_request"));
+  });
+}
+
+async function enforceCap(
+  db: IDBDatabase,
+  maxBytes: number,
+  protectedScopeKey?: string,
+  protectedContentKey?: string,
+  protectedAnnotationKey?: string,
+): Promise<void> {
+  if (!maxBytes) return;
+  await ensureTotalBytes(db);
+
+  const tx = db.transaction([SCOPES, ENTRIES, ANNOTATIONS, LEGACY_CUES, META], "readwrite");
+  const complete = done(tx);
+  const scopes = tx.objectStore(SCOPES);
+  const entries = tx.objectStore(ENTRIES);
+  const annotations = tx.objectStore(ANNOTATIONS);
+  const legacyCues = tx.objectStore(LEGACY_CUES);
+  const meta = tx.objectStore(META);
+
+  const metaTotalReq = meta.get(TOTAL_BYTES_KEY);
+  const totalReady = new Promise<number>((resolve) => {
+    metaTotalReq.onsuccess = () => resolve(Number(metaTotalReq.result?.value ?? 0));
+    metaTotalReq.onerror = () => resolve(0);
+  });
+
+  // 使用 cursor 按 lastUsedAt 升序淘汰旧 Scope；第一遍跳过受保护的当前 Scope。
+  const scopesToDelete: CacheScopeRow[] = [];
+  let total = await totalReady;
+  if (total <= maxBytes) {
+    await complete;
+    return;
+  }
+
+  // 1. 超额时先分批游标淘汰旧表 cues，避免一次性 .getAll() 读取整张旧表。
+  await new Promise<void>((resolve) => {
+    if (total <= maxBytes) { resolve(); return; }
+    const cursorReq = legacyCues.openCursor();
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (!cursor || total <= maxBytes) { resolve(); return; }
+      const row = cursor.value as LegacyCueRow;
+      cursor.delete();
+      total = Math.max(0, total - Number(row.bytes ?? 0));
+      cursor.continue();
+    };
+    cursorReq.onerror = () => resolve();
+  });
+
+  // 2. 使用 cursor 按 lastUsedAt 升序淘汰旧 Scope；第一遍跳过受保护的当前 Scope。
+  const stepScopes = () => new Promise<void>((resolve) => {
+    if (total <= maxBytes) { resolve(); return; }
+    const cursorReq = scopes.index("lastUsedAt").openCursor();
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (!cursor || total <= maxBytes) { resolve(); return; }
+      const scope = cursor.value as CacheScopeRow;
+      if (scope.scopeKey !== protectedScopeKey) {
+        scopesToDelete.push(scope);
+        cursor.delete();
+        total = Math.max(0, total - scope.bytes);
+      }
+      cursor.continue();
+    };
+    cursorReq.onerror = () => resolve();
+  });
+
+  await stepScopes();
+  for (const scope of scopesToDelete) {
+    const req = entries.index("scopeKey").openCursor(scope.scopeKey);
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      cursor.delete();
+      cursor.continue();
+    };
+  }
+
+  // 3. 若仍超额，通过游标收集轻量注音元信息淘汰（避免 .getAll() 拉取整条 selections）。
+  if (total > maxBytes) {
+    const annotationCandidates = await new Promise<Array<{ cacheKey: string; at: number; bytes: number }>>((resolve) => {
+      const list: Array<{ cacheKey: string; at: number; bytes: number }> = [];
+      const cursorReq = annotations.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) { resolve(list); return; }
+        const row = cursor.value as AnnotationCacheRow;
+        if (row.cacheKey !== protectedAnnotationKey) {
+          list.push({ cacheKey: row.cacheKey, at: row.lastUsedAt ?? row.createdAt, bytes: Number(row.bytes ?? 0) });
+        }
+        cursor.continue();
+      };
+      cursorReq.onerror = () => resolve(list);
+    });
+    annotationCandidates.sort((a, b) => a.at - b.at);
+    for (const row of annotationCandidates) {
+      if (total <= maxBytes) break;
+      annotations.delete(row.cacheKey);
+      total = Math.max(0, total - row.bytes);
+    }
+  }
+
+  if (total > maxBytes && protectedScopeKey) {
+    const protectedEntriesReq = entries.index("scopeKey").getAll(protectedScopeKey);
+    const protectedScopeReq = scopes.get(protectedScopeKey);
+    await new Promise<void>((resolve) => {
+      let left = 2;
+      const apply = () => {
+        if (--left !== 0) return;
+        const scopeRow = protectedScopeReq.result as CacheScopeRow | undefined;
+        if (!scopeRow) { resolve(); return; }
+        const list = (protectedEntriesReq.result as CueEntryRow[])
+          .filter((entry) => entry.contentKey !== protectedContentKey)
+          .sort((a, b) => a.createdAt - b.createdAt || (a.contentKey < b.contentKey ? -1 : 1));
+        let scopeBytes = scopeRow.bytes;
+        let scopeCount = scopeRow.cueCount;
+        for (const entry of list) {
+          if (total <= maxBytes) break;
+          entries.delete([entry.scopeKey, entry.contentKey]);
+          scopeBytes = Math.max(0, scopeBytes - entry.bytes);
+          scopeCount = Math.max(0, scopeCount - 1);
+          total = Math.max(0, total - entry.bytes);
+        }
+        if (scopeCount === 0) scopes.delete(scopeRow.scopeKey);
+        else scopes.put({ ...scopeRow, bytes: scopeBytes, cueCount: scopeCount });
+        resolve();
+      };
+      protectedEntriesReq.onsuccess = protectedScopeReq.onsuccess = apply;
+      protectedEntriesReq.onerror = protectedScopeReq.onerror = () => resolve();
+    });
+  }
+
+  meta.put({ key: TOTAL_BYTES_KEY, value: Math.max(0, total) });
+  await complete;
+}
+
+async function stats(rawMediaId?: unknown, _settings: CacheSettings = {}): Promise<Outcome> {
   const mediaId = rawMediaId ?? null;
   const db = await open();
-  await prune(db, settings);
-  const { sources, batches, annotations, cues, bytes } = await usage(db);
-  const episodes = new Set(sources.map(source => source.mediaId));
-  for (const row of annotations) episodes.add(row.mediaId);
-  for (const row of cues) episodes.add(row.identity.mediaId);
-  const currentSources = mediaId == null ? [] : sources.filter(source => source.mediaId === mediaId);
-  const currentIds = new Set(currentSources.map(source => source.sourceId));
-  const currentBatches = batches.filter(batch => currentIds.has(batch.sourceId));
-  const currentAnnotations = mediaId == null ? [] : annotations.filter(row => row.mediaId === mediaId);
-  const currentCues = mediaId == null ? [] : cues.filter(row => row.identity.mediaId === mediaId);
-  const subtitleCount = (rows: BatchRow[]) => new Set(rows.flatMap(batch => batch.itemIndices.map(index => JSON.stringify([
-    batch.sourceId, index, batch.targetLanguage, batch.semanticIntent, batch.translationSemantics, batch.providerId, batch.model, batch.modelParametersKey
-  ])))).size;
-  return { ok: true, bytes, subtitleCount: subtitleCount(batches) + cues.length, annotationCount: annotations.length, episodeCount: episodes.size,
-    currentEpisodeBytes: sumBytes(currentSources) + sumBytes(currentBatches) + sumBytes(currentAnnotations) + sumBytes(currentCues),
-    currentEpisodeSubtitleCount: subtitleCount(currentBatches) + currentCues.length, currentEpisodeAnnotationCount: currentAnnotations.length, storageError: null };
-}
-async function prune(db: IDBDatabase, settings: CacheSettings): Promise<void> {
-  const cutoff = retentionCutoff(settings);
-  const tx = db.transaction([SOURCES, BATCHES, ANNOTATIONS, CUES], "readwrite"), complete = done(tx);
-  const sources = tx.objectStore(SOURCES), batches = tx.objectStore(BATCHES), annotations = tx.objectStore(ANNOTATIONS), cues = tx.objectStore(CUES);
-  const sourceRequest = sources.getAll(), batchRequest = batches.getAll(), annotationRequest = annotations.getAll(), cueRequest = cues.getAll();
-  let remaining = 4;
-  const expire = () => {
-    if (--remaining !== 0) return;
-    const liveSourceIds = new Set<string>();
-    for (const batch of batchRequest.result as BatchRow[]) {
-      if (batch.createdAt < cutoff) batches.delete(batch.id);
-      else liveSourceIds.add(batch.sourceId);
-    }
-    for (const source of sourceRequest.result as SourceRow[]) {
-      if (!liveSourceIds.has(source.sourceId) && source.createdAt < cutoff && (source.inFlightUntil ?? 0) <= Date.now()) sources.delete(source.sourceId);
-    }
-    for (const row of annotationRequest.result as AnnotationCacheRow[]) if (row.createdAt < cutoff) annotations.delete(row.cacheKey);
-    // 逐 cue 的保留期按最近一次使用计算（阅读即 touch）；旧批次与注音仍按 createdAt。
-    for (const row of cueRequest.result as CueCacheRow[]) if (row.lastUsedAt < cutoff) cues.delete([row.identityKey, row.cueId]);
-  };
-  sourceRequest.onsuccess = batchRequest.onsuccess = annotationRequest.onsuccess = cueRequest.onsuccess = expire;
-  await complete;
-  await enforceCap(db, capacityOf(settings));
-}
-async function enforceCap(db: IDBDatabase, maxBytes: number, protectedSourceIds: Set<string> = new Set(), protectedAnnotationKeys: Set<string> = new Set()): Promise<void> {
-  if (!maxBytes) return;
-  const tx = db.transaction([SOURCES, BATCHES, ANNOTATIONS, CUES], "readwrite"), complete = done(tx);
-  const sources = tx.objectStore(SOURCES), batches = tx.objectStore(BATCHES), annotations = tx.objectStore(ANNOTATIONS), cues = tx.objectStore(CUES);
-  const sourceRequest = sources.getAll(), batchRequest = batches.getAll(), annotationRequest = annotations.getAll(), cueRequest = cues.getAll();
-  let remaining = 4;
-  const evict = () => {
-    if (--remaining !== 0) return;
-    const sourceRows: SourceRow[] = sourceRequest.result, batchRows: BatchRow[] = batchRequest.result;
-    const annotationRows: AnnotationCacheRow[] = annotationRequest.result, cueRows: CueCacheRow[] = cueRequest.result;
-    let excess = sumBytes(sourceRows) + sumBytes(batchRows) + sumBytes(annotationRows) + sumBytes(cueRows) - maxBytes;
-    const now = Date.now();
-    type Candidate =
-      | { kind: "source"; row: SourceRow; protected: boolean; usedAt: number }
-      | { kind: "annotation"; row: AnnotationCacheRow; protected: boolean; usedAt: number }
-      | { kind: "cue"; row: CueCacheRow; protected: boolean; usedAt: number };
-    const sorted: Candidate[] = [
-      ...sourceRows.filter(source => !protectedSourceIds.has(source.sourceId)).map((source): Candidate => ({ kind: "source", row: source,
-        protected: (source.inFlightUntil ?? 0) > now, usedAt: source.lastUsedAt ?? source.createdAt })),
-      ...annotationRows.filter(row => !protectedAnnotationKeys.has(row.cacheKey)).map((row): Candidate => ({ kind: "annotation", row,
-        protected: false, usedAt: row.lastUsedAt ?? row.createdAt })),
-      ...cueRows.map((row): Candidate => ({ kind: "cue", row, protected: false, usedAt: row.lastUsedAt }))
-    ].sort((a, b) => Number(a.protected) - Number(b.protected) || a.usedAt - b.usedAt);
-    for (const candidate of sorted) {
-      if (excess <= 0) break;
-      if (candidate.kind === "annotation") {
-        annotations.delete(candidate.row.cacheKey); excess -= candidate.row.bytes;
-      } else if (candidate.kind === "cue") {
-        cues.delete([candidate.row.identityKey, candidate.row.cueId]); excess -= candidate.row.bytes;
-      } else {
-        sources.delete(candidate.row.sourceId); excess -= candidate.row.bytes;
-        for (const batch of batchRows) if (batch.sourceId === candidate.row.sourceId) { batches.delete(batch.id); excess -= batch.bytes; }
-      }
-    }
-  };
-  sourceRequest.onsuccess = batchRequest.onsuccess = annotationRequest.onsuccess = cueRequest.onsuccess = evict;
-  await complete;
-}
-async function commitBatch(rawInput: CommitBatchInput, settings: CacheSettings = {}): Promise<Outcome> {
-  if (!isTranslationCacheIdentity(rawInput)) return { ok: false, errorCode: "configuration" };
-  const input = rawInput;
-  const db = await open();
-  const tx = db.transaction([SOURCES, BATCHES, META], "readwrite");
+  const tx = db.transaction([SCOPES, ANNOTATIONS, LEGACY_CUES], "readonly");
   const complete = done(tx);
-  const sources = tx.objectStore(SOURCES), batches = tx.objectStore(BATCHES), meta = tx.objectStore(META);
-  let outcome: Outcome = { ok: false, errorCode: "cache_source_mismatch" }, rejected = false;
-  const globalRequest = meta.get("translationCacheGeneration");
-  const episodeRequest = meta.get(`translationCacheGeneration:${input.mediaId}`);
-  globalRequest.onsuccess = () => {
-    episodeRequest.onsuccess = () => {
-      const generation: Generation = { global: Number(globalRequest.result?.value ?? 0), episode: Number(episodeRequest.result?.value ?? 0) };
-      if (generation.global !== input.generation?.global || generation.episode !== input.generation?.episode) {
-        outcome = { ok: false, errorCode: "stale_generation" }; rejected = true; tx.abort(); return;
-      }
-      const sourceRequest = sources.get(input.sourceId);
-      sourceRequest.onsuccess = () => {
-        const source: SourceRow | undefined = sourceRequest.result;
-        if (!source || source.mediaId !== input.mediaId || source.sourceTrackKey !== input.sourceTrackKey || source.sourceLanguage !== input.sourceLanguage || source.trackKind !== input.trackKind) {
-          outcome = { ok: false, errorCode: "cache_source_mismatch" }; rejected = true; tx.abort(); return;
-        }
-        const arraysValid = (indices: number[], texts: string[]) => Array.isArray(indices) && Array.isArray(texts) && indices.length === texts.length &&
-          indices.every((index, position) => Number.isInteger(index) && index >= 0 && index < source.texts.length && source.texts[index] === texts[position]);
-        if (!Array.isArray(input.items) || !arraysValid(input.itemIndices, input.sourceTexts) || !arraysValid(input.beforeIndices, input.beforeTexts) ||
-            !arraysValid(input.afterIndices, input.afterTexts) || input.itemIndices.length !== input.items.length ||
-            input.items.some((item, position) => !item || typeof item.id !== "string" || typeof item.text !== "string" ||
-              item.sourceText !== input.sourceTexts[position] || item.translatedText !== item.text)) {
-          outcome = { ok: false, errorCode: "cache_source_mismatch" }; rejected = true; tx.abort(); return;
-        }
-        const sequenceRequest = meta.get("translationCacheSequence");
-        sequenceRequest.onsuccess = () => {
-          const sequence = Number(sequenceRequest.result?.value ?? 0) + 1;
-          const batch: BatchRow = { id: `batch-${sequence}`, sourceId: source.sourceId, mediaId: source.mediaId, itemIndices: clone(input.itemIndices),
-            beforeIndices: clone(input.beforeIndices), afterIndices: clone(input.afterIndices),
-            items: input.items.map(({ id, text, sourceText, translatedText }) => ({ id, text, sourceText, translatedText })),
-            targetLanguage: input.targetLanguage, providerId: input.providerId, model: input.model, modelParametersKey: input.modelParametersKey,
-            semanticIntent: String(input.semanticIntent ?? "").trim() || "default-v1", translationSemantics: "cue-v1",
-            provenance: clone(input.provenance), createdAt: input.createdAt ?? Date.now(), lastUsedAt: Date.now(), bytes: 0 };
-          batch.bytes = bytesOf(batch); source.lastUsedAt = Date.now(); source.inFlightUntil = 0;
-          source.bytes = bytesOf(source);
-          batches.put(batch);
-          sources.put(source);
-          meta.put({ key: "translationCacheSequence", value: sequence });
-          outcome = { ok: true, id: batch.id, generation };
-        };
-      };
+  const scopesReq = tx.objectStore(SCOPES).getAll();
+  const annotationsReq = tx.objectStore(ANNOTATIONS).getAll();
+  const legacyReq = tx.objectStore(LEGACY_CUES).getAll();
+  const rows = await new Promise<{ scopes: CacheScopeRow[]; annotations: AnnotationCacheRow[]; legacy: LegacyCueRow[] }>((resolve, reject) => {
+    let remaining = 3;
+    const finish = () => {
+      if (--remaining === 0) resolve({ scopes: scopesReq.result, annotations: annotationsReq.result, legacy: legacyReq.result });
     };
+    scopesReq.onsuccess = annotationsReq.onsuccess = legacyReq.onsuccess = finish;
+    scopesReq.onerror = annotationsReq.onerror = legacyReq.onerror = () => reject(new Error("storage_idb_request"));
+  });
+  await complete;
+
+  const episodes = new Set<string>();
+  let totalSubtitles = 0;
+  let totalBytes = 0;
+  let currentBytes = 0;
+  let currentSubtitleCount = 0;
+  let currentAnnotationCount = 0;
+
+  for (const scope of rows.scopes) {
+    episodes.add(scope.mediaId);
+    totalBytes += scope.bytes;
+    totalSubtitles += scope.cueCount;
+    if (mediaId != null && scope.mediaId === mediaId) {
+      currentBytes += scope.bytes;
+      currentSubtitleCount += scope.cueCount;
+    }
+  }
+  for (const row of rows.annotations) {
+    episodes.add(row.mediaId);
+    totalBytes += row.bytes;
+    if (mediaId != null && row.mediaId === mediaId) {
+      currentBytes += row.bytes;
+      currentAnnotationCount += 1;
+    }
+  }
+  for (const row of rows.legacy) {
+    const rowMedia = typeof row.mediaId === "string"
+      ? row.mediaId
+      : (isRecord(row.identity) && typeof row.identity.mediaId === "string" ? row.identity.mediaId : "");
+    if (rowMedia) episodes.add(rowMedia);
+    const rowBytes = Number(row.bytes ?? 0);
+    totalBytes += rowBytes;
+    totalSubtitles += 1;
+    if (mediaId != null && rowMedia === mediaId) {
+      currentBytes += rowBytes;
+      currentSubtitleCount += 1;
+    }
+  }
+
+  return {
+    ok: true,
+    bytes: totalBytes,
+    subtitleCount: totalSubtitles,
+    annotationCount: rows.annotations.length,
+    episodeCount: episodes.size,
+    currentEpisodeBytes: currentBytes,
+    currentEpisodeSubtitleCount: currentSubtitleCount,
+    currentEpisodeAnnotationCount: currentAnnotationCount,
+    storageError: null,
   };
-  try { await complete; }
-  catch (error) { if (rejected) return outcome; throw error; }
-  if (outcome.ok) await enforceCap(db, capacityOf(settings));
-  return outcome;
 }
-async function readJapaneseAnnotation(cacheKey: unknown, identityJson: unknown, settings: CacheSettings = {}): Promise<JapaneseAnnotationRead> {
+
+async function readJapaneseAnnotation(cacheKey: unknown, identityJson: unknown, _settings: CacheSettings = {}): Promise<JapaneseAnnotationRead> {
   if (typeof cacheKey !== "string" || !cacheKey || typeof identityJson !== "string") return { ok: false, errorCode: "configuration" };
   const db = await open();
-  await prune(db, settings);
   const tx = db.transaction(ANNOTATIONS, "readwrite");
   const complete = done(tx);
   const store = tx.objectStore(ANNOTATIONS), request = store.get(cacheKey);
@@ -448,6 +447,7 @@ async function readJapaneseAnnotation(cacheKey: unknown, identityJson: unknown, 
   await complete;
   return { ok: true, value };
 }
+
 async function commitJapaneseAnnotation(rawInput: CommitJapaneseAnnotationInput, settings: CacheSettings = {}): Promise<JapaneseAnnotationCommit> {
   const input = rawInput;
   const generationInput = input.generation;
@@ -461,12 +461,16 @@ async function commitJapaneseAnnotation(rawInput: CommitJapaneseAnnotationInput,
     return { ok: true, persisted: false, reason: "entry_exceeds_capacity" };
   }
   const db = await open();
+  const baseTotal = totalBytesReady.has(db) ? 0 : await ensureTotalBytes(db);
   const tx = db.transaction([ANNOTATIONS, META], "readwrite");
   const complete = done(tx);
   const annotations = tx.objectStore(ANNOTATIONS), meta = tx.objectStore(META);
   const globalRequest = meta.get("translationCacheGeneration");
   const episodeRequest = meta.get(`translationCacheGeneration:${input.mediaId}`);
+  const existingRequest = annotations.get(row.cacheKey);
+  const totalRequest = meta.get(TOTAL_BYTES_KEY);
   let outcome: JapaneseAnnotationCommit = { ok: false, errorCode: "stale_generation" }, rejected = false;
+  let nextTotal = baseTotal;
   const save = () => {
     if (--pendingReads !== 0) return;
     const generation: Generation = { global: Number(globalRequest.result?.value ?? 0), episode: Number(episodeRequest.result?.value ?? 0) };
@@ -476,65 +480,112 @@ async function commitJapaneseAnnotation(rawInput: CommitJapaneseAnnotationInput,
       tx.abort();
       return;
     }
+    const previousBytes = Number(existingRequest.result?.bytes ?? 0);
+    const currentTotal = Number(totalRequest.result?.value ?? baseTotal);
+    nextTotal = Math.max(0, currentTotal - previousBytes + row.bytes);
     annotations.put(row);
+    meta.put({ key: TOTAL_BYTES_KEY, value: nextTotal });
     outcome = { ok: true, persisted: true, generation };
   };
-  let pendingReads = 2;
-  globalRequest.onsuccess = episodeRequest.onsuccess = save;
+  let pendingReads = 4;
+  globalRequest.onsuccess = episodeRequest.onsuccess = existingRequest.onsuccess = totalRequest.onsuccess = save;
   try { await complete; } catch (error) { if (rejected) return outcome; throw error; }
-  if (outcome.ok) await enforceCap(db, maxBytes, new Set(), new Set([input.cacheKey]));
+  if (outcome.ok && maxBytes > 0 && nextTotal > maxBytes) {
+    await enforceCap(db, maxBytes, undefined, undefined, input.cacheKey);
+  }
   return outcome;
 }
+
 async function clear(rawMediaId?: unknown): Promise<Outcome> {
-  const mediaId = rawMediaId ?? null;
+  const mediaId = typeof rawMediaId === "string" && rawMediaId ? rawMediaId : null;
   const db = await open();
-  const tx = db.transaction([SOURCES, BATCHES, ANNOTATIONS, CUES, META], "readwrite"), complete = done(tx);
-  const sources = tx.objectStore(SOURCES), batches = tx.objectStore(BATCHES), annotations = tx.objectStore(ANNOTATIONS), cues = tx.objectStore(CUES), meta = tx.objectStore(META);
+  const tx = db.transaction([SCOPES, ENTRIES, ANNOTATIONS, LEGACY_CUES, META], "readwrite");
+  const complete = done(tx);
+  const scopes = tx.objectStore(SCOPES);
+  const entries = tx.objectStore(ENTRIES);
+  const annotations = tx.objectStore(ANNOTATIONS);
+  const legacyCues = tx.objectStore(LEGACY_CUES);
+  const meta = tx.objectStore(META);
   let result: Outcome = { ok: false };
-  const all = sources.getAll(), allAnnotations = annotations.getAll(), allCues = cues.getAll();
+
   const generationRequest = meta.get("translationCacheGeneration");
   const episodeKey = mediaId == null ? null : `translationCacheGeneration:${mediaId}`;
   const episodeRequest = episodeKey ? meta.get(episodeKey) : null;
-  let readsRemaining = episodeRequest ? 5 : 4;
-  const clearRows = () => {
-    if (--readsRemaining !== 0) return;
-    const selected = mediaId == null ? all.result : all.result.filter((source: SourceRow) => source.mediaId === mediaId);
-    const selectedAnnotations = mediaId == null ? allAnnotations.result : allAnnotations.result.filter((row: AnnotationCacheRow) => row.mediaId === mediaId);
-    const selectedCues = mediaId == null ? allCues.result : allCues.result.filter((row: CueCacheRow) => row.identity.mediaId === mediaId);
-    const globalGeneration = Number(generationRequest.result?.value ?? 0) + (mediaId == null ? 1 : 0);
-    const episodeGeneration = episodeRequest ? Number(episodeRequest.result?.value ?? 0) + 1 : 0;
-    for (const source of selected) {
-      sources.delete(source.sourceId);
-      const matching = batches.index("sourceId").getAll(source.sourceId);
-      matching.onsuccess = () => { for (const batch of matching.result) batches.delete(batch.id); };
-    }
-    for (const row of selectedAnnotations) annotations.delete(row.cacheKey);
-    for (const row of selectedCues) cues.delete([row.identityKey, row.cueId]);
-    if (mediaId == null) meta.put({ key: "translationCacheGeneration", value: globalGeneration });
-    if (episodeKey) meta.put({ key: episodeKey, value: episodeGeneration });
-    result = { ok: true, generation: { global: globalGeneration, episode: episodeGeneration }, mediaId: mediaId ?? null };
-  };
-  all.onsuccess = allAnnotations.onsuccess = allCues.onsuccess = generationRequest.onsuccess = clearRows;
-  if (episodeRequest) episodeRequest.onsuccess = clearRows;
+  const totalRequest = meta.get(TOTAL_BYTES_KEY);
+
+  if (mediaId == null) {
+    let remaining = 2;
+    const clearAll = () => {
+      if (--remaining !== 0) return;
+      const globalGeneration = Number(generationRequest.result?.value ?? 0) + 1;
+      scopes.clear();
+      entries.clear();
+      annotations.clear();
+      legacyCues.clear();
+      meta.put({ key: "translationCacheGeneration", value: globalGeneration });
+      meta.put({ key: TOTAL_BYTES_KEY, value: 0 });
+      result = { ok: true, generation: { global: globalGeneration, episode: 0 }, mediaId: null };
+    };
+    generationRequest.onsuccess = totalRequest.onsuccess = clearAll;
+  } else {
+    const scopesReq = scopes.index("mediaId").getAll(mediaId);
+    const annotationsReq = annotations.index("mediaId").getAll(mediaId);
+    let legacyRemovedBytes = 0;
+    let remaining = 6;
+    const clearEpisode = () => {
+      if (--remaining !== 0) return;
+      const globalGeneration = Number(generationRequest.result?.value ?? 0);
+      const episodeGeneration = Number(episodeRequest?.result?.value ?? 0) + 1;
+      let removedBytes = legacyRemovedBytes;
+      for (const scope of scopesReq.result as CacheScopeRow[]) {
+        removedBytes += scope.bytes;
+        scopes.delete(scope.scopeKey);
+        const cursorReq = entries.index("scopeKey").openCursor(scope.scopeKey);
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          cursor.delete();
+          cursor.continue();
+        };
+      }
+      for (const row of annotationsReq.result as AnnotationCacheRow[]) {
+        removedBytes += row.bytes;
+        annotations.delete(row.cacheKey);
+      }
+      if (totalRequest.result && typeof totalRequest.result.value === "number" && Number.isFinite(totalRequest.result.value)) {
+        const nextTotal = Math.max(0, totalRequest.result.value - removedBytes);
+        meta.put({ key: TOTAL_BYTES_KEY, value: nextTotal });
+      } else {
+        meta.delete(TOTAL_BYTES_KEY);
+        totalBytesReady.delete(db);
+      }
+      meta.put({ key: episodeKey!, value: episodeGeneration });
+      result = { ok: true, generation: { global: globalGeneration, episode: episodeGeneration }, mediaId };
+    };
+    const legacyCursorReq = legacyCues.openCursor();
+    legacyCursorReq.onsuccess = () => {
+      const cursor = legacyCursorReq.result;
+      if (!cursor) { clearEpisode(); return; }
+      const row = cursor.value as LegacyCueRow;
+      const rowMedia = typeof row.mediaId === "string"
+        ? row.mediaId
+        : (isRecord(row.identity) && typeof row.identity.mediaId === "string" ? row.identity.mediaId : "");
+      if (rowMedia === mediaId) {
+        legacyRemovedBytes += Number(row.bytes ?? 0);
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+    legacyCursorReq.onerror = () => clearEpisode();
+    scopesReq.onsuccess = annotationsReq.onsuccess =
+      generationRequest.onsuccess = episodeRequest!.onsuccess = totalRequest.onsuccess = clearEpisode;
+  }
+
   await complete;
   forgetSessionCues(mediaId);
   return result;
 }
-async function source(sourceId: string): Promise<SourceRow | null> {
-  const db = await open();
-  const tx = db.transaction(SOURCES, "readonly");
-  const result = await requestResult(tx.objectStore(SOURCES).get(sourceId));
-  await done(tx);
-  return result ?? null;
-}
-async function touchSource(sourceId: string, inFlightMs = 30000): Promise<void> {
-  const db = await open();
-  const tx = db.transaction(SOURCES, "readwrite");
-  const complete = done(tx);
-  const store = tx.objectStore(SOURCES), request = store.get(sourceId);
-  request.onsuccess = () => { if (request.result) { request.result.lastUsedAt = Date.now(); request.result.inFlightUntil = Date.now() + inFlightMs; store.put(request.result); } };
-  await complete;
-}
+
 async function generation(rawMediaId?: unknown): Promise<Generation> {
   const mediaId = rawMediaId ?? null;
   const db = await open();
@@ -558,8 +609,9 @@ async function generation(rawMediaId?: unknown): Promise<Generation> {
   await donePromise;
   return result;
 }
+
 export interface CueCommitInput {
-  row: CueCacheRow;
+  row: CueEntryRow;
   generation: Generation;
   isCurrent(): boolean;
   replaceExisting?: true;
@@ -567,19 +619,59 @@ export interface CueCommitInput {
 export type CueCommitResult =
   | { ok: true; inserted: boolean; glossaryHits?: GlossaryCueHitEvidence }
   | { ok: false; reason: string; existingText?: string; existingGlossaryHits?: GlossaryCueHitEvidence };
+
+const DIFFERENT_POSITION_MS = 1000;
+let localPromotionEpoch = 0;
+
+export function sessionPromotionEpoch(): number {
+  return localPromotionEpoch;
+}
+
+function isDifferentTimelinePosition(a: CueEntryRow, b: CueEntryRow): boolean {
+  return (a.approxStartMs > 0 || b.approxStartMs > 0)
+    && Math.abs(a.approxStartMs - b.approxStartMs) >= DIFFERENT_POSITION_MS;
+}
+
+function pickFreeOccurrenceIndex(existingForHash: readonly CueEntryRow[]): number {
+  const used = new Set(existingForHash.map((entry) => entry.occurrenceIndex));
+  let occ = 0;
+  while (used.has(occ)) occ++;
+  return occ;
+}
+
 async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult> {
   const db = await open();
   // META 的 readwrite 排序覆盖会话提交与 clear。两者在 complete 后同步修改内存，事务中止时内存保持原样。
   const tx = db.transaction(META, "readwrite"), complete = done(tx), meta = tx.objectStore(META), row = clone(input.row);
-  const global = meta.get("translationCacheGeneration"), episode = meta.get(`translationCacheGeneration:${row.identity.mediaId}`);
+  const global = meta.get("translationCacheGeneration"), episode = meta.get(`translationCacheGeneration:${row.mediaId}`);
   await complete;
   if (!input.isCurrent()) return { ok: false, reason: "context_changed" };
   if (Number(global.result?.value ?? 0) !== input.generation.global || Number(episode.result?.value ?? 0) !== input.generation.episode) {
     return { ok: false, reason: "stale_generation" };
   }
-  let rows = sessionCues.get(row.identityKey);
-  if (!rows) sessionCues.set(row.identityKey, rows = new Map());
-  const first = rows.get(row.cueId);
+  let bucket = sessionScopes.get(row.scopeKey);
+  if (!bucket) {
+    bucket = {
+      scope: { scopeKey: row.scopeKey, mediaId: row.mediaId, lastUsedAt: Date.now(), bytes: 0, cueCount: 0 },
+      entries: new Map(),
+    };
+    sessionScopes.set(row.scopeKey, bucket);
+  }
+  let first = bucket.entries.get(row.contentKey);
+  if (first && input.replaceExisting !== true && isDifferentTimelinePosition(first, row)) {
+    // 片头插入相同短句时：若同位置已有条目则按原冲突逻辑处理，否则分配空槽避免反复重译。
+    const sameHash = [...bucket.entries.values()].filter((entry) => entry.textHash === row.textHash);
+    const sameSpot = sameHash.find((entry) => !isDifferentTimelinePosition(entry, row));
+    if (sameSpot) {
+      first = sameSpot;
+      row.occurrenceIndex = sameSpot.occurrenceIndex;
+      row.contentKey = sameSpot.contentKey;
+    } else {
+      first = undefined;
+      row.occurrenceIndex = pickFreeOccurrenceIndex(sameHash);
+      row.contentKey = cueContentKey(row.textHash, row.occurrenceIndex);
+    }
+  }
   if (first && first.text !== row.text && input.replaceExisting !== true) {
     return {
       ok: false,
@@ -589,30 +681,38 @@ async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult>
     };
   }
   const accepted = first?.text === row.text ? first : row;
-  accepted.lastUsedAt = Date.now();
-  rows.set(row.cueId, accepted);
+  updateEntryBytes(accepted);
+  const prevBytes = first?.bytes ?? 0;
+  bucket.entries.set(accepted.contentKey, accepted);
+  bucket.scope.lastUsedAt = Date.now();
+  bucket.scope.bytes = Math.max(0, bucket.scope.bytes - prevBytes + accepted.bytes);
+  bucket.scope.cueCount = bucket.entries.size;
   return {
     ok: true,
     inserted: !first,
     ...(accepted.glossaryHits ? { glossaryHits: clone(accepted.glossaryHits) } : {}),
   };
 }
-/** local 模式比较和写入同属一个事务；clear 和并发提交都不能插入其间。 */
+
+/** local 模式比较和写入同属一个 O(1) 事务：不扫描全表，仅在超额或片头短句位置碰撞时走窄分支。 */
 export async function commitCue(input: CueCommitInput, settings: CacheSettings = {}): Promise<CueCommitResult> {
-  if (!isTranslationSourceVersion(input.row.identity.sourceVersion)) return { ok: false, reason: "invalid_source_version" };
   if (settings.mode === "session") return commitSessionCue(input);
   const db = await open();
-  const tx = db.transaction([CUES, META], "readwrite"), complete = done(tx);
-  const cues = tx.objectStore(CUES), meta = tx.objectStore(META), row = clone(input.row);
-  const existing = cues.get([row.identityKey, row.cueId]);
-  const global = meta.get("translationCacheGeneration"), episode = meta.get(`translationCacheGeneration:${row.identity.mediaId}`);
-  let remaining = 3;
+  const baseTotal = totalBytesReady.has(db) ? 0 : await ensureTotalBytes(db);
+  const maxBytes = capacityOf(settings);
+  const tx = db.transaction([ENTRIES, SCOPES, META], "readwrite"), complete = done(tx);
+  const entries = tx.objectStore(ENTRIES), scopes = tx.objectStore(SCOPES), meta = tx.objectStore(META);
+  const row = clone(input.row);
+  const existingReq = entries.get([row.scopeKey, row.contentKey]);
+  const scopeReq = scopes.get(row.scopeKey);
+  const globalReq = meta.get("translationCacheGeneration");
+  const episodeReq = meta.get(`translationCacheGeneration:${row.mediaId}`);
+  const totalReq = meta.get(TOTAL_BYTES_KEY);
+  let remaining = 5;
   let result: CueCommitResult = { ok: false, reason: "stale_generation" };
-  const save = () => {
-    if (--remaining) return;
-    if (!input.isCurrent()) { result = { ok: false, reason: "context_changed" }; return; }
-    if (Number(global.result?.value ?? 0) !== input.generation.global || Number(episode.result?.value ?? 0) !== input.generation.episode) return;
-    const first: CueCacheRow | undefined = existing.result;
+  let nextTotal = baseTotal;
+  let protectedContentKey = row.contentKey;
+  const finishWrite = (first: CueEntryRow | undefined) => {
     if (first && first.text !== row.text && input.replaceExisting !== true) {
       result = {
         ok: false,
@@ -623,70 +723,294 @@ export async function commitCue(input: CueCommitInput, settings: CacheSettings =
       return;
     }
     const accepted = first?.text === row.text ? first : row;
-    accepted.lastUsedAt = Date.now(); updateCueBytes(accepted);
-    cues.put(accepted);
+    protectedContentKey = accepted.contentKey;
+    updateEntryBytes(accepted);
+    const prevBytes = first?.bytes ?? 0;
+    const deltaBytes = accepted.bytes - prevBytes;
+    const scopeRow: CacheScopeRow = scopeReq.result ?? {
+      scopeKey: row.scopeKey,
+      mediaId: row.mediaId,
+      lastUsedAt: Date.now(),
+      bytes: 0,
+      cueCount: 0,
+    };
+    scopeRow.lastUsedAt = Date.now();
+    scopeRow.bytes = Math.max(0, scopeRow.bytes + deltaBytes);
+    if (!first) scopeRow.cueCount += 1;
+    updateScopeBytes(scopeRow);
+    nextTotal = Math.max(0, Number(totalReq.result?.value ?? baseTotal) + deltaBytes);
+    entries.put(accepted);
+    scopes.put(scopeRow);
+    meta.put({ key: TOTAL_BYTES_KEY, value: nextTotal });
     result = {
       ok: true,
       inserted: !first,
       ...(accepted.glossaryHits ? { glossaryHits: clone(accepted.glossaryHits) } : {}),
     };
   };
-  existing.onsuccess = global.onsuccess = episode.onsuccess = save;
+  const save = () => {
+    if (--remaining) return;
+    if (!input.isCurrent()) { result = { ok: false, reason: "context_changed" }; return; }
+    if (Number(globalReq.result?.value ?? 0) !== input.generation.global || Number(episodeReq.result?.value ?? 0) !== input.generation.episode) return;
+    const first: CueEntryRow | undefined = existingReq.result;
+    if (first && input.replaceExisting !== true && isDifferentTimelinePosition(first, row)) {
+      const sameHash: CueEntryRow[] = [];
+      const cursorReq = entries.index("scopeKey").openCursor(row.scopeKey);
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor) {
+          const entry = cursor.value as CueEntryRow;
+          if (entry.textHash === row.textHash) sameHash.push(entry);
+          cursor.continue();
+          return;
+        }
+        const sameSpot = sameHash.find((entry) => !isDifferentTimelinePosition(entry, row));
+        if (sameSpot) {
+          row.occurrenceIndex = sameSpot.occurrenceIndex;
+          row.contentKey = sameSpot.contentKey;
+          finishWrite(sameSpot);
+        } else {
+          row.occurrenceIndex = pickFreeOccurrenceIndex(sameHash);
+          row.contentKey = cueContentKey(row.textHash, row.occurrenceIndex);
+          finishWrite(undefined);
+        }
+      };
+      return;
+    }
+    finishWrite(first);
+  };
+  existingReq.onsuccess = scopeReq.onsuccess = globalReq.onsuccess = episodeReq.onsuccess = totalReq.onsuccess = save;
   await complete;
-  if (result.ok) await enforceCap(db, capacityOf(settings));
+  if (result.ok && maxBytes > 0 && nextTotal > maxBytes) {
+    await enforceCap(db, maxBytes, row.scopeKey, protectedContentKey);
+  }
   return result;
 }
-/** bytes 包含其自身数字字段；迭代至十进制位宽稳定，容量统计等于实际序列化字节。 */
-function updateCueBytes(row: CueCacheRow): void {
-  let bytes = bytesOf(row);
-  while (bytes !== row.bytes) { row.bytes = bytes; bytes = bytesOf(row); }
-}
-export async function readCues(identityKey: string, settings: CacheSettings = {}): Promise<Array<{ id: string; text: string; glossaryHits?: GlossaryCueHitEvidence }>> {
-  const cutoff = retentionCutoff(settings);
-  const accepted: Array<{ id: string; text: string; glossaryHits?: GlossaryCueHitEvidence }> = [];
-  if (settings.mode === "session") {
-    const rows = sessionCues.get(identityKey);
-    if (!rows) return accepted;
-    for (const [cueId, row] of [...rows].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-      if (row.lastUsedAt < cutoff) { rows.delete(cueId); continue; }
-      row.lastUsedAt = Date.now();
-      accepted.push({
-        id: row.cueId,
-        text: row.text,
-        ...(row.glossaryHits ? { glossaryHits: clone(row.glossaryHits) } : {}),
-      });
+
+async function repairLegacyRows(
+  db: IDBDatabase,
+  scopeKey: string,
+  pairs: ReadonlyArray<{ legacy: LegacyCueRow; descriptor: CueContentDescriptor }>,
+): Promise<void> {
+  if (!pairs.length) return;
+  const baseTotal = await ensureTotalBytes(db);
+  const tx = db.transaction([ENTRIES, SCOPES, LEGACY_CUES, META], "readwrite");
+  const complete = done(tx);
+  const entries = tx.objectStore(ENTRIES);
+  const scopes = tx.objectStore(SCOPES);
+  const legacyCues = tx.objectStore(LEGACY_CUES);
+  const meta = tx.objectStore(META);
+  const scopeReq = scopes.get(scopeKey);
+  const totalReq = meta.get(TOTAL_BYTES_KEY);
+  const entryReqs = pairs.map(({ descriptor }) => entries.get([scopeKey, `${descriptor.textHash}#${descriptor.occurrenceIndex}`]));
+  let remaining = 2 + entryReqs.length;
+  const apply = () => {
+    if (--remaining !== 0) return;
+    let total = Number(totalReq.result?.value ?? baseTotal);
+    let scopeRow: CacheScopeRow | undefined = scopeReq.result;
+    const now = Date.now();
+    for (let i = 0; i < pairs.length; i++) {
+      const { legacy, descriptor } = pairs[i]!;
+      const existing = entryReqs[i]!.result as CueEntryRow | undefined;
+      const legacyBytes = Number(legacy.bytes ?? 0);
+      legacyCues.delete([legacy.identityKey, legacy.cueId]);
+      total = Math.max(0, total - legacyBytes);
+      if (existing) continue;
+      const mediaId = typeof legacy.mediaId === "string"
+        ? legacy.mediaId
+        : (isRecord(legacy.identity) && typeof legacy.identity.mediaId === "string" ? legacy.identity.mediaId : "");
+      if (!mediaId) continue;
+      const repaired: CueEntryRow = {
+        scopeKey,
+        contentKey: `${descriptor.textHash}#${descriptor.occurrenceIndex}`,
+        mediaId,
+        cueId: descriptor.id,
+        textHash: descriptor.textHash,
+        occurrenceIndex: descriptor.occurrenceIndex,
+        approxStartMs: descriptor.approxStartMs,
+        text: legacy.text,
+        ...(legacy.glossaryHits ? { glossaryHits: clone(legacy.glossaryHits) } : {}),
+        provenance: legacy.provenance ?? { blockId: "read-repair", generation: 0, planRevision: 0 },
+        createdAt: legacy.createdAt ?? now,
+        bytes: 0,
+      };
+      updateEntryBytes(repaired);
+      entries.put(repaired);
+      if (!scopeRow) scopeRow = { scopeKey, mediaId, lastUsedAt: now, bytes: 0, cueCount: 0 };
+      scopeRow.bytes += repaired.bytes;
+      scopeRow.cueCount += 1;
+      scopeRow.lastUsedAt = now;
+      total += repaired.bytes;
     }
-    if (!rows.size) sessionCues.delete(identityKey);
-    return accepted;
+    if (scopeRow) scopes.put(scopeRow);
+    meta.put({ key: TOTAL_BYTES_KEY, value: Math.max(0, total) });
+  };
+  scopeReq.onsuccess = totalReq.onsuccess = apply;
+  for (const req of entryReqs) req.onsuccess = apply;
+  await complete;
+}
+
+export async function readCues(scopeKey: string, settingsOrOptions: CacheSettings | ReadCuesOptions = {}): Promise<ReadCueHit[]> {
+  const { settings, queryCues, sourceVersion } = unpackReadArgs(settingsOrOptions);
+  if (settings.mode === "session") {
+    const bucket = sessionScopes.get(scopeKey);
+    if (!bucket) return [];
+    bucket.scope.lastUsedAt = Date.now();
+    return mapEntriesToHits([...bucket.entries.values()], queryCues);
   }
   const db = await open();
-  const tx = db.transaction(CUES, "readwrite"), complete = done(tx), cues = tx.objectStore(CUES);
-  const request = cues.index("identityKey").getAll(identityKey);
-  request.onsuccess = () => {
-    for (const row of request.result as CueCacheRow[]) {
-      if (row.lastUsedAt < cutoff) { cues.delete([row.identityKey, row.cueId]); continue; }
-      row.lastUsedAt = Date.now(); updateCueBytes(row); cues.put(row);
-      accepted.push({
-        id: row.cueId,
-        text: row.text,
-        ...(row.glossaryHits ? { glossaryHits: clone(row.glossaryHits) } : {}),
+  const useLegacy = typeof sourceVersion === "string" && sourceVersion.length > 0;
+  const stores = useLegacy ? [ENTRIES, SCOPES, LEGACY_CUES] : [ENTRIES, SCOPES];
+  const tx = db.transaction(stores, "readwrite"), complete = done(tx);
+  const entriesStore = tx.objectStore(ENTRIES);
+  const scopesStore = tx.objectStore(SCOPES);
+  const entriesReq = entriesStore.index("scopeKey").getAll(scopeKey);
+  const scopeReq = scopesStore.get(scopeKey);
+  const legacyReq = useLegacy ? tx.objectStore(LEGACY_CUES).index("byLegacyScope").getAll([scopeKey, sourceVersion]) : null;
+  const entryRows = await new Promise<{ entries: CueEntryRow[]; scope: CacheScopeRow | undefined; legacy: LegacyCueRow[] }>((resolve, reject) => {
+    let remaining = legacyReq ? 3 : 2;
+    const finish = () => {
+      if (--remaining !== 0) return;
+      const list = entriesReq.result as CueEntryRow[];
+      const scope = scopeReq.result as CacheScopeRow | undefined;
+      if (list.length > 0 && scope) {
+        // 单次 Scope touch：不再对每条 cue 重写 lastUsedAt。
+        scopesStore.put({ ...scope, lastUsedAt: Date.now() });
+      }
+      resolve({ entries: list, scope, legacy: legacyReq ? (legacyReq.result as LegacyCueRow[]) : [] });
+    };
+    entriesReq.onsuccess = scopeReq.onsuccess = finish;
+    if (legacyReq) legacyReq.onsuccess = finish;
+    entriesReq.onerror = scopeReq.onerror = () => reject(new Error("storage_idb_request"));
+    if (legacyReq) legacyReq.onerror = () => reject(new Error("storage_idb_request"));
+  });
+  await complete;
+
+  const hits = mapEntriesToHits(entryRows.entries, queryCues);
+  if (!entryRows.legacy.length) return hits;
+
+  const hitIds = new Set(hits.map((hit) => hit.id));
+  const legacyByCueId = new Map<string, LegacyCueRow>();
+  for (const row of entryRows.legacy) legacyByCueId.set(row.cueId, row);
+
+  const repairedPairs: Array<{ legacy: LegacyCueRow; descriptor: CueContentDescriptor }> = [];
+  if (queryCues && queryCues.length > 0) {
+    for (const descriptor of queryCues) {
+      if (hitIds.has(descriptor.id)) continue;
+      const legacy = legacyByCueId.get(descriptor.id);
+      if (!legacy) continue;
+      hits.push({
+        id: descriptor.id,
+        text: legacy.text,
+        ...(legacy.glossaryHits ? { glossaryHits: clone(legacy.glossaryHits) } : {}),
+      });
+      hitIds.add(descriptor.id);
+      repairedPairs.push({ legacy, descriptor });
+    }
+    if (repairedPairs.length) {
+      try { await repairLegacyRows(db, scopeKey, repairedPairs); }
+      catch { /* Read-Repair 写入失败不影响本次已返回的旧译文。 */ }
+    }
+  } else {
+    for (const legacy of entryRows.legacy) {
+      if (hitIds.has(legacy.cueId)) continue;
+      hits.push({
+        id: legacy.cueId,
+        text: legacy.text,
+        ...(legacy.glossaryHits ? { glossaryHits: clone(legacy.glossaryHits) } : {}),
+      });
+      hitIds.add(legacy.cueId);
+    }
+  }
+  return hits;
+}
+
+/** 切换 session → local 时把内存中的全部 Scope/CueEntry 原子刷入 IDB。 */
+export async function flushSessionToLocal(settings: CacheSettings = {}): Promise<{ ok: boolean; flushedCount: number }> {
+  localPromotionEpoch += 1;
+  if (!sessionScopes.size) return { ok: true, flushedCount: 0 };
+  const pending = [...sessionScopes.values()].map(({ scope, entries }) => ({
+    scope: clone(scope),
+    entries: [...entries.values()].map((entry) => clone(entry)),
+  }));
+  const db = await open();
+  const baseTotal = totalBytesReady.has(db) ? 0 : await ensureTotalBytes(db);
+  const tx = db.transaction([ENTRIES, SCOPES, META], "readwrite");
+  const complete = done(tx);
+  const entriesStore = tx.objectStore(ENTRIES);
+  const scopesStore = tx.objectStore(SCOPES);
+  const metaStore = tx.objectStore(META);
+  const totalReq = metaStore.get(TOTAL_BYTES_KEY);
+
+  const scopeReqs = pending.map((item) => scopesStore.get(item.scope.scopeKey));
+  const entryReqs: Array<{ entry: CueEntryRow; scopeKey: string; req: IDBRequest<unknown> }> = [];
+  for (const item of pending) {
+    for (const entry of item.entries) {
+      entryReqs.push({ entry, scopeKey: item.scope.scopeKey, req: entriesStore.get([item.scope.scopeKey, entry.contentKey]) });
+    }
+  }
+  let remaining = 1 + scopeReqs.length + entryReqs.length;
+  let flushedCount = 0;
+  let nextTotal = baseTotal;
+  const commit = () => {
+    if (--remaining !== 0) return;
+    let total = Number(totalReq.result?.value ?? baseTotal);
+    const scopeMap = new Map<string, CacheScopeRow>();
+    for (let i = 0; i < pending.length; i++) {
+      const existing = scopeReqs[i]!.result as CacheScopeRow | undefined;
+      scopeMap.set(pending[i]!.scope.scopeKey, existing ?? {
+        scopeKey: pending[i]!.scope.scopeKey,
+        mediaId: pending[i]!.scope.mediaId,
+        lastUsedAt: pending[i]!.scope.lastUsedAt,
+        bytes: 0,
+        cueCount: 0,
       });
     }
+    const dirtyScopes = new Set<string>();
+    for (const item of entryReqs) {
+      if (item.req.result) continue;
+      const entry = item.entry;
+      updateEntryBytes(entry);
+      entriesStore.put(entry);
+      const scopeRow = scopeMap.get(item.scopeKey)!;
+      scopeRow.bytes += entry.bytes;
+      scopeRow.cueCount += 1;
+      scopeRow.lastUsedAt = Math.max(scopeRow.lastUsedAt, Date.now());
+      dirtyScopes.add(item.scopeKey);
+      total += entry.bytes;
+      flushedCount += 1;
+    }
+    for (const scopeKey of dirtyScopes) scopesStore.put(scopeMap.get(scopeKey)!);
+    nextTotal = Math.max(0, total);
+    metaStore.put({ key: TOTAL_BYTES_KEY, value: nextTotal });
   };
+  totalReq.onsuccess = commit;
+  for (const req of scopeReqs) req.onsuccess = commit;
+  for (const item of entryReqs) item.req.onsuccess = commit;
   await complete;
-  return accepted;
+
+  for (const item of pending) {
+    const live = sessionScopes.get(item.scope.scopeKey);
+    if (!live) continue;
+    for (const entry of item.entries) live.entries.delete(entry.contentKey);
+    if (!live.entries.size) sessionScopes.delete(item.scope.scopeKey);
+  }
+  const maxBytes = capacityOf(settings);
+  if (maxBytes > 0 && nextTotal > maxBytes) {
+    await enforceCap(db, maxBytes);
+  }
+  return { ok: true, flushedCount };
 }
+
+/** 仅供测试/诊断检查：确认 Scope 删除逻辑与游标语义一致。 */
+export { deleteScopeEntriesCursor as _deleteScopeEntriesCursor };
+
 export {
   open,
-  registerSource,
-  source,
-  touchSource,
-  read,
   stats,
   clear,
-  commitBatch,
   readJapaneseAnnotation,
   commitJapaneseAnnotation,
   generation,
-  sha256Hex as hash
+  sha256Hex as hash,
 };

@@ -48,7 +48,6 @@ function sampleSettingsWithSecrets() {
     aiStyleGuide: "Keep tone natural.",
     aiWaitForFirstSubtitle: false,
     aiCacheMode: "local",
-    aiCacheRetentionDays: 90,
     aiCacheMaxMiB: 512,
     primaryFontSize: 30,
     secondaryFontSize: 32,
@@ -83,6 +82,7 @@ function sampleSettingsWithSecrets() {
       aiPromptCount: 2,
       aiPromptDismissed: false,
       aiCostAcknowledged: true,
+      localCachePromptPending: false,
     },
   };
 }
@@ -139,13 +139,14 @@ describe("settingsTransfer", () => {
     assert.deepEqual(parsed.settings.sites, { netflix: true });
     assert.deepEqual(parsed.skippedSites, ["futureVideoSite"]);
     assert.deepEqual(parsed.settings.guidance, { entrySeen: true });
-    const plan = transfer.planSettingsImport(parsed, [], "", undefined, {
+    const plan = transfer.planSettingsImport(parsed, [], "", undefined, undefined, {
       entrySeen: false,
       settingsSeen: true,
       panelSeen: false,
       aiPromptCount: 0,
       aiPromptDismissed: false,
       aiCostAcknowledged: false,
+      localCachePromptPending: false,
     });
     assert.deepEqual(plan.settingsPatch.guidance, {
       entrySeen: true,
@@ -154,7 +155,36 @@ describe("settingsTransfer", () => {
       aiPromptCount: 0,
       aiPromptDismissed: false,
       aiCostAcknowledged: false,
+      localCachePromptPending: false,
     });
+  });
+
+  it("ignores legacy aiCacheRetentionDays and prevents v1 session from overwriting local mode", () => {
+    const v1 = {
+      format: "bilayer-settings",
+      schemaVersion: 1,
+      settings: {
+        aiCacheMode: "session",
+        aiCacheRetentionDays: 30,
+        aiCacheMaxMiB: 128,
+      },
+    };
+    const parsed = transfer.parseAndValidateSettingsImport(JSON.stringify(v1));
+    assert.equal(parsed.ok, true);
+    assert.equal(Object.hasOwn(parsed.settings, "aiCacheRetentionDays"), false);
+    const planLocal = transfer.planSettingsImport(parsed, [], "", undefined, "local");
+    assert.equal(Object.hasOwn(planLocal.settingsPatch, "aiCacheMode"), false);
+    assert.equal(planLocal.settingsPatch.aiCacheMaxMiB, 128);
+
+    const v2 = {
+      format: "bilayer-settings",
+      schemaVersion: 2,
+      settings: { aiCacheMode: "session" },
+    };
+    const parsedV2 = transfer.parseAndValidateSettingsImport(JSON.stringify(v2));
+    assert.equal(parsedV2.ok, true);
+    const planV2 = transfer.planSettingsImport(parsedV2, [], "", undefined, "local");
+    assert.equal(planV2.settingsPatch.aiCacheMode, "session");
   });
 
   it.each([false, true])("roundtrips glossary enabled=%s but never backs up per-work terms", (enabled) => {
@@ -510,7 +540,8 @@ describe("settingsTransfer", () => {
       [],
       "",
       undefined,
-      { entrySeen: false, settingsSeen: true, panelSeen: true, aiPromptDismissed: true, aiCostAcknowledged: true, aiPromptCount: 2 },
+      undefined,
+      { entrySeen: false, settingsSeen: true, panelSeen: true, aiPromptDismissed: true, aiCostAcknowledged: true, aiPromptCount: 2, localCachePromptPending: false },
     );
     assert.deepEqual(plan.settingsPatch.guidance, {
       entrySeen: true,
@@ -519,6 +550,7 @@ describe("settingsTransfer", () => {
       aiPromptDismissed: true,
       aiCostAcknowledged: true,
       aiPromptCount: 2,
+      localCachePromptPending: false,
     });
   });
 });

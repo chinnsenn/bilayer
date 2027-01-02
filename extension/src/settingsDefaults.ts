@@ -8,7 +8,7 @@ import { GLOSSARY_DEFAULT_SOURCES } from "./glossary";
 import { getSite, staticSiteIds } from "./siteRegistry";
 import { STYLE_SUFFIXES, type StoredSettings, type ContentSettings, type TargetLanguage, type AiTargetLanguage, type SecondSubtitle } from "./settingsTypes";
 
-const LEGACY_TRANSLATION_PROMPT_ZH = "你是一位专业的影视字幕翻译员，也是目标语言的母语使用者。保留人名、专有名词和既有译名；结合上下文处理代词、时态、人物关系和语气。使用自然、简洁、适合屏幕阅读的字幕表达，不添加解释、注释或额外说明。";
+export const LEGACY_TRANSLATION_PROMPT_ZH = "你是一位专业的影视字幕翻译员，也是目标语言的母语使用者。保留人名、专有名词和既有译名；结合上下文处理代词、时态、人物关系和语气。使用自然、简洁、适合屏幕阅读的字幕表达，不添加解释、注释或额外说明。";
 export const DEFAULT_TRANSLATION_PROMPT = "You are a professional film and TV subtitle translator and a native speaker of the target language. Preserve personal names, proper nouns, and established translations; use context to resolve pronouns, tenses, relationships, and tone. Use natural, concise subtitle wording suited for on-screen reading, without adding explanations, notes, or extra commentary.";
 
 /** 只保留自定义指令。空值和历史内置文本均跟随默认。 */
@@ -24,14 +24,15 @@ export function resolveTranslationStyleGuide(value: unknown): string {
 export const TARGET_LANGUAGE_CODES = Object.freeze([
   "zh-Hans", "zh-Hant", "ja", "ko", "en", "es", "fr", "de", "it", "pt-BR", "ru", "ar", "hi",
 ] as const satisfies readonly TargetLanguage[]);
-export const CACHE_DEFAULTS = Object.freeze({ aiCacheMode: "session" as const, aiCacheRetentionDays: 30, aiCacheMaxMiB: 256 });
-export const CACHE_RANGES = Object.freeze({ aiCacheRetentionDays: 3650, aiCacheMaxMiB: 65536 });
+export const CACHE_DEFAULTS = Object.freeze({ aiCacheMode: "local" as const, aiCacheMaxMiB: 256 });
+export const CACHE_RANGES = Object.freeze({ aiCacheMaxMiB: 65536 });
 export const NUMBER_RANGES = Object.freeze({ aiContextCount: 4, aiStyleGuideBytes: 2000 });
 export const STYLE_ROLE_SUFFIXES = Object.freeze(STYLE_SUFFIXES);
 export const DEFAULT_MODEL_PARAMETERS = Object.freeze({ temperature: 0.2, top_p: null, max_tokens: null });
 export const DEFAULT_GUIDANCE = Object.freeze({
   entrySeen: false, settingsSeen: false, panelSeen: false,
   aiPromptCount: 0 as const, aiPromptDismissed: false, aiCostAcknowledged: false,
+  localCachePromptPending: false,
 });
 
 /** 使用语言标签而非界面偏好；脚本与地区均明确时，以显式脚本优先。 */

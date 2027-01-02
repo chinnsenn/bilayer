@@ -52,7 +52,8 @@ test("guidance reads normalize unknown stored shapes instead of trusting storage
       panelSeen: false,
       aiPromptCount: 0,
       aiPromptDismissed: false,
-      aiCostAcknowledged: false
+      aiCostAcknowledged: false,
+      localCachePromptPending: false,
     }
   });
 });

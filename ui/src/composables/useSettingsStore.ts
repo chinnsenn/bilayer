@@ -45,7 +45,7 @@ export interface SettingsStoreApi {
   /** 乐观写入共享默认；updater 在执行时读取最新设置。失败时按字段所有权回滚并保留这次更新等待重试。提交排队期间 writeState 为 saving */
   apply(input: SettingsUpdateInput): Promise<boolean>;
   selectProvider(id: string): Promise<boolean>;
-  importSettings(settings: SettingsImportPatch, providers?: readonly ExportedProvider[]): Promise<SettingsImportOutcome>;
+  importSettings(settings: SettingsImportPatch, providers?: readonly ExportedProvider[], schemaVersion?: 1 | 2): Promise<SettingsImportOutcome>;
   /** 重放最后一次失败的更新 */
   retryPending(): Promise<boolean>;
   setSavedToastPaused(paused: boolean): void;
@@ -238,13 +238,14 @@ export function createSettingsStore(): SettingsStoreApi {
   function importSettings(
     imported: SettingsImportPatch,
     importedProviders?: readonly ExportedProvider[],
+    schemaVersion?: 1 | 2,
   ): Promise<SettingsImportOutcome> {
     return serialize(async () => {
       if (stopped || readState.value !== "ready" || !settings.value) return { ok: false, errorCode: "unavailable" };
       const revisions = revisionsFor(Object.keys(imported));
       const result = importedProviders !== undefined && importedProviders.length > 0
-        ? await commitSettingsImport(imported, importedProviders)
-        : await commitSettingsImport(imported);
+        ? await commitSettingsImport(imported, importedProviders, schemaVersion)
+        : await commitSettingsImport(imported, undefined, schemaVersion);
       if (!result) return verifyStoredImport(imported);
       if (!result.ok) return result;
 

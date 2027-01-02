@@ -150,7 +150,7 @@ test("D115 0c1eec3 bdddb3f over-cap split UTF-8 responses persist only a valid r
     assert.equal(port.messages.at(-1).reason, "response_oversize");
     assert.deepEqual(port.accepted(), []);
     const cacheAfter = worker.idbSnapshot();
-    for (const table of ["cacheSources", "cacheBatches", "cues"]) {
+    for (const table of ["cacheScopes", "cueEntries", "cues"]) {
       assert.deepEqual(cacheAfter[table], cacheBefore[table] ?? []);
     }
   }

@@ -395,7 +395,14 @@ export function installPreviewChromeShim(options: PreviewShimOptions): () => voi
       if (!aiProviderId) aiProviderId = next.id;
     } else if (op.kind === "patch") {
       const idx = providers.findIndex((p) => p.id === op.id);
-      if (idx >= 0) providers[idx] = { ...providers[idx], ...op.patch };
+      if (idx >= 0) {
+        const { pendingSecrets, ...rest } = op.patch;
+        providers[idx] = {
+          ...providers[idx],
+          ...rest,
+          ...(pendingSecrets === null ? { pendingSecrets: undefined } : pendingSecrets ? { pendingSecrets } : {}),
+        };
+      }
     } else if (op.kind === "remove") {
       const nextList = providers.filter((p) => p.id !== op.id);
       providers.splice(0, providers.length, ...nextList);

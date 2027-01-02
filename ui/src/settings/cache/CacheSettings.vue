@@ -16,7 +16,7 @@ const props = defineProps<{ cache: CacheStatsController }>();
 const { t, i18next } = useTranslation();
 const { store } = useSettingsContext();
 const settings = computed(() => store.settings.value);
-const mode = computed(() => (settings.value?.aiCacheMode === "local" ? "local" : "session"));
+const mode = computed(() => (settings.value?.aiCacheMode === "session" ? "session" : "local"));
 const ranges = cacheRanges();
 const defaults = cacheDefaults();
 const limitsOpen = ref(false);
@@ -32,19 +32,20 @@ const storageHint = computed(() => {
   return `${modeHint} ${policyHint}`;
 });
 const limitFields = [
-  { key: "aiCacheRetentionDays", id: "cache-retention", label: "aiCacheRetention", unit: null },
   { key: "aiCacheMaxMiB", id: "cache-max", label: "cacheCapacity", unit: "MiB" },
 ] as const;
 const locale = computed(() => i18next.language.replace("_", "-"));
 const limitsSummary = computed(() => {
-  const retention = settings.value?.aiCacheRetentionDays ?? defaults.aiCacheRetentionDays;
   const capacity = settings.value?.aiCacheMaxMiB ?? defaults.aiCacheMaxMiB;
   const unlimited = t("cacheLimitUnlimited", { defaultValue: "Unlimited" });
-  const days = new Intl.NumberFormat(locale.value, { style: "unit", unit: "day", unitDisplay: "long" });
-  return `${retention ? days.format(retention) : unlimited} · ${capacity ? `${capacity.toLocaleString(locale.value)} MiB` : unlimited}`;
+  return capacity ? `${capacity.toLocaleString(locale.value)} MiB` : unlimited;
 });
-function setMode(value: string): void {
-  void store.apply({ aiCacheMode: value === "local" ? "local" : "session" });
+async function setMode(value: string): Promise<void> {
+  const next = value === "session" ? "session" : "local";
+  await store.apply({ aiCacheMode: next });
+  if (next === "local") {
+    await props.cache.flushSession?.();
+  }
 }
 /** 失焦提交：越界夹取、空值回默认；回写输入框，避免显示值与已存值不一致 */
 const limitFeedback = ref("");
@@ -59,7 +60,7 @@ async function commitLimit(key: CacheLimitKey, event: Event): Promise<void> {
     ? t("cacheLimitAdjusted", {
       defaultValue: "Value adjusted to {{p1}} {{p2}}.",
       p1: String(update[key]),
-      p2: key === "aiCacheMaxMiB" ? "MiB" : t("cacheDaysUnit", { defaultValue: "days" }),
+      p2: "MiB",
     })
     : "";
   await store.apply(update);
@@ -187,7 +188,7 @@ async function confirmClear(): Promise<void> {
       </div>
 
       <template v-if="mode === 'local'">
-        <BlSettingRow :label="t('cacheLimitsTitle', { defaultValue: 'Retention and capacity' })" :hint="limitsSummary">
+        <BlSettingRow :label="t('cacheLimitsTitle', { defaultValue: 'Storage capacity' })" :hint="limitsSummary">
           <template #control>
             <BlButton
               variant="text"
@@ -220,7 +221,7 @@ async function confirmClear(): Promise<void> {
                     aria-describedby="cache-unlimited-hint"
                     @change="commitLimit(field.key, $event)"
                   />
-                  <span class="cache-number-unit" aria-hidden="true">{{ field.unit ?? t('cacheDaysUnit') }}</span>
+                  <span class="cache-number-unit" aria-hidden="true">{{ field.unit }}</span>
                 </label>
               </div>
             </div>

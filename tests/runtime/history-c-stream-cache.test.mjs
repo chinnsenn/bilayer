@@ -102,10 +102,10 @@ test('D090 8feb2970 54cfb8be an identical recommit keeps the first persisted pro
       if (index) await h.time.tick(index * 17);
       const commit = await h.cache.createTranslationCacheCommit().prepare(identity);
       assert.deepEqual(plain(await commit.commit({identity,id:'0',text,...provenance,replaceExisting})),{ok:true,inserted:index === 0});
-      const rows = h.idb.snapshot('bilayer-background').cues;
+      const rows = h.idb.snapshot('bilayer-background').cueEntries;
       assert.equal(rows.length,1);
       const [row] = rows;
-      assert.deepEqual([row.cueId,row.text,row.provenance,row.createdAt,row.lastUsedAt], ['0',text,order[0],firstAt,h.time.now()]);
+      assert.deepEqual([row.cueId,row.text,row.provenance,row.createdAt], ['0',text,order[0],firstAt]);
     }
     assert.deepEqual(plain(await h.service.read(identity)),[{id:'0',text}]);
   }

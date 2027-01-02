@@ -141,7 +141,7 @@ test('D013 e2910ece annotation prepare distinguishes absent cache from unavailab
       async verifyContext() { return context; }, async readSettings() {
         return { enabled: true, aiJapaneseRuby: true, cacheIdentity: { providerId: 'fixture', model: 'fixture', modelParametersKey: '{}' },
           provider: { modelParameters: { temperature: null, top_p: null, max_tokens: null } }, aiCacheMode: cacheMode,
-          aiCacheMaxBytes: 64_000, aiCacheRetentionDays: 1, aiContextCount: 2 };
+          aiCacheMaxBytes: 64_000, aiContextCount: 2 };
       },
       candidateService: { async getCandidateBatch() { return { rows: [{ ...row, status: 'ready', reason: null }] }; } },
       cacheStore: { async generation() { if (fault === 'generation') throw new Error('IO failure'); return { global: 1, episode: 1 }; },

@@ -62,7 +62,6 @@ const GENERAL_NON_SECRET_KEYS = [
   "aiGlossarySources",
   "aiWaitForFirstSubtitle",
   "aiCacheMode",
-  "aiCacheRetentionDays",
   "aiCacheMaxMiB",
   "uiLanguage",
   "onboardingCompleted",
@@ -115,6 +114,7 @@ const GUIDANCE_BOOL_KEYS = [
   "panelSeen",
   "aiPromptDismissed",
   "aiCostAcknowledged",
+  "localCachePromptPending",
 ] as const;
 
 const BCP47_PATTERN = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
@@ -501,8 +501,6 @@ function validateField(key: keyof ContentSettings, value: unknown): unknown {
       return typeof value === "string" && utf8ByteLength(value) <= NUMBER_RANGES.aiStyleGuideBytes ? value : null;
     case "aiCacheMode":
       return typeof value === "string" && ALLOWED_CACHE_MODES.has(value) ? value : null;
-    case "aiCacheRetentionDays":
-      return isSafeIntInRange(value, 0, CACHE_RANGES.aiCacheRetentionDays) ? value : null;
     case "aiCacheMaxMiB":
       return isSafeIntInRange(value, 0, CACHE_RANGES.aiCacheMaxMiB) ? value : null;
     case "uiLanguage": {
@@ -572,6 +570,7 @@ export function validateSettingsImportPatch(settings: unknown, schemaVersion: 1 
       providers = checkedProviders;
       continue;
     }
+    if (key === "aiCacheRetentionDays") continue;
     if (!NON_SECRET_KEY_SET.has(key)) return { ok: false, errorCode: "unknown_key", detail: key };
     if (key === "sites") {
       const checkedSites = validateSites(value);
@@ -609,6 +608,7 @@ function isProviderUsable(provider: unknown): boolean {
  */
 export function planSettingsImport(
   imported: {
+    schemaVersion?: 1 | 2;
     settings: SettingsImportPatch;
     providers?: readonly ExportedProvider[];
     skippedSites?: readonly string[];
@@ -616,6 +616,7 @@ export function planSettingsImport(
   existingProviders: unknown,
   existingAiProviderId = "",
   existingSites?: unknown,
+  existingAiCacheMode?: "session" | "local",
   existingGuidance?: unknown,
 ): SettingsImportPlan {
   const existingList = Array.isArray(existingProviders)
@@ -691,6 +692,13 @@ export function planSettingsImport(
   const settingsPatch: Partial<ContentSettings> = {
     ...(imported.settings as Partial<ContentSettings>),
   };
+  if (
+    imported.schemaVersion === 1
+    && imported.settings.aiCacheMode === "session"
+    && (existingAiCacheMode ?? "local") === "local"
+  ) {
+    delete settingsPatch.aiCacheMode;
+  }
   if (imported.settings.sites) {
     settingsPatch.sites = { ...normalizeSitePreferences(existingSites), ...imported.settings.sites };
   }
@@ -740,6 +748,6 @@ export function prepareImportedSettingsUpdate(
   existingSites?: unknown,
   existingGuidance?: unknown,
 ): { update: Partial<ContentSettings>; skippedProviderId: boolean } {
-  const plan = planSettingsImport({ settings: imported }, existingProviders, "", existingSites, existingGuidance);
+  const plan = planSettingsImport({ settings: imported }, existingProviders, "", existingSites, undefined, existingGuidance);
   return { update: plan.settingsPatch, skippedProviderId: plan.skippedProviderId };
 }

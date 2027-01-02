@@ -67,8 +67,8 @@ sequenceDiagram
   participant AI as User AI Provider
 
   Page->>CS: Report candidate tracks & native selection
-  CS->>BG: Verify route/media identity & compute sourceVersion (SHA-256)
-  BG->>Cache: Check matching sourceVersion + provider params
+  CS->>BG: Verify route/media identity & compute content-addressed cue keys
+  BG->>Cache: Check matching Scope + content-addressed cues (with legacy Read-Repair)
   alt Native subtitle matches target language (Auto/Native)
     CS->>CS: Render site caption directly (no AI call)
   else Cache hit
@@ -80,7 +80,7 @@ sequenceDiagram
     BG->>BG: Re-check live credential/header snapshot before dispatch
     BG->>AI: Stream block request (bounded single repair on gaps)
     AI-->>BG: Validated cue lines
-    BG->>Cache: Commit to session memory (default) or local IDB
+    BG->>Cache: Commit to local IDB (default, 256 MiB LRU) or session memory
     BG-->>CS: Deliver lines & update seen glossary terms
   end
 ```

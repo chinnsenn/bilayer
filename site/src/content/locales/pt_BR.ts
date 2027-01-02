@@ -283,7 +283,7 @@ export const pt_BR: SiteCopy = {
       },
       {
         key: "Cache de tradução",
-        value: "Por padrão, só na memória da sessão (apagada quando o processo em segundo plano reinicia). O cache local opcional no IndexedDB fica vinculado a um resumo SHA-256 da linha do tempo original.",
+        value: "Salvo localmente no IndexedDB por padrão (LRU por capacidade de 256 MiB e endereçamento por conteúdo por obra) para evitar retraduções. Você pode mudar para memória da sessão nas Configurações.",
       },
       {
         key: "Glossário e contexto",

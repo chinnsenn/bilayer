@@ -47,7 +47,14 @@ export function createBackgroundSettings({ runtime }: { runtime: typeof chrome }
         if (runtime.runtime.lastError) reject(new Error("storage unavailable")); else resolve();
       });
     });
-    await migrateStorage({ storage: { get: read, set } });
+    const remove = typeof runtime.storage.local.remove === "function"
+      ? (keys: string[]) => new Promise<void>((resolve, reject) => {
+        runtime.storage.local.remove(keys, () => {
+          if (runtime.runtime.lastError) reject(new Error("storage unavailable")); else resolve();
+        });
+      })
+      : undefined;
+    await migrateStorage({ storage: { get: read, set, ...(remove ? { remove } : {}) } });
     const defaults = createDefaultSettings(runtime.i18n.getUILanguage());
     const stored = await read(Object.keys(defaults));
     // 只补真正缺失的默认键，避免把用户在初始化期间保存的值退回旧快照。

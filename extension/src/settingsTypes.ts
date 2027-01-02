@@ -68,6 +68,7 @@ export interface GuidanceState {
   aiPromptCount: GuidancePromptCount;
   aiPromptDismissed: boolean;
   aiCostAcknowledged: boolean;
+  localCachePromptPending: boolean;
 }
 
 /** primary / secondary 始终指屏幕上 / 下位置，与逻辑第一 / 第二字幕无关。 */
@@ -103,7 +104,6 @@ export type StoredSettings = RoleStyle<"primary"> & RoleStyle<"secondary"> & {
   aiWaitForFirstSubtitle: boolean;
   aiCacheMode: "session" | "local";
   /** 0 不限；上限由 CACHE_RANGES 定义。 */
-  aiCacheRetentionDays: number;
   aiCacheMaxMiB: number;
   uiLanguage: UiLanguage;
   onboardingCompleted: boolean;

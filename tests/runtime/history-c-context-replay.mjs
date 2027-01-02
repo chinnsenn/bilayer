@@ -25,7 +25,7 @@ export async function observeContext({contextBefore,limit = 4,items = [first,sec
   const expectedItems = repair ? items : [items[0]];
   assert.equal(channel.open({contextBefore,items:expectedItems.map(item),expectedIds:expectedItems.map(({id})=>id)}).ok,true);
   await waitFor(() => channel.messages.some(terminal));
-  return {requests, outcome:channel.messages.find(terminal),cues:(worker.idbSnapshot()?.cues ?? []).map(({cueId})=>cueId)};
+  return {requests, outcome:channel.messages.find(terminal),cues:(worker.idbSnapshot()?.cueEntries ?? []).map(({cueId})=>cueId)};
 }
 
 export async function replayContext(limit = 4) {

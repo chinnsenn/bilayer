@@ -48,7 +48,6 @@ export function createPlaybackSettings({
     value.aiTargetLanguage = normalizeAiTargetLanguage(value.aiTargetLanguage);
     for (const [key, max] of [
       ["aiContextCount", NUMBER_RANGES.aiContextCount],
-      ["aiCacheRetentionDays", 3650],
       ["aiCacheMaxMiB", 65536],
     ] as const)
       if (!Number.isInteger(value[key]) || value[key] < 0 || value[key] > max)

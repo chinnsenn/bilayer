@@ -14,8 +14,8 @@ import type { Provider, ProviderMutation } from "../../../../extension/src/setti
 import { createProviderMutations } from "../../../../extension/src/background/provider_mutations";
 import type { DiagnosticsController } from "../../settings/usage/useDiagnostics";
 
-const mocks = vi.hoisted(() => ({ mutateProvider: vi.fn(), getCacheStats: vi.fn(), runCacheAction: vi.fn() }));
-vi.mock("@/lib/runtime", () => ({ getCacheStats: mocks.getCacheStats, mutateProvider: mocks.mutateProvider }));
+const mocks = vi.hoisted(() => ({ mutateProvider: vi.fn(), getCacheStats: vi.fn(), runCacheAction: vi.fn(), flushSessionCache: vi.fn(async () => ({ ok: true })) }));
+vi.mock("@/lib/runtime", () => ({ getCacheStats: mocks.getCacheStats, mutateProvider: mocks.mutateProvider, flushSessionCache: mocks.flushSessionCache }));
 vi.mock("../../settings/cache/cacheActions", () => ({ runCacheAction: mocks.runCacheAction }));
 
 let focused: Host | null = null;
@@ -350,7 +350,7 @@ describe("cache usage and limits", () => {
     return mount(component("../../settings/cache/CacheSettings.vue"), { cache: useCacheStats(() => "session") });
   }
   function localSettings(): void {
-    Object.assign(store.settings.value, { aiCacheMode: "local", aiCacheRetentionDays: 30, aiCacheMaxMiB: 256 });
+    Object.assign(store.settings.value, { aiCacheMode: "local", aiCacheMaxMiB: 256 });
   }
   function numberField(root: Host, id: string): Host {
     const node = descendants(root).find((item) => item.tag === "input" && item.props["aria-labelledby"] === id);
@@ -406,25 +406,22 @@ describe("cache usage and limits", () => {
     localSettings();
     const root = cacheView();
     await flush();
-    expect(text(root)).toContain("30 days · 256 MiB");
+    expect(text(root)).toContain("256 MiB");
     expect(descendants(root).some((node) => node.tag === "input" && node.props.type === "number")).toBe(false);
     await click(named(root, "cacheLimitsAdjust"));
-    expect(numberField(root, "cache-retention-title").props.value).toBe("30");
     expect(numberField(root, "cache-max-title").props.value).toBe("256");
-    expect(text(root)).toContain("cacheDaysUnit");
     expect(text(root)).toContain("MiB");
     expect(text(root)).toContain("cacheLimitHelp");
   });
-  it("会话模式不显示保留时间与容量", async () => {
+  it("会话模式不显示容量上限", async () => {
     const root = cacheView();
     await flush();
     expect(descendants(root).some((node) => node.tag === "input" && node.props.type === "number")).toBe(false);
   });
   it.each([
-    ["cache-retention-title", "3651", "aiCacheRetentionDays", 3650],
-    ["cache-retention-title", "0", "aiCacheRetentionDays", 0],
     ["cache-max-title", "65537", "aiCacheMaxMiB", 65536],
     ["cache-max-title", "65536", "aiCacheMaxMiB", 65536],
+    ["cache-max-title", "0", "aiCacheMaxMiB", 0],
   ])("%s 提交 %s 时夹取到 %s=%s", async (id, raw, key, expected) => {
     localSettings();
     const root = cacheView();
@@ -432,7 +429,7 @@ describe("cache usage and limits", () => {
     (numberField(root, id).props.onChange as (event: unknown) => void)({ target: { value: raw, validity: { badInput: false } } });
     await flush();
     expect(store.apply).toHaveBeenLastCalledWith({ [key]: expected });
-    if (Number(raw) > (key === "aiCacheMaxMiB" ? 65536 : 3650)) expect(text(root)).toContain("cacheLimitAdjusted");
+    if (Number(raw) > 65536) expect(text(root)).toContain("cacheLimitAdjusted");
   });
 });
 
