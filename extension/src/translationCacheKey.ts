@@ -55,6 +55,7 @@ export async function translationSourceVersion(cues: readonly TranslationSourceC
 
 export const DEFAULT_STYLE_GUIDE_KEY = "default";
 export const LEGACY_DEFAULT_STYLE_GUIDE_HASHES: ReadonlySet<string> = new Set([
+  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "d1d788121f985edc4ff31ae6567fc9b453efde182a24e1252eed81bdd4492e5f",
   "238eaf3e1490605acd4b9940468560c08981cc0ea85c7a228cafe5bee6290592",
 ]);
@@ -147,7 +148,14 @@ export function matchContentAddressedCues<T extends { textHash: string; occurren
     if (qList.length === eList.length) {
       const byOcc = new Map<number, T>();
       for (const e of eList) byOcc.set(e.occurrenceIndex, e);
-      if (qList.every((q) => byOcc.has(q.occurrenceIndex))) {
+      // 仅当按序号直连的每对时间戳都与整体位移一致时走快速路径，避免片头插句分配空槽后重看错配。
+      const aligned = qList.every((q) => {
+        const entry = byOcc.get(q.occurrenceIndex);
+        if (!entry) return false;
+        if (q.approxStartMs === 0 && entry.approxStartMs === 0) return true;
+        return Math.abs(q.approxStartMs - (entry.approxStartMs + deltaMs)) <= MAX_SHIFTED_MATCH_DISTANCE_MS;
+      });
+      if (aligned) {
         for (const q of qList) matchedById.set(q.id, byOcc.get(q.occurrenceIndex)!);
         continue;
       }

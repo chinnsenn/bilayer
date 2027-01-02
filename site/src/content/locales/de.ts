@@ -283,7 +283,7 @@ export const de: SiteCopy = {
       },
       {
         key: "Übersetzungs-Cache",
-        value: "Standardmäßig nur im Sitzungsspeicher (wird beim Neustart des Hintergrundprozesses geleert). Der optionale lokale IndexedDB-Cache ist an einen SHA-256-Hash der Quellzeitleiste gebunden.",
+        value: "Standardmäßig lokal in IndexedDB gespeichert (256 MiB kapazitätsbasiertes LRU, pro Werk inhaltsadressiert), damit beim erneuten Ansehen keine doppelten KI-Anfragen nötig sind. In den Einstellungen jederzeit auf Sitzungsspeicher umschaltbar.",
       },
       {
         key: "Glossar und Kontext",

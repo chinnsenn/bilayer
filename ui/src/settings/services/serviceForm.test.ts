@@ -187,7 +187,10 @@ const serviceModules = {
   "@/components/soft/BlCard.vue": { default: card },
   "@/components/soft/BlSettingRow.vue": { default: field },
   "@/components/soft/BlSwitch.vue": { default: Vue.defineComponent({ props: ["modelValue"], emits: ["update:modelValue"], setup: (props, { emit }) => () => Vue.h("button", { type: "button", role: "switch", "aria-checked": props.modelValue, onClick: () => emit("update:modelValue", !props.modelValue) }) }) },
-  "@/lib/storage": { writeSettings: vi.fn(async () => {}) },
+  "@/lib/storage": {
+    readStoredSettings: vi.fn(async () => ({ aiCacheMode: "local" })),
+    writeSettings: vi.fn(async () => {}),
+  },
   "./ServiceHeaders.vue": { default: headers },
   "./ServiceTestResult.vue": { default: testResult },
   "./serviceDialog": controller, "./providerOps": providerOps, "./presets": presets, "./diagnostics": diagnostics, "./services/diagnostics": diagnostics,

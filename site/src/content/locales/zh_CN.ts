@@ -283,7 +283,7 @@ export const zh_CN: SiteCopy = {
       },
       {
         key: "译文缓存策略",
-        value: "默认仅存后台内存（后台重启即清）；切换为本地 IndexedDB 缓存后，每条译文绑定来源字幕时间线的 SHA-256 摘要。",
+        value: "默认保存在本机 IndexedDB（按作品隔离、256 MiB 容量 LRU、内容寻址），重看免重复请求 AI；可随时在设置中切回仅存后台内存。",
       },
       {
         key: "术语表与剧情背景",

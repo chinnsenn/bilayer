@@ -5,6 +5,7 @@
 import { isRecord } from "./types";
 import { openBackgroundDb as open } from "./background_db";
 import {
+  cueContentKey,
   matchContentAddressedCues,
   sha256Hex,
   type CueContentDescriptor,
@@ -258,6 +259,22 @@ async function enforceCap(
     return;
   }
 
+  // 1. 超额时先分批游标淘汰旧表 cues，避免一次性 .getAll() 读取整张旧表。
+  await new Promise<void>((resolve) => {
+    if (total <= maxBytes) { resolve(); return; }
+    const cursorReq = legacyCues.openCursor();
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (!cursor || total <= maxBytes) { resolve(); return; }
+      const row = cursor.value as LegacyCueRow;
+      cursor.delete();
+      total = Math.max(0, total - Number(row.bytes ?? 0));
+      cursor.continue();
+    };
+    cursorReq.onerror = () => resolve();
+  });
+
+  // 2. 使用 cursor 按 lastUsedAt 升序淘汰旧 Scope；第一遍跳过受保护的当前 Scope。
   const stepScopes = () => new Promise<void>((resolve) => {
     if (total <= maxBytes) { resolve(); return; }
     const cursorReq = scopes.index("lastUsedAt").openCursor();
@@ -286,30 +303,27 @@ async function enforceCap(
     };
   }
 
+  // 3. 若仍超额，通过游标收集轻量注音元信息淘汰（避免 .getAll() 拉取整条 selections）。
   if (total > maxBytes) {
-    const [allAnnotations, allLegacy] = await new Promise<[AnnotationCacheRow[], LegacyCueRow[]]>((resolve) => {
-      const aReq = annotations.getAll();
-      const lReq = legacyCues.getAll();
-      let left = 2;
-      const doneBoth = () => { if (--left === 0) resolve([aReq.result, lReq.result]); };
-      aReq.onsuccess = lReq.onsuccess = doneBoth;
-      aReq.onerror = lReq.onerror = () => resolve([[], []]);
+    const annotationCandidates = await new Promise<Array<{ cacheKey: string; at: number; bytes: number }>>((resolve) => {
+      const list: Array<{ cacheKey: string; at: number; bytes: number }> = [];
+      const cursorReq = annotations.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (!cursor) { resolve(list); return; }
+        const row = cursor.value as AnnotationCacheRow;
+        if (row.cacheKey !== protectedAnnotationKey) {
+          list.push({ cacheKey: row.cacheKey, at: row.lastUsedAt ?? row.createdAt, bytes: Number(row.bytes ?? 0) });
+        }
+        cursor.continue();
+      };
+      cursorReq.onerror = () => resolve(list);
     });
-    const annotationCandidates = allAnnotations
-      .filter((row) => row.cacheKey !== protectedAnnotationKey)
-      .sort((a, b) => (a.lastUsedAt ?? a.createdAt) - (b.lastUsedAt ?? b.createdAt));
+    annotationCandidates.sort((a, b) => a.at - b.at);
     for (const row of annotationCandidates) {
       if (total <= maxBytes) break;
       annotations.delete(row.cacheKey);
       total = Math.max(0, total - row.bytes);
-    }
-    if (total > maxBytes) {
-      const legacyCandidates = [...allLegacy].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
-      for (const row of legacyCandidates) {
-        if (total <= maxBytes) break;
-        legacyCues.delete([row.identityKey, row.cueId]);
-        total = Math.max(0, total - Number(row.bytes ?? 0));
-      }
     }
   }
 
@@ -516,13 +530,13 @@ async function clear(rawMediaId?: unknown): Promise<Outcome> {
   } else {
     const scopesReq = scopes.index("mediaId").getAll(mediaId);
     const annotationsReq = annotations.index("mediaId").getAll(mediaId);
-    const legacyReq = legacyCues.getAll();
+    let legacyRemovedBytes = 0;
     let remaining = 6;
     const clearEpisode = () => {
       if (--remaining !== 0) return;
       const globalGeneration = Number(generationRequest.result?.value ?? 0);
       const episodeGeneration = Number(episodeRequest?.result?.value ?? 0) + 1;
-      let removedBytes = 0;
+      let removedBytes = legacyRemovedBytes;
       for (const scope of scopesReq.result as CacheScopeRow[]) {
         removedBytes += scope.bytes;
         scopes.delete(scope.scopeKey);
@@ -538,15 +552,6 @@ async function clear(rawMediaId?: unknown): Promise<Outcome> {
         removedBytes += row.bytes;
         annotations.delete(row.cacheKey);
       }
-      for (const row of legacyReq.result as LegacyCueRow[]) {
-        const rowMedia = typeof row.mediaId === "string"
-          ? row.mediaId
-          : (isRecord(row.identity) && typeof row.identity.mediaId === "string" ? row.identity.mediaId : "");
-        if (rowMedia === mediaId) {
-          removedBytes += Number(row.bytes ?? 0);
-          legacyCues.delete([row.identityKey, row.cueId]);
-        }
-      }
       if (totalRequest.result && typeof totalRequest.result.value === "number" && Number.isFinite(totalRequest.result.value)) {
         const nextTotal = Math.max(0, totalRequest.result.value - removedBytes);
         meta.put({ key: TOTAL_BYTES_KEY, value: nextTotal });
@@ -557,7 +562,22 @@ async function clear(rawMediaId?: unknown): Promise<Outcome> {
       meta.put({ key: episodeKey!, value: episodeGeneration });
       result = { ok: true, generation: { global: globalGeneration, episode: episodeGeneration }, mediaId };
     };
-    scopesReq.onsuccess = annotationsReq.onsuccess = legacyReq.onsuccess =
+    const legacyCursorReq = legacyCues.openCursor();
+    legacyCursorReq.onsuccess = () => {
+      const cursor = legacyCursorReq.result;
+      if (!cursor) { clearEpisode(); return; }
+      const row = cursor.value as LegacyCueRow;
+      const rowMedia = typeof row.mediaId === "string"
+        ? row.mediaId
+        : (isRecord(row.identity) && typeof row.identity.mediaId === "string" ? row.identity.mediaId : "");
+      if (rowMedia === mediaId) {
+        legacyRemovedBytes += Number(row.bytes ?? 0);
+        cursor.delete();
+      }
+      cursor.continue();
+    };
+    legacyCursorReq.onerror = () => clearEpisode();
+    scopesReq.onsuccess = annotationsReq.onsuccess =
       generationRequest.onsuccess = episodeRequest!.onsuccess = totalRequest.onsuccess = clearEpisode;
   }
 
@@ -600,6 +620,25 @@ export type CueCommitResult =
   | { ok: true; inserted: boolean; glossaryHits?: GlossaryCueHitEvidence }
   | { ok: false; reason: string; existingText?: string; existingGlossaryHits?: GlossaryCueHitEvidence };
 
+const DIFFERENT_POSITION_MS = 1000;
+let localPromotionEpoch = 0;
+
+export function sessionPromotionEpoch(): number {
+  return localPromotionEpoch;
+}
+
+function isDifferentTimelinePosition(a: CueEntryRow, b: CueEntryRow): boolean {
+  return (a.approxStartMs > 0 || b.approxStartMs > 0)
+    && Math.abs(a.approxStartMs - b.approxStartMs) >= DIFFERENT_POSITION_MS;
+}
+
+function pickFreeOccurrenceIndex(existingForHash: readonly CueEntryRow[]): number {
+  const used = new Set(existingForHash.map((entry) => entry.occurrenceIndex));
+  let occ = 0;
+  while (used.has(occ)) occ++;
+  return occ;
+}
+
 async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult> {
   const db = await open();
   // META 的 readwrite 排序覆盖会话提交与 clear。两者在 complete 后同步修改内存，事务中止时内存保持原样。
@@ -618,7 +657,21 @@ async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult>
     };
     sessionScopes.set(row.scopeKey, bucket);
   }
-  const first = bucket.entries.get(row.contentKey);
+  let first = bucket.entries.get(row.contentKey);
+  if (first && input.replaceExisting !== true && isDifferentTimelinePosition(first, row)) {
+    // 片头插入相同短句时：若同位置已有条目则按原冲突逻辑处理，否则分配空槽避免反复重译。
+    const sameHash = [...bucket.entries.values()].filter((entry) => entry.textHash === row.textHash);
+    const sameSpot = sameHash.find((entry) => !isDifferentTimelinePosition(entry, row));
+    if (sameSpot) {
+      first = sameSpot;
+      row.occurrenceIndex = sameSpot.occurrenceIndex;
+      row.contentKey = sameSpot.contentKey;
+    } else {
+      first = undefined;
+      row.occurrenceIndex = pickFreeOccurrenceIndex(sameHash);
+      row.contentKey = cueContentKey(row.textHash, row.occurrenceIndex);
+    }
+  }
   if (first && first.text !== row.text && input.replaceExisting !== true) {
     return {
       ok: false,
@@ -630,7 +683,7 @@ async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult>
   const accepted = first?.text === row.text ? first : row;
   updateEntryBytes(accepted);
   const prevBytes = first?.bytes ?? 0;
-  bucket.entries.set(row.contentKey, accepted);
+  bucket.entries.set(accepted.contentKey, accepted);
   bucket.scope.lastUsedAt = Date.now();
   bucket.scope.bytes = Math.max(0, bucket.scope.bytes - prevBytes + accepted.bytes);
   bucket.scope.cueCount = bucket.entries.size;
@@ -641,7 +694,7 @@ async function commitSessionCue(input: CueCommitInput): Promise<CueCommitResult>
   };
 }
 
-/** local 模式比较和写入同属一个 O(1) 事务：不扫描全表，仅在超额时按 Scope LRU 淘汰。 */
+/** local 模式比较和写入同属一个 O(1) 事务：不扫描全表，仅在超额或片头短句位置碰撞时走窄分支。 */
 export async function commitCue(input: CueCommitInput, settings: CacheSettings = {}): Promise<CueCommitResult> {
   if (settings.mode === "session") return commitSessionCue(input);
   const db = await open();
@@ -658,11 +711,8 @@ export async function commitCue(input: CueCommitInput, settings: CacheSettings =
   let remaining = 5;
   let result: CueCommitResult = { ok: false, reason: "stale_generation" };
   let nextTotal = baseTotal;
-  const save = () => {
-    if (--remaining) return;
-    if (!input.isCurrent()) { result = { ok: false, reason: "context_changed" }; return; }
-    if (Number(globalReq.result?.value ?? 0) !== input.generation.global || Number(episodeReq.result?.value ?? 0) !== input.generation.episode) return;
-    const first: CueEntryRow | undefined = existingReq.result;
+  let protectedContentKey = row.contentKey;
+  const finishWrite = (first: CueEntryRow | undefined) => {
     if (first && first.text !== row.text && input.replaceExisting !== true) {
       result = {
         ok: false,
@@ -673,6 +723,7 @@ export async function commitCue(input: CueCommitInput, settings: CacheSettings =
       return;
     }
     const accepted = first?.text === row.text ? first : row;
+    protectedContentKey = accepted.contentKey;
     updateEntryBytes(accepted);
     const prevBytes = first?.bytes ?? 0;
     const deltaBytes = accepted.bytes - prevBytes;
@@ -697,10 +748,41 @@ export async function commitCue(input: CueCommitInput, settings: CacheSettings =
       ...(accepted.glossaryHits ? { glossaryHits: clone(accepted.glossaryHits) } : {}),
     };
   };
+  const save = () => {
+    if (--remaining) return;
+    if (!input.isCurrent()) { result = { ok: false, reason: "context_changed" }; return; }
+    if (Number(globalReq.result?.value ?? 0) !== input.generation.global || Number(episodeReq.result?.value ?? 0) !== input.generation.episode) return;
+    const first: CueEntryRow | undefined = existingReq.result;
+    if (first && input.replaceExisting !== true && isDifferentTimelinePosition(first, row)) {
+      const sameHash: CueEntryRow[] = [];
+      const cursorReq = entries.index("scopeKey").openCursor(row.scopeKey);
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if (cursor) {
+          const entry = cursor.value as CueEntryRow;
+          if (entry.textHash === row.textHash) sameHash.push(entry);
+          cursor.continue();
+          return;
+        }
+        const sameSpot = sameHash.find((entry) => !isDifferentTimelinePosition(entry, row));
+        if (sameSpot) {
+          row.occurrenceIndex = sameSpot.occurrenceIndex;
+          row.contentKey = sameSpot.contentKey;
+          finishWrite(sameSpot);
+        } else {
+          row.occurrenceIndex = pickFreeOccurrenceIndex(sameHash);
+          row.contentKey = cueContentKey(row.textHash, row.occurrenceIndex);
+          finishWrite(undefined);
+        }
+      };
+      return;
+    }
+    finishWrite(first);
+  };
   existingReq.onsuccess = scopeReq.onsuccess = globalReq.onsuccess = episodeReq.onsuccess = totalReq.onsuccess = save;
   await complete;
   if (result.ok && maxBytes > 0 && nextTotal > maxBytes) {
-    await enforceCap(db, maxBytes, row.scopeKey, row.contentKey);
+    await enforceCap(db, maxBytes, row.scopeKey, protectedContentKey);
   }
   return result;
 }
@@ -845,6 +927,7 @@ export async function readCues(scopeKey: string, settingsOrOptions: CacheSetting
 
 /** 切换 session → local 时把内存中的全部 Scope/CueEntry 原子刷入 IDB。 */
 export async function flushSessionToLocal(settings: CacheSettings = {}): Promise<{ ok: boolean; flushedCount: number }> {
+  localPromotionEpoch += 1;
   if (!sessionScopes.size) return { ok: true, flushedCount: 0 };
   const pending = [...sessionScopes.values()].map(({ scope, entries }) => ({
     scope: clone(scope),

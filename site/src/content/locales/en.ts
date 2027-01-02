@@ -283,7 +283,7 @@ export const en: SiteCopy = {
       },
       {
         key: "Translation cache",
-        value: "Session memory by default (cleared when the background restarts). Optional local IndexedDB caching binds to a SHA-256 digest of the source timeline.",
+        value: "Local IndexedDB by default (256 MiB capacity-based LRU, content-addressed per work) so rewatching avoids repeat AI calls. Switch to session-only memory anytime in Settings.",
       },
       {
         key: "Glossary & context",

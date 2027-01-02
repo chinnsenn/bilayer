@@ -376,3 +376,173 @@ test("diagnostic and cache clear preserve each other's records", async () => {
   await modules.cache.clear();
   assert.equal((await modules.diagnostics.detail(handle.id, handle.generation)).record.state, "pending");
 });
+
+test("0.4.0 default empty-string styleGuide hash migrates and Read-Repairs into cueEntries", async () => {
+  const harness = createIndexedDBHarness();
+  const emptySha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const sourceVersion = "c".repeat(64);
+  await seedV11DatabaseWithLegacyCues(harness, [{
+    identityKey: "legacy-040",
+    cueId: "0",
+    text: "旧版默认风格译文",
+    bytes: 32,
+    identity: {
+      mediaId: "netflix:42",
+      sourceTrackKey: "track-en",
+      sourceVersion,
+      sourceLanguage: "en",
+      targetLanguage: "zh-Hans",
+      providerId: "old-id",
+      endpoint: "https://api.invalid/v1/chat/completions",
+      apiKind: "chat_completions",
+      model: "m",
+      modelParametersKey: "{}",
+      promptVersion: "line-v2",
+      styleGuideKey: emptySha256,
+    },
+  }]);
+  const { store, key } = await storeFor(harness);
+  const scopeKey = JSON.stringify([
+    "netflix:42", "track-en", "en", "zh-Hans",
+    "https://api.invalid/v1/chat/completions", "chat_completions", "m", "{}", "line-v2", "default",
+  ]);
+  const cues = await key.buildCueContentDescriptors([{ startMs: 1000, endMs: 2000, text: "Hello." }]);
+  const hits = await store.readCues(scopeKey, { mode: "local", cues, sourceVersion });
+  assert.deepEqual(structuredClone(hits), [{ id: "0", text: "旧版默认风格译文" }]);
+  assert.equal(harness.snapshot("bilayer-background").cueEntries.length, 1);
+  assert.equal(harness.snapshot("bilayer-background").cues.length, 0);
+});
+
+test.each(["local", "session"])("intro-inserted duplicate short phrase allocates a free occurrence slot in %s mode and preserves rewatch alignment", async (mode) => {
+  const harness = createIndexedDBHarness();
+  const { store, key } = await storeFor(harness);
+  const scopeKey = JSON.stringify([
+    "netflix:42", "track-en", "en", "zh-Hans",
+    "https://api.invalid/v1/chat/completions", "chat_completions", "m", "{}", "line-v2", "default",
+  ]);
+  const textHash = await key.sha256Hex("Right.");
+  const generation = await store.generation("netflix:42");
+  const commit = (occ, startMs, text, cueId) => store.commitCue({
+    generation,
+    isCurrent: () => true,
+    row: makeCueRow({ scopeKey, cueId, textHash, occurrenceIndex: occ, approxStartMs: startMs, text }),
+  }, { mode });
+
+  assert.equal((await commit(0, 60_000, "没错（60s）", "0")).ok, true);
+  assert.equal((await commit(1, 120_000, "对啊（120s）", "1")).ok, true);
+  // 同一时间点冲突文本仍返回 conflict
+  assert.equal((await commit(0, 60_000, "冲突译文", "0")).reason, "conflict");
+  // 片头 5s 插入相同短句（时间线 occ=0）：分配空槽 occ=2，不冲突也不覆盖 60s
+  const introRes = await commit(0, 5_000, "好的（5s）", "intro");
+  assert.equal(introRes.ok, true);
+  assert.equal(introRes.inserted, true);
+
+  // 重看（含 +10s 整体漂移）三条都能精确对齐
+  const rewatch = [
+    { id: "q0", textHash, occurrenceIndex: 0, approxStartMs: 5_000 },
+    { id: "q1", textHash, occurrenceIndex: 1, approxStartMs: 70_000 },
+    { id: "q2", textHash, occurrenceIndex: 2, approxStartMs: 130_000 },
+  ];
+  assert.deepEqual(structuredClone(await store.readCues(scopeKey, { settings: { mode }, cues: rewatch })), [
+    { id: "q0", text: "好的（5s）" },
+    { id: "q1", text: "没错（60s）" },
+    { id: "q2", text: "对啊（120s）" },
+  ]);
+});
+
+test("failed schema rebuild rolls back the old database and opener retries", async () => {
+  const harness = createIndexedDBHarness();
+  await new Promise((resolve, reject) => {
+    const request = harness.indexedDB.open("bilayer-background", 3);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore("cacheSources", { keyPath: "sourceId" });
+      db.createObjectStore("cacheBatches", { keyPath: "id" });
+      db.createObjectStore("meta", { keyPath: "key" });
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(["cacheSources", "meta"], "readwrite");
+      tx.objectStore("cacheSources").put({ sourceId: "legacy", texts: ["old"] });
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onabort = tx.onerror = () => reject(tx.error);
+    };
+  });
+  const originalOpen = harness.indexedDB.open;
+  let fail = true;
+  harness.indexedDB.open = (...args) => {
+    const request = originalOpen(...args);
+    let upgrade;
+    Object.defineProperty(request, "onupgradeneeded", {
+      set(callback) { upgrade = callback; },
+      get() {
+        return (event) => {
+          upgrade?.(event);
+          if (fail) throw new Error("synthetic_upgrade_failure");
+        };
+      },
+    });
+    return request;
+  };
+  const { store } = await storeFor(harness);
+  await assert.rejects(store.open(), /synthetic_upgrade_failure/);
+  assert.equal(harness.snapshot("bilayer-background").cacheSources[0].sourceId, "legacy");
+  fail = false;
+  assert.equal((await store.open()).version, 12);
+  assert.equal(harness.snapshot("bilayer-background").cacheSources, undefined);
+});
+
+test("enforceCap evicts legacy cues and annotations via cursor without calling getAll", async () => {
+  const harness = createIndexedDBHarness();
+  const sourceVersion = "d".repeat(64);
+  await seedV11DatabaseWithLegacyCues(harness, [
+    {
+      identityKey: "legacy-big",
+      cueId: "0",
+      text: "旧".repeat(400),
+      bytes: 1200,
+      identity: {
+        mediaId: "netflix:old",
+        sourceTrackKey: "track-en",
+        sourceVersion,
+        sourceLanguage: "en",
+        targetLanguage: "zh-Hans",
+        endpoint: "https://api.invalid/v1/chat/completions",
+        apiKind: "chat_completions",
+        model: "m",
+        modelParametersKey: "{}",
+        promptVersion: "line-v2",
+        styleGuideKey: "default",
+      },
+    },
+  ]);
+  const { store } = await storeFor(harness);
+  const gen = await store.generation("netflix:42");
+  // 先预热 totalBytes 账本，再拦截后续 enforceCap 中的 getAll 调用
+  await store.commitCue({
+    generation: gen,
+    isCurrent: () => true,
+    row: makeCueRow({ text: "预热" }),
+  }, { maxBytes: 0 });
+  const db = await store.open();
+  const origTx = db.transaction.bind(db);
+  db.transaction = (...args) => {
+    const tx = origTx(...args);
+    const origStore = tx.objectStore.bind(tx);
+    tx.objectStore = (name) => {
+      const os = origStore(name);
+      if (name === "cues" || name === "japaneseAnnotationRows") {
+        os.getAll = () => { throw new Error(`unexpected getAll on ${name}`); };
+      }
+      return os;
+    };
+    return tx;
+  };
+  await store.commitCue({
+    generation: gen,
+    isCurrent: () => true,
+    row: makeCueRow({ cueId: "1", textHash: "b".repeat(64), text: "新译文" }),
+  }, { maxBytes: 800 });
+  assert.equal(harness.snapshot("bilayer-background").cues.length, 0);
+});

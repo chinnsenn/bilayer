@@ -70,14 +70,22 @@ test("AI prompt claims require the sender's current playback identity", async ()
 });
 
 test("playback content may clear only its own verified translation cache slice", async () => {
-  const worker = createWorker(async () => new Response("", { status: 500 }), {
+  const sseBody = (text) => new Response(
+    `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`,
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+  const worker = createWorker(async () => sseBody("0\t译文\n"), {
     aiCacheMode: "local",
     aiCacheMaxMiB: 256,
   });
   const seed = async (mediaId, tabId, url) => {
     const port = worker.connectBlock({ id: "extension-id", frameId: 0, url, tab: { id: tabId, url } });
     port.open({ blockId: `seed-${mediaId}`, contextKey: mediaId, mediaId, items: [{ id: "0", text: "A" }], expectedIds: ["0"] });
-    // Even without upstream completion, verify clear authorization on verified mediaId below.
+    const deadline = Date.now() + 2000;
+    while (Date.now() < deadline) {
+      if (port.messages.some((m) => m?.type === "block.completed" || m?.type === "block.failed")) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     port.disconnect();
   };
   await seed("netflix:42", 5101, "https://www.netflix.com/watch/42");
@@ -85,6 +93,8 @@ test("playback content may clear only its own verified translation cache slice",
   const bytesOf = async (mediaId) =>
     (await worker.asSettings({ type: "BILAYER_GET_TRANSLATION_CACHE_STATS", mediaId })).currentEpisodeBytes;
   const cleared = async () => (await bytesOf("netflix:42")) === 0 && (await bytesOf("netflix:43")) === 0;
+  assert.ok((await bytesOf("netflix:42")) > 0, "清除前 netflix:42 应有缓存字节");
+  assert.ok((await bytesOf("netflix:43")) > 0, "清除前 netflix:43 应有缓存字节");
 
   const otherSender = { id: "extension-id", tab: { id: 5102, url: "https://www.netflix.com/watch/43" } };
   assert.equal((await worker({
@@ -104,6 +114,7 @@ test("playback content may clear only its own verified translation cache slice",
   assert.equal(clearResult.ok, true);
   assert.equal(clearResult.mediaId, "netflix:42");
   assert.equal(await bytesOf("netflix:42"), 0, "本片已清空");
+  assert.ok((await bytesOf("netflix:43")) > 0, "另一片缓存必须保留");
 
   // 设置页仍保留管理面：统计只对它开放，清全部仍然可用。
   assert.equal((await worker({ type: "BILAYER_GET_TRANSLATION_CACHE_STATS" })).errorCode, "configuration");

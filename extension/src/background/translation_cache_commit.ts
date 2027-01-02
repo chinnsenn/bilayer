@@ -124,10 +124,16 @@ export function createTranslationCacheCommit({ settings = {}, policy, onConflict
   const resolvedPolicy = async (): Promise<store.CacheSettings> => policy ? await policy.read() : settings;
   async function prepare(identity: CompleteTranslationIdentity, isCurrent: () => boolean = () => true) {
     const scopeKey = translationIdentityKey(identity);
-    // 一个提交会话只解析一次政策；世代与政策并行读取，clear 仍按世代拒绝迟到写入。
+    // 一个提交会话默认解析一次政策；若播放中途刷盘切到 local，则仅在该时刻重新读取政策以持久化后续字幕。
     const [generation, resolved] = await Promise.all([store.generation(identity.mediaId), resolvedPolicy()]);
+    let activePolicy = resolved;
+    let seenPromotionEpoch = store.sessionPromotionEpoch();
     return { async commit(input: CueCommit): Promise<store.CueCommitResult> {
       if (translationIdentityKey(input.identity) !== scopeKey) return { ok: false, reason: "context_changed" };
+      if (activePolicy.mode === "session" && policy && store.sessionPromotionEpoch() !== seenPromotionEpoch) {
+        seenPromotionEpoch = store.sessionPromotionEpoch();
+        activePolicy = await policy.read();
+      }
       const now = Date.now();
       const sourceForHash = typeof input.sourceText === "string" && input.sourceText.trim()
         ? normalizeCueText(input.sourceText)
@@ -157,7 +163,7 @@ export function createTranslationCacheCommit({ settings = {}, policy, onConflict
           createdAt: now,
           bytes: 0,
         },
-      }, resolved);
+      }, activePolicy);
       if (!result.ok && result.reason === "conflict") await onConflict?.({ ...input, existingText: result.existingText! });
       return result;
     } };

@@ -319,5 +319,6 @@ test("partial guidance import preserves existing stored guidance flags", async (
     aiPromptDismissed: true,
     aiCostAcknowledged: true,
     aiPromptCount: 3,
+    localCachePromptPending: false,
   });
 });

@@ -7,7 +7,7 @@ import BlDialog from "@/components/soft/BlDialog.vue";
 import BlSettingRow from "@/components/soft/BlSettingRow.vue";
 import BlSwitch from "@/components/soft/BlSwitch.vue";
 import BlTag from "@/components/soft/BlTag.vue";
-import { writeSettings } from "@/lib/storage";
+import { readStoredSettings, writeSettings } from "@/lib/storage";
 import ServiceTemplatePicker from "./ServiceTemplatePicker.vue";
 import ServiceForm from "./ServiceForm.vue";
 import { useServiceDialog, type ServiceStep } from "./serviceDialog";
@@ -29,6 +29,8 @@ const browser = computed(() => props.browser
 const state = useServiceDialog(() => browser.value);
 const { step, busy, saving, tested, saveError } = state;
 const saveLocally = ref(true);
+const providerSaved = ref(false);
+let cacheModeLoadSeq = 0;
 const form = ref<InstanceType<typeof ServiceForm>>();
 const stepName = computed(() => t(({
   1: "serviceStepTemplate",
@@ -36,8 +38,16 @@ const stepName = computed(() => t(({
   3: "serviceStepTest",
 })[step.value]));
 watch(() => props.open, (open) => {
+  const seq = ++cacheModeLoadSeq;
+  providerSaved.value = false;
   if (open) {
     saveLocally.value = true;
+    void readStoredSettings(["aiCacheMode"])
+      .then((stored) => {
+        if (seq !== cacheModeLoadSeq) return;
+        saveLocally.value = stored.aiCacheMode !== "session";
+      })
+      .catch(() => undefined);
     state.open();
   } else state.close();
 }, { immediate: true });
@@ -78,9 +88,17 @@ async function test(): Promise<void> {
 async function complete(): Promise<void> {
   if (!form.value?.validate()) return;
   if (!tested.value) return;
-  if (!(await state.save())) return;
+  if (!providerSaved.value) {
+    if (!(await state.save())) return;
+    providerSaved.value = true;
+  }
   if (props.firstService) {
-    await writeSettings({ aiCacheMode: saveLocally.value ? "local" : "session" }).catch(() => undefined);
+    try {
+      await writeSettings({ aiCacheMode: saveLocally.value ? "local" : "session" });
+    } catch {
+      saveError.value = "providerWriteFailed";
+      return;
+    }
   }
   close();
   emit("saved");

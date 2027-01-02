@@ -280,3 +280,28 @@ test.each(["episode", "global"])("an aborted %s clear preserves cues and generat
   assert.deepEqual(structuredClone(await local.read(identity)), []);
   assert.equal((await lease.commit(input)).reason, "stale_generation");
 });
+
+test("in-flight session commit switches to local IDB after flushSessionToLocal and mode flip", async () => {
+  const modeState = { aiCacheMode: "session", aiCacheMaxMiB: 256 };
+  const { cache, store, identity, harness } = await setup({}, modeState);
+  const session = await cache.prepare(identity);
+  assert.equal((await session.commit({
+    identity, id: "0", sourceText: "First", text: "第一句", blockId: "b", generation: 1, planRevision: 1,
+  })).ok, true);
+
+  // 播放途中切到保存在本机：刷盘并将后续字幕持久化到 IndexedDB
+  modeState.aiCacheMode = "local";
+  const flushed = await store.flushSessionToLocal({ mode: "local", maxBytes: 256 * 1024 * 1024 });
+  assert.equal(flushed.ok, true);
+  assert.equal(flushed.flushedCount, 1);
+
+  assert.equal((await session.commit({
+    identity, id: "1", sourceText: "Second", text: "第二句", blockId: "b", generation: 1, planRevision: 1,
+  })).ok, true);
+
+  const restarted = await reload(harness, { policyPreferences: { aiCacheMode: "local", aiCacheMaxMiB: 256 } });
+  assert.deepEqual(structuredClone(await restarted.cache.read(identity)), [
+    { id: "0", text: "第一句" },
+    { id: "1", text: "第二句" },
+  ]);
+});
