@@ -44,7 +44,7 @@ export function draftFromTemplate(entry: TemplateEntry): { name: string; endpoin
 }
 
 
-/** 本地服务（Ollama 精确端点）无需凭证；其余端点必须有凭证才能列模型/测试 */
-export function isKeylessEndpoint(endpoint: string): boolean {
+/** 本地 Ollama 精确端点（用于模型列表为空时的本地提示） */
+export function isOllamaEndpoint(endpoint: string): boolean {
   return endpoint === LOCAL_ENDPOINT;
 }

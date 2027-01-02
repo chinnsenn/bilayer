@@ -11,7 +11,7 @@ import type { Provider } from "@/lib/storage";
 import { createProviderMutations, type ProviderMutations } from "../../../../extension/src/background/provider_mutations";
 import { describeConnectionTest, describeModelsFailure, describeProviderError, filterModels, modelsFromResult } from "./diagnostics";
 import { inspectEndpointInput, isAcceptableEndpoint, normalizeProviderEndpoint, originPattern, parseEndpointInput } from "./endpoint";
-import { draftFromTemplate, isKeylessEndpoint, providerEndpointLabel, templateList } from "./presets";
+import { draftFromTemplate, isOllamaEndpoint, providerEndpointLabel, templateList } from "./presets";
 import {
   addProvider, commitProviders, patchProvider, removeProvider, selectedProvider,
   visibleProviders,
@@ -109,10 +109,10 @@ describe("templates", () => {
     for (const template of templateList(t)) if (template.endpoint) expect(isAcceptableEndpoint(template.endpoint)).toBe(true);
   });
 
-  it("only the Ollama endpoint is keyless", () => {
-    expect(isKeylessEndpoint("http://localhost:11434/v1/chat/completions")).toBe(true);
-    expect(isKeylessEndpoint("https://api.deepseek.com/v1/chat/completions")).toBe(false);
-    expect(isKeylessEndpoint("")).toBe(false);
+  it("identifies only the exact Ollama endpoint for empty catalog hints", () => {
+    expect(isOllamaEndpoint("http://localhost:11434/v1/chat/completions")).toBe(true);
+    expect(isOllamaEndpoint("https://api.deepseek.com/v1/chat/completions")).toBe(false);
+    expect(isOllamaEndpoint("")).toBe(false);
   });
 
   it("empty service lists expose no current provider", () => {

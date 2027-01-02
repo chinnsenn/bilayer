@@ -5,6 +5,7 @@ import type { Provider } from "../../../../extension/src/settingsTypes";
 import BlButton from "@/components/soft/BlButton.vue";
 import BlCard from "@/components/soft/BlCard.vue";
 import BlDialog from "@/components/soft/BlDialog.vue";
+import BlNotice from "@/components/soft/BlNotice.vue";
 import ServiceForm from "./ServiceForm.vue";
 import { useServiceDialog } from "./serviceDialog";
 
@@ -19,6 +20,13 @@ const form = ref<InstanceType<typeof ServiceForm>>();
 const editHeading = ref<HTMLHeadingElement>();
 const providerName = computed(() => props.provider.name || t("providerUnnamed"));
 const editTitle = computed(() => t("serviceDialogEditTitle", { p1: providerName.value }));
+const pendingHint = computed(() => {
+  const pending = props.provider.pendingSecrets;
+  if (pending?.credential && pending?.headers) return t("servicePendingBothHint");
+  if (pending?.credential) return t("servicePendingApiKeyHint");
+  if (pending?.headers) return t("servicePendingHeadersHint");
+  return "";
+});
 state.open(props.provider);
 onMounted(() => {
   if (!props.modelOnly) editHeading.value?.focus();
@@ -61,6 +69,7 @@ async function save(): Promise<void> {
       <h2 id="group-services-title" ref="editHeading" tabindex="-1" class="service-edit-title">
         {{ editTitle }}
       </h2>
+      <BlNotice v-if="pendingHint" state="warning" :message="pendingHint" />
       <ServiceForm
         ref="form"
         :state="state"

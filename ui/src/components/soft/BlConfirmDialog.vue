@@ -79,6 +79,7 @@ function confirm(): void {
           <AlertDialogTitle class="bl2-dialog-title">{{ title }}</AlertDialogTitle>
           <AlertDialogDescription class="bl2-dialog-description">{{ description }}</AlertDialogDescription>
         </header>
+        <slot />
         <p v-if="error" :id="errorId" class="bl2-confirm-error" role="alert">{{ error }}</p>
         <footer class="bl2-dialog-footer">
           <BlButton ref="cancelButton" :disabled="busy" @click="cancel">{{ cancelLabel }}</BlButton>

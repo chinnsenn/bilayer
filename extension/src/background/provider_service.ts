@@ -248,7 +248,7 @@ export function createProviderService({ runtime, settings, context, health = cre
     let snapshot: ProviderSnapshot;
     try {
       provider = await resolveTarget(message.target);
-      if (!provider || !providerIsConfigured(provider) || typeof provider.endpoint !== "string" || provider.endpoint && !isValidEndpoint(provider.endpoint, provider.apiKind)) {
+      if (!provider || typeof provider.endpoint !== "string" || provider.endpoint && !isValidEndpoint(provider.endpoint, provider.apiKind)) {
         return { ok: false, errorCode: "configuration", requestCount: 0 };
       }
       snapshot = providerSnapshot(provider);
@@ -288,16 +288,11 @@ export function createProviderService({ runtime, settings, context, health = cre
         endpointMatchesApiKind(raw, apiKind) && url.href === raw;
     } catch { return false; }
   }
-  function providerIsConfigured(provider: Provider | null): boolean {
-    if (!provider) return false;
-    return typeof provider.credential === "string" && Boolean(provider.credential.trim()) ||
-      provider.endpoint === LOCAL_ENDPOINT;
-  }
   async function aiReadinessSnapshot() {
     const stored = await settings.read({ providers: [], aiProviderId: DEFAULT_SETTINGS.aiProviderId, uiLanguage: "auto" });
     const provider = pickProvider(stored.providers, stored.aiProviderId);
     let cacheIdentity: TranslationCacheIdentity | null = null;
-    let configured = providerIsConfigured(provider) && !configurationFailure(provider, {}, true);
+    let configured = !configurationFailure(provider, {}, true);
     if (provider) {
       try {
         const snapshot = providerSnapshot(provider);
@@ -316,7 +311,10 @@ export function createProviderService({ runtime, settings, context, health = cre
   }
   function configurationFailure(provider: Provider | null, stored: JsonObject, annotation = false): string | null {
     if (!provider) return "provider_missing";
-    if (!providerIsConfigured(provider)) return "credential_missing";
+    const pending = isRecord(provider.pendingSecrets) ? provider.pendingSecrets : null;
+    if (pending?.credential === true && (typeof provider.credential !== "string" || !provider.credential.trim())) {
+      return "credential_missing";
+    }
     if (typeof provider.model !== "string" || !MODEL_PATTERN.test(provider.model)) return "model_invalid";
     if (typeof provider.endpoint !== "string" || provider.endpoint && !isValidEndpoint(provider.endpoint, provider.apiKind)) return "endpoint_invalid";
     try { providerSnapshot(provider); } catch { return "provider_configuration_invalid"; }

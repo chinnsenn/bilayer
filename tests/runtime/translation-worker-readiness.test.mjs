@@ -85,7 +85,7 @@ test("AI readiness answers provider configuration and localized hints without an
   // 已配置时连“未配置”那句文案都不去解析；两条轨道文案各自独立解析（none 与 unread 的证据不同）
 });
 
-test("a credential-less provider counts as ready only when it is the keyless local endpoint", async () => {
+test("providers without an API key count as ready on local and remote endpoints", async () => {
   const fetcher = async () => {
     throw new Error("must not reach the network");
   };
@@ -113,24 +113,26 @@ test("a credential-less provider counts as ready only when it is the keyless loc
     unreadNotice: noticeText("en", "noticeSubtitleTracksUnread"),
   });
 
-  // 远端端点没有凭证（哪怕只是空白）＝不可用，与 popup 的“获取模型/测试连通性”门槛一致
-  const remote = createWorker(fetcher, {
-    providers: [
-      { id: "custom", name: "Custom", endpoint: "https://provider.example/v1/chat/completions", model: "m", credential: "   " },
-    ],
-    aiProviderId: "custom",
-  });
-  assert.deepEqual(stripInitialHealth(await remote(readinessRequest, sender)), {
-    ok: true,
-    configured: false,
-    cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
-    providerName: "Custom",
-    billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
-    notice: noticeText("en", "noticeProviderMissing"),
-    tracksNotice: noticeText("en", "noticeSubtitleTracksMissing"),
-    noSubtitlesNotice: noticeText("en", "noticeNoSubtitles"),
-    unreadNotice: noticeText("en", "noticeSubtitleTracksUnread"),
-  });
+  // 远端端点同样允许空或纯空白凭证（发请求时省略 Authorization 头）
+  for (const credential of ["", "   "]) {
+    const remote = createWorker(fetcher, {
+      providers: [
+        { id: "custom", name: "Custom", endpoint: "https://provider.example/v1/chat/completions", model: "m", credential },
+      ],
+      aiProviderId: "custom",
+    });
+    assert.deepEqual(stripInitialHealth(await remote(readinessRequest, sender)), {
+      ok: true,
+      configured: true,
+      cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
+      providerName: "Custom",
+      billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
+      notice: null,
+      tracksNotice: noticeText("en", "noticeSubtitleTracksMissing"),
+      noSubtitlesNotice: noticeText("en", "noticeNoSubtitles"),
+      unreadNotice: noticeText("en", "noticeSubtitleTracksUnread"),
+    });
+  }
 
   // 没有与 aiProviderId 匹配的条目：与翻译侧 pickProvider() 的判定一致，按未配置处理
   const missing = createWorker(fetcher, { providers: [], aiProviderId: "openai" });
@@ -264,9 +266,9 @@ test("readiness hints follow the stored uiLanguage bundle and fetch it only once
   const expected = {
     ok: true,
     configured: false,
-    providerName: "Custom",
-    cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
-    billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
+    providerName: null,
+    cacheIdentity: null,
+    billing: { kind: "none", pricingUrl: "https://modelpricing.ai/compare" },
     notice: noticeText("zh_CN", "noticeProviderMissing"),
     tracksNotice: noticeText("zh_CN", "noticeSubtitleTracksMissing"),
     noSubtitlesNotice: noticeText("zh_CN", "noticeNoSubtitles"),
@@ -287,9 +289,9 @@ test("a concrete uiLanguage resolves its own bundle instead of the browser langu
   assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
-    providerName: "Custom",
-    cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
-    billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
+    providerName: null,
+    cacheIdentity: null,
+    billing: { kind: "none", pricingUrl: "https://modelpricing.ai/compare" },
     notice: noticeText("en", "noticeProviderMissing"),
     tracksNotice: noticeText("en", "noticeSubtitleTracksMissing"),
     noSubtitlesNotice: noticeText("en", "noticeNoSubtitles"),
@@ -320,9 +322,9 @@ test("an unavailable bundle preserves empty caller defaults without failing the 
   assert.deepEqual(stripInitialHealth(await worker(readinessRequest, sender)), {
     ok: true,
     configured: false,
-    providerName: "Custom",
-    cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
-    billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
+    providerName: null,
+    cacheIdentity: null,
+    billing: { kind: "none", pricingUrl: "https://modelpricing.ai/compare" },
     notice: null,
     tracksNotice: "",
     noSubtitlesNotice: "",
@@ -366,9 +368,9 @@ test("missing bundle keys use empty caller defaults and never request another la
   assert.deepEqual(stripInitialHealth(result), {
     ok: true,
     configured: false,
-    providerName: "Custom",
-    cacheIdentity: { modelParametersKey: '{"temperature":0.2}', providerId: "custom", model: "m" },
-    billing: { kind: "provider", pricingUrl: "https://modelpricing.ai/compare" },
+    providerName: null,
+    cacheIdentity: null,
+    billing: { kind: "none", pricingUrl: "https://modelpricing.ai/compare" },
     notice: "ZH-PROVIDER",
     tracksNotice: "ZH-TRACKS",
     noSubtitlesNotice: "",

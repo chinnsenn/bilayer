@@ -8,16 +8,21 @@
 import { computed, ref, shallowRef } from "vue";
 import { useTranslation } from "i18next-vue";
 import {
+  exportNonSecretSettingsWithReport,
   parseAndValidateSettingsImport,
-  serializeNonSecretSettings,
+  planSettingsImport,
   settingsExportFilename,
+  type ExportedProvider,
   type SettingsImportErrorCode,
+  type SettingsImportPatch,
+  type SettingsImportPlan,
 } from "../../../../extension/src/settingsTransfer";
+import { defaultEndpoint } from "../../../../extension/src/providerProtocol";
 import BlButton from "@/components/soft/BlButton.vue";
 import BlCard from "@/components/soft/BlCard.vue";
 import BlConfirmDialog from "@/components/soft/BlConfirmDialog.vue";
 import BlNotice from "@/components/soft/BlNotice.vue";
-import type { ContentSettings } from "../../../../extension/src/settingsTypes";
+import BlTag from "@/components/soft/BlTag.vue";
 import { useSettingsContext } from "../context";
 import { downloadBlob, downloadJson, ExportError } from "../usage/exportAll";
 
@@ -25,6 +30,7 @@ interface TransferNotice {
   state: "success" | "warning" | "error";
   key: string;
   detail?: string;
+  params?: Record<string, string | number>;
 }
 
 const { t } = useTranslation();
@@ -35,7 +41,9 @@ const busy = ref(false);
 const notice = ref<TransferNotice | null>(null);
 const confirmingImport = ref(false);
 const importTrigger = shallowRef<HTMLElement>();
-const pendingImport = shallowRef<Partial<ContentSettings> | null>(null);
+const pendingImport = shallowRef<SettingsImportPatch | null>(null);
+const pendingProviders = shallowRef<ExportedProvider[]>([]);
+const pendingPlan = shallowRef<SettingsImportPlan | null>(null);
 
 const SUBTITLE_KEYS = new Set([
   "enabled",
@@ -89,10 +97,23 @@ const importFieldSummary = computed(() => {
     .join(" · ");
 });
 
+function serviceHost(item: { endpoint: string; apiKind: "chat_completions" | "responses" }): string {
+  const raw = item.endpoint || defaultEndpoint(item.apiKind);
+  try {
+    return new URL(raw).host;
+  } catch {
+    return raw;
+  }
+}
+
+const skippedServiceNames = computed(() =>
+  (pendingPlan.value?.providersSkipped ?? []).map((item) => item.name || t("providerUnnamed")).join(", "),
+);
+
 const noticeMessage = computed(() => {
   const current = notice.value;
   if (!current) return "";
-  const base = t(current.key);
+  const base = current.params ? t(current.key, current.params) : t(current.key);
   return current.detail ? `${base} (${current.detail})` : base;
 });
 
@@ -110,7 +131,11 @@ async function exportSettings(): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    const text = serializeNonSecretSettings(settings.value);
+    const report = exportNonSecretSettingsWithReport({
+      ...settings.value,
+      providers: store.providers.value,
+    });
+    const text = `${JSON.stringify(report.payload, null, 2)}\n`;
     const filename = settingsExportFilename();
     const outcome = await downloadJson(filename, text).catch((error: unknown) => {
       if (!(error instanceof ExportError) || error.code !== "handoff") throw error;
@@ -119,6 +144,18 @@ async function exportSettings(): Promise<void> {
     });
     if (outcome === "browser_fallback") {
       notice.value = { state: "warning", key: "settingsTransferExportFallback" };
+      return;
+    }
+    if (report.skippedProviders.length > 0 && outcome !== "handed_off") {
+      notice.value = {
+        state: "warning",
+        key: "settingsTransferExportDoneSkippedProviders",
+        params: {
+          count: report.skippedProviders.length,
+          p1: report.skippedProviders.length,
+          p2: report.skippedProviders.map((item) => item.name || item.id).join(", "),
+        },
+      };
       return;
     }
     notice.value = outcome === "handed_off"
@@ -149,6 +186,14 @@ async function importText(rawText: string): Promise<void> {
     return;
   }
   pendingImport.value = parsed.settings;
+  pendingProviders.value = parsed.providers;
+  pendingPlan.value = planSettingsImport(
+    parsed,
+    store.providers.value,
+    settings.value?.aiProviderId ?? "",
+    settings.value?.sites,
+    settings.value?.guidance,
+  );
   importTrigger.value = typeof document !== "undefined" && document.activeElement instanceof HTMLElement
     ? document.activeElement
     : undefined;
@@ -161,7 +206,9 @@ async function confirmImport(): Promise<void> {
   busy.value = true;
   notice.value = null;
   try {
-    const result = await store.importSettings(pending);
+    const result = pendingProviders.value.length > 0
+      ? await store.importSettings(pending, pendingProviders.value)
+      : await store.importSettings(pending);
     if (!result.ok && !("unconfirmed" in result)) {
       notice.value = { state: "error", key: "settingsTransferSaveFailed" };
       return;
@@ -171,12 +218,30 @@ async function confirmImport(): Promise<void> {
     } else if ("verified" in result) {
       notice.value = { state: "success", key: "settingsTransferImportVerified" };
     } else {
-      notice.value = result.skippedProviderId
-        ? { state: "success", key: "settingsTransferImportDoneSkippedProvider" }
-        : { state: "success", key: "settingsTransferImportDone" };
+      const added = result.addedProviders ?? 0;
+      const pendingSecrets = result.pendingSecretProviders ?? 0;
+      if (result.skippedProviderId) {
+        notice.value = { state: "success", key: "settingsTransferImportDoneSkippedProvider" };
+      } else if (added > 0 && pendingSecrets > 0) {
+        notice.value = {
+          state: "success",
+          key: "settingsTransferImportDoneServicesPending",
+          params: { count: added, p1: added, p2: pendingSecrets },
+        };
+      } else if (added > 0) {
+        notice.value = {
+          state: "success",
+          key: "settingsTransferImportDoneServices",
+          params: { count: added, p1: added },
+        };
+      } else {
+        notice.value = { state: "success", key: "settingsTransferImportDone" };
+      }
     }
     confirmingImport.value = false;
     pendingImport.value = null;
+    pendingProviders.value = [];
+    pendingPlan.value = null;
   } finally {
     busy.value = false;
   }
@@ -243,8 +308,35 @@ async function onFileSelected(event: Event): Promise<void> {
         :error="notice?.state === 'error' ? noticeMessage : undefined"
         :trigger="importTrigger"
         @confirm="confirmImport"
-        @update:open="(open: boolean) => { confirmingImport = open; if (!open) pendingImport = null; }"
-      />
+        @update:open="(open: boolean) => { confirmingImport = open; if (!open) { pendingImport = null; pendingProviders = []; pendingPlan = null; } }"
+      >
+        <div v-if="pendingPlan && (pendingPlan.providersToAdd.length || pendingPlan.providersSkipped.length || pendingPlan.skippedSites.length || pendingPlan.keptCurrentProvider)" class="transfer-preview">
+          <div v-if="pendingPlan.providersToAdd.length" class="transfer-preview-group">
+            <p class="transfer-preview-label">
+              {{ t("settingsTransferImportServicesTitle", { count: pendingPlan.providersToAdd.length, p1: pendingPlan.providersToAdd.length }) }}
+            </p>
+            <ul class="transfer-preview-list">
+              <li v-for="item in pendingPlan.providersToAdd" :key="item.id" class="transfer-preview-item">
+                <span class="transfer-preview-name">{{ item.name || t("providerUnnamed") }}</span>
+                <span class="transfer-preview-host">{{ serviceHost(item) }}</span>
+                <span class="transfer-preview-model">{{ item.model }}</span>
+                <BlTag v-if="item.pendingSecrets?.credential" variant="warning">{{ t("servicePendingApiKey") }}</BlTag>
+                <BlTag v-if="item.pendingSecrets?.headers" variant="warning">{{ t("servicePendingHeaders") }}</BlTag>
+                <BlTag v-if="!item.pendingSecrets?.credential && !item.pendingSecrets?.headers" variant="success">{{ t("serviceReadyNoKey") }}</BlTag>
+              </li>
+            </ul>
+          </div>
+          <p v-if="pendingPlan.providersSkipped.length" class="transfer-preview-meta">
+            {{ t("settingsTransferImportSkippedServices", { count: pendingPlan.providersSkipped.length, p1: pendingPlan.providersSkipped.length, p2: skippedServiceNames }) }}
+          </p>
+          <p v-if="pendingPlan.keptCurrentProvider" class="transfer-preview-meta">
+            {{ t("settingsTransferImportKeptCurrentProvider") }}
+          </p>
+          <p v-if="pendingPlan.skippedSites.length" class="transfer-preview-meta">
+            {{ t("settingsTransferImportSkippedSites", { p1: pendingPlan.skippedSites.join(", ") }) }}
+          </p>
+        </div>
+      </BlConfirmDialog>
     </BlCard>
   </section>
 </template>
@@ -285,6 +377,56 @@ async function onFileSelected(event: Event): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.transfer-preview {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bl2-rule);
+  border-radius: 10px;
+  background-color: var(--bl2-surface-2);
+}
+.transfer-preview-group {
+  display: grid;
+  gap: 6px;
+}
+.transfer-preview-label {
+  color: var(--bl2-fg);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.transfer-preview-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.transfer-preview-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.transfer-preview-name {
+  font-weight: 700;
+}
+.transfer-preview-host {
+  color: var(--bl2-muted);
+  font-family: var(--bl2-font-mono);
+  font-size: 12px;
+}
+.transfer-preview-model {
+  color: var(--bl2-muted);
+  font-family: var(--bl2-font-mono);
+  font-size: 12px;
+}
+.transfer-preview-meta {
+  color: var(--bl2-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 .sr-only {
   position: absolute;

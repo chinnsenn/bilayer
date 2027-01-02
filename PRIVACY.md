@@ -65,7 +65,7 @@ All persistent data stays in your browser profile:
 
 - **Redacted diagnostics export (default):** **Export a redacted troubleshooting report** produces `bilayer-diagnostics-shareable-*.json` using an allowlisted summary (status, stage, error codes, timing, counts, endpoint origin, and anonymous per-export batch keys). It excludes API keys, custom headers, full URLs, request/response bodies, subtitle text, `mediaId`, and search terms.
 - **Raw diagnostics export (opt-in):** `bilayer-diagnostics-raw-*.json` requires raw recording to be enabled, a separate action, and confirmation. It is strictly for local troubleshooting and must never be shared publicly.
-- **Settings backup:** Backups exported from **About** exclude API keys, custom headers, service configurations, TMDB credentials, work bindings, and glossary entries. They include the glossary toggle and source selection, and importing a backup does not grant host permissions.
+- **Settings backup:** Backups exported from **About** include non-secret AI service metadata (ID, name, preset, endpoint URL, protocol, stream mode, model, and model parameters) along with boolean flags indicating whether an API key or custom headers were redacted. They strictly exclude API keys, custom request-header values, TMDB credentials, work bindings, and glossary entries. They include the glossary toggle and source selection, and importing a backup does not overwrite existing services or grant host permissions.
 
 ## 4. Private / Incognito Windows
 

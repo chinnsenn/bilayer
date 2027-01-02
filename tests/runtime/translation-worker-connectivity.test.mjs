@@ -271,3 +271,36 @@ test("a provider that answers with a non-parseable body never reports a successf
   assert.equal(result.errorCode, "invalid_response");
   assert.equal("warning" in result, false);
 });
+
+test("remote provider without an API key lists models and passes connectivity probe without Authorization header", async () => {
+  const requests = [];
+  const worker = createWorker(async (url, options) => {
+    requests.push({ url, headers: options.headers });
+    if (options.method === "GET") {
+      return new Response(JSON.stringify({ data: [{ id: "m1" }] }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return blockStream(["c1\t你好", "c2\t稳住。", "c3\t我们该走了。", "c4\t没人注意到。"]);
+  }, {
+    aiProviderId: "keyless-remote",
+    providers: [{
+      id: "keyless-remote",
+      name: "Keyless Remote",
+      endpoint: "https://proxy.example/v1/chat/completions",
+      model: "m1",
+      credential: "   ",
+    }],
+  });
+
+  const models = await worker({ type: "BILAYER_LIST_MODELS", target: { kind: "saved", providerId: "keyless-remote" } }, settingsSender);
+  assert.equal(models.ok, true, JSON.stringify(models));
+  assert.deepEqual(Array.from(models.models), ["m1"]);
+
+  const probe = await worker({ type: "BILAYER_TEST_PROVIDER", target: { kind: "saved", providerId: "keyless-remote" } }, settingsSender);
+  assert.equal(probe.ok, true, JSON.stringify(probe));
+
+  assert.equal(requests.length, 2);
+  assert.equal(Object.hasOwn(requests[0].headers, "authorization"), false);
+  assert.equal(Object.hasOwn(requests[1].headers, "authorization"), false);
+});

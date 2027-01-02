@@ -13,7 +13,7 @@ import BlInput from "@/components/soft/BlInput.vue";
 import BlNotice from "@/components/soft/BlNotice.vue";
 import FailureLog from "../FailureLog.vue";
 import { filterModels } from "./diagnostics";
-import { isKeylessEndpoint } from "./presets";
+import { isOllamaEndpoint } from "./presets";
 import { isValidModel } from "./providerOps";
 import type { ServiceFormState } from "./serviceDialog";
 
@@ -33,7 +33,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useTranslation();
-const { draft, busy, discovery, endpoint, credentialMissing, catalogMissingSavedModel } = props.state;
+const { draft, busy, discovery, endpoint, catalogMissingSavedModel } = props.state;
 const modelError = computed(() => {
   if (draft.value.model === "") return props.modelRequired ? t("providerModelRequired") : undefined;
   return props.touched && !isValidModel(draft.value.model) ? t("providerModelInvalid") : undefined;
@@ -375,10 +375,10 @@ onBeforeUnmount(() => {
       {{ t("providerModelsPartial") }}
     </p>
     <p v-else-if="discovery.completed.value && models.length === 0" class="service-note" role="status">
-      {{ t(isKeylessEndpoint(endpoint ?? "") ? "providerModelsEmptyOllama" : "providerModelsEmpty") }}
+      {{ t(isOllamaEndpoint(endpoint ?? "") ? "providerModelsEmptyOllama" : "providerModelsEmpty") }}
     </p>
     <p v-else-if="!discovery.completed.value" class="service-note">
-      {{ t(credentialMissing ? "providerModelsNeedCredential" : "providerModelsNotFetched") }}
+      {{ t("providerModelsNotFetched") }}
     </p>
     <BlNotice v-if="catalogMissingSavedModel" state="warning" :message="t('providerModelMissingFromCatalog')" />
   </div>

@@ -196,10 +196,13 @@ test('D104 9f2c6ba5 bdb10f6c 61720f21 transfer rejects invalid files as a whole 
     const result = parse(JSON.stringify(wrap(settings)));
     assert.equal(result.ok,false,key); assert.equal('settings' in result,false);
   }
-  for (const version of [null,0,2,'1']) assert.equal(parse(JSON.stringify(wrap({enabled:true},version))).ok,false);
+  for (const version of [null,0,3,'1']) assert.equal(parse(JSON.stringify(wrap({enabled:true},version))).ok,false);
   const base = createDefaultSettings('en-US');
   const exported = exportNonSecretSettings(base, new Date(0));
-  assert.deepEqual(exportNonSecretSettings({...base,providers:[provider()],credential:'secret'},new Date(0)),exported);
+  assert.deepEqual(exported.settings.providers, []);
+  const withSecret = exportNonSecretSettings({...base,providers:[provider()],credential:'secret'},new Date(0));
+  assert.equal(JSON.stringify(withSecret).includes('secret'), false);
+  assert.equal(withSecret.settings.providers[0].credentialRedacted, true);
   assert.equal(parse(JSON.stringify(exported)).ok,true);
   assert.equal(exported.settings.aiGlossaryInferenceEnabled,false);
   assert.equal(exported.settings.aiGlossaryPlotEnabled,false);

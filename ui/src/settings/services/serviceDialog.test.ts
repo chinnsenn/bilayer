@@ -93,36 +93,50 @@ describe("three-step add flow", () => {
     expect(data.aiProviderId).toBe("current");
   });
 
-  it("opens on the template step, requires a credential, and releases it after it is typed", async () => {
+  it("opens on the template step and allows omitting the API key across presets", async () => {
     const editor = useServiceDialog(() => "other");
     editor.open();
     expect(editor.step.value).toBe(1);
     editor.pickTemplate(templateList()[0]);
     expect(editor.step.value).toBe(2);
-    expect(editor.credentialMissing.value).toBe(true);
-    expect(editor.valid.value).toBe(false);
-    editor.goTo(3);
-    expect(editor.step.value).toBe(3);
-    await editor.runTest();
-    expect(pending).toEqual([]);
-    editor.update("credential", "private-key");
-    expect(editor.credentialMissing.value).toBe(false);
     expect(editor.valid.value).toBe(false);
     editor.update("model", "manually-entered-model");
     expect(editor.valid.value).toBe(true);
+    editor.goTo(3);
+    expect(editor.step.value).toBe(3);
+    const testing = editor.runTest();
+    await flush();
+    expect(pending[0].message).toMatchObject({
+      type: "BILAYER_TEST_PROVIDER",
+      target: { kind: "draft", provider: { credential: "", model: "manually-entered-model" } },
+    });
+    pending[0].reply({ ok: true, latencyMs: 120 });
+    await testing;
+    expect(await editor.save()).toBe(true);
+    expect(data.providers).toEqual([expect.objectContaining({ id: editor.draft.value.id, credential: "" })]);
   });
 
-  it("treats the exact Ollama endpoint as keyless and the other loopback ports as keyed", () => {
+  it("allows empty or whitespace-only credentials on Ollama, loopback, and custom HTTPS endpoints", async () => {
     const editor = useServiceDialog(() => "other");
     editor.open();
     editor.pickTemplate(templateList()[5]);
     expect(templateList()[5].id).toBe("ollama");
-    expect(editor.credentialMissing.value).toBe(false);
-    expect(editor.valid.value).toBe(false);
     editor.update("model", "manually-entered-model");
     expect(editor.valid.value).toBe(true);
     editor.update("endpoint", "http://127.0.0.1:11434/v1");
-    expect(editor.credentialMissing.value).toBe(true);
+    editor.update("credential", "   ");
+    expect(editor.valid.value).toBe(true);
+    const testing = editor.runTest();
+    await flush();
+    expect(pending[0].message).toMatchObject({
+      type: "BILAYER_TEST_PROVIDER",
+      target: { kind: "draft", provider: { endpoint: "http://127.0.0.1:11434/v1/chat/completions", credential: "" } },
+    });
+    pending[0].reply({ ok: true, latencyMs: 100 });
+    await testing;
+    editor.update("endpoint", "https://proxy.example/v1/chat/completions");
+    editor.update("credential", "   ");
+    expect(editor.valid.value).toBe(true);
   });
 });
 
@@ -524,5 +538,36 @@ describe("private service editor", () => {
     await testing;
     expect(editor.errorKey.value).toBe("");
     expect(pending).toEqual([]);
+  });
+
+  it("renaming a pending-secret service without running a passing test preserves pendingSecrets", async () => {
+    const imported: Provider = {
+      ...draftFromTemplate(templateList()[0]),
+      id: "imported-pending",
+      name: "Imported OpenAI",
+      credential: "",
+      headers: [],
+      model: "gpt-4.1-mini",
+      apiKind: "chat_completions",
+      streamMode: "auto",
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+      pendingSecrets: { credential: true, headers: true },
+    };
+    data.providers = [imported];
+    data.aiProviderId = imported.id;
+    const editor = useServiceDialog(() => "other");
+    editor.open(imported);
+    editor.update("name", "Renamed OpenAI");
+    expect(await editor.save()).toBe(true);
+    expect((data.providers as Provider[])[0].name).toBe("Renamed OpenAI");
+    expect((data.providers as Provider[])[0].pendingSecrets).toEqual({ credential: true, headers: true });
+
+    // Running a passing connection test in this editing session clears remaining pendingSecrets on save.
+    const testing = editor.runTest();
+    await flush();
+    pending.at(-1)!.reply({ ok: true, latencyMs: 500 });
+    await testing;
+    expect(await editor.save()).toBe(true);
+    expect((data.providers as Provider[])[0].pendingSecrets).toBeUndefined();
   });
 });

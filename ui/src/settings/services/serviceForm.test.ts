@@ -1075,14 +1075,24 @@ describe("saved service inline editing", () => {
     expect(log).toContain("bad model key");
   });
 
-  it("does not report a missing key until the user edits or advances", async () => {
+  it("allows advancing without an API key and only requires a model ID", async () => {
     vi.stubGlobal("HTMLInputElement", Host);
     const root = mount(() => Vue.h(serviceDialog, { open: true, browser: "other" }));
     await click(named(root, presets.templateList()[0].label));
     expect(text(root)).not.toContain("serviceRequired");
     await click(named(root, "serviceNext"));
-    expect(text(root)).toContain("serviceRequired");
-    expect(focused?.props.type).toBe("password");
+    expect(text(root)).not.toContain("serviceRequired");
+    expect(text(root)).toContain("providerModelRequired");
+    expect(focused?.props.id).toBe("service-model");
+    await enter(descendants(root).find((node) => node.props.id === "service-model")!, "manual-model");
+    await click(named(root, "serviceNext"));
+    expect(focused?.props["data-test-connection"]).toBeDefined();
+    await click(named(root, "providerTest"));
+    await settle();
+    expect(pending[0].message).toMatchObject({
+      type: "BILAYER_TEST_PROVIDER",
+      target: { kind: "draft", provider: { credential: "", model: "manual-model" } },
+    });
   });
 
   it("focuses the service name when the credentials step opens", async () => {

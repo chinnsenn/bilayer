@@ -4,13 +4,14 @@
  * [POS]: 后台服务列表、导入服务选择与站点偏好合并共用的写入队列。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
-import { normalizeModelParameters, normalizeProviderHeaders, normalizeStoredProvider } from "../providerHeaders";
-import { prepareImportedSettingsUpdate, validateSettingsImportPatch, type SettingsImportCommitResult } from "../settingsTransfer";
-import type { ContentSettings, Provider, ProviderMutation, ProviderMutationResult, StoredSettings } from "../settingsTypes";
+import { normalizeModelParameters, normalizePendingSecrets, normalizeProviderHeaders, normalizeStoredProvider } from "../providerHeaders";
+import { planSettingsImport, validateSettingsImportPatch, type ExportedProvider, type SettingsImportCommitResult, type SettingsImportPatch } from "../settingsTransfer";
+import { DEFAULT_GUIDANCE } from "../settingsDefaults";
+import type { Provider, ProviderMutation, ProviderMutationResult, ProviderPendingSecrets, StoredSettings } from "../settingsTypes";
 import type { Sender } from "./sender_context";
 import { isRecord, type JsonObject } from "./types";
 
-type Mutation = ProviderMutation | { kind: "importSettings"; settings: Partial<ContentSettings> };
+type Mutation = ProviderMutation | { kind: "importSettings"; settings: SettingsImportPatch; providers?: ExportedProvider[] };
 type MutationResult = ProviderMutationResult | SettingsImportCommitResult;
 
 export interface ProviderMutationEvent {
@@ -25,7 +26,7 @@ export interface ProviderMutations {
 const PROVIDER_ID = /^[\w-]{1,48}$/;
 const CONFIGURATION_KEYS: Readonly<Record<string, true>> = {
   name: true, templateId: true, endpoint: true, apiKind: true, streamMode: true,
-  credential: true, model: true, headers: true, modelParameters: true,
+  credential: true, model: true, headers: true, modelParameters: true, pendingSecrets: true,
 };
 const configurationFailure = () => ({ ok: false, errorCode: "configuration" } as const);
 
@@ -39,19 +40,39 @@ function parseProvider(raw: unknown): Provider | null {
   const headers = normalizeProviderHeaders(raw.headers);
   const parameters = normalizeModelParameters(raw.modelParameters);
   if (!headers.ok || !parameters.ok) return null;
+  const pendingSecrets = normalizePendingSecrets(raw.pendingSecrets);
   return {
     id: raw.id, name: raw.name, endpoint: raw.endpoint, model: raw.model, credential: raw.credential,
     apiKind: raw.apiKind, streamMode: raw.streamMode,
     ...(raw.templateId === undefined ? {} : { templateId: raw.templateId }),
     headers: headers.headers, modelParameters: parameters.parameters,
+    ...(pendingSecrets ? { pendingSecrets } : {}),
   };
+}
+function mergePendingSecrets(
+  current: ProviderPendingSecrets | undefined,
+  patch: JsonObject,
+): ProviderPendingSecrets | undefined {
+  if (Object.hasOwn(patch, "pendingSecrets")) {
+    if (patch.pendingSecrets === null || patch.pendingSecrets === undefined) return undefined;
+    return normalizePendingSecrets(patch.pendingSecrets);
+  }
+  if (!current) return undefined;
+  const next: ProviderPendingSecrets = { ...current };
+  if (typeof patch.credential === "string" && patch.credential.trim().length > 0) delete next.credential;
+  if (Array.isArray(patch.headers) && patch.headers.length > 0) delete next.headers;
+  return next.credential || next.headers ? next : undefined;
 }
 function parseOperation(raw: unknown): Mutation | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === "importSettings") {
-    if (Object.keys(raw).some((key) => key !== "kind" && key !== "settings")) return null;
-    const checked = validateSettingsImportPatch(raw.settings);
-    return checked.ok ? { kind: "importSettings", settings: checked.settings } : null;
+    if (Object.keys(raw).some((key) => key !== "kind" && key !== "settings" && key !== "providers")) return null;
+    if (raw.providers !== undefined && !Array.isArray(raw.providers)) return null;
+    const settingsInput = raw.providers !== undefined && isRecord(raw.settings) && !Object.hasOwn(raw.settings, "providers")
+      ? { ...raw.settings, providers: raw.providers }
+      : raw.settings;
+    const checked = validateSettingsImportPatch(settingsInput, raw.providers !== undefined || (isRecord(raw.settings) && Object.hasOwn(raw.settings, "providers")) ? 2 : 1);
+    return checked.ok ? { kind: "importSettings", settings: checked.settings, providers: checked.providers } : null;
   }
   if (raw.kind === "add") {
     const provider = parseProvider(raw.provider);
@@ -90,17 +111,41 @@ export function createProviderMutations({ runtime, isAllowedSender, onMutated }:
   }
   async function apply(operation: Mutation): Promise<MutationResult> {
     if (operation.kind === "importSettings") {
-      const { settings } = operation;
-      const existing = settings.aiProviderId || settings.sites ? await read({
-        ...(settings.aiProviderId ? { providers: [] } : {}),
+      const { settings, providers } = operation;
+      const needsProviderState = Boolean(settings.aiProviderId || (providers && providers.length > 0));
+      const existing = needsProviderState || settings.sites || settings.guidance ? await read({
+        ...(needsProviderState ? { providers: [], aiProviderId: "" } : {}),
         ...(settings.sites ? { sites: {} } : {}),
+        ...(settings.guidance ? { guidance: DEFAULT_GUIDANCE } : {}),
       }) : {};
-      const prepared = prepareImportedSettingsUpdate(settings, existing.providers, existing.sites);
-      if (Object.keys(prepared.update).length) {
-        await write(prepared.update);
-        onMutated?.({ kind: "importSettings" });
+      const currentProviders = Array.isArray(existing.providers)
+        ? existing.providers.map(normalizeStoredProvider)
+        : [];
+      const currentAiProviderId = typeof existing.aiProviderId === "string" ? existing.aiProviderId : "";
+      const plan = planSettingsImport({ settings, providers }, currentProviders, currentAiProviderId, existing.sites, existing.guidance);
+      const writePayload: Partial<StoredSettings> = { ...plan.settingsPatch };
+      if (plan.providersToAdd.length > 0) {
+        writePayload.providers = [...currentProviders, ...plan.providersToAdd];
       }
-      return { ok: true, ...prepared };
+      if (Object.keys(writePayload).length) {
+        await write(writePayload);
+        onMutated?.({
+          kind: "importSettings",
+          ...(plan.providersToAdd.length > 0 ? { providers: writePayload.providers } : {}),
+        });
+      }
+      const pendingSecretProviders = plan.providersToAdd.filter(
+        (item) => Boolean(item.pendingSecrets?.credential || item.pendingSecrets?.headers),
+      ).length;
+      return {
+        ok: true,
+        update: plan.settingsPatch,
+        skippedProviderId: plan.skippedProviderId,
+        addedProviders: plan.providersToAdd.length,
+        skippedProviders: plan.providersSkipped.length,
+        pendingSecretProviders,
+        keptCurrentProvider: plan.keptCurrentProvider,
+      };
     }
 
     const current = await read({ providers: [], aiProviderId: "" });
@@ -115,7 +160,12 @@ export function createProviderMutations({ runtime, isAllowedSender, onMutated }:
       case "patch": {
         const index = providers.findIndex((item) => item.id === operation.id);
         if (index < 0) return configurationFailure();
-        const provider = parseProvider({ ...providers[index], ...operation.patch });
+        const nextPending = mergePendingSecrets(providers[index]!.pendingSecrets, operation.patch as JsonObject);
+        const provider = parseProvider({
+          ...providers[index],
+          ...operation.patch,
+          pendingSecrets: nextPending,
+        });
         if (!provider) return configurationFailure();
         providers[index] = provider;
         break;

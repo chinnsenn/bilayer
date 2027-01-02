@@ -172,7 +172,7 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
             capturesRaw = capturePolicy;
             return { ...request, headers: {
               ...Object.fromEntries(snapshot.headers.map(({ name, value }) => [name, value])),
-              ...(snapshot.credential ? { authorization: `Bearer ${snapshot.credential}` } : {}),
+              ...(snapshot.credential.trim() ? { authorization: `Bearer ${snapshot.credential.trim()}` } : {}),
               "content-type": "application/json",
             }, body: serializedBody };
           }) : null;

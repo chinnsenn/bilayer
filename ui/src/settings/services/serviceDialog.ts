@@ -15,7 +15,6 @@ import type {
 } from "../../../../extension/src/settingsTypes";
 import { testProvider } from "@/lib/runtime";
 import { inspectEndpointInput, type EndpointIssue } from "./endpoint";
-import { isKeylessEndpoint } from "./presets";
 import { requestEndpointPermission } from "./permissions";
 import { addProvider, patchProvider, commitProviders, isValidModel } from "./providerOps";
 import { draftFromTemplate, type TemplateEntry } from "./presets";
@@ -53,7 +52,6 @@ export interface ServiceFormState {
   endpoint: Readonly<Ref<string | null>>;
   endpointIssue: Readonly<Ref<EndpointIssue | null>>;
   apiKindMismatch: Readonly<Ref<boolean>>;
-  credentialMissing: Readonly<Ref<boolean>>;
   safariUaRow: Readonly<Ref<number>>;
   discovery: Pick<ReturnType<typeof useModelDiscovery>, "models" | "fetching" | "completed" | "partial" | "failureKey" | "failureTrace">;
   catalogMissingSavedModel: Readonly<Ref<boolean>>;
@@ -83,6 +81,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   const testing = ref(false);
   const saving = ref(false);
   const tested = ref(false);
+  const testedInSession = ref(false);
   const result = shallowRef<ConnectionTestCopy | null>(null);
   const errorKey = ref("");
   const saveError = ref("");
@@ -102,11 +101,9 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     const value = endpoint.value;
     return value !== null && value !== "" && !endpointMatchesApiKind(value, draft.value.apiKind);
   });
-  // 与后台 providerIsConfigured 同口径：只有本机 Ollama 精确端点免密钥，其余必须有密钥
-  const credentialMissing = computed(() => draft.value.credential.trim() === "" && !isKeylessEndpoint(endpoint.value ?? ""));
   const safariUaRow = computed(() => browser() === "safari"
     ? draft.value.headers.findIndex((header) => header.name.toLowerCase() === "user-agent") : -1);
-  const valid = computed(() => headerValidation.value.ok && parameterValidation.value.ok && !credentialMissing.value
+  const valid = computed(() => headerValidation.value.ok && parameterValidation.value.ok
     && endpoint.value !== null && !apiKindMismatch.value && isValidModel(draft.value.model) && safariUaRow.value === -1);
   let generation = 0;
   let active = false;
@@ -146,6 +143,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     busy.value = false;
     testing.value = false;
     tested.value = false;
+    testedInSession.value = false;
     result.value = null;
     errorKey.value = "";
     saveError.value = "";
@@ -201,7 +199,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   function configuration(requireModel = true): ProviderConfiguration | null {
     const headers = headerValidation.value;
     const parameters = parameterValidation.value;
-    if (!headers.ok || !parameters.ok || credentialMissing.value || endpoint.value === null
+    if (!headers.ok || !parameters.ok || endpoint.value === null
       || apiKindMismatch.value || safariUaRow.value !== -1) return null;
     if (requireModel && !isValidModel(draft.value.model)) return null;
     return {
@@ -209,7 +207,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
       apiKind: draft.value.apiKind,
       streamMode: draft.value.streamMode,
       endpoint: endpoint.value,
-      credential: draft.value.credential,
+      credential: draft.value.credential.trim(),
       model: draft.value.model,
       templateId: draft.value.templateId,
       headers: headers.headers,
@@ -243,6 +241,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
       const copy = describeConnectionTest(response);
       result.value = copy;
       tested.value = copy.passed;
+      testedInSession.value = copy.passed;
     } finally {
       if (mine === generation) {
         busy.value = false;
@@ -301,7 +300,12 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     saveError.value = "";
     try {
       await commitProviders(editing
-        ? patchProvider(provider.id, modelOnly ? { model: provider.model } : configurationValue)
+        ? patchProvider(
+          provider.id,
+          modelOnly
+            ? { model: provider.model }
+            : (testedInSession.value ? { ...configurationValue, pendingSecrets: null } : configurationValue),
+        )
         : addProvider(provider));
       return active && mine === generation;
     } catch {
@@ -314,7 +318,7 @@ export function useServiceDialog(browser: () => "safari" | "other") {
   }
   return {
     draft, step, busy, testing, saving, tested, result, errorKey, saveError, discovery, catalogMissingSavedModel, headerValidation, parameterValidation,
-    endpoint, endpointIssue, apiKindMismatch, credentialMissing, safariUaRow, valid, open, close, goTo, pickTemplate, update,
+    endpoint, endpointIssue, apiKindMismatch, safariUaRow, valid, open, close, goTo, pickTemplate, update,
     runTest, discover, save,
   };
 }

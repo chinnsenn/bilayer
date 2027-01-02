@@ -488,10 +488,8 @@ const readinessRequest = { type: "BILAYER_AI_READINESS" };
 // ---------------------------------------------------------------------------
 
 const unconfiguredProvider = {
-  providers: [
-    { id: "custom", name: "Custom", endpoint: "https://provider.example/v1/chat/completions", model: "m", credential: "" },
-  ],
-  aiProviderId: "custom",
+  providers: [],
+  aiProviderId: "",
 };
 
 // ---------------------------------------------------------------------------

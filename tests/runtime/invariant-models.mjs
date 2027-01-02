@@ -156,13 +156,24 @@ function exhaustSettings() {
   const { createContentSettings, createDefaultSettings } = modules.defaults;
   const { exportNonSecretSettings, parseAndValidateSettingsImport, NON_SECRET_SETTING_KEYS } = modules.transfer;
   for (const language of ["en-US", "zh-CN", "zh-TW", "ja", "pt-BR", "xx"]) {
-    const stored = createDefaultSettings(language);
-    Object.defineProperty(stored, "providers", { get() { throw new Error("provider field read"); } });
-    const content = createContentSettings(stored, language);
-    const payload = exportNonSecretSettings(stored, new Date(0));
+    const contentStored = createDefaultSettings(language);
+    Object.defineProperty(contentStored, "providers", { get() { throw new Error("provider field read"); } });
+    const content = createContentSettings(contentStored, language);
     assert.equal(Object.hasOwn(content, "providers"), false);
-    assert.deepEqual(Object.keys(payload.settings).sort(), Array.from(NON_SECRET_SETTING_KEYS).sort());
-    assert.equal(parseAndValidateSettingsImport(JSON.stringify(payload)).ok, true);
+
+    const exportStored = createDefaultSettings(language);
+    exportStored.providers = [{
+      id: "svc-1", name: "Test", endpoint: "https://example.test/v1/chat/completions",
+      apiKind: "chat_completions", streamMode: "auto", credential: "SECRET-VALUE-999",
+      model: "m1", headers: [{ name: "x-secret", value: "HDR-VALUE-888" }],
+      modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+    }];
+    const payload = exportNonSecretSettings(exportStored, new Date(0));
+    const serialized = JSON.stringify(payload);
+    assert.equal(serialized.includes("SECRET-VALUE-999"), false);
+    assert.equal(serialized.includes("HDR-VALUE-888"), false);
+    assert.deepEqual(Object.keys(payload.settings).sort(), [...NON_SECRET_SETTING_KEYS, "providers"].sort());
+    assert.equal(parseAndValidateSettingsImport(serialized).ok, true);
     count++;
   }
   for (const scope of ["root", "settings"]) for (const key of ["providers", "credential", "apiKey", "headers"]) {
