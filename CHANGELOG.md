@@ -2,13 +2,17 @@
 
 Version numbering restarts at 0.1.0. The new Safari app identity requires enabling the extension again and re-entering provider credentials.
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2027-01-02)
 
 ### Added
 
 - Add optional TED subtitles and a focused YouTube embed player with native tracks. Privacy-enhanced embeds (`www.youtube-nocookie.com`) work after you authorize them in Settings › Subtitles. Upgrading from 0.4.0 adds no required site access.
 - Add optional Vimeo native and embedded player dual subtitles.
+- Add full 9-language localization (`en`, `zh_CN`, `zh_TW`, `ja`, `ko`, `es`, `pt_BR`, `fr`, `de`) across the extension, Safari host, and landing page, with on-demand playback-page locale subsets and CLDR plural checks.
+- Add a unified background provider health state with cross-tab gating for auth, quota, configuration, and rate-limit failures, live status badges in AI settings, top-level navigation attention sync, and one-click Retry in the video failure pill, player quick menu, and Translation status card.
+- Add a quick “Change model” deep-link from failure pills, the player quick menu, and Translation status diagnostics directly to the active service’s model picker.
 - Redesign the Safari native installation guide with all 9 supported languages, visual step schematics, a streamlined 3-step ad-hoc setup flow, and a dedicated temporary-extension fallback screen.
+- Publish live Chrome Web Store, Microsoft Edge Add-ons, and Firefox Add-ons listings on the landing page alongside automated release packaging and store submission workflows.
 
 ### Changed
 
@@ -17,6 +21,18 @@ Version numbering restarts at 0.1.0. The new Safari app identity requires enabli
 - Replace the static-only onboarding batch button with one-click “Allow all sites” covering both built-in and optional video sites.
 - Show a lone first subtitle at the lower line’s position when the second subtitle is off or has no track. A position you set yourself is kept.
 - Unify the player control-bar button click across all sites (including YouTube with its native menu mounted) to open the compact quick menu, and match its icon size to native SVG painted-ink dimensions.
+- Expand AI failure logs with extracted provider error codes/types, root-cause guidance banners, direct recovery actions, and inline expandable raw excerpts.
+- Switch Japanese lexicon shards to plain JSON and single-manifest Chromium/Edge packaging to satisfy store submission requirements.
+- Unify site manifest, optional site access, and ASS/HLS subtitle parsers into shared modules.
+
+### Fixed
+
+- Prevent Netflix native subtitles from flashing briefly between consecutive Bilayer cues during playback.
+- Fix silent “View reason” clicks on in-video failure pills by resolving batch-level diagnostic records when no single cue is attached.
+- Resume playback translation immediately after switching AI services, replacing credentials, or clicking Retry, and keep HTTP 400 errors from optional glossary/annotation requests from blocking main subtitle translation.
+- Preserve token usage accounting when glossary completion receives an HTTP error response containing usage fields.
+- Wrap the first-run language chip cleanly instead of overflowing on narrow players.
+- Centralize URL credential checks and enforce zero-telemetry guards across the extension.
 
 ## 0.4.0 (2026-12-22)
 
