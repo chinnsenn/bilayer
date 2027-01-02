@@ -176,6 +176,7 @@ function panelModel(overrides: Partial<PanelModel> = {}): PanelModel {
     sourceValue: "first",
     ai: true,
     connectService: false,
+    providerBlocked: false,
     translationOnly: false,
     visible: true,
     showVisibility: true,
@@ -912,5 +913,16 @@ describe("第二字幕缺失提示", () => {
     expect(descendants(panel.root).filter((node) => node.nodeType === 1 && hasClass(node, "bl2-quick-message"))).toHaveLength(1);
     expect(descendants(panel.root).filter((node) => node.props.role === "alert")).toHaveLength(0);
     expect(panel.field("second").props.value).toBe(kind === "native" ? "native" : "track:gone");
+  });
+
+  it("在 AI 服务阻断时展示重试入口并派发 retryProvider，未阻断时隐藏", async () => {
+    const healthy = await mountPanel("std", { providerBlocked: false });
+    expect(descendants(healthy.root).some((node) => node.props["data-fid"] === "retry-provider")).toBe(false);
+
+    const blocked = await mountPanel("std", { providerBlocked: true });
+    const retryButton = descendants(blocked.root).find((node) => node.props["data-fid"] === "retry-provider");
+    expect(retryButton).toBeDefined();
+    await blocked.click(retryButton!);
+    expect(blocked.actions).toEqual([{ type: "retryProvider" }]);
   });
 });

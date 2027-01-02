@@ -20,5 +20,6 @@ export type PlayerMenuAction =
   | { type: "reload" }
   | { type: "connectProvider" }
   | { type: "changeModel" }
+  | { type: "retryProvider" }
   | { type: "glossaryChanged"; mediaId: string; contextKey: string; sourceLanguage: string; targetLanguage: string; title: string }
   | { type: "openGlossary"; intent: "view" | "edit" | "add" | "select"; entityId?: string };
