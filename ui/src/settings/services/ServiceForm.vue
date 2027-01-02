@@ -39,7 +39,7 @@ const { draft, busy, errorKey, result, testing, tested } = state;
 const form = ref<HTMLFormElement>();
 const testSection = ref<HTMLElement>();
 const discoveryEpoch = ref(0);
-// 首次进入凭据步骤（步骤 2）不报错误：密钥与模型错误只在用户编辑、失焦离开或主动推进/测试之后出现
+// 首次进入凭据步骤（步骤 2）不报错误：模型错误只在用户编辑、失焦离开或主动推进/测试之后出现
 const touched = ref(state.step.value === 3);
 function touch(): void {
   touched.value = true;
@@ -52,7 +52,7 @@ function setDetailsOpen(open: boolean): void {
   detailsOpen.value = open;
 }
 const restrictedDraft = computed(() => props.modelOnly && (state.endpoint.value === null || state.apiKindMismatch.value
-  || state.credentialMissing.value || !state.headerValidation.value.ok || !state.parameterValidation.value.ok
+  || !state.headerValidation.value.ok || !state.parameterValidation.value.ok
   || state.safariUaRow.value !== -1));
 // 仅统计名称与值均非空的有效请求头行，空白占位或半填行不计入徽章
 const headerCount = computed(() => draft.value.headers.filter((header) => header.name.trim() !== "" && header.value.trim() !== "").length);
@@ -106,7 +106,7 @@ function validate(requireModel = true): boolean {
   const advancedValid = state.headerValidation.value.ok && state.parameterValidation.value.ok && state.safariUaRow.value === -1;
   if (requireModel) modelRequired.value = true;
   const modelValid = !requireModel || isValidModel(draft.value.model);
-  const detailsValid = state.endpoint.value !== null && !state.apiKindMismatch.value && !state.credentialMissing.value;
+  const detailsValid = state.endpoint.value !== null && !state.apiKindMismatch.value;
   if (advancedValid && detailsValid && modelValid) return true;
   if (!advancedValid) advancedOpen.value = true;
   if (state.apiKindMismatch.value || (!isCustomTemplate.value && state.endpoint.value === null)) {
@@ -192,7 +192,6 @@ defineExpose({ validate, focusName, focusTest });
         id="service-credential"
         :label="t('providerNewDraftKey')"
         :hint="t('onboardingKeyHint')"
-        :error="touched && state.credentialMissing.value ? t('serviceRequired') : undefined"
       >
         <template #default="{ control }">
           <BlInput

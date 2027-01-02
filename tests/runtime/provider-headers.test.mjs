@@ -70,6 +70,8 @@ test("GET / POST 共用头快照，Bearer / JSON 由 Bilayer 管理，合法原�
   assert.equal(get.headers["api-key"], "secret");
   assert.equal(get.headers.__proto__, "token");
   assert.equal(Object.hasOwn(api.buildProviderHeaders([], { method: "GET", credential: "", userAgentTransport: "unknown" }).headers, "authorization"), false);
+  assert.equal(Object.hasOwn(api.buildProviderHeaders([], { method: "POST", credential: "   ", userAgentTransport: "fetch" }).headers, "authorization"), false);
+  assert.equal(api.buildProviderHeaders([], { method: "GET", credential: " key ", userAgentTransport: "fetch" }).headers.authorization, "Bearer key");
   assert.deepEqual(plain(custom), [{ name: "api-key", value: "secret" }, { name: "__proto__", value: "token" }]);
 });
 

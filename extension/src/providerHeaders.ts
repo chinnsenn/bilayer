@@ -96,7 +96,8 @@ export function buildProviderHeaders(custom: readonly ProviderHeader[], options:
     // defineProperty 保留合法的 __proto__ token，避免对象原型 setter 吞掉请求头。
     Object.defineProperty(headers, name, { value, enumerable: true, writable: true, configurable: true });
   }
-  if (options.credential) headers.authorization = `Bearer ${options.credential}`;
+  const credential = options.credential.trim();
+  if (credential) headers.authorization = `Bearer ${credential}`;
   if (options.method === "POST") headers["content-type"] = "application/json";
   return { ok: true, headers, userAgent };
 }

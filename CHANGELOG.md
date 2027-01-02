@@ -17,6 +17,7 @@ Version numbering restarts at 0.1.0. The new Safari app identity requires enabli
 ### Changed
 
 - Choose a model explicitly for new services. Search the returned list or type an ID. Saved models stay selected.
+- Allow omitting the API key for any AI service; requests omit the `Authorization` header when the key is blank.
 - Send preceding source lines during concurrent translation and use the default style shown in AI settings. On-device subtitles cached with the previous default may be translated again once, which can incur provider charges.
 - Replace the static-only onboarding batch button with one-click “Allow all sites” covering both built-in and optional video sites.
 - Show a lone first subtitle at the lower line’s position when the second subtitle is off or has no track. A position you set yourself is kept.
