@@ -42,6 +42,7 @@ const copy = computed(() => {
   return {
     primary: prompt?.primary?.label,
     secondary: prompt?.secondary?.label,
+    tertiary: prompt?.tertiary?.label,
     dismiss: prompt?.dismiss?.label,
   };
 });
@@ -113,6 +114,10 @@ function secondary(): void {
   void perform(props.prompt?.secondary);
 }
 
+function tertiary(): void {
+  void perform(props.prompt?.tertiary);
+}
+
 function next(): void {
   if (progress.value.last) finishCoach();
   else step.value++;
@@ -147,10 +152,13 @@ function finishCoach(): void {
         :action-label-short="prompt.primary?.shortLabel"
         :secondary-label="copy.secondary"
         :secondary-label-short="prompt.secondary?.shortLabel"
+        :tertiary-label="copy.tertiary"
+        :tertiary-label-short="prompt.tertiary?.shortLabel"
         :close-label="prompt.tone === 'error' ? t('commonClose') : undefined"
         :busy="saving"
         @action="primary"
         @secondary="secondary"
+        @tertiary="tertiary"
         @close="prompt.close"
       />
       <BlPrompt

@@ -249,6 +249,11 @@ export function startContent() {
     refreshTranslator: () => translation.sync(),
     openSettings: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai" }); },
     openChangeModel: () => { void send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }); },
+    retryProvider: async () => {
+      const response = await send<{ ok?: boolean }>({ type: "BILAYER_RETRY_PROVIDER" });
+      if (response?.ok !== true) throw new Error("retry_failed");
+      void translation.refreshReadiness();
+    },
     openReason: openPlaybackReason,
   });
   const loading = createSubtitleLoading({

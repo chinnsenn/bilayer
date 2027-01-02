@@ -114,6 +114,12 @@ export function createPlaybackMessages({
         const response = await send({ type: "BILAYER_OPEN_SETTINGS_DRAWER", tab: "ai", action: "change-model" }) as { ok?: boolean } | undefined;
         return response?.ok === true;
       }
+      case "retryProvider": {
+        const response = await send({ type: "BILAYER_RETRY_PROVIDER" }) as { ok?: boolean } | undefined;
+        if (response?.ok !== true) return false;
+        void translation.refreshReadiness();
+        return true;
+      }
     }
     await loading.refresh();
     view.controls();

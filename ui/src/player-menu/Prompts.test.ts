@@ -344,4 +344,20 @@ describe("player prompt presentation", () => {
     expect(byClass("bl2-prompt-anchor")?.props["data-batch"]).toBe(batchId);
     expect(textOf(root)).not.toContain(batchId);
   });
+
+  it("renders a tertiary retry action on failure pills and invokes its callback", async () => {
+    const retried = vi.fn();
+    const { all, click } = await mountPrompts(view({
+      variant: "pill",
+      tone: "error",
+      primary: { label: "serviceChangeModel", run: () => {} },
+      secondary: { label: "playbackViewReason", run: () => {} },
+      tertiary: { label: "settingsRetry", shortLabel: "settingsRetry", run: retried },
+    }));
+    const buttons = all((node) => node.tagName === "button");
+    expect(buttons).toHaveLength(4);
+    expect(textOf(buttons[2]!)).toContain("settingsRetry");
+    await click(buttons[2]!);
+    expect(retried).toHaveBeenCalledTimes(1);
+  });
 });

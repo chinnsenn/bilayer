@@ -303,16 +303,27 @@ const message = computed<MenuMessage | null>(() => {
               {{ t("commonConnect") }}
             </BlButton>
           </div>
-          <button
-            v-else
-            type="button"
-            class="bl2-quick-row bl2-quick-action"
-            data-fid="change-model"
-            @click="perform({ type: 'changeModel' })"
-          >
-            <span class="bl2-quick-label">{{ t("serviceChangeModel") }}</span>
-            <span class="bl2-quick-pill" aria-hidden="true">›</span>
-          </button>
+          <template v-else>
+            <button
+              v-if="model.providerBlocked"
+              type="button"
+              class="bl2-quick-row bl2-quick-action"
+              data-fid="retry-provider"
+              @click="perform({ type: 'retryProvider' })"
+            >
+              <span class="bl2-quick-label">{{ t("settingsRetry") }}</span>
+              <span class="bl2-quick-pill" aria-hidden="true">↻</span>
+            </button>
+            <button
+              type="button"
+              class="bl2-quick-row bl2-quick-action"
+              data-fid="change-model"
+              @click="perform({ type: 'changeModel' })"
+            >
+              <span class="bl2-quick-label">{{ t("serviceChangeModel") }}</span>
+              <span class="bl2-quick-pill" aria-hidden="true">›</span>
+            </button>
+          </template>
           <label
             class="bl2-quick-row bl2-quick-select"
           >

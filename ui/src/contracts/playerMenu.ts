@@ -60,7 +60,7 @@ export interface PlayerMenuState {
   nativeSelection: NativeSelectionSnapshot;
   resolved: { first: ResolvedSubtitle; second: ResolvedSubtitle; secondChoice: SecondSubtitleChoice; aiSourceTrackKey: string | null; aiSourceFallsBackToFirst: boolean };
   subtitleAvailability: "unknown" | "unread" | "none" | "available";
-  providerReadiness: { configured: boolean };
+  providerReadiness: { configured: boolean; blocked?: boolean };
   siteId: string;
   nativeMenuStatus: "mounted" | "unavailable";
   readiness: PlayerMenuReadiness | null;

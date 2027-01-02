@@ -8,12 +8,14 @@ withDefaults(defineProps<{
   actionLabelShort?: string;
   secondaryLabel?: string;
   secondaryLabelShort?: string;
+  tertiaryLabel?: string;
+  tertiaryLabelShort?: string;
   closeLabel?: string;
   disabled?: boolean;
   busy?: boolean;
   announce?: boolean;
 }>(), { state: "default", announce: true });
-const emit = defineEmits<{ action: []; secondary: []; close: [] }>();
+const emit = defineEmits<{ action: []; secondary: []; tertiary: []; close: [] }>();
 </script>
 <template>
   <div class="bl2-pill" :data-state="state">
@@ -24,9 +26,10 @@ const emit = defineEmits<{ action: []; secondary: []; close: [] }>();
       <Info v-else :size="15" :stroke-width="1.75" />
     </span>
     <strong class="bl2-pill-message" :role="announce ? 'status' : undefined" :aria-live="announce ? 'polite' : undefined" aria-atomic="true">{{ text }}</strong>
-    <span v-if="actionLabel || secondaryLabel" class="bl2-pill-actions">
+    <span v-if="actionLabel || secondaryLabel || tertiaryLabel" class="bl2-pill-actions">
       <BlButton v-if="actionLabel" variant="text" :disabled="disabled" :busy="busy" @click="emit('action')"><span class="bl2-pill-label">{{ actionLabel }}</span><span class="bl2-pill-label-short">{{ actionLabelShort ?? actionLabel }}</span></BlButton>
       <BlButton v-if="secondaryLabel" variant="text" :disabled="disabled" :busy="busy" @click="emit('secondary')"><span class="bl2-pill-label">{{ secondaryLabel }}</span><span class="bl2-pill-label-short">{{ secondaryLabelShort ?? secondaryLabel }}</span></BlButton>
+      <BlButton v-if="tertiaryLabel" variant="text" :disabled="disabled" :busy="busy" @click="emit('tertiary')"><span class="bl2-pill-label">{{ tertiaryLabel }}</span><span class="bl2-pill-label-short">{{ tertiaryLabelShort ?? tertiaryLabel }}</span></BlButton>
     </span>
     <BlButton
       v-if="closeLabel"
