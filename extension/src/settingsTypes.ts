@@ -24,6 +24,8 @@ export interface ModelParameters { temperature: number | null; top_p: number | n
 export type NormalizedModelParameters = Partial<{ temperature: number; top_p: number; max_tokens: number }>;
 export type ApiKind = "chat_completions" | "responses";
 export type StreamMode = "auto" | "always" | "never";
+/** 从备份导入后仍需用户补填的秘密槽位标记；仅记录原服务确实配置过相应秘密。 */
+export interface ProviderPendingSecrets { credential?: true; headers?: true }
 export interface ProviderConfiguration {
   name: string;
   templateId?: string;
@@ -34,6 +36,7 @@ export interface ProviderConfiguration {
   model: string;
   headers: ProviderHeader[];
   modelParameters: ModelParameters;
+  pendingSecrets?: ProviderPendingSecrets;
 }
 export interface Provider extends ProviderConfiguration { id: string }
 /** draft 只接受设置 / 欢迎页；发送方授权归后台边界。 */
@@ -42,7 +45,7 @@ export type ProviderRequestTarget = { kind: "saved"; providerId: string } | { ki
 /** 只有设置 / 欢迎页可发；后台按操作读取最新列表，页面不提交整数组。 */
 export type ProviderMutation =
   | { kind: "add"; provider: Provider }
-  | { kind: "patch"; id: string; patch: Partial<ProviderConfiguration> }
+  | { kind: "patch"; id: string; patch: Partial<Omit<ProviderConfiguration, "pendingSecrets">> & { pendingSecrets?: ProviderPendingSecrets | null } }
   | { kind: "remove"; id: string }
   | { kind: "select"; id: string };
 export type ProviderMutationResult =

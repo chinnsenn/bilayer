@@ -297,7 +297,10 @@ export function useServiceDialog(browser: () => "safari" | "other") {
     saveError.value = "";
     try {
       await commitProviders(editing
-        ? patchProvider(provider.id, modelOnly ? { model: provider.model } : configurationValue)
+        ? patchProvider(
+          provider.id,
+          modelOnly ? { model: provider.model } : { ...configurationValue, pendingSecrets: null },
+        )
         : addProvider(provider));
       return active && mine === generation;
     } catch {

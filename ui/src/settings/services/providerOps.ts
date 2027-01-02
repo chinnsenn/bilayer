@@ -1,9 +1,12 @@
 import { normalizeStoredProvider } from "../../../../extension/src/providerHeaders";
-import type { Provider, ProviderMutation } from "../../../../extension/src/settingsTypes";
+import type { Provider, ProviderMutation, ProviderPendingSecrets } from "../../../../extension/src/settingsTypes";
 import { mutateProvider } from "@/lib/runtime";
 
 export const addProvider = (provider: Provider): ProviderMutation => ({ kind: "add", provider });
-export const patchProvider = (id: string, patch: Partial<Omit<Provider, "id">>): ProviderMutation => ({ kind: "patch", id, patch });
+export const patchProvider = (
+  id: string,
+  patch: Partial<Omit<Provider, "id" | "pendingSecrets">> & { pendingSecrets?: ProviderPendingSecrets | null },
+): ProviderMutation => ({ kind: "patch", id, patch });
 export const removeProvider = (id: string): ProviderMutation => ({ kind: "remove", id });
 
 /** 只等待后台成功提交，不在页面读改写列表或决定初选。 */

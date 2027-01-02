@@ -1,28 +1,42 @@
 /**
- * [INPUT]: 依赖活动站点、设置类型、默认范围与外观编辑范围。
- * [OUTPUT]: 提供非秘密设置导出、导入校验、站点合并及服务选择过滤。
- * [POS]: 设置页与后台之间的设置转移边界。
+ * [INPUT]: 依赖站点注册表、设置类型、默认值范围、服务语义身份、协议与参数校验。
+ * [OUTPUT]: 提供 schemaVersion 2 设置导出（含脱敏 AI 服务）、向下兼容 v1 校验、深度机密拦截与两阶段导入计划。
+ * [POS]: 设置页与后台之间的设置转移单一真相边界。
  * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
  */
 import { listSites } from "./siteRegistry";
 import { EDIT_RANGES, POSITION_EDIT_RANGE } from "./appearanceEdit";
 import { GLOSSARY_SOURCES, isGlossarySource } from "./glossary";
 import { isRegisteredLocale } from "./localeRegistry";
-import { CACHE_RANGES, NUMBER_RANGES, TARGET_LANGUAGE_CODES, normalizeSitePreferences } from "./settingsDefaults";
+import { normalizeModelParameters, normalizePendingSecrets } from "./providerHeaders";
+import { providerServiceKey } from "./providerIdentity";
+import { endpointMatchesApiKind } from "./providerProtocol";
+import {
+  CACHE_RANGES, DEFAULT_GUIDANCE, DEFAULT_MODEL_PARAMETERS, NUMBER_RANGES,
+  TARGET_LANGUAGE_CODES, normalizeSitePreferences,
+} from "./settingsDefaults";
 import {
   STYLE_SUFFIXES,
+  type ApiKind,
   type ContentSettings,
   type GuidancePromptCount,
   type GuidanceState,
+  type ModelParameters,
+  type Provider,
+  type ProviderPendingSecrets,
   type Role,
   type StoredSettings,
+  type StreamMode,
   type StyleSuffix,
 } from "./settingsTypes";
+import { hasUrlCredentials } from "./urlSafety";
 
 export const SETTINGS_TRANSFER_FORMAT = "bilayer-settings" as const;
-export const SETTINGS_TRANSFER_SCHEMA_VERSION = 1 as const;
+export const SETTINGS_TRANSFER_SCHEMA_VERSION = 2 as const;
 export const MAX_SETTINGS_IMPORT_BYTES = 512 * 1024;
+export const MAX_IMPORTED_PROVIDERS = 100;
 
+const SUPPORTED_SCHEMA_VERSIONS: ReadonlySet<number> = new Set([1, 2]);
 const ROLES: readonly Role[] = ["primary", "secondary"];
 const STYLE_KEYS = ROLES.flatMap((role) =>
   STYLE_SUFFIXES.map((suffix) => `${role}${suffix}` as `${Role}${StyleSuffix}`),
@@ -62,6 +76,33 @@ export const NON_SECRET_SETTING_KEYS: readonly (keyof ContentSettings)[] = Objec
 
 const NON_SECRET_KEY_SET: ReadonlySet<string> = new Set(NON_SECRET_SETTING_KEYS);
 const ROOT_KEYS: ReadonlySet<string> = new Set(["format", "schemaVersion", "exportedAt", "settings"]);
+const EXPORTED_PROVIDER_KEYS: ReadonlySet<string> = new Set([
+  "id",
+  "name",
+  "templateId",
+  "endpoint",
+  "apiKind",
+  "streamMode",
+  "model",
+  "modelParameters",
+  "credentialRedacted",
+  "hadCustomHeaders",
+]);
+const SECRET_FIELD_NAMES: ReadonlySet<string> = new Set([
+  "credential",
+  "credentials",
+  "apikey",
+  "api_key",
+  "secret",
+  "token",
+  "authorization",
+  "headers",
+  "tmdbkey",
+  "tmdbapikey",
+  "tmdb_api_key",
+  "tmdbcredential",
+  "password",
+]);
 const TARGET_LANGUAGE_SET: ReadonlySet<string> = new Set(TARGET_LANGUAGE_CODES);
 const ALLOWED_SITE_KEYS: ReadonlySet<string> = new Set(listSites().map((site) => site.id));
 const ALLOWED_FONT_FAMILIES: ReadonlySet<string> = new Set(["system", "sans", "serif", "rounded"]);
@@ -75,10 +116,10 @@ const GUIDANCE_BOOL_KEYS = [
   "aiPromptDismissed",
   "aiCostAcknowledged",
 ] as const;
-const GUIDANCE_KEYS: ReadonlySet<string> = new Set([...GUIDANCE_BOOL_KEYS, "aiPromptCount"]);
 
 const BCP47_PATTERN = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
 const PROVIDER_ID_PATTERN = /^[\w-]{1,48}$/;
+const MODEL_PATTERN = /^[^\s\x00-\x1f]{1,120}$/;
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 const STYLE_NUMBER_BOUNDS: Readonly<Record<string, { min: number; max: number }>> = {
@@ -91,11 +132,25 @@ const STYLE_NUMBER_BOUNDS: Readonly<Record<string, { min: number; max: number }>
   BackgroundOpacity: { min: 0, max: 90 },
 };
 
+/** 导出备份中的脱敏 AI 服务条目；绝不包含 API 密钥与自定义请求头值。 */
+export interface ExportedProvider {
+  id: string;
+  name: string;
+  templateId?: string;
+  endpoint: string;
+  apiKind: ApiKind;
+  streamMode: StreamMode;
+  model: string;
+  modelParameters: ModelParameters;
+  credentialRedacted: boolean;
+  hadCustomHeaders: boolean;
+}
+
 export interface SettingsExportPayload {
   format: typeof SETTINGS_TRANSFER_FORMAT;
   schemaVersion: typeof SETTINGS_TRANSFER_SCHEMA_VERSION;
   exportedAt: string;
-  settings: ContentSettings;
+  settings: ContentSettings & { providers: ExportedProvider[] };
 }
 
 export type SettingsImportErrorCode =
@@ -107,11 +162,39 @@ export type SettingsImportErrorCode =
   | "invalid_value";
 
 export type SettingsImportResult =
-  | { ok: true; settings: Partial<ContentSettings> }
+  | {
+    ok: true;
+    schemaVersion?: 1 | 2;
+    settings: Partial<ContentSettings>;
+    providers: ExportedProvider[];
+    skippedSites: string[];
+  }
   | { ok: false; errorCode: SettingsImportErrorCode; detail?: string };
 
+export interface SkippedImportedProvider {
+  id: string;
+  name: string;
+  reason: "id" | "serviceKey";
+}
+
+export interface SettingsImportPlan {
+  settingsPatch: Partial<ContentSettings>;
+  providersToAdd: Provider[];
+  providersSkipped: SkippedImportedProvider[];
+  skippedSites: string[];
+  skippedProviderId: boolean;
+  keptCurrentProvider: boolean;
+}
+
 export type SettingsImportCommitResult =
-  | { ok: true; update: Partial<ContentSettings>; skippedProviderId: boolean }
+  | {
+    ok: true;
+    update: Partial<ContentSettings>;
+    skippedProviderId: boolean;
+    addedProviders?: number;
+    skippedProviders?: number;
+    keptCurrentProvider?: boolean;
+  }
   | { ok: false; errorCode: string };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -138,17 +221,59 @@ function cloneNonSecretValue<K extends keyof ContentSettings>(key: K, value: Con
   return value;
 }
 
-/** 仅按显式白名单投影非秘密设置项；绝不访问或输出 providers、API key 或自定义头。 */
+function isValidProviderEndpoint(raw: string, apiKind: ApiKind): boolean {
+  if (raw === "") return true;
+  if (raw.length > 2048) return false;
+  try {
+    const url = new URL(raw);
+    const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    return (url.protocol === "https:" || (url.protocol === "http:" && loopback))
+      && !hasUrlCredentials(url) && !url.search && !url.hash
+      && endpointMatchesApiKind(raw, apiKind) && url.href === raw;
+  } catch {
+    return false;
+  }
+}
+
+/** 仅投影脱敏服务配置与布尔秘密声明；绝不输出 credential 或自定义请求头值。 */
+export function exportSanitizedProvider(provider: Provider): ExportedProvider {
+  const apiKind: ApiKind = provider.apiKind === "responses" ? "responses" : "chat_completions";
+  const streamMode: StreamMode = provider.streamMode === "always" || provider.streamMode === "never" ? provider.streamMode : "auto";
+  const params = normalizeModelParameters(provider.modelParameters);
+  const credentialRedacted = (typeof provider.credential === "string" && provider.credential.trim().length > 0)
+    || provider.pendingSecrets?.credential === true;
+  const hadCustomHeaders = (Array.isArray(provider.headers)
+    && provider.headers.some((header) => isPlainObject(header) && (Boolean(header.name) || Boolean(header.value))))
+    || provider.pendingSecrets?.headers === true;
+  return {
+    id: provider.id,
+    name: provider.name,
+    ...(provider.templateId === undefined ? {} : { templateId: provider.templateId }),
+    endpoint: provider.endpoint,
+    apiKind,
+    streamMode,
+    model: provider.model,
+    modelParameters: params.ok ? { ...params.parameters } : { ...DEFAULT_MODEL_PARAMETERS },
+    credentialRedacted,
+    hadCustomHeaders,
+  };
+}
+
+/** 导出 schemaVersion 2 备份：服务配置置于 settings.providers，旧版扩展会先报 unsupported_version。 */
 export function exportNonSecretSettings(settings: StoredSettings, now: Date = new Date()): SettingsExportPayload {
   const projected = {} as Record<string, unknown>;
   for (const key of NON_SECRET_SETTING_KEYS) {
     projected[key] = cloneNonSecretValue(key, settings[key]);
   }
+  const providers = Array.isArray(settings.providers)
+    ? settings.providers.map((provider) => exportSanitizedProvider(provider))
+    : [];
+  projected.providers = providers;
   return {
     format: SETTINGS_TRANSFER_FORMAT,
     schemaVersion: SETTINGS_TRANSFER_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
-    settings: projected as ContentSettings,
+    settings: projected as ContentSettings & { providers: ExportedProvider[] },
   };
 }
 
@@ -158,6 +283,30 @@ export function serializeNonSecretSettings(settings: StoredSettings, now: Date =
 
 export function settingsExportFilename(now: Date = new Date()): string {
   return `bilayer-settings-${now.toISOString().replace(/[:T]/g, "-").slice(0, 19)}.json`;
+}
+
+/** 深度递归拦截任何层级出现的机密键名（纵深防御，避免被篡改或误贴密钥的文件流入导入）。 */
+function findSecretField(value: unknown, path = ""): string | null {
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      const hit = findSecretField(value[index], `${path}[${index}]`);
+      if (hit !== null) return hit;
+    }
+    return null;
+  }
+  if (!isPlainObject(value)) return null;
+  for (const [key, nested] of Object.entries(value)) {
+    const lower = key.toLowerCase();
+    if (key !== "credentialRedacted" && key !== "hadCustomHeaders" && SECRET_FIELD_NAMES.has(lower)) {
+      return path ? `${path}.${key}` : key;
+    }
+    if (lower.startsWith("tmdb")) {
+      return path ? `${path}.${key}` : key;
+    }
+    const hit = findSecretField(nested, path ? `${path}.${key}` : key);
+    if (hit !== null) return hit;
+  }
+  return null;
 }
 
 function validateAiSource(value: unknown): ContentSettings["aiSource"] | null {
@@ -182,34 +331,74 @@ function validateSecondSubtitle(value: unknown): ContentSettings["secondSubtitle
   return { kind: value.kind as ContentSettings["secondSubtitle"]["kind"] };
 }
 
-function validateSites(value: unknown): Record<string, boolean> | null {
+function validateSites(value: unknown): { sites: Record<string, boolean>; skippedSites: string[] } | null {
   if (!isPlainObject(value)) return null;
-  const entries = Object.entries(value);
-  if (entries.length === 0) return null;
-  const out: Record<string, boolean> = {};
-  for (const [site, enabled] of entries) {
-    if (!ALLOWED_SITE_KEYS.has(site) || typeof enabled !== "boolean") return null;
-    out[site] = enabled;
+  const sites: Record<string, boolean> = {};
+  const skippedSites: string[] = [];
+  for (const [site, enabled] of Object.entries(value)) {
+    if (!ALLOWED_SITE_KEYS.has(site)) {
+      skippedSites.push(site);
+      continue;
+    }
+    if (typeof enabled !== "boolean") return null;
+    sites[site] = enabled;
   }
-  return out;
+  return { sites, skippedSites };
 }
 
 function validateGuidance(value: unknown): GuidanceState | null {
   if (!isPlainObject(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length !== GUIDANCE_KEYS.size || keys.some((key) => !GUIDANCE_KEYS.has(key))) return null;
+  const result: GuidanceState = { ...DEFAULT_GUIDANCE };
   for (const boolKey of GUIDANCE_BOOL_KEYS) {
+    if (!Object.hasOwn(value, boolKey)) continue;
     if (typeof value[boolKey] !== "boolean") return null;
+    result[boolKey] = value[boolKey] as boolean;
   }
-  if (!isSafeIntInRange(value.aiPromptCount, 0, 3)) return null;
+  if (Object.hasOwn(value, "aiPromptCount")) {
+    if (!isSafeIntInRange(value.aiPromptCount, 0, 3)) return null;
+    result.aiPromptCount = value.aiPromptCount as GuidancePromptCount;
+  }
+  return result;
+}
+
+function validateExportedProvider(value: unknown): ExportedProvider | null {
+  if (!isPlainObject(value)) return null;
+  for (const key of Object.keys(value)) {
+    if (!EXPORTED_PROVIDER_KEYS.has(key)) return null;
+  }
+  if (typeof value.id !== "string" || !PROVIDER_ID_PATTERN.test(value.id)) return null;
+  if (typeof value.name !== "string" || value.name.length > 200) return null;
+  if (value.templateId !== undefined && typeof value.templateId !== "string") return null;
+  if (value.apiKind !== "chat_completions" && value.apiKind !== "responses") return null;
+  if (value.streamMode !== "auto" && value.streamMode !== "always" && value.streamMode !== "never") return null;
+  if (typeof value.endpoint !== "string" || !isValidProviderEndpoint(value.endpoint, value.apiKind)) return null;
+  if (typeof value.model !== "string" || !MODEL_PATTERN.test(value.model)) return null;
+  const parameters = normalizeModelParameters(value.modelParameters);
+  if (!parameters.ok) return null;
+  if (typeof value.credentialRedacted !== "boolean" || typeof value.hadCustomHeaders !== "boolean") return null;
   return {
-    entrySeen: value.entrySeen as boolean,
-    settingsSeen: value.settingsSeen as boolean,
-    panelSeen: value.panelSeen as boolean,
-    aiPromptCount: value.aiPromptCount as GuidancePromptCount,
-    aiPromptDismissed: value.aiPromptDismissed as boolean,
-    aiCostAcknowledged: value.aiCostAcknowledged as boolean,
+    id: value.id,
+    name: value.name,
+    ...(value.templateId === undefined ? {} : { templateId: value.templateId }),
+    endpoint: value.endpoint,
+    apiKind: value.apiKind,
+    streamMode: value.streamMode,
+    model: value.model,
+    modelParameters: parameters.parameters,
+    credentialRedacted: value.credentialRedacted,
+    hadCustomHeaders: value.hadCustomHeaders,
   };
+}
+
+function validateExportedProviders(value: unknown): ExportedProvider[] | null {
+  if (!Array.isArray(value) || value.length > MAX_IMPORTED_PROVIDERS) return null;
+  const providers: ExportedProvider[] = [];
+  for (const entry of value) {
+    const checked = validateExportedProvider(entry);
+    if (!checked) return null;
+    providers.push(checked);
+  }
+  return providers;
 }
 
 function validateStyleValue(suffix: string, value: unknown): string | number | null {
@@ -252,8 +441,6 @@ function validateField(key: keyof ContentSettings, value: unknown): unknown {
       return validateAiSource(value);
     case "secondSubtitle":
       return validateSecondSubtitle(value);
-    case "sites":
-      return validateSites(value);
     case "aiProviderId":
       return typeof value === "string" && (value === "" || PROVIDER_ID_PATTERN.test(value)) ? value : null;
     case "aiContextCount":
@@ -284,7 +471,7 @@ function validateField(key: keyof ContentSettings, value: unknown): unknown {
   }
 }
 
-/** 严格校验导入 JSON：任一版本/结构/秘密键/未知键/值范围不合规即整包拒绝，绝不产生部分更新。 */
+/** 严格校验导入 JSON：深度机密扫描、兼容 v1/v2、容错未知站点与缺省 guidance。 */
 export function parseAndValidateSettingsImport(rawText: string): SettingsImportResult {
   if (typeof rawText !== "string" || !rawText.trim() || utf8ByteLength(rawText) > MAX_SETTINGS_IMPORT_BYTES) {
     return { ok: false, errorCode: "invalid_json" };
@@ -301,30 +488,152 @@ export function parseAndValidateSettingsImport(rawText: string): SettingsImportR
     if (!ROOT_KEYS.has(key)) return { ok: false, errorCode: "unknown_key", detail: key };
   }
   if (parsed.format !== SETTINGS_TRANSFER_FORMAT) return { ok: false, errorCode: "invalid_structure", detail: "format" };
-  if (parsed.schemaVersion !== SETTINGS_TRANSFER_SCHEMA_VERSION) {
+  if (typeof parsed.schemaVersion !== "number" || !SUPPORTED_SCHEMA_VERSIONS.has(parsed.schemaVersion)) {
     return { ok: false, errorCode: "unsupported_version", detail: String(parsed.schemaVersion ?? "") };
   }
   if (parsed.exportedAt !== undefined && typeof parsed.exportedAt !== "string") {
     return { ok: false, errorCode: "invalid_structure", detail: "exportedAt" };
   }
-  return validateSettingsImportPatch(parsed.settings);
+  const secretHit = findSecretField(parsed);
+  if (secretHit !== null) return { ok: false, errorCode: "contains_secrets", detail: secretHit };
+  const version = parsed.schemaVersion as 1 | 2;
+  const result = validateSettingsImportPatch(parsed.settings, version);
+  return result.ok ? { ...result, schemaVersion: version } : result;
 }
 
-/** 文件与后台消息共用同一字段白名单。 */
-export function validateSettingsImportPatch(settings: unknown): SettingsImportResult {
+/** 文件与后台消息共用同一字段白名单；v2 允许 settings.providers 中的脱敏服务。 */
+export function validateSettingsImportPatch(settings: unknown, schemaVersion: 1 | 2 = 2): SettingsImportResult {
   if (!isPlainObject(settings)) return { ok: false, errorCode: "invalid_structure", detail: "settings" };
   const entries = Object.entries(settings);
   if (entries.length === 0) return { ok: false, errorCode: "invalid_structure", detail: "settings" };
+  const secretHit = findSecretField(settings);
+  if (secretHit !== null) return { ok: false, errorCode: "contains_secrets", detail: secretHit };
 
   const validated: Record<string, unknown> = {};
+  let providers: ExportedProvider[] = [];
+  let skippedSites: string[] = [];
   for (const [key, value] of entries) {
-    if (key === "providers") return { ok: false, errorCode: "contains_secrets", detail: "providers" };
+    if (key === "providers") {
+      if (schemaVersion === 1) return { ok: false, errorCode: "contains_secrets", detail: "providers" };
+      const checkedProviders = validateExportedProviders(value);
+      if (!checkedProviders) return { ok: false, errorCode: "invalid_value", detail: "providers" };
+      providers = checkedProviders;
+      continue;
+    }
     if (!NON_SECRET_KEY_SET.has(key)) return { ok: false, errorCode: "unknown_key", detail: key };
+    if (key === "sites") {
+      const checkedSites = validateSites(value);
+      if (!checkedSites) return { ok: false, errorCode: "invalid_value", detail: "sites" };
+      skippedSites = checkedSites.skippedSites;
+      if (Object.keys(checkedSites.sites).length > 0) validated.sites = checkedSites.sites;
+      continue;
+    }
     const checked = validateField(key as keyof ContentSettings, value);
     if (checked === null) return { ok: false, errorCode: "invalid_value", detail: key };
     validated[key] = checked;
   }
-  return { ok: true, settings: validated as Partial<ContentSettings> };
+  return { ok: true, settings: validated as Partial<ContentSettings>, providers, skippedSites };
+}
+
+function isProviderUsable(provider: unknown): boolean {
+  if (!isPlainObject(provider)) return false;
+  const pending = normalizePendingSecrets(provider.pendingSecrets);
+  if (pending?.credential !== true) return true;
+  return typeof provider.credential === "string" && provider.credential.trim().length > 0;
+}
+
+/**
+ * 纯函数生成确定性导入计划：
+ * - 去重仅比对导入前本机既有服务快照，同备份内不同 id 的多密钥服务互不排重；
+ * - 精准按 credentialRedacted / hadCustomHeaders 生成 pendingSecrets；
+ * - 本机当前选中服务可用时，不切换到待填密钥服务。
+ */
+export function planSettingsImport(
+  imported: {
+    settings: Partial<ContentSettings>;
+    providers?: readonly ExportedProvider[];
+    skippedSites?: readonly string[];
+  },
+  existingProviders: unknown,
+  existingAiProviderId = "",
+  existingSites?: unknown,
+): SettingsImportPlan {
+  const existingList = Array.isArray(existingProviders)
+    ? existingProviders.filter(isPlainObject)
+    : [];
+  const existingIds = new Set<string>();
+  const existingServiceKeys = new Set<string>();
+  for (const item of existingList) {
+    if (typeof item.id === "string") existingIds.add(item.id);
+    const serviceKey = providerServiceKey(item);
+    if (serviceKey !== null) existingServiceKeys.add(serviceKey);
+  }
+
+  const providersToAdd: Provider[] = [];
+  const providersSkipped: SkippedImportedProvider[] = [];
+  const seenBackupIds = new Set<string>();
+
+  for (const entry of imported.providers ?? []) {
+    if (seenBackupIds.has(entry.id)) continue;
+    seenBackupIds.add(entry.id);
+    if (existingIds.has(entry.id)) {
+      providersSkipped.push({ id: entry.id, name: entry.name, reason: "id" });
+      continue;
+    }
+    const serviceKey = providerServiceKey(entry);
+    if (serviceKey !== null && existingServiceKeys.has(serviceKey)) {
+      providersSkipped.push({ id: entry.id, name: entry.name, reason: "serviceKey" });
+      continue;
+    }
+    const pendingSecrets: ProviderPendingSecrets = {};
+    if (entry.credentialRedacted) pendingSecrets.credential = true;
+    if (entry.hadCustomHeaders) pendingSecrets.headers = true;
+    providersToAdd.push({
+      id: entry.id,
+      name: entry.name,
+      ...(entry.templateId === undefined ? {} : { templateId: entry.templateId }),
+      endpoint: entry.endpoint,
+      apiKind: entry.apiKind,
+      streamMode: entry.streamMode,
+      credential: "",
+      model: entry.model,
+      headers: [],
+      modelParameters: { ...entry.modelParameters },
+      ...(pendingSecrets.credential || pendingSecrets.headers ? { pendingSecrets } : {}),
+    });
+  }
+
+  const settingsPatch: Partial<ContentSettings> = { ...imported.settings };
+  if (imported.settings.sites) {
+    settingsPatch.sites = { ...normalizeSitePreferences(existingSites), ...imported.settings.sites };
+  }
+
+  let skippedProviderId = false;
+  let keptCurrentProvider = false;
+  const { aiProviderId } = imported.settings;
+  if (aiProviderId === "") {
+    delete settingsPatch.aiProviderId;
+  } else if (aiProviderId !== undefined) {
+    const mergedProviders = [...existingList, ...providersToAdd];
+    const target = mergedProviders.find((item) => item.id === aiProviderId);
+    const current = existingAiProviderId ? existingList.find((item) => item.id === existingAiProviderId) : undefined;
+    if (!target) {
+      delete settingsPatch.aiProviderId;
+      skippedProviderId = true;
+    } else if (!isProviderUsable(target) && current && isProviderUsable(current)) {
+      delete settingsPatch.aiProviderId;
+      keptCurrentProvider = true;
+    }
+  }
+
+  return {
+    settingsPatch,
+    providersToAdd,
+    providersSkipped,
+    skippedSites: [...(imported.skippedSites ?? [])],
+    skippedProviderId,
+    keptCurrentProvider,
+  };
 }
 
 /** 仅覆盖备份中列出的站点。空选择与缺失服务均保留本机当前选择。 */
@@ -333,13 +642,6 @@ export function prepareImportedSettingsUpdate(
   existingProviders: unknown,
   existingSites?: unknown,
 ): { update: Partial<ContentSettings>; skippedProviderId: boolean } {
-  const update = { ...imported };
-  if (imported.sites) update.sites = { ...normalizeSitePreferences(existingSites), ...imported.sites };
-  const { aiProviderId } = imported;
-  if (aiProviderId === undefined || (aiProviderId && Array.isArray(existingProviders)
-    && existingProviders.some((provider: unknown) => isPlainObject(provider) && provider.id === aiProviderId))) {
-    return { update, skippedProviderId: false };
-  }
-  delete update.aiProviderId;
-  return { update, skippedProviderId: aiProviderId !== "" };
+  const plan = planSettingsImport({ settings: imported }, existingProviders, "", existingSites);
+  return { update: plan.settingsPatch, skippedProviderId: plan.skippedProviderId };
 }

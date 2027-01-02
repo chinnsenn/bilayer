@@ -311,6 +311,10 @@ export function createProviderService({ runtime, settings, context, health = cre
   }
   function configurationFailure(provider: Provider | null, stored: JsonObject, annotation = false): string | null {
     if (!provider) return "provider_missing";
+    const pending = isRecord(provider.pendingSecrets) ? provider.pendingSecrets : null;
+    if (pending?.credential === true && (typeof provider.credential !== "string" || !provider.credential.trim())) {
+      return "credential_missing";
+    }
     if (typeof provider.model !== "string" || !MODEL_PATTERN.test(provider.model)) return "model_invalid";
     if (typeof provider.endpoint !== "string" || provider.endpoint && !isValidEndpoint(provider.endpoint, provider.apiKind)) return "endpoint_invalid";
     try { providerSnapshot(provider); } catch { return "provider_configuration_invalid"; }

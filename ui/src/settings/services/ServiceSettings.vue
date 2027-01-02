@@ -188,6 +188,12 @@ async function remove(): Promise<void> {
             <div class="service-headline">
               <h3 class="service-name">{{ nameOf(provider) }}</h3>
               <BlTag v-if="provider.id === currentId" variant="success">{{ t("serviceCurrent") }}</BlTag>
+              <BlTag v-if="provider.pendingSecrets?.credential" variant="warning">
+                {{ t("servicePendingApiKey") }}
+              </BlTag>
+              <BlTag v-if="provider.pendingSecrets?.headers" variant="warning">
+                {{ t("servicePendingHeaders") }}
+              </BlTag>
               <BlTag v-if="healthOf(provider)?.status === 'blocked'" variant="error">
                 {{ t("playbackStatusNeedsActionShortTitle", { defaultValue: "Action needed" }) }}
               </BlTag>

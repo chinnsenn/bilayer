@@ -292,7 +292,9 @@ test("D147 bdb10f6c live import confirmation categories retranslate without reve
     const locale = Vue.ref("en");
     const store = { settings: Vue.ref(createDefaultSettings("ja")), providers: Vue.ref([]), apply: async () => true };
     const Component = compileComponent(new URL("../../ui/src/settings/groups/SettingsTransferCard.vue", import.meta.url), {
-      ...soft, "i18next-vue": { useTranslation: () => ({ t: (key, args) => `${locale.value}:${t(key, args)}` }) },
+      ...soft,
+      "@/components/soft/BlTag.vue": { default: Vue.defineComponent({ props: ["variant"], setup: (p, { slots }) => () => Vue.h("tag", { variant: p.variant }, slots.default?.() ?? []) }) },
+      "i18next-vue": { useTranslation: () => ({ t: (key, args) => `${locale.value}:${t(key, args)}` }) },
       "../../../../extension/src/settingsTransfer": transfer, "../context": { useSettingsContext: () => ({ store }) },
       "../usage/exportAll": { downloadJson() {}, downloadBlob() {}, ExportError: class extends Error {} },
     });

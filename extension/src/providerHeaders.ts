@@ -1,4 +1,4 @@
-import type { ApiKind, StreamMode, ModelParameters, NormalizedModelParameters, Provider, ProviderHeader } from "./settingsTypes";
+import type { ApiKind, StreamMode, ModelParameters, NormalizedModelParameters, Provider, ProviderHeader, ProviderPendingSecrets } from "./settingsTypes";
 import { DEFAULT_MODEL_PARAMETERS } from "./settingsDefaults";
 
 export function normalizeProviderProtocol(value: { apiKind?: unknown; streamMode?: unknown }): { apiKind: ApiKind; streamMode: StreamMode } {
@@ -8,15 +8,28 @@ export function normalizeProviderProtocol(value: { apiKind?: unknown; streamMode
   };
 }
 
-/** storage 读入边界：补全协议、头与参数；UI 和后台写入前使用同一完整形状。 */
+/** 仅保留显式 true 的待补秘密槽位标记；全部为空时返回 undefined。 */
+export function normalizePendingSecrets(input: unknown): ProviderPendingSecrets | undefined {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return undefined;
+  const raw = input as Record<string, unknown>;
+  const normalized: ProviderPendingSecrets = {};
+  if (raw.credential === true) normalized.credential = true;
+  if (raw.headers === true) normalized.headers = true;
+  return normalized.credential || normalized.headers ? normalized : undefined;
+}
+
+/** storage 读入边界：补全协议、头、参数与待补秘密标记；UI 和后台写入前使用同一完整形状。 */
 export function normalizeStoredProvider(stored: Provider): Provider {
   const headers = normalizeProviderHeaders(stored.headers);
   const parameters = normalizeModelParameters(stored.modelParameters);
+  const pendingSecrets = normalizePendingSecrets(stored.pendingSecrets);
+  const { pendingSecrets: _omitted, ...rest } = stored;
   return {
-    ...stored,
+    ...rest,
     ...normalizeProviderProtocol(stored),
     headers: headers.ok ? headers.headers : [],
     modelParameters: parameters.ok ? parameters.parameters : { ...DEFAULT_MODEL_PARAMETERS },
+    ...(pendingSecrets ? { pendingSecrets } : {}),
   };
 }
 

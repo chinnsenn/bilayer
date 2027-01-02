@@ -141,7 +141,14 @@ test.each([
 ])("import merges local sites %j with supplied keys %j", async (sites, patch, expected) => {
   const store = { sites };
   const result = await workerFor(store)(message({ kind: "importSettings", settings: { sites: patch } }), settingsSender);
-  expect(plain(result)).toEqual({ ok: true, update: { sites: expected }, skippedProviderId: false });
+  expect(plain(result)).toEqual({
+    ok: true,
+    update: { sites: expected },
+    skippedProviderId: false,
+    addedProviders: 0,
+    skippedProviders: 0,
+    keptCurrentProvider: false,
+  });
   expect(store.sites).toEqual(expected);
 });
 
@@ -164,7 +171,14 @@ test("an import queued behind provider deletion preserves the surviving provider
     worker(message({ kind: "importSettings", settings: { enabled: false, aiProviderId: "b" } }), settingsSender),
   ]);
   expect(removed.ok).toBe(true);
-  expect(plain(imported)).toEqual({ ok: true, update: { enabled: false }, skippedProviderId: true });
+  expect(plain(imported)).toEqual({
+    ok: true,
+    update: { enabled: false },
+    skippedProviderId: true,
+    addedProviders: 0,
+    skippedProviders: 0,
+    keptCurrentProvider: false,
+  });
   expect(store).toEqual({ providers: [a], aiProviderId: "a", enabled: false });
 });
 
@@ -173,7 +187,14 @@ test.each([{}, { aiProviderId: "" }, { aiProviderId: "missing" }])(
     const a = provider("a");
     const store = { providers: [a], aiProviderId: "a", enabled: true };
     const result = await workerFor(store)(message({ kind: "importSettings", settings: { enabled: false, ...selection } }), settingsSender);
-    expect(plain(result)).toEqual({ ok: true, update: { enabled: false }, skippedProviderId: selection.aiProviderId === "missing" });
+    expect(plain(result)).toEqual({
+      ok: true,
+      update: { enabled: false },
+      skippedProviderId: selection.aiProviderId === "missing",
+      addedProviders: 0,
+      skippedProviders: 0,
+      keptCurrentProvider: false,
+    });
     expect(store).toEqual({ providers: [a], aiProviderId: "a", enabled: false });
   },
 );
@@ -227,4 +248,46 @@ test("save replies wait for storage completion, failed writes leave no partial s
   finishWrite();
   expect((await saved).ok).toBe(true);
   expect(stored).toEqual({ providers: [provider("b")], aiProviderId: "b" });
+});
+
+test("atomic import adds sanitized services idempotently, never grants permissions, and filling secret clears pendingSecrets", async () => {
+  const store = { providers: [], aiProviderId: "", enabled: true };
+  const worker = workerFor(store);
+  const exported = [{
+    id: "backup-openai",
+    name: "OpenAI Backup",
+    endpoint: "",
+    apiKind: "chat_completions",
+    streamMode: "auto",
+    model: "gpt-4.1-mini",
+    modelParameters: { temperature: 0.2, top_p: null, max_tokens: null },
+    credentialRedacted: true,
+    hadCustomHeaders: true,
+  }];
+  const first = await worker(message({ kind: "importSettings", settings: { enabled: false, aiProviderId: "backup-openai" }, providers: exported }), settingsSender);
+  expect(plain(first)).toEqual({
+    ok: true,
+    update: { enabled: false, aiProviderId: "backup-openai" },
+    skippedProviderId: false,
+    addedProviders: 1,
+    skippedProviders: 0,
+    keptCurrentProvider: false,
+  });
+  expect(store.providers[0].pendingSecrets).toEqual({ credential: true, headers: true });
+  expect(store.providers[0].credential).toBe("");
+
+  // Duplicate import is strictly idempotent
+  const second = await worker(message({ kind: "importSettings", settings: { enabled: false }, providers: exported }), settingsSender);
+  expect(second.addedProviders).toBe(0);
+  expect(second.skippedProviders).toBe(1);
+  expect(store.providers.length).toBe(1);
+
+  // Quick model-only patch keeps pendingSecrets intact
+  await worker(message({ kind: "patch", id: "backup-openai", patch: { model: "gpt-4.1" } }), settingsSender);
+  expect(store.providers[0].pendingSecrets).toEqual({ credential: true, headers: true });
+
+  // Full save clearing pendingSecrets and adding credential removes pending flag
+  await worker(message({ kind: "patch", id: "backup-openai", patch: { credential: "sk-restored", headers: [], pendingSecrets: null } }), settingsSender);
+  expect(store.providers[0].credential).toBe("sk-restored");
+  expect(store.providers[0].pendingSecrets).toBeUndefined();
 });

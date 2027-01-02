@@ -230,7 +230,14 @@ describe("settings import commits", () => {
       expect(store.settings.value).toMatchObject({ aiProviderId: "a", enabled: true });
       expect(await store.retryPending()).toBe(false);
 
-      expect(await store.importSettings(imported)).toEqual({ ok: true, update: imported, skippedProviderId: false });
+      expect(await store.importSettings(imported)).toEqual({
+        ok: true,
+        update: imported,
+        skippedProviderId: false,
+        addedProviders: 0,
+        skippedProviders: 0,
+        keptCurrentProvider: false,
+      });
       expect(pageWrites).toEqual([]);
       expect(backgroundWrites).toEqual([imported, imported]);
       expect(data).toEqual({ ...initial, ...imported });
@@ -282,7 +289,14 @@ describe("settings import commits", () => {
     const store = createSettingsStore();
     try {
       await store.reload();
-      expect(await store.importSettings({ aiProviderId })).toEqual({ ok: true, update: {}, skippedProviderId: aiProviderId !== "" });
+      expect(await store.importSettings({ aiProviderId })).toEqual({
+        ok: true,
+        update: {},
+        skippedProviderId: aiProviderId !== "",
+        addedProviders: 0,
+        skippedProviders: 0,
+        keptCurrentProvider: false,
+      });
       expect(pageWrites).toEqual([]);
       expect(backgroundWrites).toEqual([]);
       expect(data).toEqual(initial);
@@ -320,7 +334,7 @@ describe("settings import commits", () => {
       acknowledgement.resolve();
       readRelease.resolve();
       expect(await saving).toEqual(timing === "acknowledged"
-        ? { ok: true, update: imported, skippedProviderId: false }
+        ? { ok: true, update: imported, skippedProviderId: false, addedProviders: 0, skippedProviders: 0, keptCurrentProvider: false }
         : { ok: false, unconfirmed: true });
       expect(await store.retryPending()).toBe(false);
       expect(backgroundWrites).toEqual([imported, { providers: [a], aiProviderId: "a" }]);
