@@ -12,12 +12,18 @@ export async function loadCacheStore(indexedDB) {
 }
 
 export function cacheCue(generation, text) {
+  const textHash = "1".repeat(64);
   return { generation, isCurrent: () => true, row: {
-    identityKey: auditIdentityKey,
-    identity: { mediaId: auditMediaId, sourceTrackKey: "en", sourceVersion: "a".repeat(64), sourceLanguage: "en",
-      targetLanguage: "ja", providerId: "fixture", endpoint: "https://example.invalid/v1", apiKind: "chat_completions",
-      model: "fixture", modelParametersKey: "{}", promptVersion: "line-v2", styleGuideKey: "" },
-    cueId: "0", text, provenance: { blockId: "block", generation: 1, planRevision: 1 },
-    createdAt: Date.now(), lastUsedAt: Date.now(), bytes: 0,
+    scopeKey: auditIdentityKey,
+    contentKey: `${textHash}#0`,
+    mediaId: auditMediaId,
+    cueId: "0",
+    textHash,
+    occurrenceIndex: 0,
+    approxStartMs: 0,
+    text,
+    provenance: { blockId: "block", generation: 1, planRevision: 1 },
+    createdAt: Date.now(),
+    bytes: 0,
   } };
 }

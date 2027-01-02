@@ -296,6 +296,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
       resolvedProvider = { id: provider.id, fingerprint: providerFingerprint };
       const limit = contextLimit(settings.aiContextCount);
       const contextBefore = limit === 0 ? [] : input.contextBefore.slice(-limit);
+      const sourceItemById = new Map(input.items.map(item => [item.id, item]));
       const sourceTextById = new Map(input.items.map(item => [item.id, item.text]));
       record.stage = "identity";
       // 术语不参与缓存身份：用户编辑只影响后续新请求，不主动废弃已交付或已缓存的句子、产生付费重译。
@@ -312,7 +313,7 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
       async function checkDispatchSnapshot({ provider: current, aiStyleGuide, aiContextCount }: BlockSettings): Promise<void> {
         if (contextLimit(aiContextCount) !== limit) throw new BlockFailure("context_changed");
         const currentIdentity = await completeTranslationIdentity({ ...playback, styleGuide: aiStyleGuide }, current);
-        if (input.identity.providerId !== currentIdentity.providerId || input.identity.model !== currentIdentity.model ||
+        if (input.identity.providerId !== current.id || input.identity.model !== currentIdentity.model ||
           input.identity.modelParametersKey !== currentIdentity.modelParametersKey ||
           currentIdentity.styleGuideKey !== identity.styleGuideKey ||
           currentIdentity.endpoint !== identity.endpoint || currentIdentity.apiKind !== identity.apiKind) {
@@ -347,9 +348,13 @@ export function createTranslationBlockExecutor(deps: TranslationBlockExecutorDep
         }
         // 响应可能在导航后到达。写入前复核媒体，事务内继续使用现有取消检查。
         await verifyCurrentMedia();
-        const sourceText = sourceTextById.get(decision.id!) ?? "";
+        const sourceItem = sourceItemById.get(decision.id!);
+        const sourceText = sourceItem?.text ?? "";
         const cueHits = glossaryRuntime?.cueHitEvidence(sourceText);
         const result = await wait(session.commit({ identity, id: decision.id!, text: decision.text!,
+          sourceText,
+          ...(sourceItem?.occurrenceIndex !== undefined ? { occurrenceIndex: sourceItem.occurrenceIndex } : {}),
+          ...(sourceItem?.approxStartMs !== undefined ? { approxStartMs: sourceItem.approxStartMs } : {}),
           ...(cueHits ? { glossaryHits: cueHits } : {}), blockId: input.blockId,
           generation: input.generation, planRevision: input.planRevision, replaceExisting: input.replaceCachedCues }));
         signal.throwIfAborted();

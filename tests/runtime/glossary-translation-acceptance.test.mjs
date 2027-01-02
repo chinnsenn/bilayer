@@ -533,8 +533,8 @@ test("accepted cue hit evidence is item-specific, preserves recorded cache prove
     deps: { glossary: glossary([entry("Q17", "Álvaro", "알바로")]) } });
   const cache3 = h3.modules.cache.createTranslationCacheCommit();
   const session = await cache3.prepare(identity);
-  await session.commit({ identity, id: "17", text: "안녕하세요.", blockId: "seed", generation: 4, planRevision: 7 });
-  await session.commit({ identity, id: "42", text: "나이로비는 안 보여요.", blockId: "seed", generation: 4, planRevision: 7 });
+  await session.commit({ identity, id: "17", sourceText: "Álvaro saluda.", text: "안녕하세요.", blockId: "seed", generation: 4, planRevision: 7 });
+  await session.commit({ identity, id: "42", sourceText: "Todos esperan.", text: "나이로비는 안 보여요.", blockId: "seed", generation: 4, planRevision: 7 });
   await h3.run(open({ blockId: "reuse-unprovenanced", items: [{ id: "17", text: "Álvaro saluda." }, { id: "42", text: "Todos esperan." }] }));
   const reused = h3.messages.filter(({ type }) => type === "block.accepted");
   assert.deepEqual(reused.map(({ id }) => id), ["17", "42"]);
@@ -651,9 +651,9 @@ for (const cacheMode of ["local", "session"]) test(`${cacheMode}: replaceCachedC
   }, h.provider);
   const seed = await cache.prepare(identity);
   // Seed: cue 17 un-glossaried, cue 42 glossaried with Q17
-  await seed.commit({ identity, id: "17", text: "이전.", blockId: "seed", generation: 4, planRevision: 7 });
+  await seed.commit({ identity, id: "17", sourceText: "Nairobi llega.", text: "이전.", blockId: "seed", generation: 4, planRevision: 7 });
   await seed.commit({
-    identity, id: "42", text: "이전2.", glossaryHits: { workId: "wikidata:Q45", entityIds: ["Q17"] },
+    identity, id: "42", sourceText: "Todos esperan.", text: "이전2.", glossaryHits: { workId: "wikidata:Q45", entityIds: ["Q17"] },
     blockId: "seed", generation: 4, planRevision: 7,
   });
   const readById = async () => new Map(plain(await cache.read(identity)).map(row => [row.id, row.glossaryHits]));
@@ -692,7 +692,7 @@ for (const cacheMode of ["local", "session"]) test(`${cacheMode}: replaceCachedC
 
   // Case D (cue 42 glossaried with Q17 + glossary disabled + changed text) -> replaced with undefined
   await seed.commit({
-    identity, id: "42", text: "재시드.", glossaryHits: { workId: "wikidata:Q45", entityIds: ["Q17"] },
+    identity, id: "42", sourceText: "Todos esperan.", text: "재시드.", glossaryHits: { workId: "wikidata:Q45", entityIds: ["Q17"] },
     blockId: "seed-d", generation: 4, planRevision: 7, replaceExisting: true,
   });
   h.messages.length = 0;

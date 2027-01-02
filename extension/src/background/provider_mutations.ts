@@ -11,7 +11,7 @@ import type { Provider, ProviderMutation, ProviderMutationResult, ProviderPendin
 import type { Sender } from "./sender_context";
 import { isRecord, type JsonObject } from "./types";
 
-type Mutation = ProviderMutation | { kind: "importSettings"; settings: SettingsImportPatch; providers?: ExportedProvider[] };
+type Mutation = ProviderMutation | { kind: "importSettings"; schemaVersion?: 1 | 2; settings: SettingsImportPatch; providers?: ExportedProvider[] };
 type MutationResult = ProviderMutationResult | SettingsImportCommitResult;
 
 export interface ProviderMutationEvent {
@@ -66,13 +66,17 @@ function mergePendingSecrets(
 function parseOperation(raw: unknown): Mutation | null {
   if (!isRecord(raw)) return null;
   if (raw.kind === "importSettings") {
-    if (Object.keys(raw).some((key) => key !== "kind" && key !== "settings" && key !== "providers")) return null;
+    if (Object.keys(raw).some((key) => key !== "kind" && key !== "settings" && key !== "providers" && key !== "schemaVersion")) return null;
     if (raw.providers !== undefined && !Array.isArray(raw.providers)) return null;
+    if (raw.schemaVersion !== undefined && raw.schemaVersion !== 1 && raw.schemaVersion !== 2) return null;
     const settingsInput = raw.providers !== undefined && isRecord(raw.settings) && !Object.hasOwn(raw.settings, "providers")
       ? { ...raw.settings, providers: raw.providers }
       : raw.settings;
-    const checked = validateSettingsImportPatch(settingsInput, raw.providers !== undefined || (isRecord(raw.settings) && Object.hasOwn(raw.settings, "providers")) ? 2 : 1);
-    return checked.ok ? { kind: "importSettings", settings: checked.settings, providers: checked.providers } : null;
+    const inferredVersion: 1 | 2 = raw.schemaVersion === 1 || raw.schemaVersion === 2
+      ? raw.schemaVersion
+      : raw.providers !== undefined || (isRecord(raw.settings) && Object.hasOwn(raw.settings, "providers")) ? 2 : 1;
+    const checked = validateSettingsImportPatch(settingsInput, inferredVersion);
+    return checked.ok ? { kind: "importSettings", schemaVersion: inferredVersion, settings: checked.settings, providers: checked.providers } : null;
   }
   if (raw.kind === "add") {
     const provider = parseProvider(raw.provider);
@@ -111,18 +115,21 @@ export function createProviderMutations({ runtime, isAllowedSender, onMutated }:
   }
   async function apply(operation: Mutation): Promise<MutationResult> {
     if (operation.kind === "importSettings") {
-      const { settings, providers } = operation;
+      const { schemaVersion, settings, providers } = operation;
       const needsProviderState = Boolean(settings.aiProviderId || (providers && providers.length > 0));
-      const existing = needsProviderState || settings.sites || settings.guidance ? await read({
+      const needsCacheMode = schemaVersion === 1 && settings.aiCacheMode === "session";
+      const existing = needsProviderState || settings.sites || settings.guidance || needsCacheMode ? await read({
         ...(needsProviderState ? { providers: [], aiProviderId: "" } : {}),
         ...(settings.sites ? { sites: {} } : {}),
         ...(settings.guidance ? { guidance: DEFAULT_GUIDANCE } : {}),
+        ...(needsCacheMode ? { aiCacheMode: "local" } : {}),
       }) : {};
       const currentProviders = Array.isArray(existing.providers)
         ? existing.providers.map(normalizeStoredProvider)
         : [];
       const currentAiProviderId = typeof existing.aiProviderId === "string" ? existing.aiProviderId : "";
-      const plan = planSettingsImport({ settings, providers }, currentProviders, currentAiProviderId, existing.sites, existing.guidance);
+      const currentAiCacheMode = existing.aiCacheMode === "session" ? "session" : "local";
+      const plan = planSettingsImport({ schemaVersion, settings, providers }, currentProviders, currentAiProviderId, existing.sites, currentAiCacheMode, existing.guidance);
       const writePayload: Partial<StoredSettings> = { ...plan.settingsPatch };
       if (plan.providersToAdd.length > 0) {
         writePayload.providers = [...currentProviders, ...plan.providersToAdd];

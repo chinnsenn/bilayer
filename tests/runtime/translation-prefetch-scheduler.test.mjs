@@ -150,13 +150,13 @@ test("first block is at most 20; single flight fills high water and resumes only
   assert.ok(h.ports.every((p) => p.closed));
 });
 
-test("block.open sends only id and text for every item, with required languages", async () => {
+test("block.open sends only id, text and content-addressing metadata for every item, with required languages", async () => {
   const h = await harness(timeline(3));
   const message = h.current().messages[0];
   assert.deepEqual(message.items, [
-    { id: "cue-73", text: "猫の台詞0。" },
-    { id: "cue-80", text: "猫の台詞1。" },
-    { id: "cue-87", text: "猫の台詞2。" },
+    { id: "cue-73", text: "猫の台詞0。", occurrenceIndex: 0, approxStartMs: 37000 },
+    { id: "cue-80", text: "猫の台詞1。", occurrenceIndex: 0, approxStartMs: 39000 },
+    { id: "cue-87", text: "猫の台詞2。", occurrenceIndex: 0, approxStartMs: 41000 },
   ]);
   assert.equal(message.sourceLanguage, "ja");
   assert.equal(message.targetLanguage, "zh-CN");
@@ -209,7 +209,7 @@ for (const boundary of ["punctuation", "gap"]) {
     if (boundary === "gap") for (let i = 17; i < cues.length; i++) { cues[i].start += 2; cues[i].end += 2; }
     const h = await harness(cues);
     assert.equal(h.current().messages[0].items.length, 17);
-    assert.deepEqual(h.current().messages[0].items, cues.slice(0, 17).map(({ id, text }) => ({ id, text })));
+    assert.deepEqual(h.current().messages[0].items.map(({ id, text }) => ({ id, text })), cues.slice(0, 17).map(({ id, text }) => ({ id, text })));
     h.scheduler.dispose();
   });
 }
@@ -218,7 +218,7 @@ test("a sentence beyond the character cap occupies one block and is never split"
   const cues = timeline(4);
   cues[0].text = "猫".repeat(4001) + "。";
   const h = await harness(cues);
-  assert.deepEqual(h.current().messages[0].items, [{ id: "cue-73", text: "猫".repeat(4001) + "。" }]);
+  assert.deepEqual(h.current().messages[0].items.map(({ id, text }) => ({ id, text })), [{ id: "cue-73", text: "猫".repeat(4001) + "。" }]);
   await h.finish();
   assert.deepEqual(h.current().messages[0].expectedIds, ["cue-80", "cue-87", "cue-94"]);
   h.scheduler.dispose();

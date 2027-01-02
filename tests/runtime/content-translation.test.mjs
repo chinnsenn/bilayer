@@ -918,7 +918,7 @@ test("Japanese source annotation and pure translation prepare in parallel", asyn
     "翻译与注音未同时准备",
   );
   const request = p.translations[0].message;
-  assert.deepEqual(Object.keys(request.items[0]).sort(), ["id", "text"]);
+  assert.deepEqual(Object.keys(request.items[0]).sort(), ["approxStartMs", "id", "occurrenceIndex", "text"]);
   assert.equal(Object.hasOwn(request, "annotationCapture"), false);
   assert.equal(Object.hasOwn(request, "japaneseRuby"), false);
   p.translations[0].respond({

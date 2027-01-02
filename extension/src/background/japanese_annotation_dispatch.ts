@@ -48,17 +48,16 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
   async function readJapaneseAnnotationSettings(): Promise<AnnotationSettings | null> {
     try {
       const stored = await new Promise<JsonObject>((resolve, reject) => runtime.storage.local.get({
-        enabled: true, aiJapaneseRuby: false, aiProviderId: DEFAULT_PROVIDER_ID, providers: [], aiCacheMode: "session",
-        aiCacheRetentionDays: 30, aiCacheMaxMiB: 256, aiContextCount: 2
+        enabled: true, aiJapaneseRuby: false, aiProviderId: DEFAULT_PROVIDER_ID, providers: [], aiCacheMode: "local",
+        aiCacheMaxMiB: 256, aiContextCount: 2
       }, (value: JsonObject) => runtime.runtime.lastError ? reject(new Error("storage_unavailable")) : resolve(value)));
       const provider = pickProvider(stored.providers, stored.aiProviderId);
-      const retentionDays = boundedInteger(stored.aiCacheRetentionDays, 3650, 30);
       const maxMiB = boundedInteger(stored.aiCacheMaxMiB, 65536, 256);
       const contextCount = boundedInteger(stored.aiContextCount, 4, 2);
       return { enabled: stored.enabled !== false, aiJapaneseRuby: stored.aiJapaneseRuby !== false,
         cacheIdentity: provider ? { providerId: provider.id, model: String(provider.model), modelParametersKey: providerSnapshot(provider).modelParametersKey } : null,
-        aiCacheMode: stored.aiCacheMode === "local" ? "local" : "session",
-        aiCacheRetentionDays: retentionDays, aiCacheMaxBytes: maxMiB * 1048576, aiContextCount: contextCount,
+        aiCacheMode: stored.aiCacheMode === "session" ? "session" : "local",
+        aiCacheMaxBytes: maxMiB * 1048576, aiContextCount: contextCount,
         provider: provider ? structuredClone(provider) : null };
     } catch { return null; }
   }
@@ -94,7 +93,7 @@ export function createJapaneseAnnotationDispatch({ runtime, settings: settingsSt
     let stored: JsonObject;
     try {
       stored = await settingsStore.read({
-        enabled: true, aiProviderId: DEFAULT_PROVIDER_ID, providers: [], aiCacheMode: "session", aiCacheRetentionDays: 30, aiCacheMaxMiB: 256
+        enabled: true, aiProviderId: DEFAULT_PROVIDER_ID, providers: [], aiCacheMode: "local", aiCacheMaxMiB: 256
       });
     } catch {
       return reject("configuration", "rejected", { reason: "storage_unavailable" });

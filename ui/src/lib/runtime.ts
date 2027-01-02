@@ -178,6 +178,7 @@ export const mutateProvider = (operation: ProviderMutation) =>
 export async function commitSettingsImport(
   settings: SettingsImportPatch,
   providers?: readonly ExportedProvider[],
+  schemaVersion?: 1 | 2,
 ): Promise<SettingsImportCommitResult | undefined> {
   try {
     const response = await requestBackground<SettingsImportCommitResult>({
@@ -186,6 +187,7 @@ export async function commitSettingsImport(
         kind: "importSettings",
         settings,
         ...(providers !== undefined ? { providers } : {}),
+        ...(schemaVersion !== undefined ? { schemaVersion } : {}),
       },
     });
     if (response?.ok === false && typeof response.errorCode === "string") return response;
@@ -210,6 +212,9 @@ export const getCacheStats = (mediaId?: string) =>
 
 export const clearCache = (mediaId?: string) =>
   sendBackground({ type: "BILAYER_CLEAR_TRANSLATION_CACHE", ...(mediaId ? { mediaId } : {}) });
+
+export const flushSessionCache = () =>
+  sendBackground({ type: "BILAYER_FLUSH_SESSION_CACHE" });
 
 /* ===== 设置页 -> 后台：诊断与账本（后台要求 sender 为自有 settings 页） ===== */
 export interface QueryDiagnosticsRequest {

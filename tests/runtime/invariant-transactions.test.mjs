@@ -12,12 +12,12 @@ test("E31 successful clear and old lease commits in either transaction creation 
     let track = false;
     const harness = createIndexedDBHarness({ beforeTransaction({ stores }) {
       if (!track || !stores.includes("meta")) return;
-      started.push(stores.includes("cacheSources") ? "clear" : "commit");
+      started.push(stores.includes("japaneseAnnotationRows") ? "clear" : "commit");
       if (started.length === 2) bothCreated.resolve();
       if (started.length === 1) return blocked.promise;
     } });
     const store = await loadCacheStore(harness.indexedDB);
-    const settings = { mode, maxBytes: 0, retentionDays: 0 };
+    const settings = { mode, maxBytes: 0 };
     const old = await store.generation(auditMediaId);
     assert.equal((await store.commitCue(cacheCue(old, "old"), settings)).ok, true);
     const commit = () => store.commitCue({ ...cacheCue(old, "leased"), replaceExisting: true }, settings);

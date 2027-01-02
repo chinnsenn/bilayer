@@ -280,20 +280,20 @@ test("session-mode cues never survive a background relaunch; local-mode cues do"
   await flushUntil(() => port.messages.some((value) => value?.type === "block.completed"), "block completed");
   // 同一会话内仍可复用（否则 session 模式等于关闭缓存），但不落盘。
   assert.deepEqual(JSON.parse(JSON.stringify(await sessionWorker(readRequest(provider)))), { ok: true, rows: [{ id: "0", text: "你好" }] });
-  assert.equal(sessionWorker.idbSnapshot().cues.length, 0, "session 模式不写 cues 表");
+  assert.equal(sessionWorker.idbSnapshot().cueEntries.length, 0, "session 模式不写 cueEntries 表");
   assert.equal((await sessionWorker.asSettings({ type: "BILAYER_GET_TRANSLATION_CACHE_STATS" })).subtitleCount, 0);
 
   // 新的 background 实例（浏览器会话/worker 重建）读不到上一个会话的逐 cue 译文。
   const relaunched = createWorker(async () => blockStream([]), sessionStorage, true, sessionStorage, {}, {}, idb);
   assert.deepEqual(JSON.parse(JSON.stringify(await relaunched(readRequest(provider)))), { ok: true, rows: [] });
 
-  // local 模式落在真实 cues 表：同一 IDB 上的下一个 worker 可读回。
+  // local 模式落在真实 cueEntries 表：同一 IDB 上的下一个 worker 可读回。
   const localStorage = { aiCacheMode: "local" };
   const localWorker = createWorker(async () => blockStream(["0\t你好"]), localStorage, true, localStorage, {}, {}, idb);
   const localPort = localWorker.connectBlock();
   localPort.open();
   await flushUntil(() => localPort.messages.some((value) => value?.type === "block.completed"), "local block completed");
-  assert.equal(localWorker.idbSnapshot().cues.length, 1);
+  assert.equal(localWorker.idbSnapshot().cueEntries.length, 1);
   const localRelaunched = createWorker(async () => blockStream([]), localStorage, true, localStorage, {}, {}, idb);
   assert.deepEqual(JSON.parse(JSON.stringify(await localRelaunched(readRequest(provider)))), { ok: true, rows: [{ id: "0", text: "你好" }] });
 });
@@ -313,20 +313,22 @@ test("clear fences an in-flight block's cue commit under session and local mode"
     await flushUntil(() => port.messages.some((value) => value?.type === "block.completed" || value?.type === "block.failed"), "block settled");
     const read = await worker(readRequest(provider));
     assert.deepEqual(JSON.parse(JSON.stringify(read)), { ok: true, rows: [] }, aiCacheMode);
-    assert.equal(worker.idbSnapshot().cues.length, 0, aiCacheMode);
+    assert.equal(worker.idbSnapshot().cueEntries.length, 0, aiCacheMode);
   }
 });
-test("sourceVersion is validated at the worker boundary and isolates text edits, cue insertions, and regrouping", async () => {
+test("sourceVersion is validated at the worker boundary while content addressing preserves shifted cues across revisions", async () => {
+  const { buildCueContentDescriptors } = await import("../../extension/src/translationCacheKey.ts");
   const provider = { id: "openai", name: "OpenAI 官方", endpoint: "", model: "gpt-4o-mini", credential: "private-key" };
   const vOriginal = "1".repeat(64);
-  const vEdited = "2".repeat(64);
-  const vInserted = "3".repeat(64);
-  const vRegrouped = "4".repeat(64);
+  const vShifted = "2".repeat(64);
   const worker = createWorker(async () => blockStream(["0\t首句译文", "1\t次句译文"]));
   const port = worker.connectBlock();
   port.open({
     sourceVersion: vOriginal,
-    items: [{ id: "0", text: "First line." }, { id: "1", text: "Second line." }],
+    items: [
+      { id: "0", text: "First line.", occurrenceIndex: 0, approxStartMs: 1000 },
+      { id: "1", text: "Second line.", occurrenceIndex: 0, approxStartMs: 3000 },
+    ],
     expectedIds: ["0", "1"],
   });
   await flushUntil(() => port.messages.some((value) => value?.type === "block.completed"), "original block completed");
@@ -342,19 +344,54 @@ test("sourceVersion is validated at the worker boundary and isolates text edits,
     assert.equal(badPort.messages.at(-1).reason, "invalid_block");
   }
 
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider, { sourceVersion: vOriginal })))), {
+  const editedCues = await buildCueContentDescriptors([
+    { startMs: 1000, endMs: 2000, text: "First line." },
+    { startMs: 3000, endMs: 4000, text: "Second line edited." },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider, { sourceVersion: vShifted, cues: editedCues })))), {
     ok: true,
-    rows: [{ id: "0", text: "首句译文" }, { id: "1", text: "次句译文" }],
+    rows: [{ id: "0", text: "首句译文" }],
   });
-  for (const version of [vEdited, vInserted, vRegrouped]) {
-    assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider, { sourceVersion: version })))), {
-      ok: true,
-      rows: [],
-    });
-  }
-  // 恢复原来源版本后重新命中原缓存。
-  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider, { sourceVersion: vOriginal })))), {
+
+  const shiftedCues = await buildCueContentDescriptors([
+    { startMs: 0, endMs: 1000, text: "Intro." },
+    { startMs: 6000, endMs: 7000, text: "First line." },
+    { startMs: 8000, endMs: 9000, text: "Second line." },
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(await worker(readRequest(provider, { sourceVersion: vShifted, cues: shiftedCues })))), {
     ok: true,
-    rows: [{ id: "0", text: "首句译文" }, { id: "1", text: "次句译文" }],
+    rows: [{ id: "1", text: "首句译文" }, { id: "2", text: "次句译文" }],
+  });
+});
+
+test("BILAYER_ENABLE_LOCAL_CACHE flushes session cues into IDB and clears prompt flag; dismiss keeps session mode", async () => {
+  const provider = { id: "openai", name: "OpenAI 官方", endpoint: "", model: "gpt-4o-mini", credential: "private-key" };
+  const idb = createIndexedDBHarness();
+  const state = { aiCacheMode: "session", guidance: { entrySeen: true, settingsSeen: true, panelSeen: false, aiPromptCount: 0, aiPromptDismissed: false, aiCostAcknowledged: true, localCachePromptPending: true } };
+  const worker = createWorker(async () => blockStream(["0\t会话转本机"]), state, true, state, {}, {}, idb);
+
+  const port = worker.connectBlock();
+  port.open();
+  await flushUntil(() => port.messages.some((value) => value?.type === "block.completed"), "session block completed");
+  assert.equal(worker.idbSnapshot().cueEntries.length, 0);
+
+  const dismissed = await worker({ type: "BILAYER_DISMISS_LOCAL_CACHE_PROMPT" });
+  assert.equal(dismissed.ok, true);
+  assert.equal(dismissed.guidance.localCachePromptPending, false);
+  assert.equal(state.aiCacheMode, "session");
+  assert.equal(worker.idbSnapshot().cueEntries.length, 0);
+
+  state.guidance.localCachePromptPending = true;
+  const enabled = await worker({ type: "BILAYER_ENABLE_LOCAL_CACHE" });
+  assert.equal(enabled.ok, true);
+  assert.equal(enabled.flushedCount, 1);
+  assert.equal(state.aiCacheMode, "local");
+  assert.equal(state.guidance.localCachePromptPending, false);
+  assert.equal(worker.idbSnapshot().cueEntries.length, 1);
+
+  const relaunched = createWorker(async () => blockStream([]), state, true, state, {}, {}, idb);
+  assert.deepEqual(JSON.parse(JSON.stringify(await relaunched(readRequest(provider)))), {
+    ok: true,
+    rows: [{ id: "0", text: "会话转本机" }],
   });
 });

@@ -79,6 +79,8 @@ export function validOpen(value: unknown): value is BlockOpenMessage {
   for (const [index, item] of value.items.entries()) {
     if (!isRecord(item) || typeof item.id !== "string" || !item.id || /[\t\r\n]/.test(item.id) || ids.has(item.id) ||
       typeof item.text !== "string" || !item.text.trim() || value.expectedIds[index] !== item.id) return false;
+    if (item.occurrenceIndex !== undefined && (!Number.isSafeInteger(item.occurrenceIndex) || Number(item.occurrenceIndex) < 0)) return false;
+    if (item.approxStartMs !== undefined && (typeof item.approxStartMs !== "number" || !Number.isFinite(item.approxStartMs) || item.approxStartMs < 0)) return false;
     chars += countSourceCharacters(item.text); ids.add(item.id);
   }
   if ((value.items.length > 1 && chars > MAX_BLOCK_SOURCE_CHARS) || value.contextBefore.length > NUMBER_RANGES.aiContextCount) return false;

@@ -26,7 +26,7 @@ import { selectedProvider } from "../services/providerOps";
 const { t } = useTranslation();
 const { store, drawerAppearance, glossaryPage } = useSettingsContext();
 const settings = computed(() => store.settings.value);
-const cache = useCacheStats(() => settings.value?.aiCacheMode ?? "session");
+const cache = useCacheStats(() => settings.value?.aiCacheMode ?? "local");
 const provider = computed(() => selectedProvider(store.providers.value, settings.value?.aiProviderId ?? ""));
 const cost = computed(() => providerCostInfo(provider.value));
 const editingService = ref(false);

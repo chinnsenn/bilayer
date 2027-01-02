@@ -89,7 +89,7 @@ test('D077 fbc5e61a ab10a2cc 052e6cc7 overlapping credentials and header values 
       const delivered = h.accepted().map(({id,text}) => ({id,text}));
       const identity = h.records[0].identity;
       const cached = plain(await h.modules.cache.createTranslationCacheCommit().read(identity));
-      const rows = h.idb.snapshot('bilayer-background').cues;
+      const rows = h.idb.snapshot('bilayer-background').cueEntries;
       assert.deepEqual(rows.map(({cueId,text}) => ({id:cueId,text})).sort((a,b) => a.id.localeCompare(b.id)),expected);
       assert.deepEqual(delivered,expected);
       assert.deepEqual(cached,expected);

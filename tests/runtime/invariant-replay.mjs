@@ -107,7 +107,7 @@ async function executePrefix(chunks) {
       options.onDispatch();
       return new Response(byteStream(chunks), { headers: { "Content-Type": "text/event-stream" } });
     } },
-    cache: commit.createTranslationCacheCommit({ settings: { mode: "local", retentionDays: 0, maxBytes: 0 } }),
+    cache: commit.createTranslationCacheCommit({ settings: { mode: "local", maxBytes: 0 } }),
     records: { start: async () => ({ id: 1, generation: 0, capturesRaw: () => false }), finish: async (_handle, record) => records.push(plain(record)) },
     clock: { now: () => 123000, setTimeout, clearTimeout },
   });
@@ -118,7 +118,7 @@ async function executePrefix(chunks) {
   assert.equal(records.length, 1);
   const accepted = messages.filter(({ type }) => type === "block.accepted").map(({ id, text }) => ({ id, text }));
   const terminal = messages.at(-1);
-  const persisted = plain(await cache.readCues(commit.translationIdentityKey(records[0].identity), { mode: "local", retentionDays: 0 }));
+  const persisted = plain(await cache.readCues(commit.translationIdentityKey(records[0].identity), { mode: "local" }));
   assert.deepEqual(accepted, [{ id: "0", text: "bonjour" }]);
   assert.deepEqual(persisted, accepted);
   assert.equal(terminal.type, "block.failed");
@@ -180,7 +180,7 @@ async function B04() {
           if (field !== "transaction") return connection[field];
           return (names, access) => {
             const tx = connection.transaction(names, access);
-            if (inject && Array.isArray(names) && names.includes("cacheSources") && access === "readwrite") {
+            if (inject && Array.isArray(names) && names.includes("japaneseAnnotationRows") && access === "readwrite") {
               const objectStore = tx.objectStore;
               tx.objectStore = (name) => {
                 const store = objectStore(name);
@@ -197,14 +197,14 @@ async function B04() {
       } });
     } };
     const store = await loadCacheStore(indexedDB);
-    const settings = { mode, retentionDays: 0, maxBytes: 0 };
+    const settings = { mode, maxBytes: 0 };
     const otherMediaId = "netflix:43", otherKey = "other-key";
     const generationBefore = plain(await store.generation(auditMediaId));
     const otherGeneration = plain(await store.generation(otherMediaId));
     assert.equal((await store.commitCue(cacheCue(generationBefore, "current subtitle"), settings)).ok, true);
     const other = cacheCue(otherGeneration, "other subtitle");
-    other.row.identity.mediaId = otherMediaId;
-    other.row.identityKey = otherKey;
+    other.row.mediaId = otherMediaId;
+    other.row.scopeKey = otherKey;
     assert.equal((await store.commitCue(other, settings)).ok, true);
     const read = async (key) => Array.from(await store.readCues(key, settings), ({ text }) => text);
     const before = await read(auditIdentityKey), otherBefore = await read(otherKey);

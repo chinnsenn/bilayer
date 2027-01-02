@@ -1,5 +1,5 @@
 import { ref, watch, type Ref } from "vue";
-import { getCacheStats } from "@/lib/runtime";
+import { flushSessionCache, getCacheStats } from "@/lib/runtime";
 import { runCacheAction } from "./cacheActions";
 import { parseCacheStats, type CacheStats } from "./cacheModel";
 
@@ -12,6 +12,7 @@ export interface CacheStatsController {
   status: Ref<CacheStatus | null>;
   refresh(): Promise<void>;
   clearAll(): Promise<void>;
+  flushSession?(): Promise<void>;
 }
 
 export function useCacheStats(mode: () => string): CacheStatsController {
@@ -51,6 +52,11 @@ export function useCacheStats(mode: () => string): CacheStatsController {
     status.value = { ok: true, key: "aiCacheCleared" };
   }
 
+  async function flushSession(): Promise<void> {
+    await flushSessionCache().catch(() => undefined);
+    await refresh();
+  }
+
   watch(mode, () => void refresh(), { immediate: true });
-  return { stats, error, busy, status, refresh, clearAll };
+  return { stats, error, busy, status, refresh, clearAll, flushSession };
 }

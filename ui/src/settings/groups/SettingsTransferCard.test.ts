@@ -221,7 +221,7 @@ describe("SettingsTransferCard", () => {
       await view.vm.confirmImport();
       expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         primaryFontSize: 34, translationOnly: true, aiProviderId: "exported-missing-provider",
-      }));
+      }), undefined, 2);
       expect(view.store.settings.value).toMatchObject({ primaryFontSize: 34, translationOnly: true, aiProviderId: "local-only" });
       expect(view.store.providers.value[0].credential).toBe("sk-secret-keep-local");
       expect(view.notices()[0]?.props).toMatchObject({
@@ -242,7 +242,7 @@ describe("SettingsTransferCard", () => {
         settings: { aiProviderId: "matching", primaryFontSize: 34 },
       }));
       await view.vm.confirmImport();
-      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith({ aiProviderId: "matching", primaryFontSize: 34 });
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith({ aiProviderId: "matching", primaryFontSize: 34 }, undefined, 1);
       expect(view.store.settings.value).toMatchObject({ aiProviderId: "matching", primaryFontSize: 34 });
       expect(view.notices()[0]?.props.message).toBe("settingsTransferImportDone");
     } finally {
@@ -258,14 +258,14 @@ describe("SettingsTransferCard", () => {
       await view.vm.importText(JSON.stringify({ format: "bilayer-settings", schemaVersion: 1, settings: imported }));
       expect(view.confirmation()?.props.open).toBe(true);
       await view.vm.confirmImport();
-      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported);
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported, undefined, 1);
       expect(view.store.settings.value).toMatchObject({ primaryFontSize: 28, aiProviderId: "current" });
       expect(view.confirmation()?.props.open).toBe(true);
       expect(view.confirmation()?.props.confirmLabel).toBe("settingsRetry");
       expect(view.confirmation()?.props.error).toBe("settingsTransferSaveFailed");
       if (action === "retry") {
         await view.vm.confirmImport();
-        expect(view.store.importSettings).toHaveBeenNthCalledWith(2, imported);
+        expect(view.store.importSettings).toHaveBeenNthCalledWith(2, imported, undefined, 1);
         expect(view.store.settings.value).toMatchObject(imported);
         expect(view.notices()[0]?.props.message).toBe("settingsTransferImportDone");
       } else {
@@ -293,7 +293,7 @@ describe("SettingsTransferCard", () => {
       expect(view.notices()[0]?.props).toEqual({ state, message });
       expect(view.confirmation()?.props.open).toBe(false);
       await view.vm.confirmImport();
-      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported);
+      expect(view.store.importSettings).toHaveBeenCalledExactlyOnceWith(imported, undefined, 1);
     } finally { view.dispose(); }
   });
 

@@ -99,7 +99,7 @@ test("v10 seeds two pairs atomically on concurrent first reads and never overwri
   }
   assert.equal(entry(b, "Q1").names.en.label, "Legacy"); assert.equal(entry(b, "Q1").names.ko.label, "옛 이름");
   assert.equal(entry(b, "Q2").deleted, true);
-  const db = await database.openBackgroundDb(); assert.equal(db.version, 11);
+  const db = await database.openBackgroundDb(); assert.equal(db.version, 12);
   assert.equal((await rows(db, "glossaryPairs")).length, 2);
   assert.equal((await rows(db, "glossaryPairModels")).length, 2);
   const original = structuredClone(await rows(db, "glossaryOverrides"));

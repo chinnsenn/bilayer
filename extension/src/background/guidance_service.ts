@@ -22,7 +22,7 @@ const MARKS: Readonly<Record<GuidanceMark, true>> = Object.freeze({
   aiCostAcknowledged: true,
 });
 
-const BOOLEAN_FLAGS = ["entrySeen", "settingsSeen", "panelSeen", "aiPromptDismissed", "aiCostAcknowledged"] as const;
+const BOOLEAN_FLAGS = ["entrySeen", "settingsSeen", "panelSeen", "aiPromptDismissed", "aiCostAcknowledged", "localCachePromptPending"] as const;
 
 const RESERVATION_MS = 60_000;
 const EXPOSURE_RECEIPT_WINDOW_MS = 10_000;
@@ -72,6 +72,7 @@ function normalizeGuidance(raw: unknown): GuidanceState {
     aiPromptCount: promptCount,
     aiPromptDismissed: flags.aiPromptDismissed,
     aiCostAcknowledged: flags.aiCostAcknowledged,
+    localCachePromptPending: flags.localCachePromptPending,
   };
 }
 
@@ -198,6 +199,11 @@ export function createGuidanceService({ runtime }: { runtime: typeof chrome }): 
       }
       case "BILAYER_DISMISS_AI_PROMPT": {
         const guidance = await serialize(() => update(dismissAiDemandPrompts));
+        return { ok: true, guidance };
+      }
+      case "BILAYER_DISMISS_LOCAL_CACHE_PROMPT": {
+        const guidance = await serialize(() => update((current) =>
+          current.localCachePromptPending ? { ...current, localCachePromptPending: false } : current));
         return { ok: true, guidance };
       }
       default:

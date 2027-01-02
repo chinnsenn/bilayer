@@ -13,6 +13,7 @@ export type PromptSlot =
   | "entry"
   | "aiDemand"
   | "aiCost"
+  | "localCachePrompt"
   | "secondMissing"
   | "appearance"
   | "vanished"

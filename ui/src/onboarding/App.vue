@@ -412,6 +412,7 @@ async function saved(): Promise<void> {
     <ServiceDialog
       v-if="dialog"
       :open="dialog"
+      :first-service="true"
       @update:open="dialogOpenChanged"
       @saved="saved"
     />

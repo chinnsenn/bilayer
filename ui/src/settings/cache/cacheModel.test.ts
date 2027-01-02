@@ -1,33 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { cacheActionAvailability, normalizeCacheNumber, parseCacheStats, readPageCache } from "./cacheModel";
 
-const ranges = { aiCacheRetentionDays: 3650, aiCacheMaxMiB: 65536 };
-const defaults = { aiCacheRetentionDays: 30, aiCacheMaxMiB: 256 };
-const norm = (key: "aiCacheRetentionDays" | "aiCacheMaxMiB", raw: unknown) => normalizeCacheNumber(key, raw, ranges, defaults);
+const ranges = { aiCacheMaxMiB: 65536 };
+const defaults = { aiCacheMaxMiB: 256 };
+const norm = (key: "aiCacheMaxMiB", raw: unknown) => normalizeCacheNumber(key, raw, ranges, defaults);
 
 describe("normalizeCacheNumber", () => {
   it("合法值原样通过，0 表示不限", () => {
-    expect(norm("aiCacheRetentionDays", "7")).toBe(7);
+    expect(norm("aiCacheMaxMiB", "128")).toBe(128);
     expect(norm("aiCacheMaxMiB", 0)).toBe(0);
   });
   it("越界夹到上下界", () => {
-    expect(norm("aiCacheRetentionDays", "99999")).toBe(3650);
+    expect(norm("aiCacheMaxMiB", "999999")).toBe(65536);
     expect(norm("aiCacheMaxMiB", "-5")).toBe(0);
   });
-  it("本机模式边界：0 不限，3650/65536 保留，3651/65537 夹回上限", () => {
-    expect(norm("aiCacheRetentionDays", "0")).toBe(0);
-    expect(norm("aiCacheRetentionDays", "3650")).toBe(3650);
-    expect(norm("aiCacheRetentionDays", "3651")).toBe(3650);
+  it("本机模式边界：0 不限，65536 保留，65537 夹回上限", () => {
     expect(norm("aiCacheMaxMiB", "0")).toBe(0);
     expect(norm("aiCacheMaxMiB", "65536")).toBe(65536);
     expect(norm("aiCacheMaxMiB", "65537")).toBe(65536);
   });
-  it("缺省值与原型一致：30 天 / 256 MiB", () => {
-    expect(norm("aiCacheRetentionDays", "")).toBe(30);
+  it("缺省值与原型一致：256 MiB", () => {
     expect(norm("aiCacheMaxMiB", "")).toBe(256);
   });
   it("空串、非数字、小数回到默认值", () => {
-    expect(norm("aiCacheRetentionDays", "")).toBe(30);
+    expect(norm("aiCacheMaxMiB", "")).toBe(256);
     expect(norm("aiCacheMaxMiB", "abc")).toBe(256);
     expect(norm("aiCacheMaxMiB", "1.5")).toBe(256);
   });

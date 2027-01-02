@@ -40,7 +40,7 @@ export async function replayNavigation(phase) {
   else await waitFor(() => Boolean(releaseSettings));
   assert.ok(tabReads.length > 0 && tabReads.every(url => url === oldPage), 'the original tab lookup must be reached');
   const previousRequests = phase === 'repair' ? [['0','1']] : phase === 'response' ? [['0']] : [];
-  const readCues = () => (worker.idbSnapshot().cues ?? []).map(({identity,cueId}) => [identity.mediaId,cueId]);
+  const readCues = () => (worker.idbSnapshot().cueEntries ?? []).map(({mediaId,cueId}) => [mediaId,cueId]);
   const previousCues = phase === 'repair' ? [['netflix:42','0']] : [];
   assert.deepEqual(requests,previousRequests,'the gate must precede the next physical fetch');
   assert.deepEqual(readCues(),previousCues);

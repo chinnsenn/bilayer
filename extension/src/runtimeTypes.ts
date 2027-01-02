@@ -82,6 +82,8 @@ export interface BridgeMessage {
 export interface TranslationItem {
   id: string;
   text: string;
+  occurrenceIndex?: number;
+  approxStartMs?: number;
 }
 
 export interface TranslationMessage {

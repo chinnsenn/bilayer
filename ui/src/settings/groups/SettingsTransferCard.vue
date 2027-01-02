@@ -43,6 +43,7 @@ const confirmingImport = ref(false);
 const importTrigger = shallowRef<HTMLElement>();
 const pendingImport = shallowRef<SettingsImportPatch | null>(null);
 const pendingProviders = shallowRef<ExportedProvider[]>([]);
+const pendingSchemaVersion = ref<1 | 2 | undefined>(undefined);
 const pendingPlan = shallowRef<SettingsImportPlan | null>(null);
 
 const SUBTITLE_KEYS = new Set([
@@ -187,11 +188,13 @@ async function importText(rawText: string): Promise<void> {
   }
   pendingImport.value = parsed.settings;
   pendingProviders.value = parsed.providers;
+  pendingSchemaVersion.value = parsed.schemaVersion;
   pendingPlan.value = planSettingsImport(
     parsed,
     store.providers.value,
     settings.value?.aiProviderId ?? "",
     settings.value?.sites,
+    settings.value?.aiCacheMode,
     settings.value?.guidance,
   );
   importTrigger.value = typeof document !== "undefined" && document.activeElement instanceof HTMLElement
@@ -207,8 +210,8 @@ async function confirmImport(): Promise<void> {
   notice.value = null;
   try {
     const result = pendingProviders.value.length > 0
-      ? await store.importSettings(pending, pendingProviders.value)
-      : await store.importSettings(pending);
+      ? await store.importSettings(pending, pendingProviders.value, pendingSchemaVersion.value)
+      : await store.importSettings(pending, undefined, pendingSchemaVersion.value);
     if (!result.ok && !("unconfirmed" in result)) {
       notice.value = { state: "error", key: "settingsTransferSaveFailed" };
       return;
@@ -241,6 +244,7 @@ async function confirmImport(): Promise<void> {
     confirmingImport.value = false;
     pendingImport.value = null;
     pendingProviders.value = [];
+    pendingSchemaVersion.value = undefined;
     pendingPlan.value = null;
   } finally {
     busy.value = false;
